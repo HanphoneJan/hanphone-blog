@@ -63,11 +63,13 @@
 
 ```bash
 flutter build linux --release
-./tool/package_linux.sh --skip-build   # build/package/hanphone-blog_<version>_amd64.deb
+./tool/package_linux.sh --skip-build   # deb + AppImage（需要 linuxdeploy）
+# 无 FUSE 时运行 AppImage：
+APPIMAGE_EXTRACT_AND_RUN=1 ./build/package/hanphone-blog_<version>_amd64.AppImage
 ```
 
 安装（需要 sudo）：`sudo apt install ./build/package/hanphone-blog_0.7.0_amd64.deb`。
-deb 安装后会自动注册 `hanphone://`；开发期也可单独跑 `./tool/register_scheme_linux.sh`。
+deb 安装后会自动注册 `hanphone://`；开发期也可单独跑 `./tool/register_scheme_linux.sh`。AppImage 不安装 desktop 文件，需要时用它自带的 `hanphone-blog.desktop` 手动关联 scheme。音乐播放两者都依赖系统 `libmpv2`。
 
 ## 开发
 
@@ -113,7 +115,7 @@ lib/
   features/     home / article / essay / search / project / docs / hot / chat / music
                 auth / profile / notification / bookmark / message / friendlink / settings
   ui/           共享组件（Markdown、骨架、空态、错误、图片、头像）
-test/           纯 Dart 单测 + widget 测试（73 个，另有 1 个手动播放冒烟）
+test/           纯 Dart 单测 + widget 测试（75 个，另有 1 个手动播放冒烟）
 linux/ windows/ macos/ android/ ios/
 ```
 

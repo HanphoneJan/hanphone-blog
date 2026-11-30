@@ -61,14 +61,24 @@ jobs:
           path: flutter/build/linux/x64/release/bundle
           if-no-files-found: error
 
-      - name: Package Linux deb
+      - name: Install linuxdeploy
+        run: |
+          curl -L -o /usr/local/bin/linuxdeploy \
+            https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          chmod +x /usr/local/bin/linuxdeploy
+
+      - name: Package Linux (deb + AppImage)
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
         run: bash tool/package_linux.sh --skip-build
 
-      - name: Upload Linux deb
+      - name: Upload Linux packages
         uses: actions/upload-artifact@v6
         with:
-          name: hanphone-blog-linux-deb
-          path: flutter/build/package/*.deb
+          name: hanphone-blog-linux-packages
+          path: |
+            flutter/build/package/*.deb
+            flutter/build/package/*.AppImage
           if-no-files-found: error
 
       # Android 只做编译验证；包名独立、不声明 App Links，不与原生争抢深链

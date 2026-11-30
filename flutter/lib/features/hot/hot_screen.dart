@@ -600,14 +600,37 @@ class _SparklinePainter extends CustomPainter {
 
 // ==================== 对比 ====================
 
-class _CompareTab extends ConsumerWidget {
+class _CompareTab extends ConsumerStatefulWidget {
   const _CompareTab();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_CompareTab> createState() => _CompareTabState();
+}
+
+class _CompareTabState extends ConsumerState<_CompareTab> {
+  bool _seeded = false;
+
+  @override
+  Widget build(BuildContext context) {
     final selection = ref.watch(compareSelectionProvider);
     final theme = Theme.of(context);
     final keysCsv = selection.map((model) => model.modelKey).join(',');
+
+    // 首次进入时，用文本榜各代表厂商的最强模型预选（最多 6 个）。
+    final textBoard = ref.watch(hotLeaderboardProvider('text'));
+    if (!_seeded && selection.isEmpty && textBoard.value != null) {
+      _seeded = true;
+      final picks = representativeModels(textBoard.value!.rows);
+      if (picks.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          final notifier = ref.read(compareSelectionProvider.notifier);
+          for (final model in picks) {
+            notifier.toggle(model);
+          }
+        });
+      }
+    }
 
     return CustomScrollView(
       slivers: <Widget>[

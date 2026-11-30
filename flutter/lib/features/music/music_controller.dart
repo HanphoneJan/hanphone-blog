@@ -93,10 +93,17 @@ class MusicController extends Notifier<MusicState> {
       'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
 
+  static const Map<String, String> _headers = <String, String>{
+    'User-Agent': _userAgent,
+    'Referer': 'https://music.163.com/',
+  };
+
   Player? _player;
   final List<StreamSubscription<dynamic>> _subscriptions =
       <StreamSubscription<dynamic>>[];
   final Random _random = Random();
+  bool _recovering = false;
+  int _recoverAttempts = 0;
 
   @override
   MusicState build() {
@@ -131,6 +138,7 @@ class MusicController extends Notifier<MusicState> {
         player.stream.error.listen((message) {
           if (!ref.mounted) return;
           state = state.copyWith(error: message);
+          unawaited(_recoverFromError());
         }),
       );
     } catch (error) {
@@ -172,6 +180,7 @@ class MusicController extends Notifier<MusicState> {
       return;
     }
     final track = state.tracks[index];
+    _recoverAttempts = 0;
     state = state.copyWith(
       index: index,
       loading: true,
@@ -191,16 +200,7 @@ class MusicController extends Notifier<MusicState> {
         return;
       }
       if (state.index != index) return;
-      await player.open(
-        Media(
-          url,
-          httpHeaders: const <String, String>{
-            'User-Agent': _userAgent,
-            'Referer': 'https://music.163.com/',
-          },
-        ),
-        play: true,
-      );
+      await player.open(Media(url, httpHeaders: _headers), play: true);
       state = state.copyWith(loading: false, playing: true);
       unawaited(_loadLyrics(track));
     } catch (error) {
@@ -209,6 +209,29 @@ class MusicController extends Notifier<MusicState> {
         playing: false,
         error: error.toString(),
       );
+    }
+  }
+
+  /// 签名 URL 可能过期/被 CDN 拒绝：重新按 id 解析一次，并从当前位置续播。
+  Future<void> _recoverFromError() async {
+    if (_recovering || _recoverAttempts >= 1) return;
+    final track = state.current;
+    final player = _player;
+    if (track == null || player == null) return;
+    _recovering = true;
+    _recoverAttempts++;
+    try {
+      final url = await ref.read(musicRepositoryProvider).songUrl(track.id);
+      if (url == null || url.isEmpty) return;
+      if (state.current?.id != track.id) return;
+      await player.open(
+        Media(url, httpHeaders: _headers, start: state.position),
+        play: true,
+      );
+    } catch (_) {
+      // 保留原始错误提示，交给用户重试。
+    } finally {
+      _recovering = false;
     }
   }
 

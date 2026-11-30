@@ -78,24 +78,35 @@ DEB="$OUT_DIR/hanphone-blog_${VERSION}_${ARCH}.deb"
 dpkg-deb --root-owner-group --build "$PKG" "$DEB"
 echo "deb: $DEB"
 
-# AppImage 可选：需要 linuxdeploy + linuxdeploy-plugin-gtk 在 PATH 中。
+# AppImage 可选：需要 linuxdeploy 在 PATH 中。
 if command -v linuxdeploy >/dev/null 2>&1; then
   APP_DIR="$OUT_DIR/AppDir"
   rm -rf "$APP_DIR"
-  mkdir -p "$APP_DIR/usr"
-  cp -a "$BUNDLE" "$APP_DIR/usr/hanphone-blog"
+  mkdir -p "$APP_DIR/usr/bin"
+  # 整个 bundle 放进 usr/bin，保证 flutter 的 data/ 与可执行文件同目录。
+  cp -a "$BUNDLE/." "$APP_DIR/usr/bin/"
   cp "$ROOT/../web/public/icon-512x512.png" "$APP_DIR/hanphone-blog.png"
   cat > "$APP_DIR/hanphone-blog.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=云林有风
-Exec=hanphone-blog
+Comment=云林有风多端客户端
+Exec=hanphone_blog
 Icon=hanphone-blog
+Terminal=false
 Categories=Network;News;
 MimeType=x-scheme-handler/hanphone;
 DESKTOP
-  ( cd "$OUT_DIR" && linuxdeploy --appdir "$APP_DIR" --desktop-file "$APP_DIR/hanphone-blog.desktop" --icon-file "$APP_DIR/hanphone-blog.png" --output appimage )
-  echo "AppImage: 已输出到 $OUT_DIR"
+  ( cd "$OUT_DIR" && linuxdeploy \
+      --appdir "$APP_DIR" \
+      --desktop-file "$APP_DIR/hanphone-blog.desktop" \
+      --icon-file "$APP_DIR/hanphone-blog.png" \
+      --output appimage )
+  APPIMAGE="$(ls -t "$OUT_DIR"/*.AppImage 2>/dev/null | head -1 || true)"
+  if [[ -n "$APPIMAGE" ]]; then
+    mv "$APPIMAGE" "$OUT_DIR/hanphone-blog_${VERSION}_${ARCH}.AppImage"
+    echo "AppImage: $OUT_DIR/hanphone-blog_${VERSION}_${ARCH}.AppImage"
+  fi
 else
   echo "提示：未找到 linuxdeploy，跳过 AppImage；只产出 deb。"
 fi

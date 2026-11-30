@@ -62,6 +62,31 @@ final NotifierProvider<CompareSelection, List<ModelBenchmarkRow>>
   CompareSelection.new,
 );
 
+/// 对比页默认预选：文本榜里各代表厂商排名最高的模型（最多 6 个）。
+List<ModelBenchmarkRow> representativeModels(List<ModelBenchmarkRow> rows) {
+  const vendors = <String>[
+    'DeepSeek',
+    'Z.ai',
+    'Kimi',
+    'Anthropic',
+    'OpenAI',
+    'Google',
+  ];
+  final picks = <ModelBenchmarkRow>[];
+  final seen = <String>{};
+  for (final vendor in vendors) {
+    final matches = rows
+        .where((row) => row.vendorLabel.toLowerCase() == vendor.toLowerCase())
+        .toList()
+      ..sort((a, b) => (a.rank ?? 9999).compareTo(b.rank ?? 9999));
+    if (matches.isEmpty) continue;
+    final model = matches.first;
+    if (seen.add(model.modelKey)) picks.add(model);
+    if (picks.length >= CompareSelection.maxCount) break;
+  }
+  return picks;
+}
+
 class CompareSelection extends Notifier<List<ModelBenchmarkRow>> {
   static const int maxCount = 6;
 

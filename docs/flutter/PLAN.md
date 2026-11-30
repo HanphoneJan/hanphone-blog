@@ -309,22 +309,23 @@ abstract interface class Updater { ... }     // 仅桌面实现
 ### M3 · 桌面交付（1 周）— ✅ 2026-12-01（AppImage / 干净机安装待补）
 
 - [x] Linux deb：`tool/package_linux.sh` 产出 `hanphone-blog_<version>_amd64.deb`（自带 desktop、512 图标、`hanphone://` MimeType）；已解包运行验证
-- [x] AppImage：脚本分支就绪（本机没有 linuxdeploy，未产出）
+- [x] AppImage：`tool/package_linux.sh` 用 linuxdeploy 产出 `hanphone-blog_<version>_amd64.AppImage`（23MB），`APPIMAGE_EXTRACT_AND_RUN=1` 启动验证
 - [x] Windows zip：CI 已产出；MSIX 顺延
 - [x] 协议注册：Linux 脚本（xdg-mime 验证）+ Windows PowerShell 脚本；deb 安装即注册
 - [x] `window_manager`：最小 900×600、记住位置与尺寸（最大化只记标记）
 - [x] 更新检查：只认 `app-v` 前缀、按语义化版本取最新、优先平台资产（deb/zip/dmg）、回退 Release 页面；设置页入口
 - [x] 外链一律系统浏览器
-- [ ] 待补：干净机 `apt install ./xxx.deb` 实测、双击 `hanphone://` 真机回跳、AppImage 产物、MSIX
+- [ ] 待补：干净机 `apt install ./xxx.deb` 实测、双击 `hanphone://` 真机回跳、MSIX
 
-### M4 · 富内容（1–2 周）— ✅ 2026-12-01（默认六家待补）
+### M4 · 富内容（1–2 周）— ✅ 2026-12-01
 
 - [x] 热点三视图：热点流（分类 chips）、榜单（模态 + 近 30 天 sparkline）、对比（搜索选模型 + 指标表 + 分享链接）
 - [x] 文库 MD 渲染 + 浏览量上报（M1 已完成，本轮复核）
 - [x] 留言板：匿名 / 登录身份、楼层回复、底部输入条
 - [x] 友链：列表 + 申请（表单或粘贴文本；`X-Request-Id` 由拦截器统一加）
 - [x] 名称归一开关（榜单 / 对比 / 模型搜索联动 `normalized`）
-- [ ] 待补：对比页默认六家代表厂商预选、真机宽屏对照
+- [x] 对比页默认预选六家代表厂商文本榜最强模型（可增删，最多 6 个）
+- [ ] 待补：真机宽屏对照
 - [x] 验收（部分）：64 个测试（后续增至 73）、analyze 0 issue、Linux 构建通过；对比表用横向滚动兜底，未做真机对照
 
 ### M5 · 聊天（1 周）— ✅ 2026-12-01（真机双端联调待补）
@@ -340,7 +341,7 @@ abstract interface class Updater { ... }     // 仅桌面实现
 ### M6 · 音乐库（1 周）— ✅ 2026-12-01（移动端后台 / 托盘待补）
 
 - [x] `media_kit` 播放、歌单、歌词（解析 / 翻译合并 / 当前行高亮 + 自动滚动）、进度 / 拖动、0.5–2.0 倍速、列表 / 单曲 / 随机
-- [x] 播放地址按 track id 在播放时解析（BFF `type=song`）；未做播放中的签名 URL 自愈
+- [x] 播放地址按 track id 在播放时解析（BFF `type=song`）；签名 URL 失效时自动重解析并从当前位置续播
 - [x] 离开音乐页继续播放（播放器随 provider 存活）；Linux deb 增加 `libmpv2` 依赖
 - [ ] 待补：桌面托盘控制、移动端 `audio_service` 后台与锁屏 / 耳机键（需要真机与构建环境）
 - [x] 验收：73 个测试、analyze 0、Linux release 构建通过；**已用 libmpv 实际播放**（`position` 8s 内推进到 7.6s、`playing=true`）
@@ -497,15 +498,15 @@ flutter config --enable-linux-desktop
 ### M3（2026-12-01）
 
 - 已实现：`window_manager` 最小尺寸与位置/尺寸记忆；Linux deb 打包（desktop、图标、scheme、wrapper）；更新检查（`app-v` + 语义化版本 + 平台资产）；Windows scheme 注册脚本；CI 产出 deb。
-- 验证：`flutter analyze` 0 issue；59 个测试；`flutter build linux --release` 成功；deb 产出 11MB 并解包运行 6s 无崩溃；`dpkg-deb -I/-c` 核对 control 与文件清单；CI YAML 解析通过。
-- 偏差：本机无 `linuxdeploy`，AppImage 只保留脚本分支；托盘未做（计划标注可选，且需要额外运行库）；Windows 运行实例的 scheme 转发留到安装器/真机验证。
-- 待补：干净机安装、文件管理器双击 `hanphone://`、AppImage 产物、MSIX。
+- 验证：`flutter analyze` 0 issue；59 个测试；`flutter build linux --release` 成功；deb 产出 11MB 并解包运行 6s 无崩溃；`dpkg-deb -I/-c` 核对 control 与文件清单；AppImage 23MB 启动验证；CI YAML 解析通过。
+- 偏差：托盘未做（计划标注可选）；Windows 运行实例的 scheme 转发留到安装器/真机验证。
+- 待补：干净机安装、文件管理器双击 `hanphone://`、MSIX。
 
 ### M4（2026-12-01）
 
 - 已实现：热点聚合三视图（分类热点流、7 种模态榜单 + 趋势 sparkline、搜索选模型 + 指标对比表 + 分享链接）；留言板（匿名/登录、楼层回复）；友链列表与申请（表单或粘贴文本）。
 - 验证：`flutter analyze` 0 issue；64 个测试；Linux release 构建通过；Dio 的 List 查询参数确认为 `ListFormat.multi`（`/hot/models/compare?keys=a&keys=b`）。
-- 偏差：`normalized` 名称归一开关、对比页默认六家预选未做；榜单 sparkline 只画 `/hot/leaderboards/trend` 返回的 Top 5（其余模型不显示）。
+- 偏差：真机宽屏对照未做；榜单 sparkline 只画 `/hot/leaderboards/trend` 返回的 Top 5（其余模型不显示）。`normalized` 与默认六家已在本轮补齐。
 - 待人工：与 web `/insight` 宽屏对照；真实联网核对榜单/对比数据。
 
 ### M5（2026-12-01）
@@ -521,7 +522,7 @@ flutter config --enable-linux-desktop
 - 已实现：`media_kit` 音乐库（歌单、歌词解析/翻译合并/当前行高亮 + 自动滚动、进度拖动、0.5–2.0 倍速、列表/单曲/随机）；按 track id 在播放时解析 BFF 地址；Linux deb 增加 `libmpv2` 依赖。本轮同时补齐 M4 名称归一开关与 M5 公共聊天室 `@AI` 流式。
 - 验证：73 个测试；`flutter analyze` 0 issue；Linux release 构建通过；**真实播放**：本地解包 libmpv 后 `MUSIC_SMOKE=1` 手动冒烟 8s，`position=0:00:07.6`、`duration=0:03:29`、`playing=true`；无 libmpv 时应用仍可启动，音乐页提示不可用。
 - 环境：本机没有 libmpv 系统包（无 sudo），验证时把 `libmpv2/libmpv-dev` 及 4 个缺失依赖解包到 `/tmp` 并设置 `LD_LIBRARY_PATH`；正式 deb 已声明 `libmpv2`。
-- 偏差/待补：桌面托盘、移动端 `audio_service` 后台与锁屏/耳机键未做；播放中的签名 URL 自愈未做。
+- 偏差/待补：桌面托盘、移动端 `audio_service` 后台与锁屏/耳机键未做；播放中签名 URL 失效已做一次自动重解析续播。
 
 ### M7（macOS / iOS）
 
