@@ -541,7 +541,7 @@ flutter config --enable-linux-desktop
 - 已实现：`media_kit` 音乐库（歌单、歌词解析/翻译合并/当前行高亮 + 自动滚动、进度拖动、0.5–2.0 倍速、列表/单曲/随机）；按 track id 在播放时解析 BFF 地址；Linux deb 增加 `libmpv2` 依赖。本轮同时补齐 M4 名称归一开关与 M5 公共聊天室 `@AI` 流式。
 - 验证：75 个测试；`flutter analyze` 0 issue；Linux release / deb / AppImage 构建与启动通过；**真实播放**：本地解包 libmpv 后 `MUSIC_SMOKE=1` 手动冒烟 8s，`position=0:00:07.6`、`duration=0:03:29`、`playing=true`；无 libmpv 时应用仍可启动，音乐页提示不可用；**Android debug APK** 构建通过（全 ABI），真机安装被系统限制拦截。
 - 环境：本机没有 libmpv 系统包（无 sudo），验证时把 `libmpv2/libmpv-dev` 及 4 个缺失依赖解包到 `/tmp` 并设置 `LD_LIBRARY_PATH`；正式 deb 已声明 `libmpv2`。
-- 验证补充：桌面托盘初始化成功（写入 `tray_icon.png`，nativeapi 提示当前 GNOME 无 StatusNotifierWatcher）；真机安装被 `INSTALL_FAILED_USER_RESTRICTED` 拦截，模拟器已验证后台/通知/媒体键；通知进度条仍显示 0（媒体元数据时长未生效，属显示层小问题）。播放中签名 URL 失效已做一次自动重解析续播。模拟器在测试后因 swiftshader 卡住 SIGSEGV，未影响产物。
+- 验证补充：桌面托盘初始化成功（写入 `tray_icon.png`，nativeapi 提示当前 GNOME 无 StatusNotifierWatcher）；真机安装被 `INSTALL_FAILED_USER_RESTRICTED` 拦截，模拟器已验证后台/通知/媒体键；媒体通知卡的封面/标题/控制正常、媒体会话 position 持续更新；Dart 侧已在时长已知后发送带 duration 的 MediaItem（audio_service 的 MediaItem 只按 id 判等，之前同 id 更新会被吞），系统通知 dump 的 progress 仍为 0（SystemUI 媒体卡显示层，待真机复核），不影响后台播放与控制。播放中签名 URL 失效已做一次自动重解析续播。模拟器在测试后因 swiftshader 卡住 SIGSEGV，未影响产物。
 
 ### M7 准备（2026-12-01）
 

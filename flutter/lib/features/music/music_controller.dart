@@ -344,15 +344,20 @@ class MusicController extends Notifier<MusicState> {
     final track = state.current;
     if (handler == null || track == null) return;
     final cover = ref.read(musicRepositoryProvider).coverUrl(track);
-    handler.mediaItem.add(
-      MediaItem(
-        id: track.id,
-        title: track.displayTitle,
-        artist: track.author,
-        artUri: cover.isEmpty ? null : Uri.tryParse(cover),
-        duration: state.duration > Duration.zero ? state.duration : null,
-      ),
-    );
+    // MediaItem 的相等性只看 id：先用 null 时长发一次，之后再发带时长的同 id 项
+    // 会被 BehaviorSubject 吞掉，Android 通知进度条就一直是 0/0。
+    // 因此等时长已知后首次发送（切歌时旧标题会短暂保留到新时长到达）。
+    if (state.duration > Duration.zero) {
+      handler.mediaItem.add(
+        MediaItem(
+          id: track.id,
+          title: track.displayTitle,
+          artist: track.author,
+          artUri: cover.isEmpty ? null : Uri.tryParse(cover),
+          duration: state.duration,
+        ),
+      );
+    }
     // 通知的进度条依赖 MediaItem.duration；把当前队列项的时长也补上。
     final queue = handler.queue.value;
     final index = state.index;
