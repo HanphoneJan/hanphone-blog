@@ -1,0 +1,468 @@
+# 云林有风 Flutter 多端客户端 — 实施计划
+
+> 状态：M0 已落地 · 2026-12-01（Flutter 3.50.1 / Dart 3.14.0）
+> 代码目录：`flutter/`（M0 已创建）
+> 关联文档：[android/HANDOVER.md](../../android/HANDOVER.md)（接口与踩坑蓝本）、[docs/auth/README.md](../auth/README.md)（长期登录 / OAuth）、[docs/chat/android-protocol.md](../chat/android-protocol.md)（聊天协议）、[web/TECHNICAL_DOCUMENT.md](../../web/TECHNICAL_DOCUMENT.md)（网页交互）
+> 唯一事实来源：接口以 `server/` 实现与 `android/.../data/api/` 为准，交互以 `web/` 为准。本文档只描述端侧方案，不改后端。
+
+---
+
+## 1. 背景与目标
+
+### 1.1 现状
+
+| 端 | 位置 | 技术 | 规模 |
+| --- | --- | --- | --- |
+| 网站 | `web/` | Next.js 15 + React 18 | 公开页 + 后台 |
+| Android | `android/` | Kotlin + Compose (M3) | 144 个文件、约 3 万行、v1.4.2 |
+| 聊天 | `chat-server/` | Express + socket.io | 独立服务，`/chat-api` |
+| 评测 / 文件 / 照片墙 | `judge-server/`、`admin-file/`、`photo-wall-server/` | Node | — |
+
+Android 端已覆盖：阅读、账号、评论、收藏、通知、聊天、音乐、热点聚合、文件管理、完整后台管理。它不是"待重写的草稿"，而是持续在用的主力客户端。
+
+### 1.2 目标
+
+用**一套 Dart 代码**覆盖 Linux、Windows、macOS、iOS、Android 五个平台，作为继 Web / Android 原生之后的**第三个客户端**。
+
+- **首版范围（v0.1）**：阅读 + 账号 + 评论 / 收藏 / 通知。
+- **首发平台顺序**：Linux → Windows → Android（内测，不发给用户）→ macOS / iOS。
+- **长期范围（v1.0）**：+ 热点聚合、文库、留言板、友链、聊天、音乐。
+- **收益**：桌面端可用；离线缓存与桌面原生交互；移动端与桌面共用业务代码。
+- **代价**：第二套 UI 需要长期维护；桌面三端的打包与更新各写一遍。
+
+### 1.3 非目标（明确不做）
+
+| 项 | 原因 / 替代 |
+| --- | --- |
+| 替代 Android 原生 | 原生继续维护并保留后台管理与自更新 |
+| 后台管理（`/admin/**`，68 个接口） | Flutter 缺少 richeditor 等价物，富文本编辑体验差；后台留在网页 / 原生 |
+| 桌面「杀进程」推送 | FCM 不覆盖桌面；改为前台轮询 + 本地通知 |
+| Linux 内置 WebView | `webview_flutter` 不支持 Linux（4.14.1 仅 Android/iOS/macOS），实验版 `webview_flutter_linux` 仍是 0.1.0-dev 且要求 WPE WebKit ≥ 2.52；照片墙 / HTML 文库 / 关于本站走系统浏览器 |
+| 桌面静默自动更新 | 首版只做「检查更新 → 打开下载页 / 下载安装包」 |
+| 新的服务端接口 | 全部复用现有 REST / socket.io；需要改后端时单独提案 |
+
+---
+
+## 2. 关键决策
+
+| 编号 | 决策 | 理由 / 影响 |
+| --- | --- | --- |
+| D1 | 选 Flutter，而不是 Tauri / Electron 包现有 Next.js | 要覆盖移动端并保留离线缓存与原生交互。若只做桌面，Tauri 成本约为本方案的 1/3，此判断不成立 |
+| D2 | 与 Android 原生**并存**，独立包名 `cn.hanphone.blog.app` | 两个 Android 包不能共用 `com.hanphone.blog`；Flutter 版**不声明 App Links**，避免与原生抢深链弹选择器 |
+| D3 | 平台能力全部收口到接口层 | `LinkOpener` / `Notifier` / `AudioEngine` / `WebEmbed` / `SecureStore` / `Updater`，页面里禁止出现 `Platform.isLinux` 分支 |
+| D4 | 沿用原生「内存 → 磁盘 → 网络」三层缓存 | 「冷启动秒显」是既有产品体验，不能因为换技术栈回退 |
+| D5 | 鉴权规则 1:1 照搬 | md5 密码、`Token` 头与 `Bearer` 两套、refresh 单飞、401 白名单（见 §5.4） |
+| D6 | 响应式只做三档断点 | 避免第四档带来的布局分支爆炸（见 §4.1） |
+| D7 | 状态管理用 Riverpod，路由用 go_router | 对应原生 VM + Repository；Riverpod 的 provider 可测试、可替换 |
+| D8 | 版本线与原生解耦 | Flutter 从 `0.1.0` 起，tag 用 `app-vX.Y.Z` 且**发布为 pre-release**（见 §9.2，避免原生「检查更新」拿到没有 APK 的 release） |
+| D9 | 后台管理永久留在 Web / 原生 | 见 §1.3 |
+
+---
+
+## 3. 平台能力矩阵
+
+> 版本信息核对于 2026-11 / 2026-12 的 pub.dev；M0 时以当时最新稳定版为准。
+>
+> **Flutter 3.50 起 Material 组件移出 framework**：统一 `import 'package:material_ui/material_ui.dart';`，`package:flutter/material.dart` 已弃用。
+
+| 能力 | 桌面（Linux / Windows / macOS） | Android | iOS |
+| --- | --- | --- | --- |
+| UI / 业务 | Flutter，同一套响应式布局 | 同 | 同 |
+| 视频 HLS | `media_kit`（libmpv，Linux 需系统 `libmpv`） | `media_kit` | `media_kit` |
+| 音乐播放 | `media_kit`，最小化 / 托盘继续播 | `media_kit` + `audio_service` 后台 | `media_kit` + `audio_service` |
+| 锁屏 / 通知栏控制 | 无（用托盘菜单） | MediaSession | Now Playing |
+| 系统通知 | `flutter_local_notifications`（Linux 走 D-Bus；Windows 未打包 MSIX 时 `cancel` 无效） | 同 | 同 |
+| 杀进程推送 | **无** | FCM（服务端已实现） | APNs（需 Apple 账号） |
+| 站内通知 | 前台每 60s 拉 `notifications/unread-count` + 本地通知 | 同 + 推送 | 同 + 推送 |
+| 登录回跳 | `app_links` 自定义 scheme（Linux / Windows / macOS 均支持；Windows 需注册表或 MSIX `protocol_activation`，安装后生效） | 自定义 scheme 可用；**不声明 App Links** | 自定义 scheme 可用；Universal Links 需 `apple-app-site-association`（要 Apple Team ID） |
+| 内置 WebView | macOS 可用；Windows 需 `flutter_inappwebview`（6.2 仍为 beta）或社区插件；**Linux 不可用 → 外链** | `webview_flutter` | `webview_flutter` |
+| 安全存储 | `flutter_secure_storage`：Linux 依赖 libsecret + keyring；Windows DPAPI；macOS Keychain | Keystore | Keychain |
+| 更新 | 检查 GitHub Release → 下载 / 打开页面 | APK 自更新（原生已有） | App Store |
+
+---
+
+## 4. 信息架构与响应式
+
+### 4.1 断点（三档）
+
+| 断点 | 宽度 | 导航 | 布局 |
+| --- | --- | --- | --- |
+| Compact | < 640 | 底部 4 Tab（v0.1 为 3 Tab，M5 加「消息」） | 单列，最大宽度 100% |
+| Medium | 640–1024 | 左侧图标轨（80px） | 单列，正文最大 760px 居中 |
+| Expanded | ≥ 1024 | 左侧侧栏 220px | 正文 760px + 右侧 280px（目录 / 相关推荐 / 收藏） |
+
+### 4.2 导航
+
+- 一级：首页 / 随笔 / 消息（M5 起）/ 我的。
+- 二级：文章详情、随笔详情、搜索、项目、文库、热点、音乐、留言板、友链、通知、收藏、登录设备、设置、外观、数据管理、关于、法律条款。
+- 桌面端「返回」以面包屑 / 侧栏选中态表达，同时保留 `Esc` 返回。
+- 深链：`https://hanphone.cn/blog/*`、`/essays/#id`、`/docs/*` 与 `hanphone://music`，解析逻辑写成纯函数（用 `Uri.parse` 与 `fragment`），单测覆盖。
+
+### 4.3 页面清单
+
+| 里程碑 | 页面 |
+| --- | --- |
+| v0.1（M0–M3） | 首页（最新 / 归档 / 筛选 / 宫格入口）、文章详情、随笔列表与详情、搜索、项目、文库（只读）、登录 / 注册 / 找回、资料编辑、通知、收藏、登录设备、设置（外观 / 数据管理 / 关于） |
+| v0.5（M4） | 热点聚合（热点 / 榜单 / 对比）、文库 MD 预览、留言板、友链申请 |
+| v0.6（M5） | 聊天室、私信、未读红点、已读回执 |
+| v0.7（M6） | 音乐库（歌单 / 歌词 / 进度 / 倍速 / 托盘） |
+| 不做 | 后台管理、照片墙原生页（外链 / WebView）、文件管理 |
+
+### 4.4 桌面交互规范
+
+- 键盘：`/` 聚焦搜索、`j` / `k` 上下篇、`Esc` 返回、`Ctrl/Cmd+R` 刷新、`Ctrl/Cmd+K` 打开搜索。
+- 鼠标：列表行 hover 高亮、链接 hover 变主色、右键「复制链接 / 在浏览器打开」。
+- 窗口：`window_manager` 记忆尺寸与位置，最小 900×600；Linux 关闭到托盘可选。
+- 滚动条常显（`ScrollbarTheme`），不做「隐藏滚动条」的移动端风格。
+- 图片与正文在宽屏下限制行宽（≤ 76 字符），避免整屏拉满。
+
+---
+
+## 5. 工程架构
+
+### 5.1 目录
+
+```
+flutter/
+  .fvmrc                      # Flutter 版本固定（CI 与本地一致）
+  pubspec.yaml
+  analysis_options.yaml       # 开启 flutter_lints + 自定义规则
+  lib/
+    main.dart
+    app/                      # MaterialApp.router、主题、断点外壳、根级副作用（登录态、未读轮询）
+    core/
+      platform/               # 平台能力接口 + 桌面/移动实现
+      net/                    # dio、拦截器、Result 解码、错误映射
+      auth/                   # TokenStore、refresh 单飞、md5、JWT 解析
+      cache/                  # MemoryCache、DiskCache
+      theme/                  # 颜色、字体、间距 token
+    data/
+      api/                    # BlogApi / ChatApi / MusicApi（1:1 移植）
+      model/                  # 手写不可变模型 + 显式 fromJson
+      repo/                   # BlogRepository / EssayRepository / ...
+    features/
+      home/ article/ essay/ search/ projects/ docs/ hot/
+      auth/ profile/ notification/ bookmark/ sessions/
+      chat/ music/ settings/ legal/ web/
+    ui/                       # 共享组件：卡片、骨架、空态、错误、输入条、九宫格、图片
+  test/                       # 纯 Dart 单测 + widget 测试
+  integration_test/           # Linux 桌面冒烟
+  linux/ windows/ macos/ android/ ios/
+```
+
+规则：
+
+- `features/*` 只依赖 `data/repo` 与 `ui`、`core`；**不允许** feature 之间互相 import。
+- 一个 feature 内按 `screen.dart` / `view_model.dart` / `widgets/` 拆分，对应原生「Screen + ViewModel」。
+- 任何平台差异只出现在 `core/platform/`，且每个接口必须有「不支持」的显式实现（例如 Linux 的 `WebEmbed` 抛 `UnsupportedCapability`，由 UI 改为外链）。
+
+### 5.2 平台能力接口
+
+```dart
+abstract interface class LinkOpener { Future<void> open(Uri uri); }
+
+abstract interface class WebEmbed {          // Linux: 抛 UnsupportedCapability
+  bool get isSupported;
+  Widget build(BuildContext context, Uri uri, {String? injectTokenScript});
+}
+
+abstract interface class Notifier {
+  Future<void> show({required String title, required String body, String? payload});
+}
+
+abstract interface class AudioEngine { ... } // media_kit
+abstract interface class SecureStore { ... } // refresh token
+abstract interface class Updater { ... }     // 仅桌面实现
+```
+
+### 5.3 分层规则（照搬原生 VM 约定）
+
+- ViewModel 自己发起首次加载（原生踩过「VM init 只读缓存不发请求」的坑，见 HANDOVER 踩坑 4a）。
+- 状态用 `Notifier` / `AsyncNotifier` 暴露，UI 只读；页面内不 `setState` 业务状态。
+- 带 id 的详情页 provider 用 `autoDispose.family`，参数进 key（对应原生的 `viewModel(key = "article_$id")`）。
+
+### 5.4 鉴权（最容易做错的部分）
+
+| 规则 | 细节 |
+| --- | --- |
+| 密码 | 发送前 `md5(明文)`（`package:crypto`），与 web / 原生一致；后端存 `bcrypt(md5)` |
+| access | 30 分钟；只放内存，不落盘 |
+| refresh | 90 天，存 `SecureStore`；每次刷新轮换 |
+| 博客 REST | 请求头 `Token: <access>` |
+| 聊天 REST | 请求头 `Authorization: Bearer <access>` |
+| 刷新 | 单飞（`Completer` / 互斥队列）；并发 401 只发一次，其余等待结果 |
+| 401 重放 | 刷新成功后原请求重放一次；失败才清会话 |
+| 不刷新白名单 | `/login`、`/register`、`/auth/*`、`/oauth/*`、`/chat-api/**`、`/next-api/**` |
+| 启动 | 解 JWT `exp`，剩余 < 120s 先刷新；失败按未登录处理 |
+| 登出 | 调 `/auth/logout` 吊销会话 + 清 SecureStore + 清用户相关缓存 |
+| OAuth | 系统浏览器 → `https://hanphone.cn/api/oauth/<provider>/authorize?state=app` → 中转页 → `hanphone://oauth/callback?code=…` → `POST /oauth/app/exchange`；同一 code 只兑换一次（去重） |
+| 设备 | 移动端上报 `POST /devices`（热点）与 `/chat-api/api/devices`（私信）；桌面端不上报（无推送能力） |
+
+### 5.5 网络与错误模型
+
+- 全部接口返回 `Result<T> { flag, code, message, data }`；解码器在 `flag == false` 时抛 `ApiException(message, code)`，UI 直接展示服务端中文文案。
+- 超时 / 断网映射为 `NetworkException`，页面展示缓存数据 + 顶部细横幅，不整页替换。
+- 分页统一在 Repository 归一为 1 起始：
+  - `/blogs` → `pagenum`（1 起始）
+  - `/types/{id}`、`/tags/{id}` → `page`（**0 起始**）
+  - `/essays`、`/messages` → `page`（1 起始）
+- 写接口（评论、留言、友链申请）带 `X-Request-Id`（UUID），支持幂等。
+- `data == null` 的空返回用 `Result<Empty>`，不要用 `dynamic`。
+
+### 5.6 缓存
+
+| 层 | 实现 | 用途 |
+| --- | --- | --- |
+| 内存 | 进程级 LRU（Map + 时间戳） | 返回秒显、防重复请求 |
+| 磁盘 | `path_provider` 下按 key 存 JSON（`app_support/cache/*.json`） | 冷启动秒显 |
+| 图片 | `cached_network_image` 磁盘 + 内存 | 设置页可统计 / 清除 |
+
+- 网络始终刷新，磁盘只负责首帧。
+- 热点 / 站点统计 / 榜单设 5 分钟 TTL；列表与详情无 TTL，但「网络失败」时回退磁盘。
+- **登出时清理用户相关缓存**（通知、收藏、资料、私信）；公开内容缓存保留。
+
+### 5.7 模型与 JSON
+
+- **手写不可变模型 + 显式 `fromJson` / `toJson`**（不引 freezed / json_serializable）。
+  原因：接口里可空字段很多（`createTime`、`NotificationVO.actorName`、`BookmarkItem.subtitle`），代码生成在「非空字段 + 显式 null」上会整包解析失败；手写能把 null、数字/字符串日期、缺字段一次写清楚，也省掉 `build_runner`。字段膨胀到需要 `copyWith` / 相等性时，可在不改 Repository 接口的前提下再引入 freezed。
+- **日期统一 `parseApiDate`**：接受毫秒数、数字字符串、ISO 字符串、`null`。
+- 解析失败必须打日志，禁止静默 catch。
+
+### 5.8 主题与视觉
+
+- 只做 Light / Dark 两套（与原生一致，不加 Macaron / Cyberpunk）；主色 `#2C7BE5`，派生 M3 色彩角色。
+- 装订 token：背景 `#F2F6FB`（浅色）、surface 白；「推荐」用 `#FBBF24` 实心星。
+- 字体：中文优先 `Noto Sans CJK SC`（Linux 需系统已装），回退 `Source Han Sans`；等宽用 `JetBrains Mono`。
+- 组件对齐原生规范：紧凑返回栏 44、搜索胶囊 40、输入框 48、主按钮 38、底部 Tab 54 + 安全区。
+- 图标 / 封面优先复用站点资源（PWA `icon-512x512.png`、分类色点、`thumbPath`）。
+
+---
+
+## 6. 接口移植清单
+
+`android/.../data/api/BlogApi.kt` 共 67 个接口注解（已含聊天 REST、音乐 BFF、设备上报），按模块分组。**M0 时先建 `ApiResult<T>` 与拦截器，再按里程碑逐组移植**。
+
+| 模块 | 接口 | 里程碑 |
+| --- | --- | --- |
+| 内容 | `/blogs`、`/blog/{id}`、`/types/{id}`、`/tags/{id}`、`/getRecommendBlogList`、`/blogs/random`、`/getFullTypeList`、`/getFullTagList`、`/archiveBlog`、`/site-stats`、`/visit-count` | M1 |
+| 搜索 | `/search?q=&type=` | M1 |
+| 项目 / 文库 | `/projects`、`/docs`、`/docs/{docId}/view` | M1 |
+| 评论 / 点赞 | `/comments/{blogId}`、`POST /comments`、`/blog/{id}/like`、`/essays`、`/essays/{id}`、`/essays/{id}/comments`（GET/POST）、`/essays/{id}/like` | M1 |
+| 账号 | `/login`、`/register`、`/oauth/app/exchange`、`/auth/refresh`、`/auth/logout`、`/auth/sessions`、`DELETE /auth/sessions/{sid}`、`/user/sendCaptcha`、`/user/resetPassword`、`/user/current`、`/user/current/update` | M2 |
+| 社交 | `/notifications`（列表 / unread-count / read / read-all）、`/bookmarks`（列表 / status / 增删）、`/messages`（留言板） | M2 |
+| 友链 | `/friendLinks`、`POST /friendLinks/apply` | M4 |
+| 热点 | `/hot/overview`、`/hot/feed`、`/hot/sources`、`/hot/leaderboards`、`/hot/leaderboards/trend`、`/hot/benchmarks`、`/hot/models`、`/hot/vendors`、`/hot/models/compare` | M4 |
+| 聊天 | REST：`/chat-api/api/messages/admin`、`/users/all`、`/users/unread`、`/user/admin`、`/messages/{userId}`；Socket：`/chat-api/socket.io` | M5 |
+| 音乐 | `/next-api/music?server=netease&type=playlist&id=`、`type=songUrl`、`type=lyric` | M6 |
+| 上传 | `https://hanphone.top/upload/avatar`、`/upload`、`/upload/batch` | M2 / M6 |
+| 设备 | `POST /devices`、`/devices/remove`、`/chat-api/api/devices`（+ remove） | M7（移动端） |
+| 后台 | `/admin/**` 68 个 | 不做 |
+
+---
+
+## 7. 里程碑
+
+> 估算口径：1 人 + AI 辅助。每个里程碑结束必须「构建成功 → 冒烟 → 提交」，不跨里程碑攒改动。
+
+### M0 · 工程骨架（4–6 天）— ✅ 2026-12-01
+
+- [x] `flutter create --org cn.hanphone --project-name hanphone_blog --platforms=linux,windows,macos,android,ios`（应用 id `cn.hanphone.blog.app`）
+- [x] `.fvmrc` 固定 Flutter 3.50.1；`analysis_options.yaml`
+- [x] 主题（Light/Dark）、三档断点外壳（底部 Tab / 图标轨 / 侧栏）
+- [x] `core/net`：dio + `Result` 解码 + 错误映射 + `X-Request-Id` + debug 日志
+- [x] `core/auth`：SecureStore、refresh 单飞、JWT 解析、md5
+- [x] `core/cache`：MemoryCache + DiskCache（sha1 文件名、临时文件 rename）
+- [x] `core/platform`：`PlatformCapabilities` + `LinkOpener`（WebEmbed / Notifier / AudioEngine / Updater 随 M3–M6 落地）
+- [x] 共享组件：骨架屏、空态、错误页、图片
+- [x] 首页接 `/site-stats` + `/blogs`，打通「磁盘缓存 → 秒显 → 后台刷新」
+- [x] CI 工作流 `.github/workflows/flutter.yml`（Linux analyze/test/build + debug APK、Windows build、Apple 手动触发）
+- [x] Flutter 模板 `.gitignore` 覆盖 `.dart_tool/`、`build/`、`**/ephemeral/`；AGENTS.md 增加 `flutter/` 条目
+- [x] **验收**：`flutter analyze` 0 issue；`flutter test` 38 passed；Linux release 构建成功且可启动
+
+### M1 · 阅读主线（2–3 周）
+
+- [ ] 首页：最新 / 归档、排序、分类 / 标签 / 年份筛选、宫格入口（未实现项先外链或「即将上线」）
+- [ ] 文章详情：Markdown（代码高亮 / 表格 / 图片宽度）、点赞、收藏、评论列表与发布 / 回复、相关推荐、分享
+- [ ] 随笔：列表九宫格（只用 `thumbPath`）、详情、评论、草稿（按场景分键）
+- [ ] 搜索：类型筛选、350ms 防抖、取消旧请求、结果高亮
+- [ ] 项目：类型筛选 + 分组卡片 + 系统浏览器打开
+- [ ] 文库（只读）：文件夹树、类型筛选、MD 预览；HTML / PDF / DOCX 走浏览器或系统程序
+- [ ] 分页、下拉刷新、无限滚动、首屏不弹刷新圈
+- [ ] **验收**：与 `web/` 逐页对照；冷启动有缓存秒显；图片无原图直出；真机 / 桌面对比
+
+### M2 · 账号与社交（2 周）
+
+- [ ] 登录 / 注册 / 忘记密码（邮箱验证码 60s、密码规则、md5）
+- [ ] 长期登录：启动刷新、401 静默续期、单飞、退出吊销
+- [ ] GitHub / Google OAuth：系统浏览器 + 一次性 code + 去重
+- [ ] 资料编辑：昵称 / 头像上传 / 邮箱验证码 / 改密
+- [ ] 通知页：列表、分页、未读数、单条已读、全部已读
+- [ ] 收藏页：三类 Tab + 全局收藏态（登录拉一次，乐观更新，失败回滚）
+- [ ] 登录设备：列表 / 下线 / 本机退出
+- [ ] **验收**：access 过期不掉线；杀进程重开仍登录；并发 401 只刷新一次；桌面自定义 scheme 回跳可用
+
+### M3 · 桌面交付（1 周）
+
+- [ ] Linux AppImage + deb；Windows zip（MSIX 可选）；图标与 desktop 文件
+- [ ] 协议注册：Linux `x-scheme-handler/hanphone`；Windows 注册表 / MSIX `protocol_activation`
+- [ ] `window_manager` 尺寸记忆、最小 900×600、可选托盘
+- [ ] 更新检查：GitHub `releases/latest`（按 `app-v` 前缀过滤）→ 下载 / 打开页面
+- [ ] 外链策略：一律系统浏览器；macOS 可后续嵌 WebView
+- [ ] **验收**：干净机器安装即用；从文件管理器双击 `hanphone://` 能唤起；卸载无残留
+
+### M4 · 富内容（1–2 周）
+
+- [ ] 热点三视图：热点流、榜单（趋势图）、对比（表格 + 分享链接）
+- [ ] 文库 MD 渲染 + 浏览量上报
+- [ ] 留言板：匿名 / 登录、回复、输入条
+- [ ] 友链：列表 + 申请（文本粘贴解析、幂等）
+- [ ] **验收**：桌面宽屏下表格不横向挤压；`normalized` 开关生效
+
+### M5 · 聊天（1 周）
+
+- [ ] socket.io 常连（登录即连，不依赖进入消息页）、心跳、重连
+- [ ] 聊天室 / 私信（普通用户 vs 管理员收件箱）、未读红点、已读回执
+- [ ] 本地缓存秒显（聊天室 / 私信 / 用户列表）、5s 写盘节流
+- [ ] **验收**：后台仍能收私信；移动端推送与 socket 去重；断线提示与重连
+
+### M6 · 音乐库（1 周）
+
+- [ ] `media_kit` 播放、歌单 / 歌词 / 进度 / 倍速 / 播放模式
+- [ ] 签名 URL 过期自愈（按 track id 解析，10 分钟缓存）
+- [ ] 桌面托盘控制；移动端 `audio_service` 后台与锁屏
+- [ ] **验收**：离开页面继续播；锁屏 / 耳机键可用；切歌不丢倍速
+
+### M7 · macOS / iOS（1–2 周，需 Apple 账号）
+
+- [ ] macOS 构建与 dmg；iOS 构建（`flutter build ios --no-codesign` 先验证）
+- [ ] Universal Links：`web/public/.well-known/apple-app-site-association`（Team ID + bundle id）
+- [ ] APNs：Firebase 控制台配置 Key，复用服务端现有 FCM v1 广播
+- [ ] `audio_service` 后台音频、后台模式声明
+- [ ] App Store：UGC 合规（举报 / 屏蔽入口、用户协议同意）、隐私清单、国内 APP 备案
+- [ ] **验收**：TestFlight 可安装；深链直达文章；推送可达
+
+---
+
+## 8. 工程环境与 CI
+
+### 8.1 本机（Linux）
+
+```text
+Flutter SDK 3.44+ / Dart 3.12+（建议 FVM 固定）
+sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev \
+  libsecret-1-0 libsecret-1-dev libmpv2 libayatana-appindicator3-dev
+flutter config --enable-linux-desktop
+```
+
+- `libsecret` 需要运行中的 keyring（GNOME Keyring / KWallet）。无 keyring 的环境会抛 `PlatformException(KeyringLocked)`：**捕获后降级为「仅本次登录」**（refresh 只放内存），不要明文落盘。
+- 中文渲染依赖系统 `Noto Sans CJK`，构建机与发行版都要确认。
+- 真机 / 桌面联调：`flutter run -d linux`、`flutter run -d <android-device>`。
+
+### 8.2 CI（新增 `.github/workflows/flutter.yml`）
+
+| Job | Runner | 内容 |
+| --- | --- | --- |
+| `flutter-linux` | ubuntu-latest | `flutter analyze`、`flutter test`、`flutter build linux --release`、`flutter build apk --debug`（可选）+ 上传产物 |
+| `flutter-windows` | windows-latest | `flutter build windows --release` + 上传 zip |
+| `flutter-macos` | macos-latest | 有 Apple 账号后开启：`build macos`、`build ios --no-codesign` |
+| `flutter-integration` | ubuntu-latest | `xvfb-run flutter test integration_test -d linux` |
+
+- 三个 job 都用 `subosito/flutter-action` + `flutter-version-file: .fvmrc`，缓存 pub。
+- 现有 CI 不动；Flutter 流水线独立，避免拖慢 Java / Web。
+
+### 8.3 测试策略
+
+| 类型 | 范围 |
+| --- | --- |
+| 纯 Dart 单测 | 深链解析、分页归一、日期转换、`Result` 解码、md5、LRC 解析、音乐队列、版本比较 |
+| Widget 测试 | 三档断点、空态 / 错误态、评论输入条、九宫格 |
+| Integration test | Linux 桌面冒烟：启动 → 首页 → 详情 → 登录页（不依赖后端真实写操作） |
+| 手工验收 | 每个里程碑对照 `web/` 与 `android/` 的同屏行为 |
+
+---
+
+## 9. 打包与分发
+
+### 9.1 产物
+
+| 平台 | 产物 | 备注 |
+| --- | --- | --- |
+| Linux | `hanphone-blog-linux-x86_64.AppImage`、`.deb` | deb 需声明 `libsecret-1-0`、`libmpv2` |
+| Windows | `hanphone-blog-windows-x64.zip`（MSIX 可选） | MSIX 才有通知 `cancel` / 协议激活 |
+| macOS | `hanphone-blog-macos.dmg` | 未签名会被 Gatekeeper 拦截 |
+| Android | `hanphone-blog-app-arm64.apk` | 与原生 APK 资产名区分 |
+| iOS | TestFlight → App Store | 需 Apple 账号 + 备案 |
+
+### 9.2 版本与 Release 规则（重要）
+
+原生 App 的「检查更新」读 `releases/latest` 并找 `.apk` 资产。若 Flutter 发布被标成 latest，原生用户会拿到「没有 APK」的 release。
+
+因此：
+
+1. Flutter tag 用 `app-vX.Y.Z`，原生继续用 `vX.Y.Z`。
+2. Flutter release **一律发布为 pre-release**，直到移动端也由 Flutter 接管。
+3. 原生 `AppUpdateManager` 的版本比较增加 tag 前缀过滤（后续小改，不改也能靠 pre-release 规避）。
+4. 版本号从 `0.1.0` 起，语义化；构建号由 CI 注入。
+
+---
+
+## 10. 风险登记
+
+| 风险 | 影响 | 应对 |
+| --- | --- | --- |
+| Linux 无内置 WebView | 照片墙 / HTML 文库体验降级 | 外链浏览器；M0 就确定策略，不在页面上留死路 |
+| 桌面无推送 | 关掉 App 收不到通知 / 热点 | 前台轮询 + 本地通知；产品文案写清 |
+| keyring 不可用 | 无法保存 refresh token | 捕获后降级「仅本次登录」，不落明文 |
+| Windows 协议未注册 | OAuth 回跳失败 | 安装器写注册表；或 MSIX |
+| 插件成熟度 | inappwebview / audio_service 桌面端坑 | M0 做 spike：media_kit 播放、scheme 唤起、通知各跑一遍 |
+| 中文字体缺失 | 方块字 | 构建机安装 Noto CJK，发行包写依赖 |
+| 服务器 2C2G | 图片 / 视频打爆带宽 | 列表只用 `thumbPath`，上传压缩（EXIF 转正 + 长边 1600 + JPEG 85） |
+| Release latest 冲突 | 原生更新失败 | 见 §9.2 |
+| App Store UGC 审核 | 上架被拒 | 举报 / 屏蔽 + 用户协议 + 内容过滤说明 |
+| 双端功能漂移 | 行为不一致 | 以 `web/` + `android/HANDOVER.md` 为事实来源；接口清单共享 |
+
+---
+
+## 11. 待确认
+
+1. **Windows 安装形态**：zip 绿色版（简单）还是 MSIX（通知与协议激活更完整）？建议先 zip，M3 后评估。
+2. **桌面托盘常驻**：是否需要在关闭窗口后继续收通知 / 播音乐？影响托盘与通知实现。
+3. **iOS 时间点**：是否需要尽早准备 Apple 账号与备案（审批周期长于开发）？
+4. **Flutter 版是否进 CI 必过**：建议 M0–M1 先只告警，M2 起设为必过。
+
+---
+
+## 12. 与原生端的对应关系（便于移植）
+
+| 原生 | Flutter |
+| --- | --- |
+| `data/api/ApiClient.kt` | `core/net/dio_client.dart` + 拦截器 |
+| `data/auth/TokenStore.kt` | `core/auth/token_store.dart` |
+| `data/cache/MemoryCache.kt` / `ContentStore.kt` | `core/cache/` |
+| `data/repo/Repos.kt` | `data/repo/*.dart` |
+| `data/model/Models.kt` | `data/model/*.dart`（手写不可变类） |
+| `ui/*/XxxViewModel.kt` | `features/*/xxx_view_model.dart`（Riverpod） |
+| `ui/App.kt` 的导航与登录副作用 | `app/router.dart` + `app/app_shell.dart` |
+| `core/AuthBridge.kt` | `core/platform/web_embed.dart`（仅移动 / macOS 生效） |
+| `util/DeepLink.kt` | `core/deeplink.dart`（纯函数） |
+| `playback/MusicPlaybackService.kt` | `core/platform/audio_engine.dart` |
+| `data/push/PushRegistrar.kt` | `core/platform/notifier.dart` + FCM 插件（仅移动） |
+
+移植原则：**先抄接口与字段，再谈抽象**。原生的 144 个文件、3 万行是最快的需求文档，不要重新读后端源码推导。
+
+---
+
+## 13. 执行记录
+
+### M0（2026-12-01）
+
+- 工具链：Flutter **3.50.1** / Dart **3.14.0**；Material 走 `material_ui` 1.12；Riverpod 3.5 / go_router 18 / dio 5.11。
+- 工程：`flutter/` 五平台模板；应用 id `cn.hanphone.blog.app`；显示名「云林有风」；`pagenum` 等接口约定按原生 1:1 移植。
+- 已实现：主题与三档外壳、`Result` 拦截器与 401 单飞续期、SecureStore（Linux 纯 Dart Secret Service）、内存/磁盘缓存、首页真实数据、骨架/空态/错误态、38 个测试、Linux release 构建。
+- 验证：`flutter analyze` 0 issue；`flutter test` 38 passed；`flutter build linux --release` 成功，二进制可启动（X11 后端）。
+- 偏差：
+  1. 模型改手写（见 §5.7），不引 freezed / build_runner。
+  2. Linux 安全存储用 `flutter_secure_storage_linux_secret_service`（纯 Dart D-Bus），不依赖 libsecret 头文件；keyring 缺失时降级为会话内存储。
+  3. `core/platform` 只落 `PlatformCapabilities` 与 `LinkOpener`，其余能力接口随对应里程碑补。
+- 待办：CI 首次 push 后确认 Linux/Windows 构建；Android 真机与 Windows 实机冒烟；M1 逐页实现。
+
