@@ -58,6 +58,7 @@
 - `media_kit` 播放（Linux 依赖系统 libmpv）、歌单、歌词解析 / 翻译合并 / 当前行高亮 + 自动滚动
 - 进度拖动、0.5–2.0 倍速、列表 / 单曲 / 随机；离开页面继续播放
 - 播放地址按 track id 实时向 BFF 解析
+- 移动端后台播放：`audio_service` + `audio_session`（Android 前台服务 / 通知控制，iOS 后台音频）；API 35 模拟器已验证后台播放与媒体键
 
 ## 打包
 

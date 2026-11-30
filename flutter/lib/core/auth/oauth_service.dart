@@ -8,6 +8,7 @@ import '../config.dart';
 import '../deeplink.dart';
 import '../platform/link_opener.dart';
 import '../utils/log.dart';
+import '../../app/router.dart';
 import 'auth_controller.dart';
 
 /// 第三方登录：系统浏览器 → 服务端 https 中转页 → `hanphone://oauth/callback`
@@ -50,6 +51,30 @@ class OAuthService {
 
   Future<void> _handle(Uri uri) async {
     final link = parseAppLink(uri.toString());
+    if (link == null) return;
+
+    // 站内深链：/blog、/essays、/docs、hanphone://music。
+    final router = _ref.read(routerProvider);
+    if (link is MusicLink) {
+      router.push('/music');
+      return;
+    }
+    if (link is ArticleLink) {
+      router.push('/blog/${link.id}');
+      return;
+    }
+    if (link is EssayLink) {
+      router.push('/essays/${link.id}');
+      return;
+    }
+    if (link is DocsLink) {
+      router.push('/docs');
+      return;
+    }
+    if (link is SiteLink) {
+      await _ref.read(linkOpenerProvider).open(link.uri);
+      return;
+    }
     if (link is! OAuthCallbackLink) return;
 
     final error = link.error;

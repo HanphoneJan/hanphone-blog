@@ -509,7 +509,7 @@ class _Playlist extends ConsumerWidget {
                           Icon(
                             state.playing
                                 ? Icons.graphic_eq_rounded
-                                : Icons.pause_rounded,
+                                : Icons.play_arrow_rounded,
                             size: 18,
                             color: theme.colorScheme.primary,
                           ),

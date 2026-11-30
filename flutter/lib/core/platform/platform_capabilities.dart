@@ -38,6 +38,9 @@ class PlatformCapabilities {
   final bool pushNotifications;
   final bool backgroundAudio;
 
+  bool get isMobile =>
+      platform == HostPlatform.android || platform == HostPlatform.iOS;
+
   bool get isDesktop =>
       platform == HostPlatform.linux ||
       platform == HostPlatform.windows ||
