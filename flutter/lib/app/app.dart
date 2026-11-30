@@ -5,6 +5,7 @@ import '../core/config.dart';
 import '../core/theme/app_theme.dart';
 import '../core/auth/auth_controller.dart';
 import '../core/auth/oauth_service.dart';
+import '../core/platform/tray_service.dart';
 import '../data/chat/chat_socket.dart';
 import 'router.dart';
 
@@ -16,6 +17,7 @@ class HanphoneBlogApp extends ConsumerWidget {
     final router = ref.watch(routerProvider);
     // 冷启动时也要接住 OAuth 回跳。
     ref.watch(oauthServiceProvider);
+    ref.watch(trayServiceProvider);
     void syncChat(String? token) {
       final socket = ref.read(chatSocketProvider);
       if (token != null && token.isNotEmpty) {

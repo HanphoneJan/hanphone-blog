@@ -1,7 +1,7 @@
 name: hanphone_blog
 description: 云林有风博客多端客户端（Linux / Windows / macOS / Android / iOS）
 publish_to: 'none'
-version: 0.7.1+8
+version: 0.7.2+9
 
 environment:
   sdk: ^3.14.0
@@ -31,6 +31,7 @@ dependencies:
   media_kit_libs_audio: ^1.0.7
   audio_service: ^0.18.19
   audio_session: ^0.2.4
+  tray_manager: ^0.9.1
 
 dev_dependencies:
   flutter_test:
@@ -39,3 +40,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/tray_icon.png

@@ -59,6 +59,7 @@
 - 进度拖动、0.5–2.0 倍速、列表 / 单曲 / 随机；离开页面继续播放
 - 播放地址按 track id 实时向 BFF 解析
 - 移动端后台播放：`audio_service` + `audio_session`（Android 前台服务 / 通知控制，iOS 后台音频）；API 35 模拟器已验证后台播放与媒体键
+- 桌面托盘：显示窗口 / 播放暂停 / 上一首 / 下一首 / 退出（GNOME 需 AppIndicator 扩展，KDE/Ubuntu 默认可用）
 
 ## 打包
 
@@ -70,7 +71,7 @@ flutter build apk --debug              # Android 编译验证（本机需可访�
 APPIMAGE_EXTRACT_AND_RUN=1 ./build/package/hanphone-blog_<version>_amd64.AppImage
 ```
 
-安装（需要 sudo）：`sudo apt install ./build/package/hanphone-blog_0.7.0_amd64.deb`。
+安装（需要 sudo）：`sudo apt install ./build/package/hanphone-blog_0.7.2_amd64.deb`。
 deb 安装后会自动注册 `hanphone://`；开发期也可单独跑 `./tool/register_scheme_linux.sh`。AppImage 不安装 desktop 文件，需要时用它自带的 `hanphone-blog.desktop` 手动关联 scheme。音乐播放两者都依赖系统 `libmpv2`。
 
 ## 开发
