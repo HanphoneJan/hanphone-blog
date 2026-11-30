@@ -60,6 +60,7 @@
 - 播放地址按 track id 实时向 BFF 解析
 - 移动端后台播放：`audio_service` + `audio_session`（Android 前台服务 / 通知控制，iOS 后台音频）；API 35 模拟器已验证后台播放与媒体键
 - 桌面托盘：显示窗口 / 播放暂停 / 上一首 / 下一首 / 退出（GNOME 需 AppIndicator 扩展，KDE/Ubuntu 默认可用）
+- 启动图标：Android 自适应 / iOS / macOS / Windows 均由站点 PWA 图标生成（`flutter_launcher_icons.yaml`）
 
 ## 打包
 

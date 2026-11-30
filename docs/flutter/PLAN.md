@@ -351,12 +351,14 @@ abstract interface class Updater { ... }     // 仅桌面实现
 
 ### M7 · macOS / iOS（1–2 周，需 Apple 账号）
 
+- [x] 平台准备：iOS 后台音频 `UIBackgroundModes=audio`、iOS/macOS `hanphone` URL Types、macOS Release/Debug 网络客户端与用户选择文件 entitlements、iOS/macOS/Windows 启动图标
 - [ ] macOS 构建与 dmg；iOS 构建（`flutter build ios --no-codesign` 先验证）
 - [ ] Universal Links：`web/public/.well-known/apple-app-site-association`（Team ID + bundle id）
 - [ ] APNs：Firebase 控制台配置 Key，复用服务端现有 FCM v1 广播
-- [ ] `audio_service` 后台音频、后台模式声明
 - [ ] App Store：UGC 合规（举报 / 屏蔽入口、用户协议同意）、隐私清单、国内 APP 备案
 - [ ] **验收**：TestFlight 可安装；深链直达文章；推送可达
+
+> 阻塞：构建需要 macOS（本机 Linux 无法编译 iOS/macOS），签名/AASA/APNs 需要 Apple 开发者账号与 Team ID，国内上架需要 APP 备案；这些只能由用户提供。
 
 ---
 
@@ -526,6 +528,12 @@ flutter config --enable-linux-desktop
 - 验证：75 个测试；`flutter analyze` 0 issue；Linux release / deb / AppImage 构建与启动通过；**真实播放**：本地解包 libmpv 后 `MUSIC_SMOKE=1` 手动冒烟 8s，`position=0:00:07.6`、`duration=0:03:29`、`playing=true`；无 libmpv 时应用仍可启动，音乐页提示不可用；**Android debug APK** 构建通过（全 ABI），真机安装被系统限制拦截。
 - 环境：本机没有 libmpv 系统包（无 sudo），验证时把 `libmpv2/libmpv-dev` 及 4 个缺失依赖解包到 `/tmp` 并设置 `LD_LIBRARY_PATH`；正式 deb 已声明 `libmpv2`。
 - 验证补充：桌面托盘初始化成功（写入 `tray_icon.png`，nativeapi 提示当前 GNOME 无 StatusNotifierWatcher）；真机安装被 `INSTALL_FAILED_USER_RESTRICTED` 拦截，模拟器已验证后台/通知/媒体键；通知进度条仍显示 0（媒体元数据时长未生效，属显示层小问题）。播放中签名 URL 失效已做一次自动重解析续播。模拟器在测试后因 swiftshader 卡住 SIGSEGV，未影响产物。
+
+### M7 准备（2026-12-01）
+
+- 已完成不需要 Apple 账号的部分：iOS 后台音频模式、iOS/macOS `hanphone` URL Types、macOS Release 网络客户端与用户选择文件 entitlements（原 Release 缺 `com.apple.security.network.client`，正式包会无网络）、iOS/macOS/Windows 启动图标（`flutter_launcher_icons`）。
+- 验证：`plistlib` 断言 entitlements 含 `network.client` 与 `files.user-selected.read-only`；iOS `Info.plist` 含 `UIBackgroundModes=audio`。
+- 阻塞：macOS/iOS 构建需 macOS；签名、AASA（Team ID）、APNs 与上架需 Apple 开发者账号与备案。
 
 ### M7（macOS / iOS）
 
