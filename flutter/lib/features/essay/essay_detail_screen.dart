@@ -11,6 +11,7 @@ import '../../ui/components/app_state_views.dart';
 import '../../ui/components/content_width.dart';
 import '../../ui/components/section_header.dart';
 import '../../ui/components/user_widgets.dart';
+import '../bookmark/bookmark_store.dart';
 import 'essay_provider.dart';
 import 'essays_screen.dart';
 
@@ -46,6 +47,20 @@ class _EssayDetailScreenState extends ConsumerState<EssayDetailScreen> {
           );
       ref.invalidate(essayDetailProvider(widget.id));
       ref.invalidate(essayFeedProvider);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
+  }
+
+  Future<void> _toggleBookmark() async {
+    if (!ensureSignedIn(context, ref, message: '登录后才能收藏')) return;
+    try {
+      await ref
+          .read(bookmarkStoreProvider.notifier)
+          .toggle('ESSAY', '${widget.id}');
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -123,6 +138,11 @@ class _EssayDetailScreenState extends ConsumerState<EssayDetailScreen> {
     final scheme = theme.colorScheme;
     final essay = data.essay;
     final loggedIn = ref.watch(authControllerProvider)?.user != null;
+    final bookmarked = ref
+            .watch(bookmarkStoreProvider)
+            .value
+            ?.contains('ESSAY:${widget.id}') ??
+        false;
     final commentsById = <int, EssayComment>{
       for (final comment in data.comments) comment.id: comment,
     };
@@ -163,7 +183,8 @@ class _EssayDetailScreenState extends ConsumerState<EssayDetailScreen> {
                   EssayImageGrid(images: essay.images, thumbnail: false),
                 ],
                 const SizedBox(height: 16),
-                Row(
+                Wrap(
+                  spacing: 8,
                   children: <Widget>[
                     FilledButton.tonalIcon(
                       onPressed: () => _toggleLike(data),
@@ -175,6 +196,16 @@ class _EssayDetailScreenState extends ConsumerState<EssayDetailScreen> {
                         color: essay.liked ? Colors.redAccent : null,
                       ),
                       label: Text('${essay.likes}'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _toggleBookmark,
+                      icon: Icon(
+                        bookmarked
+                            ? Icons.bookmark_rounded
+                            : Icons.bookmark_border_rounded,
+                        size: 18,
+                      ),
+                      label: Text(bookmarked ? '已收藏' : '收藏'),
                     ),
                   ],
                 ),

@@ -17,6 +17,7 @@ import '../../ui/components/markdown_view.dart';
 import '../../ui/components/remote_image.dart';
 import '../../ui/components/section_header.dart';
 import '../../ui/components/user_widgets.dart';
+import '../bookmark/bookmark_store.dart';
 import 'article_provider.dart';
 
 class ArticleScreen extends ConsumerStatefulWidget {
@@ -68,18 +69,15 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
     }
   }
 
-  Future<void> _toggleBookmark(ArticleData data) async {
+  Future<void> _toggleBookmark(bool bookmarked) async {
     if (!ensureSignedIn(context, ref, message: '登录后才能收藏')) return;
     try {
-      await ref.read(blogRepositoryProvider).toggleBookmark(
-            'BLOG',
-            '${widget.id}',
-            currentlyBookmarked: data.bookmarked,
-          );
-      ref.invalidate(articleProvider(widget.id));
+      await ref
+          .read(bookmarkStoreProvider.notifier)
+          .toggle('BLOG', '${widget.id}');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(data.bookmarked ? '已取消收藏' : '已收藏')),
+        SnackBar(content: Text(bookmarked ? '已取消收藏' : '已收藏')),
       );
     } catch (error) {
       if (!mounted) return;
@@ -123,6 +121,11 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(articleProvider(widget.id));
+    final bookmarked = ref
+            .watch(bookmarkStoreProvider)
+            .value
+            ?.contains('BLOG:${widget.id}') ??
+        false;
     return Scaffold(
       appBar: AppBar(
         title: const Text('文章'),
@@ -140,12 +143,12 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
           message: error.toString(),
           onRetry: () => ref.invalidate(articleProvider(widget.id)),
         ),
-        data: (data) => _buildBody(context, data),
+        data: (data) => _buildBody(context, data, bookmarked),
       ),
     );
   }
 
-  Widget _buildBody(BuildContext context, ArticleData data) {
+  Widget _buildBody(BuildContext context, ArticleData data, bool bookmarked) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final blog = data.blog;
@@ -233,9 +236,9 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
                 _ActionBar(
                   liked: blog.liked,
                   likes: blog.likes,
-                  bookmarked: data.bookmarked,
+                  bookmarked: bookmarked,
                   onLike: () => _toggleLike(data),
-                  onBookmark: () => _toggleBookmark(data),
+                  onBookmark: () => _toggleBookmark(bookmarked),
                   onShare: _share,
                 ),
                 const SizedBox(height: 20),

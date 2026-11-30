@@ -2,15 +2,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/article/article_screen.dart';
+import '../features/auth/forgot_password_screen.dart';
 import '../features/auth/login_screen.dart';
+import '../features/bookmark/bookmarks_screen.dart';
 import '../features/docs/doc_preview_screen.dart';
 import '../features/docs/docs_screen.dart';
 import '../features/essay/essay_detail_screen.dart';
 import '../features/essay/essays_screen.dart';
 import '../features/home/home_screen.dart';
+import '../features/notification/notifications_screen.dart';
 import '../features/placeholder/placeholder_screen.dart';
+import '../features/profile/profile_edit_screen.dart';
+import '../features/profile/profile_screen.dart';
 import '../features/project/projects_screen.dart';
 import '../features/search/search_screen.dart';
+import '../features/settings/sessions_screen.dart';
+import '../features/settings/settings_screen.dart';
 import 'app_shell.dart';
 
 final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
@@ -40,10 +47,7 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
             routes: <RouteBase>[
               GoRoute(
                 path: '/me',
-                builder: (context, state) => const PlaceholderScreen(
-                  title: '我的',
-                  note: 'M2 实现：资料、通知、收藏与登录设备',
-                ),
+                builder: (context, state) => const ProfileScreen(),
               ),
             ],
           ),
@@ -56,6 +60,26 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/login',
         builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: '/forgot',
+        builder: (context, state) => const ForgotPasswordScreen(),
+      ),
+      GoRoute(
+        path: '/me/edit',
+        builder: (context, state) => const ProfileEditScreen(),
+      ),
+      GoRoute(
+        path: '/notifications',
+        builder: (context, state) => const NotificationsScreen(),
+      ),
+      GoRoute(
+        path: '/bookmarks',
+        builder: (context, state) => const BookmarksScreen(),
+      ),
+      GoRoute(
+        path: '/sessions',
+        builder: (context, state) => const SessionsScreen(),
       ),
       GoRoute(
         path: '/blog/:id',
@@ -98,10 +122,7 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/settings',
-        builder: (context, state) => const PlaceholderScreen(
-          title: '设置',
-          note: 'M2 / M3 实现：外观、数据管理与检查更新',
-        ),
+        builder: (context, state) => const SettingsScreen(),
       ),
     ],
     errorBuilder: (context, state) => PlaceholderScreen(

@@ -11,3 +11,8 @@ String formatCount(int value) {
   }
   return value.toString();
 }
+
+final DateFormat _dateTimeFormat = DateFormat('yyyy-MM-dd HH:mm');
+
+String formatDateTime(DateTime? date) =>
+    date == null ? '' : _dateTimeFormat.format(date);

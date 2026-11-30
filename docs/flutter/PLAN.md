@@ -1,6 +1,6 @@
 # 云林有风 Flutter 多端客户端 — 实施计划
 
-> 状态：M0 / M1 已落地 · 2026-12-01（Flutter 3.50.1 / Dart 3.14.0）
+> 状态：M0 / M1 / M2 已落地 · 2026-12-01（Flutter 3.50.1 / Dart 3.14.0）
 > 代码目录：`flutter/`（M0 已创建）
 > 关联文档：[android/HANDOVER.md](../../android/HANDOVER.md)（接口与踩坑蓝本）、[docs/auth/README.md](../auth/README.md)（长期登录 / OAuth）、[docs/chat/android-protocol.md](../chat/android-protocol.md)（聊天协议）、[web/TECHNICAL_DOCUMENT.md](../../web/TECHNICAL_DOCUMENT.md)（网页交互）
 > 唯一事实来源：接口以 `server/` 实现与 `android/.../data/api/` 为准，交互以 `web/` 为准。本文档只描述端侧方案，不改后端。
@@ -292,16 +292,19 @@ abstract interface class Updater { ... }     // 仅桌面实现
 - [ ] 验收：与 `web/` 逐页真机对照（本机锁屏未能截图，已有 widget 测试兜底）
 - [ ] 草稿缓存、注册 / 找回 / OAuth / 资料 / 通知 / 收藏页 → 并入 M2
 
-### M2 · 账号与社交（2 周）
+### M2 · 账号与社交（2 周）— ✅ 2026-12-01（OAuth 端到端需人工点一次）
 
-- [ ] 登录 / 注册 / 忘记密码（邮箱验证码 60s、密码规则、md5）
-- [ ] 长期登录：启动刷新、401 静默续期、单飞、退出吊销
-- [ ] GitHub / Google OAuth：系统浏览器 + 一次性 code + 去重
-- [ ] 资料编辑：昵称 / 头像上传 / 邮箱验证码 / 改密
-- [ ] 通知页：列表、分页、未读数、单条已读、全部已读
-- [ ] 收藏页：三类 Tab + 全局收藏态（登录拉一次，乐观更新，失败回滚）
-- [ ] 登录设备：列表 / 下线 / 本机退出
-- [ ] **验收**：access 过期不掉线；杀进程重开仍登录；并发 401 只刷新一次；桌面自定义 scheme 回跳可用
+- [x] 登录 / 注册 / 忘记密码（邮箱验证码 60s、密码规则、md5、注册成功自动登录）
+- [x] 长期登录：启动检查 exp、401 静默续期、单飞、退出吊销（refresh 存 SecureStore）
+- [x] GitHub / Google OAuth：系统浏览器 → https 中转页 → `hanphone://oauth/callback` → 一次性 code 去重兑换；Android/iOS/macOS 已声明 scheme，Linux 提供 `tool/register_scheme_linux.sh`
+- [x] 资料编辑：昵称 / 头像（上传 + URL 两种输入）/ 邮箱验证码 / 改密
+- [x] 通知页：列表、分页、未读数（60s 轮询）、单条已读、全部已读；「我的」与侧栏显示未读角标
+- [x] 收藏页：三类 Tab + 全局收藏态（登录拉一次、乐观更新、失败回滚）；文章 / 随笔 / 文库均可收藏
+- [x] 登录设备：列表 / 下线 / 本机退出
+- [x] **验收**：`flutter analyze` 0 issue；58 个测试；Linux release 构建 + 启动通过；OAuth 授权 URL 302 到 GitHub 已核验；Linux scheme 注册脚本用 `xdg-mime` 验证
+- [ ] 待人工：浏览器走完 GitHub / Google 授权回跳（需真实账号）；Windows 的 scheme 注册随 M3 安装器落地
+
+### M3 · 桌面交付（1 周）
 
 ### M3 · 桌面交付（1 周）
 
@@ -475,5 +478,12 @@ flutter config --enable-linux-desktop
   方案：Markdown 改用依赖 `material_ui` 的 **gpt_markdown**，并在 `MaterialApp.router` 的 `builder` 挂一层 `MaterialUiCompatibilityBridge`（已废弃的官方过渡工具），给仍在用旧 Material 的子树提供 `Theme` 与 `MaterialLocalizations`。
 - 偏差：登录只做了用户名 + 密码（注册 / 找回 / OAuth / 资料 / 通知 / 收藏页顺延 M2），因为点赞 / 评论 / 收藏需要登录闸门。
 - 待办：与 `web/` 真机逐页对照；草稿缓存；M2 账号与社交。
+
+### M2（2026-12-01）
+
+- 已实现：注册 / 找回密码（验证码 60s、密码规则）、GitHub / Google OAuth（app_links + 一次性 code 去重）、资料编辑（头像上传 / URL、邮箱验证码、改密）、通知页（分页 / 未读 / 已读 / 全部已读 / 60s 轮询角标）、收藏页（三类 Tab + 全局乐观态）、登录设备（下线 / 本机退出）。
+- 验证：`flutter analyze` 0 issue；58 个测试；`flutter build linux --release` 成功并可启动；OAuth 授权 URL 返回 302 到 GitHub；`tool/register_scheme_linux.sh` 用 `xdg-mime query default x-scheme-handler/hanphone` 验证注册成功。
+- 平台前提：Android/iOS/macOS 已声明 `hanphone` scheme；Linux 需先跑注册脚本（脚本已加 `~/.config` 兜底）；Windows 的注册表写入留到 M3 安装器。
+- 待人工：用真实账号在浏览器走完 GitHub / Google 授权回跳；通知 / 收藏 / 设备的真实数据回归。
 
 

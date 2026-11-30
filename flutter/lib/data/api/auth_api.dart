@@ -27,6 +27,73 @@ class AuthApi {
     );
   }
 
+  Future<AuthSession> register({
+    required String username,
+    required String nickname,
+    required String email,
+    required String password,
+    required String captcha,
+    String avatar = '',
+  }) async {
+    final response = await _dio.post<dynamic>(
+      'register',
+      data: <String, String>{
+        'username': username,
+        'nickname': nickname,
+        'email': email,
+        'password': password,
+        'captcha': captcha,
+        'avatar': avatar,
+      },
+    );
+    return unwrapResult<AuthSession>(
+      response,
+      (data) => AuthSession.fromJson(asMap(data)),
+      fallbackMessage: '注册失败，请稍后重试',
+    );
+  }
+
+  /// `scene=register` 为注册验证码；不传为通用（改邮箱 / 重置密码）。
+  Future<void> sendCaptcha({required String email, String? scene}) async {
+    final response = await _dio.post<dynamic>(
+      'user/sendCaptcha',
+      data: <String, String>{
+        'email': email,
+        'scene': ?scene,
+      },
+    );
+    // 该接口失败时也是 flag=true，必须看 code。
+    requireCodeOk(response, fallbackMessage: '发送验证码失败');
+  }
+
+  Future<void> resetPassword({
+    required String email,
+    required String captcha,
+    required String newPassword,
+  }) async {
+    final response = await _dio.post<dynamic>(
+      'user/resetPassword',
+      data: <String, String>{
+        'email': email,
+        'captcha': captcha,
+        'newPassword': newPassword,
+      },
+    );
+    requireCodeOk(response, fallbackMessage: '重置密码失败');
+  }
+
+  Future<AuthSession> exchangeOAuthCode(String code) async {
+    final response = await _dio.post<dynamic>(
+      'oauth/app/exchange',
+      data: <String, String>{'code': code},
+    );
+    return unwrapResult<AuthSession>(
+      response,
+      (data) => AuthSession.fromJson(asMap(data)),
+      fallbackMessage: '第三方登录失败，请重试',
+    );
+  }
+
   Future<AuthSession> refresh(String refreshToken) async {
     final response = await _dio.post<dynamic>(
       'auth/refresh',

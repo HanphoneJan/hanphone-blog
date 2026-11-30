@@ -9,6 +9,7 @@ import '../utils/json.dart';
 import '../utils/log.dart';
 import '../../data/api/auth_api.dart';
 import '../../data/model/auth_session.dart';
+import '../../data/model/user.dart';
 import 'jwt.dart';
 import 'md5.dart';
 import 'secure_store.dart';
@@ -84,6 +85,46 @@ class AuthController extends Notifier<AuthSession?> {
       password: md5Hex(password),
     );
     await signIn(session);
+  }
+
+  /// 注册（成功后自动登录）。
+  Future<void> register({
+    required String username,
+    required String nickname,
+    required String email,
+    required String password,
+    required String captcha,
+  }) async {
+    final session = await _api.register(
+      username: username,
+      nickname: nickname,
+      email: email,
+      password: md5Hex(password),
+      captcha: captcha,
+    );
+    await signIn(session);
+  }
+
+  /// 第三方登录：用一次性 code 换正式会话。
+  Future<void> signInWithOAuthCode(String code) async {
+    final session = await _api.exchangeOAuthCode(code);
+    await signIn(session);
+  }
+
+  /// 更新资料后同步登录态里的展示字段（昵称 / 头像）。
+  Future<void> updateUser(User user) async {
+    final current = state;
+    if (current == null) return;
+    final next = AuthSession(
+      token: current.token,
+      refreshToken: current.refreshToken,
+      expireAt: current.expireAt,
+      refreshExpireAt: current.refreshExpireAt,
+      sid: current.sid,
+      user: user,
+    );
+    await _persist(next);
+    state = next;
   }
 
   /// 单飞刷新；[staleToken] 是触发刷新的旧令牌，若已被别人换掉则直接复用。

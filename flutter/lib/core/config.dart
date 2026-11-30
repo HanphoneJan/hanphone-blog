@@ -1,7 +1,7 @@
 /// 运行期配置。所有地址都可用 `--dart-define` 覆盖，便于本地联调。
 abstract final class AppConfig {
   static const String appName = '云林有风';
-  static const String version = '0.2.0';
+  static const String version = '0.3.0';
 
   /// 站点根地址（照片墙等站内页面、OAuth 中转页）。
   static const String siteBase = String.fromEnvironment(

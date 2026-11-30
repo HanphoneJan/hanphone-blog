@@ -1,11 +1,13 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/config.dart';
 import '../core/theme/app_theme.dart';
+import '../features/notification/notification_provider.dart';
 import 'breakpoints.dart';
 
-class AppShell extends StatelessWidget {
+class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.shell});
 
   final StatefulNavigationShell shell;
@@ -32,9 +34,24 @@ class AppShell extends StatelessWidget {
     shell.goBranch(index, initialLocation: index == shell.currentIndex);
   }
 
+  Widget _badgedIcon(
+    _NavItem item,
+    int index,
+    int unread, {
+    required bool selected,
+  }) {
+    final icon = Icon(selected ? item.selectedIcon : item.icon);
+    if (index != 2 || unread <= 0) return icon;
+    return Badge(
+      label: Text(unread > 99 ? '99+' : '$unread'),
+      child: icon,
+    );
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final breakpoint = breakpointOf(MediaQuery.sizeOf(context).width);
+    final unread = ref.watch(unreadCountProvider);
 
     if (breakpoint == AppBreakpoint.compact) {
       return Scaffold(
@@ -43,11 +60,21 @@ class AppShell extends StatelessWidget {
           selectedIndex: shell.currentIndex,
           onDestinationSelected: _goBranch,
           destinations: <Widget>[
-            for (final item in _items)
+            for (var index = 0; index < _items.length; index++)
               NavigationDestination(
-                icon: Icon(item.icon),
-                selectedIcon: Icon(item.selectedIcon),
-                label: item.label,
+                icon: _badgedIcon(
+                  _items[index],
+                  index,
+                  unread,
+                  selected: false,
+                ),
+                selectedIcon: _badgedIcon(
+                  _items[index],
+                  index,
+                  unread,
+                  selected: true,
+                ),
+                label: _items[index].label,
               ),
           ],
         ),
@@ -64,11 +91,21 @@ class AppShell extends StatelessWidget {
                 onDestinationSelected: _goBranch,
                 labelType: NavigationRailLabelType.all,
                 destinations: <NavigationRailDestination>[
-                  for (final item in _items)
+                  for (var index = 0; index < _items.length; index++)
                     NavigationRailDestination(
-                      icon: Icon(item.icon),
-                      selectedIcon: Icon(item.selectedIcon),
-                      label: Text(item.label),
+                      icon: _badgedIcon(
+                        _items[index],
+                        index,
+                        unread,
+                        selected: false,
+                      ),
+                      selectedIcon: _badgedIcon(
+                        _items[index],
+                        index,
+                        unread,
+                        selected: true,
+                      ),
+                      label: Text(_items[index].label),
                     ),
                 ],
               ),
@@ -85,6 +122,7 @@ class AppShell extends StatelessWidget {
         children: <Widget>[
           _SideBar(
             selectedIndex: shell.currentIndex,
+            unread: unread,
             onSelected: _goBranch,
           ),
           const VerticalDivider(width: 1),
@@ -108,9 +146,14 @@ class _NavItem {
 }
 
 class _SideBar extends StatelessWidget {
-  const _SideBar({required this.selectedIndex, required this.onSelected});
+  const _SideBar({
+    required this.selectedIndex,
+    required this.unread,
+    required this.onSelected,
+  });
 
   final int selectedIndex;
+  final int unread;
   final ValueChanged<int> onSelected;
 
   @override
@@ -160,6 +203,7 @@ class _SideBar extends StatelessWidget {
                 _SideBarItem(
                   item: AppShell._items[index],
                   selected: index == selectedIndex,
+                  badge: index == 2 ? unread : 0,
                   onTap: () => onSelected(index),
                 ),
               const Spacer(),
@@ -184,11 +228,13 @@ class _SideBarItem extends StatelessWidget {
   const _SideBarItem({
     required this.item,
     required this.selected,
+    required this.badge,
     required this.onTap,
   });
 
   final _NavItem item;
   final bool selected;
+  final int badge;
   final VoidCallback onTap;
 
   @override
@@ -214,14 +260,35 @@ class _SideBarItem extends StatelessWidget {
                   color: selected ? scheme.primary : scheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 12),
-                Text(
-                  item.label,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: selected ? scheme.primary : scheme.onSurface,
+                Expanded(
+                  child: Text(
+                    item.label,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      color: selected ? scheme.primary : scheme.onSurface,
+                    ),
                   ),
                 ),
+                if (badge > 0)
+                  Container(
+                    constraints: const BoxConstraints(minWidth: 18),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: scheme.error,
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      badge > 99 ? '99+' : '$badge',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

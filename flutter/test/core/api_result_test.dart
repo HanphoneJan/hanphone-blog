@@ -1,6 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hanphone_blog/core/net/api_exception.dart';
 import 'package:hanphone_blog/core/net/api_result.dart';
+import 'package:dio/dio.dart';
+
+Response<dynamic> responseWith(Map<String, dynamic> data) {
+  return Response<dynamic>(
+    requestOptions: RequestOptions(path: '/test'),
+    data: data,
+  );
+}
 
 void main() {
   test('flag=true 时解码 data', () {
@@ -41,5 +49,25 @@ void main() {
     );
     expect(result.flag, isFalse);
     expect(() => result.unwrap(), throwsA(isA<ApiException>()));
+  });
+
+  test('requireCodeOk 同时校验 flag 与 code', () {
+    expect(
+      () => requireCodeOk(
+        responseWith(<String, dynamic>{'flag': true, 'code': 200}),
+      ),
+      returnsNormally,
+    );
+    expect(
+      () => requireCodeOk(
+        responseWith(
+          <String, dynamic>{'flag': true, 'code': 201, 'message': '验证码错误'},
+        ),
+      ),
+      throwsA(
+        isA<ApiException>()
+            .having((error) => error.message, 'message', '验证码错误'),
+      ),
+    );
   });
 }

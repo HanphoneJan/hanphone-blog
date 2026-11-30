@@ -2,7 +2,7 @@
 
 一套 Dart 代码覆盖 Linux / Windows / macOS / Android / iOS，与 [`android/`](../android) 原生客户端**并存**（不替代它）。计划、决策与里程碑见 [`docs/flutter/PLAN.md`](../docs/flutter/PLAN.md)。
 
-> 当前进度：**M0（骨架）+ M1（阅读主线）**。账号社交、聊天、音乐、热点、后台管理分别在 M2–M6。
+> 当前进度：**M0（骨架）+ M1（阅读主线）+ M2（账号与社交）**。桌面交付、富内容、聊天、音乐、后台管理分别在 M3–M7。
 
 ## 已实现
 
@@ -16,13 +16,21 @@
 
 **M1 · 阅读主线**
 
-- 首页：最新 / 归档、排序、分类 / 标签 / 年份筛选（筛选面板 + 已选 chips）、分页 + 无限滚动、最近随笔
-- 文章详情：Markdown（标题 / 表格 / 代码块 / 图片 / 链接）、点赞、收藏、评论发布与回复、相关推荐、复制链接
+- 首页：最新 / 归档、排序、分类 / 标签 / 年份筛选、分页 + 无限滚动、最近随笔
+- 文章详情：Markdown、点赞、收藏、评论发布与回复、相关推荐、复制链接
 - 随笔：朋友圈式列表、九宫格缩略图、详情、点赞、评论与楼层回复
 - 搜索：全部 / 博客 / 随笔 / 项目 / 文档，350ms 防抖，关键词高亮
-- 项目：类型筛选、完整项目大卡片 + 双列/三列网格、系统浏览器打开
-- 文库：按 `docNamespace` 的文件夹树、类型筛选、MD 应用内预览（去 frontmatter），HTML / PDF / DOCX 走系统浏览器
-- 极简登录：用户名 + 密码（md5），撑起点赞 / 评论 / 收藏的登录闸门；注册 / 找回 / OAuth 在 M2
+- 项目：类型筛选、大卡片 + 自适应网格、系统浏览器打开
+- 文库：文件夹树、类型筛选、MD 应用内预览，HTML / PDF / DOCX 走系统浏览器
+
+**M2 · 账号与社交**
+
+- 登录 / 注册 / 找回密码（邮箱验证码 60s、密码规则、md5、注册后自动登录）
+- GitHub / Google 第三方登录（系统浏览器 + 一次性 code 去重兑换）
+- 资料编辑：昵称、头像（上传或填 URL）、邮箱验证码、改密
+- 通知：列表 / 分页 / 未读角标（60s 轮询）/ 单条已读 / 全部已读
+- 收藏：全局收藏态（乐观更新、失败回滚），博客 / 随笔 / 文档三类 Tab
+- 登录设备：列表 / 下线 / 本机退出
 
 ## 开发
 
@@ -45,6 +53,15 @@ sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
 
 本机没有 keyring 时安全存储会降级；如需完整功能安装 `libsecret-1-0` 并保持 gnome-keyring / KWallet 运行。
 
+**第三方登录需要先注册 `hanphone://` scheme**（Linux 开发期）：
+
+```bash
+./tool/register_scheme_linux.sh   # 默认注册 build/linux/x64/release/bundle/hanphone_blog
+xdg-mime query default x-scheme-handler/hanphone
+```
+
+Windows 的 scheme 注册随后续安装器写入注册表（M3）；Android / iOS / macOS 已在清单里声明。
+
 > **Flutter 3.50 起 Material 组件移出 framework**：统一 `import 'package:material_ui/material_ui.dart';`，`package:flutter/material.dart` 已弃用。
 >
 > 只依赖旧 Material 的第三方包由 `MaterialApp.router` 根部的 `MaterialUiCompatibilityBridge` 桥接（官方过渡工具，已标记 deprecated）。Markdown 用依赖 `material_ui` 的 **gpt_markdown**；不要换回 `flutter_markdown` / `flutter_markdown_plus`，两者的 `ThemeData` 不是同一类型。
@@ -54,11 +71,12 @@ sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
 ```
 lib/
   app/          MaterialApp.router、三档断点外壳、路由
-  core/         net（dio/拦截器）、auth、cache、platform、theme、utils、deeplink
-  data/         api（1:1 移植原生 BlogApi）、model、repo
-  features/     home / article / essay / search / project / docs / auth / placeholder
-  ui/           共享组件（Markdown、骨架、空态、错误、图片、头像、宽度约束）
-test/           纯 Dart 单测 + widget 测试（51 个）
+  core/         net、auth（含 OAuth）、cache、platform、theme、utils、deeplink
+  data/         api（BlogApi / AuthApi）、model、repo
+  features/     home / article / essay / search / project / docs
+                auth / profile / notification / bookmark / settings
+  ui/           共享组件（Markdown、骨架、空态、错误、图片、头像）
+test/           纯 Dart 单测 + widget 测试（58 个）
 linux/ windows/ macos/ android/ ios/
 ```
 
@@ -66,21 +84,23 @@ linux/ windows/ macos/ android/ ios/
 
 ## 接口约定（从 Android 端继承，改动前必读）
 
-- 登录/注册/改密的密码先 `md5(明文)`；后端校验 `bcrypt(md5)`。
+- 登录/注册/改密的密码先 `md5(明文)`；后端校验 `bcrypt(md5)`。验证码 / 重置密码失败时后端可能仍返回 `flag=true`，必须同时校验 `code`。
 - 博客 REST 用 `Token` 头，聊天 REST 用 `Authorization: Bearer`。
 - 所有响应是 `{ flag, code, message, data }`；`flag=false` 直接展示 `message`。
 - 分页基准不统一：`/blogs` 用 `pagenum`（1 起始），`/types`、`/tags` 用 Spring `page`（0 起始），`/essays`、`/messages` 用 `page` + `pageSize`（1 起始）——统一走 `ApiPaging`。
 - access 30 分钟、refresh 90 天；刷新必须单飞，`/login`、`/auth/*`、`/oauth/*`、`/chat-api/**` 不触发刷新。
 - 日期字段可能是毫秒数、数字字符串、ISO 字符串或 `null`，一律走 `parseApiDate`；可空字段不要写死非空。
 - 图片列表只用缩略图（`thumbPath` / 服务端 WebP），原图单张可达十几 MB。
-- 文库文件 URL = `https://hanphone.top/{docNamespace}/{filename 最后一段}`，逐段 URI 编码；目录层级来自 `docNamespace`（不是 `filename`）。
+- 文库文件 URL = `https://hanphone.top/{docNamespace}/{filename 最后一段}`，逐段 URI 编码；目录层级来自 `docNamespace`。
+- 收藏的 key：BLOG/ESSAY 是数值 id 字符串，DOC 是 docId。
 
 ## 平台差异
 
 | 能力 | 现状 |
 | --- | --- |
 | 桌面内置 WebView | 不做：Linux 无官方实现，照片墙 / HTML 文库走系统浏览器 |
-| 桌面推送 | 不做：改为前台轮询未读数 + 本地通知（M2） |
+| 桌面推送 | 不做：未读数每 60s 轮询 + 本地提示；推送留给移动端 |
+| OAuth 回跳 | 自定义 scheme；Linux 需注册脚本，Windows 随 M3 安装器 |
 | 更新 | 桌面只做「检查 Release → 打开下载页」；iOS 走 App Store（M3/M7） |
 | Android 包名 | `cn.hanphone.blog.app`，**不声明 App Links**，避免与原生 `com.hanphone.blog` 抢深链 |
 

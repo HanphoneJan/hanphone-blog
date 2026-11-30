@@ -31,6 +31,10 @@ final Provider<BlogRepository> blogRepositoryProvider = Provider<BlogRepository>
   ),
 );
 
+final FutureProvider<SiteStats> siteStatsProvider = FutureProvider<SiteStats>(
+  (ref) => ref.watch(blogRepositoryProvider).siteStats(),
+);
+
 class BlogRepository {
   BlogRepository({required this.api, required this.memory});
 

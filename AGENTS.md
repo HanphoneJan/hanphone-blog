@@ -71,7 +71,7 @@ cd server && python3 test.py       # 39 security test cases；注册/找回密�
 | `chat-server`       | `chat-server/`       | Express 4 + socket.io + PostgreSQL（聊天/私信实时服务，`/chat-api`，独立 pm2/DB） |
 | `judge-server`      | `judge-server/`      | Express 5 + PostgreSQL + go-judge（Python 代码评测，`/judge-api`，沙箱见 README/DEPLOYMENT） |
 | `android`           | `android/`           | Kotlin 2.4 + Jetpack Compose (M3) + Retrofit            |
-| `hanphone_blog`     | `flutter/`           | Flutter 3.50 + Riverpod 3 + go_router（多端客户端，M0/M1 阅读主线） |
+| `hanphone_blog`     | `flutter/`           | Flutter 3.50 + Riverpod 3 + go_router（多端客户端，M0–M2） |
 
 ### Data Flow
 

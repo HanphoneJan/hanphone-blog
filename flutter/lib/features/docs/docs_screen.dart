@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/auth/auth_guard.dart';
 import '../../core/platform/link_opener.dart';
 import '../../data/model/doc.dart';
 import '../../data/repo/explore_repository.dart';
@@ -9,6 +10,7 @@ import '../../ui/components/app_skeleton.dart';
 import '../../ui/components/app_state_views.dart';
 import '../../ui/components/content_width.dart';
 import '../../ui/components/user_widgets.dart';
+import '../bookmark/bookmark_store.dart';
 
 final FutureProvider<List<Doc>> docsProvider =
     FutureProvider.autoDispose<List<Doc>>(
@@ -323,7 +325,7 @@ class _FolderRow extends StatelessWidget {
   }
 }
 
-class _DocRow extends StatelessWidget {
+class _DocRow extends ConsumerWidget {
   const _DocRow({required this.doc, required this.onTap});
 
   final Doc doc;
@@ -341,9 +343,14 @@ class _DocRow extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final bookmarked = ref
+            .watch(bookmarkStoreProvider)
+            .value
+            ?.contains('DOC:${doc.docId}') ??
+        false;
     final folder = doc.folderSegments.isEmpty
         ? ''
         : '${doc.folderSegments.join(' / ')} · ';
@@ -415,7 +422,31 @@ class _DocRow extends StatelessWidget {
                   color: scheme.onSurfaceVariant,
                 ),
               ),
-            const SizedBox(width: 4),
+            IconButton(
+              tooltip: bookmarked ? '取消收藏' : '收藏',
+              onPressed: () async {
+                if (!ensureSignedIn(context, ref, message: '登录后才能收藏')) {
+                  return;
+                }
+                try {
+                  await ref
+                      .read(bookmarkStoreProvider.notifier)
+                      .toggle('DOC', doc.docId);
+                } catch (error) {
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(error.toString())),
+                  );
+                }
+              },
+              icon: Icon(
+                bookmarked
+                    ? Icons.bookmark_rounded
+                    : Icons.bookmark_border_rounded,
+                size: 18,
+                color: bookmarked ? scheme.primary : scheme.onSurfaceVariant,
+              ),
+            ),
             Icon(
               Icons.chevron_right_rounded,
               size: 18,

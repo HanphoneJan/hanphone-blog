@@ -4,14 +4,18 @@ import '../../core/net/api_result.dart';
 import '../../core/utils/json.dart';
 import '../../core/utils/pagination.dart';
 import '../model/blog.dart';
+import '../model/bookmark.dart';
 import '../model/bookmark_status.dart';
 import '../model/comment.dart';
 import '../model/doc.dart';
 import '../model/essay.dart';
+import '../model/login_session.dart';
+import '../model/notification.dart';
 import '../model/page_result.dart';
 import '../model/project.dart';
 import '../model/search_result.dart';
 import '../model/site_stats.dart';
+import '../model/user.dart';
 
 /// 站点公开接口。逐组对照 android/.../data/api/BlogApi.kt 移植。
 class BlogApi {
@@ -311,5 +315,86 @@ class BlogApi {
       response,
       (data) => BookmarkStatus.fromJson(asMap(data)),
     );
+  }
+
+  Future<List<BookmarkItem>> bookmarks({String? type}) async {
+    final response = await _client.blog.get<dynamic>(
+      'bookmarks',
+      queryParameters: type == null ? null : <String, Object?>{'type': type},
+    );
+    return unwrapResult<List<BookmarkItem>>(
+      response,
+      (data) => asList(data, BookmarkItem.fromJson),
+    );
+  }
+
+  // ===== 用户资料 =====
+  Future<User> currentUser(int userId) async {
+    final response = await _client.blog.post<dynamic>(
+      'user/current',
+      data: <String, Object?>{'userId': userId},
+    );
+    return unwrapResult<User>(response, (data) => User.fromJson(asMap(data)));
+  }
+
+  Future<User> updateCurrentUser({
+    required int userId,
+    required Map<String, String> user,
+    String? captcha,
+  }) async {
+    final response = await _client.blog.post<dynamic>(
+      'user/current/update',
+      data: <String, Object?>{
+        'userId': userId,
+        'user': user,
+        'captcha': ?captcha,
+      },
+    );
+    return unwrapResult<User>(response, (data) => User.fromJson(asMap(data)));
+  }
+
+  // ===== 登录设备 =====
+  Future<List<LoginSession>> sessions() async {
+    final response = await _client.blog.get<dynamic>('auth/sessions');
+    return unwrapResult<List<LoginSession>>(
+      response,
+      (data) => asList(data, LoginSession.fromJson),
+    );
+  }
+
+  Future<void> revokeSession(String sid) async {
+    final response = await _client.blog.delete<dynamic>(
+      'auth/sessions/${Uri.encodeComponent(sid)}',
+    );
+    requireOk(response, fallbackMessage: '下线失败');
+  }
+
+  // ===== 站内通知 =====
+  Future<NotificationPage> notifications({int page = 1, int size = 20}) async {
+    final response = await _client.blog.get<dynamic>(
+      'notifications',
+      queryParameters: <String, Object?>{'page': page, 'size': size},
+    );
+    return unwrapResult<NotificationPage>(
+      response,
+      (data) => NotificationPage.fromJson(asMap(data)),
+    );
+  }
+
+  Future<int> notificationUnreadCount() async {
+    final response =
+        await _client.blog.get<dynamic>('notifications/unread-count');
+    return unwrapResult<int>(response, (data) => asInt(asMap(data)['count']));
+  }
+
+  Future<void> markNotificationRead(int id) async {
+    final response =
+        await _client.blog.post<dynamic>('notifications/$id/read');
+    requireOk(response, fallbackMessage: '标记已读失败');
+  }
+
+  Future<void> markAllNotificationsRead() async {
+    final response = await _client.blog.post<dynamic>('notifications/read-all');
+    requireOk(response, fallbackMessage: '标记已读失败');
   }
 }

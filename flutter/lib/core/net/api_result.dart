@@ -70,3 +70,17 @@ void requireOk(
     message != null && message.isNotEmpty ? message : fallbackMessage,
   );
 }
+
+/// 部分接口失败时仍返回 `flag=true`，必须同时校验 `code`（验证码 / 重置密码）。
+void requireCodeOk(
+  Response<dynamic> response, {
+  int expectedCode = 200,
+  String fallbackMessage = '操作失败，请稍后重试',
+}) {
+  final json = asMap(response.data);
+  if (json['flag'] == true && asInt(json['code']) == expectedCode) return;
+  final message = asString(json['message']);
+  throw ApiException(
+    message != null && message.isNotEmpty ? message : fallbackMessage,
+  );
+}

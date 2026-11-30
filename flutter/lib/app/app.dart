@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/config.dart';
 import '../core/theme/app_theme.dart';
+import '../core/auth/oauth_service.dart';
 import 'router.dart';
 
 class HanphoneBlogApp extends ConsumerWidget {
@@ -11,6 +12,8 @@ class HanphoneBlogApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(routerProvider);
+    // 冷启动时也要接住 OAuth 回跳。
+    ref.watch(oauthServiceProvider);
     return MaterialApp.router(
       title: AppConfig.appName,
       debugShowCheckedModeBanner: false,
