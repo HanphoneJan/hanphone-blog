@@ -16,3 +16,8 @@ final DateFormat _dateTimeFormat = DateFormat('yyyy-MM-dd HH:mm');
 
 String formatDateTime(DateTime? date) =>
     date == null ? '' : _dateTimeFormat.format(date);
+
+final DateFormat _timeFormat = DateFormat('HH:mm');
+
+String formatTime(DateTime? date) =>
+    date == null ? '' : _timeFormat.format(date);

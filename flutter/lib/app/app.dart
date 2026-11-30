@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/config.dart';
 import '../core/theme/app_theme.dart';
+import '../core/auth/auth_controller.dart';
 import '../core/auth/oauth_service.dart';
+import '../data/chat/chat_socket.dart';
 import 'router.dart';
 
 class HanphoneBlogApp extends ConsumerWidget {
@@ -14,6 +16,20 @@ class HanphoneBlogApp extends ConsumerWidget {
     final router = ref.watch(routerProvider);
     // 冷启动时也要接住 OAuth 回跳。
     ref.watch(oauthServiceProvider);
+    void syncChat(String? token) {
+      final socket = ref.read(chatSocketProvider);
+      if (token != null && token.isNotEmpty) {
+        socket.connect(token);
+      } else {
+        socket.disconnect();
+      }
+    }
+
+    // Riverpod 3 的 ref.listen 没有 fireImmediately：先同步一次当前登录态。
+    syncChat(ref.read(authControllerProvider)?.token);
+    ref.listen(authControllerProvider, (previous, next) {
+      syncChat(next?.token);
+    });
     return MaterialApp.router(
       title: AppConfig.appName,
       debugShowCheckedModeBanner: false,

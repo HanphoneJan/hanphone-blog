@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/config.dart';
 import '../core/theme/app_theme.dart';
+import '../data/chat/chat_socket.dart';
 import '../features/notification/notification_provider.dart';
 import 'breakpoints.dart';
 
@@ -24,6 +25,11 @@ class AppShell extends ConsumerWidget {
       selectedIcon: Icons.article_rounded,
     ),
     _NavItem(
+      label: '消息',
+      icon: Icons.forum_outlined,
+      selectedIcon: Icons.forum_rounded,
+    ),
+    _NavItem(
       label: '我的',
       icon: Icons.person_outline,
       selectedIcon: Icons.person_rounded,
@@ -37,13 +43,14 @@ class AppShell extends ConsumerWidget {
   Widget _badgedIcon(
     _NavItem item,
     int index,
-    int unread, {
+    List<int> badges, {
     required bool selected,
   }) {
     final icon = Icon(selected ? item.selectedIcon : item.icon);
-    if (index != 2 || unread <= 0) return icon;
+    final count = index < badges.length ? badges[index] : 0;
+    if (count <= 0) return icon;
     return Badge(
-      label: Text(unread > 99 ? '99+' : '$unread'),
+      label: Text(count > 99 ? '99+' : '$count'),
       child: icon,
     );
   }
@@ -51,84 +58,92 @@ class AppShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final breakpoint = breakpointOf(MediaQuery.sizeOf(context).width);
-    final unread = ref.watch(unreadCountProvider);
+    final notificationUnread = ref.watch(unreadCountProvider);
+    final chatSocket = ref.watch(chatSocketProvider);
 
-    if (breakpoint == AppBreakpoint.compact) {
-      return Scaffold(
-        body: shell,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: shell.currentIndex,
-          onDestinationSelected: _goBranch,
-          destinations: <Widget>[
-            for (var index = 0; index < _items.length; index++)
-              NavigationDestination(
-                icon: _badgedIcon(
-                  _items[index],
-                  index,
-                  unread,
-                  selected: false,
-                ),
-                selectedIcon: _badgedIcon(
-                  _items[index],
-                  index,
-                  unread,
-                  selected: true,
-                ),
-                label: _items[index].label,
-              ),
-          ],
-        ),
-      );
-    }
+    return ValueListenableBuilder<int>(
+      valueListenable: chatSocket.unreadTotal,
+      builder: (context, chatUnread, child) {
+        final badges = <int>[0, 0, chatUnread, notificationUnread];
 
-    if (breakpoint == AppBreakpoint.medium) {
-      return Scaffold(
-        body: Row(
-          children: <Widget>[
-            SafeArea(
-              child: NavigationRail(
-                selectedIndex: shell.currentIndex,
-                onDestinationSelected: _goBranch,
-                labelType: NavigationRailLabelType.all,
-                destinations: <NavigationRailDestination>[
-                  for (var index = 0; index < _items.length; index++)
-                    NavigationRailDestination(
-                      icon: _badgedIcon(
-                        _items[index],
-                        index,
-                        unread,
-                        selected: false,
-                      ),
-                      selectedIcon: _badgedIcon(
-                        _items[index],
-                        index,
-                        unread,
-                        selected: true,
-                      ),
-                      label: Text(_items[index].label),
+        if (breakpoint == AppBreakpoint.compact) {
+          return Scaffold(
+            body: shell,
+            bottomNavigationBar: NavigationBar(
+              selectedIndex: shell.currentIndex,
+              onDestinationSelected: _goBranch,
+              destinations: <Widget>[
+                for (var index = 0; index < _items.length; index++)
+                  NavigationDestination(
+                    icon: _badgedIcon(
+                      _items[index],
+                      index,
+                      badges,
+                      selected: false,
                     ),
-                ],
-              ),
+                    selectedIcon: _badgedIcon(
+                      _items[index],
+                      index,
+                      badges,
+                      selected: true,
+                    ),
+                    label: _items[index].label,
+                  ),
+              ],
             ),
-            const VerticalDivider(width: 1),
-            Expanded(child: shell),
-          ],
-        ),
-      );
-    }
+          );
+        }
 
-    return Scaffold(
-      body: Row(
-        children: <Widget>[
-          _SideBar(
-            selectedIndex: shell.currentIndex,
-            unread: unread,
-            onSelected: _goBranch,
+        if (breakpoint == AppBreakpoint.medium) {
+          return Scaffold(
+            body: Row(
+              children: <Widget>[
+                SafeArea(
+                  child: NavigationRail(
+                    selectedIndex: shell.currentIndex,
+                    onDestinationSelected: _goBranch,
+                    labelType: NavigationRailLabelType.all,
+                    destinations: <NavigationRailDestination>[
+                      for (var index = 0; index < _items.length; index++)
+                        NavigationRailDestination(
+                          icon: _badgedIcon(
+                            _items[index],
+                            index,
+                            badges,
+                            selected: false,
+                          ),
+                          selectedIcon: _badgedIcon(
+                            _items[index],
+                            index,
+                            badges,
+                            selected: true,
+                          ),
+                          label: Text(_items[index].label),
+                        ),
+                    ],
+                  ),
+                ),
+                const VerticalDivider(width: 1),
+                Expanded(child: shell),
+              ],
+            ),
+          );
+        }
+
+        return Scaffold(
+          body: Row(
+            children: <Widget>[
+              _SideBar(
+                selectedIndex: shell.currentIndex,
+                badges: badges,
+                onSelected: _goBranch,
+              ),
+              const VerticalDivider(width: 1),
+              Expanded(child: shell),
+            ],
           ),
-          const VerticalDivider(width: 1),
-          Expanded(child: shell),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -148,12 +163,12 @@ class _NavItem {
 class _SideBar extends StatelessWidget {
   const _SideBar({
     required this.selectedIndex,
-    required this.unread,
+    required this.badges,
     required this.onSelected,
   });
 
   final int selectedIndex;
-  final int unread;
+  final List<int> badges;
   final ValueChanged<int> onSelected;
 
   @override
@@ -203,7 +218,7 @@ class _SideBar extends StatelessWidget {
                 _SideBarItem(
                   item: AppShell._items[index],
                   selected: index == selectedIndex,
-                  badge: index == 2 ? unread : 0,
+                  badge: index < badges.length ? badges[index] : 0,
                   onTap: () => onSelected(index),
                 ),
               const Spacer(),

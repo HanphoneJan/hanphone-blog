@@ -1,6 +1,6 @@
 # 云林有风 Flutter 多端客户端 — 实施计划
 
-> 状态：M0 / M1 / M2 / M3 / M4 已落地 · 2026-12-01（Flutter 3.50.1 / Dart 3.14.0）
+> 状态：M0–M5 已落地 · 2026-12-01（Flutter 3.50.1 / Dart 3.14.0）
 > 代码目录：`flutter/`（M0 已创建）
 > 关联文档：[android/HANDOVER.md](../../android/HANDOVER.md)（接口与踩坑蓝本）、[docs/auth/README.md](../auth/README.md)（长期登录 / OAuth）、[docs/chat/android-protocol.md](../chat/android-protocol.md)（聊天协议）、[web/TECHNICAL_DOCUMENT.md](../../web/TECHNICAL_DOCUMENT.md)（网页交互）
 > 唯一事实来源：接口以 `server/` 实现与 `android/.../data/api/` 为准，交互以 `web/` 为准。本文档只描述端侧方案，不改后端。
@@ -326,12 +326,16 @@ abstract interface class Updater { ... }     // 仅桌面实现
 - [ ] 待补：`normalized` 名称归一开关、对比页默认六家代表厂商预选、真机宽屏对照
 - [x] 验收（部分）：64 个测试、analyze 0 issue、Linux 构建通过；对比表用横向滚动兜底，未做真机对照
 
-### M5 · 聊天（1 周）
+### M5 · 聊天（1 周）— ✅ 2026-12-01（AI 流式与真机双端联调待补）
 
-- [ ] socket.io 常连（登录即连，不依赖进入消息页）、心跳、重连
-- [ ] 聊天室 / 私信（普通用户 vs 管理员收件箱）、未读红点、已读回执
-- [ ] 本地缓存秒显（聊天室 / 私信 / 用户列表）、5s 写盘节流
-- [ ] **验收**：后台仍能收私信；移动端推送与 socket 去重；断线提示与重连
+- [x] socket.io 常连（登录即连，不依赖进入消息页）、25s 心跳、重连后重新认证 + 拉历史
+- [x] 聊天室 / 私信（普通用户与博主、管理员用户收件箱 + 在线/最后在线）、未读红点、已读回执
+- [x] 本地缓存秒显（聊天室 / 私信 / 用户列表），2s 写盘节流
+- [x] 底部新增「消息」Tab；未读角标汇总到该 Tab
+- [ ] 待补：@AI 流式（忽略 `publicAiStream*`，广播消息仍会显示）；移动端 FCM 与 socket 去重（M7）
+- [ ] 验收（部分）：68 个测试、analyze 0、Linux 构建 + 启动通过；双端真实聊天需两个账号人工回归
+
+### M6 · 音乐库（1 周）
 
 ### M6 · 音乐库（1 周）
 
@@ -502,5 +506,15 @@ flutter config --enable-linux-desktop
 - 验证：`flutter analyze` 0 issue；64 个测试；Linux release 构建通过；Dio 的 List 查询参数确认为 `ListFormat.multi`（`/hot/models/compare?keys=a&keys=b`）。
 - 偏差：`normalized` 名称归一开关、对比页默认六家预选未做；榜单 sparkline 只画 `/hot/leaderboards/trend` 返回的 Top 5（其余模型不显示）。
 - 待人工：与 web `/insight` 宽屏对照；真实联网核对榜单/对比数据。
+
+### M5（2026-12-01）
+
+- 已实现：socket.io 常连（登录即连、25s 心跳、重连重新认证与拉历史）、公共聊天室、普通用户与博主私信、管理员收件箱（在线/最后在线/未读）、已读回执、本地缓存秒显、底部「消息」Tab 未读角标。
+- 协议：`authenticate` 裸 token；`publicMessage`/`userMessage` 发字符串，`adminMessage` 用 List 发两个参数（Dart 的 `emit` 会展开 Iterable）；`markConversationRead` 发 peerId；`conversationRead` 只标记自己发出的消息。
+- 验证：`flutter analyze` 0 issue；68 个测试；Linux release 构建 + 启动通过。
+- 偏差：`@AI` 流式事件未接（最终广播消息仍显示）；桌面不做 FCM，移动端推送去重留 M7。
+- 待人工：两个账号（普通 + 管理员）双端联调聊天与已读回执。
+
+### M6（音乐库）
 
 

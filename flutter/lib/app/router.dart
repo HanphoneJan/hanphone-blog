@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/article/article_screen.dart';
 import '../features/auth/forgot_password_screen.dart';
+import '../features/chat/chat_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/bookmark/bookmarks_screen.dart';
 import '../features/docs/doc_preview_screen.dart';
@@ -50,6 +51,14 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: <RouteBase>[
               GoRoute(
+                path: '/chat',
+                builder: (context, state) => const ChatScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: <RouteBase>[
+              GoRoute(
                 path: '/me',
                 builder: (context, state) => const ProfileScreen(),
               ),
@@ -72,6 +81,16 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/me/edit',
         builder: (context, state) => const ProfileEditScreen(),
+      ),
+      GoRoute(
+        path: '/chat/:userId',
+        builder: (context, state) {
+          final id = int.tryParse(state.pathParameters['userId'] ?? '');
+          if (id == null) {
+            return const PlaceholderScreen(title: '会话不存在');
+          }
+          return ChatConversationScreen(userId: id);
+        },
       ),
       GoRoute(
         path: '/notifications',
