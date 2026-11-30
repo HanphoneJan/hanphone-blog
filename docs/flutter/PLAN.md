@@ -343,6 +343,7 @@ abstract interface class Updater { ... }     // 仅桌面实现
 - [x] `media_kit` 播放、歌单、歌词（解析 / 翻译合并 / 当前行高亮 + 自动滚动）、进度 / 拖动、0.5–2.0 倍速、列表 / 单曲 / 随机
 - [x] 播放地址按 track id 在播放时解析（BFF `type=song`）；签名 URL 失效时自动重解析并从当前位置续播
 - [x] 离开音乐页继续播放（播放器随 provider 存活）；Linux deb 增加 `libmpv2` 依赖
+- [x] Android debug APK 构建通过（Gradle 9.6.0-bin，全 ABI，197MB）；真机安装被系统限制拦截（`INSTALL_FAILED_USER_RESTRICTED`，需用户允许 USB 安装）
 - [ ] 待补：桌面托盘控制、移动端 `audio_service` 后台与锁屏 / 耳机键（需要真机与构建环境）
 - [x] 验收：73 个测试、analyze 0、Linux release 构建通过；**已用 libmpv 实际播放**（`position` 8s 内推进到 7.6s、`playing=true`）
 
@@ -520,9 +521,9 @@ flutter config --enable-linux-desktop
 ### M6（2026-12-01）
 
 - 已实现：`media_kit` 音乐库（歌单、歌词解析/翻译合并/当前行高亮 + 自动滚动、进度拖动、0.5–2.0 倍速、列表/单曲/随机）；按 track id 在播放时解析 BFF 地址；Linux deb 增加 `libmpv2` 依赖。本轮同时补齐 M4 名称归一开关与 M5 公共聊天室 `@AI` 流式。
-- 验证：73 个测试；`flutter analyze` 0 issue；Linux release 构建通过；**真实播放**：本地解包 libmpv 后 `MUSIC_SMOKE=1` 手动冒烟 8s，`position=0:00:07.6`、`duration=0:03:29`、`playing=true`；无 libmpv 时应用仍可启动，音乐页提示不可用。
+- 验证：75 个测试；`flutter analyze` 0 issue；Linux release / deb / AppImage 构建与启动通过；**真实播放**：本地解包 libmpv 后 `MUSIC_SMOKE=1` 手动冒烟 8s，`position=0:00:07.6`、`duration=0:03:29`、`playing=true`；无 libmpv 时应用仍可启动，音乐页提示不可用；**Android debug APK** 构建通过（全 ABI），真机安装被系统限制拦截。
 - 环境：本机没有 libmpv 系统包（无 sudo），验证时把 `libmpv2/libmpv-dev` 及 4 个缺失依赖解包到 `/tmp` 并设置 `LD_LIBRARY_PATH`；正式 deb 已声明 `libmpv2`。
-- 偏差/待补：桌面托盘、移动端 `audio_service` 后台与锁屏/耳机键未做；播放中签名 URL 失效已做一次自动重解析续播。
+- 偏差/待补：桌面托盘、移动端 `audio_service` 后台与锁屏/耳机键未做；播放中签名 URL 失效已做一次自动重解析续播。真机安装需用户在手机上允许 USB 安装（`INSTALL_FAILED_USER_RESTRICTED`）。
 
 ### M7（macOS / iOS）
 

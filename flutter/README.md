@@ -63,6 +63,7 @@
 
 ```bash
 flutter build linux --release
+flutter build apk --debug              # Android 编译验证（本机需可访问 Google Maven）
 ./tool/package_linux.sh --skip-build   # deb + AppImage（需要 linuxdeploy）
 # 无 FUSE 时运行 AppImage：
 APPIMAGE_EXTRACT_AND_RUN=1 ./build/package/hanphone-blog_<version>_amd64.AppImage
