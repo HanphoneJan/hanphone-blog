@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# 构建 Linux 可分发安装包：deb（默认）+ AppImage（有 linuxdeploy 时）。
+#
+# 用法：
+#   ./tool/package_linux.sh               # 先 flutter build linux --release
+#   ./tool/package_linux.sh --skip-build  # CI 已构建过
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+SKIP_BUILD=0
+if [[ "${1:-}" == "--skip-build" ]]; then
+  SKIP_BUILD=1
+fi
+
+VERSION="$(grep '^version:' pubspec.yaml | sed 's/^version:[[:space:]]*//' | cut -d+ -f1)"
+ARCH="$(dpkg --print-architecture)"
+BUNDLE="$ROOT/build/linux/x64/release/bundle"
+OUT_DIR="$ROOT/build/package"
+PKG="$OUT_DIR/linux-deb"
+
+if [[ "$SKIP_BUILD" -eq 0 ]]; then
+  flutter build linux --release
+fi
+
+if [[ ! -x "$BUNDLE/hanphone_blog" ]]; then
+  echo "找不到 $BUNDLE/hanphone_blog，先执行 flutter build linux --release" >&2
+  exit 1
+fi
+
+rm -rf "$PKG"
+mkdir -p \
+  "$PKG/DEBIAN" \
+  "$PKG/usr/lib/hanphone-blog" \
+  "$PKG/usr/bin" \
+  "$PKG/usr/share/applications" \
+  "$PKG/usr/share/icons/hicolor/512x512/apps"
+
+cp -a "$BUNDLE/." "$PKG/usr/lib/hanphone-blog/"
+
+cat > "$PKG/usr/bin/hanphone-blog" <<'WRAPPER'
+#!/bin/sh
+exec /usr/lib/hanphone-blog/hanphone_blog "$@"
+WRAPPER
+chmod 0755 "$PKG/usr/bin/hanphone-blog"
+
+cp "$ROOT/../web/public/icon-512x512.png" \
+  "$PKG/usr/share/icons/hicolor/512x512/apps/cn.hanphone.blog.app.png"
+
+cat > "$PKG/usr/share/applications/cn.hanphone.blog.app.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=云林有风
+Comment=云林有风多端客户端
+Exec=hanphone-blog %u
+Icon=cn.hanphone.blog.app
+Terminal=false
+Categories=Network;News;
+MimeType=x-scheme-handler/hanphone;
+StartupWMClass=cn.hanphone.hanphone_blog
+DESKTOP
+
+cat > "$PKG/DEBIAN/control" <<CONTROL
+Package: hanphone-blog
+Version: $VERSION
+Section: net
+Priority: optional
+Architecture: $ARCH
+Maintainer: Hanphone <hanphone@hanphone.cn>
+Depends: libgtk-3-0, libsecret-1-0
+Description: 云林有风博客多端客户端
+ Linux / Windows / macOS / Android / iOS 一套代码的博客客户端。
+CONTROL
+
+mkdir -p "$OUT_DIR"
+DEB="$OUT_DIR/hanphone-blog_${VERSION}_${ARCH}.deb"
+dpkg-deb --root-owner-group --build "$PKG" "$DEB"
+echo "deb: $DEB"
+
+# AppImage 可选：需要 linuxdeploy + linuxdeploy-plugin-gtk 在 PATH 中。
+if command -v linuxdeploy >/dev/null 2>&1; then
+  APP_DIR="$OUT_DIR/AppDir"
+  rm -rf "$APP_DIR"
+  mkdir -p "$APP_DIR/usr"
+  cp -a "$BUNDLE" "$APP_DIR/usr/hanphone-blog"
+  cp "$ROOT/../web/public/icon-512x512.png" "$APP_DIR/hanphone-blog.png"
+  cat > "$APP_DIR/hanphone-blog.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=云林有风
+Exec=hanphone-blog
+Icon=hanphone-blog
+Categories=Network;News;
+MimeType=x-scheme-handler/hanphone;
+DESKTOP
+  ( cd "$OUT_DIR" && linuxdeploy --appdir "$APP_DIR" --desktop-file "$APP_DIR/hanphone-blog.desktop" --icon-file "$APP_DIR/hanphone-blog.png" --output appimage )
+  echo "AppImage: 已输出到 $OUT_DIR"
+else
+  echo "提示：未找到 linuxdeploy，跳过 AppImage；只产出 deb。"
+fi

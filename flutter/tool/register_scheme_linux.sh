@@ -31,7 +31,7 @@ Exec=$BIN %u
 Terminal=false
 Categories=Network;News;
 MimeType=x-scheme-handler/$SCHEME;
-StartupWMClass=hanphone_blog
+StartupWMClass=cn.hanphone.hanphone_blog
 EOF
 
 if command -v update-desktop-database >/dev/null 2>&1; then

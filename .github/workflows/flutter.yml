@@ -61,6 +61,16 @@ jobs:
           path: flutter/build/linux/x64/release/bundle
           if-no-files-found: error
 
+      - name: Package Linux deb
+        run: bash tool/package_linux.sh --skip-build
+
+      - name: Upload Linux deb
+        uses: actions/upload-artifact@v6
+        with:
+          name: hanphone-blog-linux-deb
+          path: flutter/build/package/*.deb
+          if-no-files-found: error
+
       # Android 只做编译验证；包名独立、不声明 App Links，不与原生争抢深链
       - name: Build debug APK
         run: flutter build apk --debug

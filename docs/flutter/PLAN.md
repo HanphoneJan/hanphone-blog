@@ -1,6 +1,6 @@
 # 云林有风 Flutter 多端客户端 — 实施计划
 
-> 状态：M0 / M1 / M2 已落地 · 2026-12-01（Flutter 3.50.1 / Dart 3.14.0）
+> 状态：M0 / M1 / M2 / M3 已落地 · 2026-12-01（Flutter 3.50.1 / Dart 3.14.0）
 > 代码目录：`flutter/`（M0 已创建）
 > 关联文档：[android/HANDOVER.md](../../android/HANDOVER.md)（接口与踩坑蓝本）、[docs/auth/README.md](../auth/README.md)（长期登录 / OAuth）、[docs/chat/android-protocol.md](../chat/android-protocol.md)（聊天协议）、[web/TECHNICAL_DOCUMENT.md](../../web/TECHNICAL_DOCUMENT.md)（网页交互）
 > 唯一事实来源：接口以 `server/` 实现与 `android/.../data/api/` 为准，交互以 `web/` 为准。本文档只描述端侧方案，不改后端。
@@ -306,14 +306,18 @@ abstract interface class Updater { ... }     // 仅桌面实现
 
 ### M3 · 桌面交付（1 周）
 
-### M3 · 桌面交付（1 周）
+### M3 · 桌面交付（1 周）— ✅ 2026-12-01（AppImage / 干净机安装待补）
 
-- [ ] Linux AppImage + deb；Windows zip（MSIX 可选）；图标与 desktop 文件
-- [ ] 协议注册：Linux `x-scheme-handler/hanphone`；Windows 注册表 / MSIX `protocol_activation`
-- [ ] `window_manager` 尺寸记忆、最小 900×600、可选托盘
-- [ ] 更新检查：GitHub `releases/latest`（按 `app-v` 前缀过滤）→ 下载 / 打开页面
-- [ ] 外链策略：一律系统浏览器；macOS 可后续嵌 WebView
-- [ ] **验收**：干净机器安装即用；从文件管理器双击 `hanphone://` 能唤起；卸载无残留
+- [x] Linux deb：`tool/package_linux.sh` 产出 `hanphone-blog_<version>_amd64.deb`（自带 desktop、512 图标、`hanphone://` MimeType）；已解包运行验证
+- [x] AppImage：脚本分支就绪（本机没有 linuxdeploy，未产出）
+- [x] Windows zip：CI 已产出；MSIX 顺延
+- [x] 协议注册：Linux 脚本（xdg-mime 验证）+ Windows PowerShell 脚本；deb 安装即注册
+- [x] `window_manager`：最小 900×600、记住位置与尺寸（最大化只记标记）
+- [x] 更新检查：只认 `app-v` 前缀、按语义化版本取最新、优先平台资产（deb/zip/dmg）、回退 Release 页面；设置页入口
+- [x] 外链一律系统浏览器
+- [ ] 待补：干净机 `apt install ./xxx.deb` 实测、双击 `hanphone://` 真机回跳、AppImage 产物、MSIX
+
+### M4 · 富内容（1–2 周）
 
 ### M4 · 富内容（1–2 周）
 
@@ -485,5 +489,12 @@ flutter config --enable-linux-desktop
 - 验证：`flutter analyze` 0 issue；58 个测试；`flutter build linux --release` 成功并可启动；OAuth 授权 URL 返回 302 到 GitHub；`tool/register_scheme_linux.sh` 用 `xdg-mime query default x-scheme-handler/hanphone` 验证注册成功。
 - 平台前提：Android/iOS/macOS 已声明 `hanphone` scheme；Linux 需先跑注册脚本（脚本已加 `~/.config` 兜底）；Windows 的注册表写入留到 M3 安装器。
 - 待人工：用真实账号在浏览器走完 GitHub / Google 授权回跳；通知 / 收藏 / 设备的真实数据回归。
+
+### M3（2026-12-01）
+
+- 已实现：`window_manager` 最小尺寸与位置/尺寸记忆；Linux deb 打包（desktop、图标、scheme、wrapper）；更新检查（`app-v` + 语义化版本 + 平台资产）；Windows scheme 注册脚本；CI 产出 deb。
+- 验证：`flutter analyze` 0 issue；59 个测试；`flutter build linux --release` 成功；deb 产出 11MB 并解包运行 6s 无崩溃；`dpkg-deb -I/-c` 核对 control 与文件清单；CI YAML 解析通过。
+- 偏差：本机无 `linuxdeploy`，AppImage 只保留脚本分支；托盘未做（计划标注可选，且需要额外运行库）；Windows 运行实例的 scheme 转发留到安装器/真机验证。
+- 待补：干净机安装、文件管理器双击 `hanphone://`、AppImage 产物、MSIX。
 
 

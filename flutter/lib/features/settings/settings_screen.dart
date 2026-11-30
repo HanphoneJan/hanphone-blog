@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/auth/auth_controller.dart';
 import '../../core/config.dart';
 import '../../core/platform/link_opener.dart';
+import '../../core/platform/platform_capabilities.dart';
+import '../../core/update/update_service.dart';
 import '../../ui/components/content_width.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -36,6 +38,18 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
+                if (PlatformCapabilities.forCurrent().isDesktop)
+                  _Row(
+                    icon: Icons.system_update_alt_rounded,
+                    label: '检查更新',
+                    trailing: Text(
+                      '当前 v${AppConfig.version}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    onTap: () => _checkUpdate(context, ref),
+                  ),
                 if (loggedIn)
                   _Row(
                     icon: Icons.devices_other_rounded,
@@ -177,6 +191,71 @@ class _Row extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+Future<void> _checkUpdate(BuildContext context, WidgetRef ref) async {
+  final messenger = ScaffoldMessenger.of(context);
+  messenger.showSnackBar(
+    const SnackBar(
+      content: Text('正在检查更新…'),
+      duration: Duration(seconds: 1),
+    ),
+  );
+  try {
+    final release =
+        await ref.read(updateServiceProvider).check(AppConfig.version);
+    if (!context.mounted) return;
+    if (release == null) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('已是最新版本 v${AppConfig.version}')),
+      );
+      return;
+    }
+    final platform = PlatformCapabilities.forCurrent().platform;
+    final suffix = switch (platform) {
+      HostPlatform.linux => '.deb',
+      HostPlatform.windows => '.zip',
+      HostPlatform.macOS => '.dmg',
+      _ => '',
+    };
+    final url = release.assetUrl(suffix: suffix) ?? release.htmlUrl;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('发现新版本 v${release.version}'),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 360),
+          child: SingleChildScrollView(
+            child: Text(
+              (release.body ?? '').trim().isEmpty
+                  ? '暂无更新说明'
+                  : release.body!.trim(),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('稍后'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              if (url != null && url.isNotEmpty) {
+                ref.read(linkOpenerProvider).open(Uri.parse(url));
+              }
+            },
+            child: const Text('前往下载'),
+          ),
+        ],
+      ),
+    );
+  } catch (error) {
+    messenger.showSnackBar(
+      SnackBar(content: Text('检查更新失败：$error')),
     );
   }
 }
