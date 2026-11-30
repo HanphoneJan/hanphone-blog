@@ -144,6 +144,12 @@ linux/ windows/ macos/ android/ ios/
 | 更新 | 检查 `app-v` Release → 优先平台资产，回退 Release 页面；iOS 走 App Store（M7） |
 | Android 包名 | `cn.hanphone.blog.app`，**不声明 App Links**，避免与原生 `com.hanphone.blog` 抢深链 |
 
+## 构建依赖下载（网络受限时）
+
+- `media_kit_libs_linux` 首次构建会从 GitHub 下载 `mimalloc-2.1.2.tar.gz`（MD5 `5179c8f5cf1237d2300e2d8559a7bc55`）；失败时手动下载后放到 `build/linux/x64/release/mimalloc-2.1.2.tar.gz` 再构建。
+- Android 的 `media_kit_libs_android_audio` 会下载 4 个 libmpv jar 到 `build/media_kit_libs_android_audio/v1.1.8/`；失败时用 `curl` 预下载（MD5 见插件 `android/build.gradle`）。
+- Gradle wrapper 用 `9.6.0-bin`，需要能访问 `services.gradle.org`（本机已有缓存）。
+
 ## 音乐播放冒烟（手动）
 
 ```bash
