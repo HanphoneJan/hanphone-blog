@@ -15,6 +15,7 @@ import '../features/essay/essays_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/hot/hot_screen.dart';
 import '../features/message/messages_screen.dart';
+import '../features/music/music_screen.dart';
 import '../features/notification/notifications_screen.dart';
 import '../features/placeholder/placeholder_screen.dart';
 import '../features/profile/profile_edit_screen.dart';
@@ -127,6 +128,10 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/hot',
         builder: (context, state) => const HotScreen(),
+      ),
+      GoRoute(
+        path: '/music',
+        builder: (context, state) => const MusicScreen(),
       ),
       GoRoute(
         path: '/messages',

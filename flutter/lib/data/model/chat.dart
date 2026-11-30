@@ -29,6 +29,23 @@ class PublicChatMessage {
   bool isMine(int? myUserId) =>
       userId != null && myUserId != null && userId == myUserId;
 
+  PublicChatMessage copyWith({
+    String? content,
+    String? tempId,
+    bool clearTempId = false,
+  }) {
+    return PublicChatMessage(
+      id: id,
+      userId: userId,
+      nickname: nickname,
+      avatar: avatar,
+      content: content ?? this.content,
+      fromAi: fromAi,
+      timestamp: timestamp,
+      tempId: clearTempId ? null : (tempId ?? this.tempId),
+    );
+  }
+
   factory PublicChatMessage.fromJson(Map<String, dynamic> json) {
     return PublicChatMessage(
       id: asInt(json['id']),

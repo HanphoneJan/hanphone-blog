@@ -2,7 +2,7 @@
 
 一套 Dart 代码覆盖 Linux / Windows / macOS / Android / iOS，与 [`android/`](../android) 原生客户端**并存**（不替代它）。计划、决策与里程碑见 [`docs/flutter/PLAN.md`](../docs/flutter/PLAN.md)。
 
-> 当前进度：**M0–M5**（骨架、阅读主线、账号与社交、桌面交付、富内容、聊天）。音乐库、iOS/macOS 与后台管理分别在 M6/M7。
+> 当前进度：**M0–M6**（骨架、阅读主线、账号与社交、桌面交付、富内容、聊天、音乐库）。macOS/iOS 与后台管理在 M7/后续。
 
 ## 已实现
 
@@ -53,6 +53,12 @@
 - 私信：普通用户与博主、管理员用户收件箱（在线 / 最后在线 / 未读）
 - 已读回执、未读角标（底部「消息」Tab）、聊天室 / 私信 / 用户列表本地缓存秒显
 
+**M6 · 音乐库**
+
+- `media_kit` 播放（Linux 依赖系统 libmpv）、歌单、歌词解析 / 翻译合并 / 当前行高亮 + 自动滚动
+- 进度拖动、0.5–2.0 倍速、列表 / 单曲 / 随机；离开页面继续播放
+- 播放地址按 track id 实时向 BFF 解析
+
 ## 打包
 
 ```bash
@@ -60,7 +66,7 @@ flutter build linux --release
 ./tool/package_linux.sh --skip-build   # build/package/hanphone-blog_<version>_amd64.deb
 ```
 
-安装（需要 sudo）：`sudo apt install ./build/package/hanphone-blog_0.6.0_amd64.deb`。
+安装（需要 sudo）：`sudo apt install ./build/package/hanphone-blog_0.7.0_amd64.deb`。
 deb 安装后会自动注册 `hanphone://`；开发期也可单独跑 `./tool/register_scheme_linux.sh`。
 
 ## 开发
@@ -82,7 +88,7 @@ Linux 桌面依赖（Debian/Ubuntu）：
 sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
 ```
 
-本机没有 keyring 时安全存储会降级；如需完整功能安装 `libsecret-1-0` 并保持 gnome-keyring / KWallet 运行。
+本机没有 keyring 时安全存储会降级；如需完整功能安装 `libsecret-1-0` 并保持 gnome-keyring / KWallet 运行。音乐播放需要系统 `libmpv2`（deb 已声明依赖；直接跑 bundle 时 `sudo apt install libmpv2`）。
 
 **第三方登录需要先注册 `hanphone://` scheme**（Linux 开发期）：
 
@@ -104,10 +110,10 @@ lib/
   app/          MaterialApp.router、三档断点外壳、路由
   core/         net、auth（含 OAuth）、cache、platform、theme、utils、deeplink
   data/         api（BlogApi / AuthApi）、model、repo
-  features/     home / article / essay / search / project / docs / hot / chat
+  features/     home / article / essay / search / project / docs / hot / chat / music
                 auth / profile / notification / bookmark / message / friendlink / settings
   ui/           共享组件（Markdown、骨架、空态、错误、图片、头像）
-test/           纯 Dart 单测 + widget 测试（68 个）
+test/           纯 Dart 单测 + widget 测试（73 个，另有 1 个手动播放冒烟）
 linux/ windows/ macos/ android/ ios/
 ```
 
@@ -134,6 +140,13 @@ linux/ windows/ macos/ android/ ios/
 | OAuth 回跳 | 自定义 scheme；Linux 需注册脚本，Windows 随 M3 安装器 |
 | 更新 | 检查 `app-v` Release → 优先平台资产，回退 Release 页面；iOS 走 App Store（M7） |
 | Android 包名 | `cn.hanphone.blog.app`，**不声明 App Links**，避免与原生 `com.hanphone.blog` 抢深链 |
+
+## 音乐播放冒烟（手动）
+
+```bash
+# 需要系统 libmpv（或把 libmpv 解包目录加到 LD_LIBRARY_PATH）
+MUSIC_SMOKE=1 flutter test test/manual/music_smoke_test.dart
+```
 
 ## 验证提示
 

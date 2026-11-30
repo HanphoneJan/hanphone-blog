@@ -68,7 +68,7 @@ Section: net
 Priority: optional
 Architecture: $ARCH
 Maintainer: Hanphone <hanphone@hanphone.cn>
-Depends: libgtk-3-0, libsecret-1-0
+Depends: libgtk-3-0, libsecret-1-0, libmpv2
 Description: 云林有风博客多端客户端
  Linux / Windows / macOS / Android / iOS 一套代码的博客客户端。
 CONTROL

@@ -21,3 +21,9 @@ final DateFormat _timeFormat = DateFormat('HH:mm');
 
 String formatTime(DateTime? date) =>
     date == null ? '' : _timeFormat.format(date);
+
+String formatDuration(Duration duration) {
+  final minutes = duration.inMinutes;
+  final seconds = duration.inSeconds % 60;
+  return '$minutes:${seconds.toString().padLeft(2, '0')}';
+}

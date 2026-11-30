@@ -3,6 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/model/hot.dart';
 import '../../data/repo/hot_repository.dart';
 
+final NotifierProvider<NormalizedController, bool> normalizedProvider =
+    NotifierProvider<NormalizedController, bool>(NormalizedController.new);
+
+class NormalizedController extends Notifier<bool> {
+  @override
+  bool build() => true;
+
+  void set(bool value) => state = value;
+}
+
 final FutureProvider<HotOverview> hotOverviewProvider =
     FutureProvider.autoDispose<HotOverview>(
   (ref) => ref.watch(hotRepositoryProvider).overview(),
@@ -15,10 +25,12 @@ final hotFeedProvider =
 );
 
 final hotLeaderboardProvider =
-    FutureProvider.autoDispose.family<ModelLeaderboard, String>(
-  (ref, modality) =>
-      ref.watch(hotRepositoryProvider).leaderboard(modality),
-);
+    FutureProvider.autoDispose.family<ModelLeaderboard, String>((ref, modality) {
+  final normalized = ref.watch(normalizedProvider);
+  return ref
+      .watch(hotRepositoryProvider)
+      .leaderboard(modality, normalized: normalized);
+});
 
 final hotTrendProvider =
     FutureProvider.autoDispose.family<LeaderboardTrend, String>(
@@ -29,12 +41,19 @@ final hotTrendProvider =
 final hotCompareProvider =
     FutureProvider.autoDispose.family<ModelCompare, String>((ref, keysCsv) {
   final keys = keysCsv.split(',').where((key) => key.isNotEmpty).toList();
-  return ref.watch(hotRepositoryProvider).compare(keys);
+  final normalized = ref.watch(normalizedProvider);
+  return ref.watch(hotRepositoryProvider).compare(keys, normalized: normalized);
 });
 
 final hotModelSearchProvider =
     FutureProvider.autoDispose.family<List<ModelBenchmarkRow>, String>(
-  (ref, query) => ref.watch(hotRepositoryProvider).models(query),
+  (ref, query) {
+    final normalized = ref.watch(normalizedProvider);
+    return ref.watch(hotRepositoryProvider).models(
+          query,
+          normalized: normalized,
+        );
+  },
 );
 
 final NotifierProvider<CompareSelection, List<ModelBenchmarkRow>>

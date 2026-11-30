@@ -124,11 +124,69 @@ class ChatSocketService {
           publicMessages.value.any((item) => item.id == message.id)) {
         return;
       }
+      // 终态由广播补全，清掉 AI 临时气泡。
+      final withoutTemp = publicMessages.value
+          .where((item) => item.tempId == null)
+          .toList(growable: true);
+      withoutTemp.add(message);
+      publicMessages.value = withoutTemp;
+      _persistPublic();
+    });
+    socket.on('publicAiStreamStart', (data) {
+      final json = asMap(data);
+      final tempId = asString(json['tempId']) ?? '';
+      if (tempId.isEmpty) return;
       publicMessages.value = <PublicChatMessage>[
         ...publicMessages.value,
-        message,
+        PublicChatMessage(
+          nickname: asString(json['nickname']) ?? 'AI',
+          avatar: asString(json['avatar']),
+          fromAi: true,
+          timestamp: DateTime.now().toIso8601String(),
+          tempId: tempId,
+        ),
       ];
-      _persistPublic();
+    });
+    socket.on('publicAiStreamChunk', (data) {
+      final json = asMap(data);
+      final tempId = asString(json['tempId']) ?? '';
+      final chunk = asString(json['content']) ?? '';
+      if (tempId.isEmpty || chunk.isEmpty) return;
+      publicMessages.value = publicMessages.value
+          .map(
+            (item) => item.tempId == tempId
+                ? item.copyWith(content: item.content + chunk)
+                : item,
+          )
+          .toList(growable: false);
+    });
+    socket.on('publicAiStreamEnd', (data) {
+      final json = asMap(data);
+      final tempId = asString(json['tempId']) ?? '';
+      final content = asString(json['content']);
+      if (tempId.isEmpty) return;
+      publicMessages.value = publicMessages.value
+          .map(
+            (item) => item.tempId == tempId
+                ? item.copyWith(content: content ?? item.content)
+                : item,
+          )
+          .toList(growable: false);
+    });
+    socket.on('publicAiStreamError', (data) {
+      final json = asMap(data);
+      final tempId = asString(json['tempId']) ?? '';
+      if (tempId.isEmpty) return;
+      publicMessages.value = publicMessages.value
+          .map(
+            (item) => item.tempId == tempId
+                ? item.copyWith(
+                    content: '（AI 回复生成失败）',
+                    clearTempId: true,
+                  )
+                : item,
+          )
+          .toList(growable: false);
     });
     socket.on('publicOnlineCount', (data) {
       final map = asMap(data);

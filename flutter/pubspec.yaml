@@ -1,7 +1,7 @@
 name: hanphone_blog
 description: 云林有风博客多端客户端（Linux / Windows / macOS / Android / iOS）
 publish_to: 'none'
-version: 0.6.0+6
+version: 0.7.0+7
 
 environment:
   sdk: ^3.14.0
@@ -27,6 +27,8 @@ dependencies:
   file_selector: ^1.1.0
   window_manager: ^0.7.1
   socket_io_client: ^3.1.6
+  media_kit: ^1.2.6
+  media_kit_libs_audio: ^1.0.7
 
 dev_dependencies:
   flutter_test:

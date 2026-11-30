@@ -23,6 +23,7 @@ class HotScreen extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('热点'),
+          actions: const <Widget>[_NormalizedToggle()],
           bottom: const TabBar(
             tabs: <Widget>[
               Tab(text: '热点'),
@@ -38,6 +39,32 @@ class HotScreen extends StatelessWidget {
             _CompareTab(),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _NormalizedToggle extends ConsumerWidget {
+  const _NormalizedToggle();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final normalized = ref.watch(normalizedProvider);
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            '名称归一',
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
+          Switch(
+            value: normalized,
+            onChanged: (value) =>
+                ref.read(normalizedProvider.notifier).set(value),
+          ),
+        ],
       ),
     );
   }

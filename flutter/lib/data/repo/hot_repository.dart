@@ -45,13 +45,14 @@ class HotRepository {
   Future<ModelLeaderboard> leaderboard(
     String modality, {
     bool force = false,
+    bool normalized = true,
   }) async {
     final key = 'hot.leaderboard.$modality.v1';
     if (!force) {
       final cached = memory.get<ModelLeaderboard>(key);
       if (cached != null) return cached;
     }
-    final fresh = await api.hotLeaderboard(modality);
+    final fresh = await api.hotLeaderboard(modality, normalized: normalized);
     memory.put(key, fresh, ttl: _ttl);
     return fresh;
   }
@@ -67,10 +68,17 @@ class HotRepository {
     return fresh;
   }
 
-  Future<List<ModelBenchmarkRow>> models(String query) =>
-      api.hotModels(q: query.isEmpty ? null : query);
+  Future<List<ModelBenchmarkRow>> models(
+    String query, {
+    bool normalized = true,
+  }) =>
+      api.hotModels(
+        q: query.isEmpty ? null : query,
+        normalized: normalized,
+      );
 
-  Future<ModelCompare> compare(List<String> keys) => api.hotCompare(keys);
+  Future<ModelCompare> compare(List<String> keys, {bool normalized = true}) =>
+      api.hotCompare(keys, normalized: normalized);
 
   Future<List<Vendor>> vendors() => api.hotVendors();
 }
