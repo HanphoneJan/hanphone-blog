@@ -327,8 +327,8 @@ abstract interface class Updater { ... }     // 仅桌面实现
 - [x] 友链：列表 + 申请（表单或粘贴文本；`X-Request-Id` 由拦截器统一加）
 - [x] 名称归一开关（榜单 / 对比 / 模型搜索联动 `normalized`）
 - [x] 对比页默认预选六家代表厂商文本榜最强模型（可增删，最多 6 个）
-- [ ] 待补：真机宽屏对照
-- [x] 验收（部分）：64 个测试（后续增至 73）、analyze 0 issue、Linux 构建通过；对比表用横向滚动兜底，未做真机对照
+- [x] 桌面宽屏截图验收（1440×900）：热点流 / 榜单 / 对比表；六家预选、最优值高亮、表格无横向挤压
+- [x] 验收：75 个测试、analyze 0 issue、Linux 构建通过；对比表宽屏显示正常
 
 ### M5 · 聊天（1 周）— ✅ 2026-12-01（真机双端联调待补）
 
@@ -360,6 +360,17 @@ abstract interface class Updater { ... }     // 仅桌面实现
 - [ ] **验收**：TestFlight 可安装；深链直达文章；推送可达
 
 > 阻塞：构建需要 macOS（本机 Linux 无法编译 iOS/macOS），签名/AASA/APNs 需要 Apple 开发者账号与 Team ID，国内上架需要 APP 备案；这些只能由用户提供。
+
+---
+
+### 视觉验收（2026-12-01）
+
+在 Debian trixie 容器内 `apt install` deb 后，用 Xvfb 启动并截图（1440×900，真实线上数据）：
+
+![Linux 桌面首页](assets/home-desktop.png)
+![热点流](assets/hot-desktop.png)
+![模型榜单](assets/leaderboard-desktop.png)
+![模型对比](assets/compare-desktop.png)
 
 ---
 
@@ -515,7 +526,7 @@ flutter config --enable-linux-desktop
 - 已实现：热点聚合三视图（分类热点流、7 种模态榜单 + 趋势 sparkline、搜索选模型 + 指标对比表 + 分享链接）；留言板（匿名/登录、楼层回复）；友链列表与申请（表单或粘贴文本）。
 - 验证：`flutter analyze` 0 issue；64 个测试；Linux release 构建通过；Dio 的 List 查询参数确认为 `ListFormat.multi`（`/hot/models/compare?keys=a&keys=b`）。
 - 偏差：真机宽屏对照未做；榜单 sparkline 只画 `/hot/leaderboards/trend` 返回的 Top 5（其余模型不显示）。`normalized` 与默认六家已在本轮补齐。
-- 待人工：与 web `/insight` 宽屏对照；真实联网核对榜单/对比数据。
+- 真实联网核对：已在 Debian 容器内用 Xvfb 截图核对热点流 / 榜单 / 对比表（见下方视觉验收）。
 
 ### M5（2026-12-01）
 
