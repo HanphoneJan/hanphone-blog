@@ -71,6 +71,11 @@ class ProfileScreen extends ConsumerWidget {
                   label: '我的收藏',
                   onTap: () => context.push('/bookmarks'),
                 ),
+                _EntryTile(
+                  icon: Icons.link_rounded,
+                  label: '友链',
+                  onTap: () => context.push('/friendlinks'),
+                ),
                 if (user != null)
                   _EntryTile(
                     icon: Icons.devices_other_rounded,

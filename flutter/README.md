@@ -2,7 +2,7 @@
 
 一套 Dart 代码覆盖 Linux / Windows / macOS / Android / iOS，与 [`android/`](../android) 原生客户端**并存**（不替代它）。计划、决策与里程碑见 [`docs/flutter/PLAN.md`](../docs/flutter/PLAN.md)。
 
-> 当前进度：**M0（骨架）+ M1（阅读主线）+ M2（账号与社交）+ M3（桌面交付）**。富内容、聊天、音乐、后台管理分别在 M4–M7。
+> 当前进度：**M0–M4**（骨架、阅读主线、账号与社交、桌面交付、富内容）。聊天、音乐、后台管理分别在 M5–M7。
 
 ## 已实现
 
@@ -40,6 +40,12 @@
 - 设置 → 检查更新：只认 `app-v` 前缀、语义化版本比较、优先平台资产（deb/zip/dmg）
 - 外链一律系统浏览器
 
+**M4 · 富内容**
+
+- 热点聚合：分类热点流、7 种模态榜单（含趋势 sparkline）、模型搜索对比表（能力/价格/上下文，最优值高亮）+ 分享链接
+- 留言板：匿名 / 登录身份、楼层回复、底部输入条
+- 友链：列表 + 申请（表单或粘贴文本），提交后等待审核
+
 ## 打包
 
 ```bash
@@ -47,7 +53,7 @@ flutter build linux --release
 ./tool/package_linux.sh --skip-build   # build/package/hanphone-blog_<version>_amd64.deb
 ```
 
-安装（需要 sudo）：`sudo apt install ./build/package/hanphone-blog_0.4.0_amd64.deb`。
+安装（需要 sudo）：`sudo apt install ./build/package/hanphone-blog_0.5.0_amd64.deb`。
 deb 安装后会自动注册 `hanphone://`；开发期也可单独跑 `./tool/register_scheme_linux.sh`。
 
 ## 开发
@@ -91,10 +97,10 @@ lib/
   app/          MaterialApp.router、三档断点外壳、路由
   core/         net、auth（含 OAuth）、cache、platform、theme、utils、deeplink
   data/         api（BlogApi / AuthApi）、model、repo
-  features/     home / article / essay / search / project / docs
-                auth / profile / notification / bookmark / settings
+  features/     home / article / essay / search / project / docs / hot
+                auth / profile / notification / bookmark / message / friendlink / settings
   ui/           共享组件（Markdown、骨架、空态、错误、图片、头像）
-test/           纯 Dart 单测 + widget 测试（59 个）
+test/           纯 Dart 单测 + widget 测试（64 个）
 linux/ windows/ macos/ android/ ios/
 ```
 

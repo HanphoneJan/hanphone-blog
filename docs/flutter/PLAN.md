@@ -1,6 +1,6 @@
 # 云林有风 Flutter 多端客户端 — 实施计划
 
-> 状态：M0 / M1 / M2 / M3 已落地 · 2026-12-01（Flutter 3.50.1 / Dart 3.14.0）
+> 状态：M0 / M1 / M2 / M3 / M4 已落地 · 2026-12-01（Flutter 3.50.1 / Dart 3.14.0）
 > 代码目录：`flutter/`（M0 已创建）
 > 关联文档：[android/HANDOVER.md](../../android/HANDOVER.md)（接口与踩坑蓝本）、[docs/auth/README.md](../auth/README.md)（长期登录 / OAuth）、[docs/chat/android-protocol.md](../chat/android-protocol.md)（聊天协议）、[web/TECHNICAL_DOCUMENT.md](../../web/TECHNICAL_DOCUMENT.md)（网页交互）
 > 唯一事实来源：接口以 `server/` 实现与 `android/.../data/api/` 为准，交互以 `web/` 为准。本文档只描述端侧方案，不改后端。
@@ -317,15 +317,14 @@ abstract interface class Updater { ... }     // 仅桌面实现
 - [x] 外链一律系统浏览器
 - [ ] 待补：干净机 `apt install ./xxx.deb` 实测、双击 `hanphone://` 真机回跳、AppImage 产物、MSIX
 
-### M4 · 富内容（1–2 周）
+### M4 · 富内容（1–2 周）— ✅ 2026-12-01（normalized 开关与默认六家待补）
 
-### M4 · 富内容（1–2 周）
-
-- [ ] 热点三视图：热点流、榜单（趋势图）、对比（表格 + 分享链接）
-- [ ] 文库 MD 渲染 + 浏览量上报
-- [ ] 留言板：匿名 / 登录、回复、输入条
-- [ ] 友链：列表 + 申请（文本粘贴解析、幂等）
-- [ ] **验收**：桌面宽屏下表格不横向挤压；`normalized` 开关生效
+- [x] 热点三视图：热点流（分类 chips）、榜单（模态 + 近 30 天 sparkline）、对比（搜索选模型 + 指标表 + 分享链接）
+- [x] 文库 MD 渲染 + 浏览量上报（M1 已完成，本轮复核）
+- [x] 留言板：匿名 / 登录身份、楼层回复、底部输入条
+- [x] 友链：列表 + 申请（表单或粘贴文本；`X-Request-Id` 由拦截器统一加）
+- [ ] 待补：`normalized` 名称归一开关、对比页默认六家代表厂商预选、真机宽屏对照
+- [x] 验收（部分）：64 个测试、analyze 0 issue、Linux 构建通过；对比表用横向滚动兜底，未做真机对照
 
 ### M5 · 聊天（1 周）
 
@@ -496,5 +495,12 @@ flutter config --enable-linux-desktop
 - 验证：`flutter analyze` 0 issue；59 个测试；`flutter build linux --release` 成功；deb 产出 11MB 并解包运行 6s 无崩溃；`dpkg-deb -I/-c` 核对 control 与文件清单；CI YAML 解析通过。
 - 偏差：本机无 `linuxdeploy`，AppImage 只保留脚本分支；托盘未做（计划标注可选，且需要额外运行库）；Windows 运行实例的 scheme 转发留到安装器/真机验证。
 - 待补：干净机安装、文件管理器双击 `hanphone://`、AppImage 产物、MSIX。
+
+### M4（2026-12-01）
+
+- 已实现：热点聚合三视图（分类热点流、7 种模态榜单 + 趋势 sparkline、搜索选模型 + 指标对比表 + 分享链接）；留言板（匿名/登录、楼层回复）；友链列表与申请（表单或粘贴文本）。
+- 验证：`flutter analyze` 0 issue；64 个测试；Linux release 构建通过；Dio 的 List 查询参数确认为 `ListFormat.multi`（`/hot/models/compare?keys=a&keys=b`）。
+- 偏差：`normalized` 名称归一开关、对比页默认六家预选未做；榜单 sparkline 只画 `/hot/leaderboards/trend` 返回的 Top 5（其余模型不显示）。
+- 待人工：与 web `/insight` 宽屏对照；真实联网核对榜单/对比数据。
 
 

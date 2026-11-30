@@ -7,9 +7,13 @@ import '../features/auth/login_screen.dart';
 import '../features/bookmark/bookmarks_screen.dart';
 import '../features/docs/doc_preview_screen.dart';
 import '../features/docs/docs_screen.dart';
+import '../features/friendlink/apply_friend_link_screen.dart';
+import '../features/friendlink/friend_links_screen.dart';
 import '../features/essay/essay_detail_screen.dart';
 import '../features/essay/essays_screen.dart';
 import '../features/home/home_screen.dart';
+import '../features/hot/hot_screen.dart';
+import '../features/message/messages_screen.dart';
 import '../features/notification/notifications_screen.dart';
 import '../features/placeholder/placeholder_screen.dart';
 import '../features/profile/profile_edit_screen.dart';
@@ -100,6 +104,22 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
           }
           return EssayDetailScreen(id: id);
         },
+      ),
+      GoRoute(
+        path: '/hot',
+        builder: (context, state) => const HotScreen(),
+      ),
+      GoRoute(
+        path: '/messages',
+        builder: (context, state) => const MessagesScreen(),
+      ),
+      GoRoute(
+        path: '/friendlinks',
+        builder: (context, state) => const FriendLinksScreen(),
+      ),
+      GoRoute(
+        path: '/friendlinks/apply',
+        builder: (context, state) => const ApplyFriendLinkScreen(),
       ),
       GoRoute(
         path: '/projects',

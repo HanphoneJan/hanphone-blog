@@ -9,7 +9,10 @@ import '../model/bookmark_status.dart';
 import '../model/comment.dart';
 import '../model/doc.dart';
 import '../model/essay.dart';
+import '../model/friend_link.dart';
+import '../model/hot.dart';
 import '../model/login_session.dart';
+import '../model/message.dart';
 import '../model/notification.dart';
 import '../model/page_result.dart';
 import '../model/project.dart';
@@ -396,5 +399,199 @@ class BlogApi {
   Future<void> markAllNotificationsRead() async {
     final response = await _client.blog.post<dynamic>('notifications/read-all');
     requireOk(response, fallbackMessage: '标记已读失败');
+  }
+
+  // ===== 热点聚合（洞察）=====
+  Future<HotOverview> hotOverview() async {
+    final response = await _client.blog.get<dynamic>('hot/overview');
+    return unwrapResult<HotOverview>(
+      response,
+      (data) => HotOverview.fromJson(asMap(data)),
+    );
+  }
+
+  Future<List<HotFeedItem>> hotFeed({String? category, int limit = 30}) async {
+    final response = await _client.blog.get<dynamic>(
+      'hot/feed',
+      queryParameters: <String, Object?>{
+        'category': ?category,
+        'limit': limit,
+      },
+    );
+    return unwrapResult<List<HotFeedItem>>(
+      response,
+      (data) => asList(data, HotFeedItem.fromJson),
+    );
+  }
+
+  Future<List<HotSourceStatus>> hotSources() async {
+    final response = await _client.blog.get<dynamic>('hot/sources');
+    return unwrapResult<List<HotSourceStatus>>(
+      response,
+      (data) => asList(data, HotSourceStatus.fromJson),
+    );
+  }
+
+  Future<ModelLeaderboard> hotLeaderboard(
+    String modality, {
+    bool normalized = true,
+  }) async {
+    final response = await _client.blog.get<dynamic>(
+      'hot/leaderboards',
+      queryParameters: <String, Object?>{
+        'modality': modality,
+        'normalized': normalized,
+      },
+    );
+    return unwrapResult<ModelLeaderboard>(
+      response,
+      (data) => ModelLeaderboard.fromJson(asMap(data)),
+    );
+  }
+
+  Future<List<BenchmarkMeta>> hotBenchmarks() async {
+    final response = await _client.blog.get<dynamic>('hot/benchmarks');
+    return unwrapResult<List<BenchmarkMeta>>(
+      response,
+      (data) => asList(data, BenchmarkMeta.fromJson),
+    );
+  }
+
+  Future<List<ModelBenchmarkRow>> hotModels({
+    String? q,
+    String? vendor,
+    String sort = 'newest',
+    int limit = 30,
+    bool normalized = true,
+  }) async {
+    final response = await _client.blog.get<dynamic>(
+      'hot/models',
+      queryParameters: <String, Object?>{
+        'q': ?q,
+        'vendor': ?vendor,
+        'sort': sort,
+        'limit': limit,
+        'normalized': normalized,
+      },
+    );
+    return unwrapResult<List<ModelBenchmarkRow>>(
+      response,
+      (data) => asList(data, ModelBenchmarkRow.fromJson),
+    );
+  }
+
+  Future<List<Vendor>> hotVendors({bool normalized = true}) async {
+    final response = await _client.blog.get<dynamic>(
+      'hot/vendors',
+      queryParameters: <String, Object?>{'normalized': normalized},
+    );
+    return unwrapResult<List<Vendor>>(
+      response,
+      (data) => asList(data, Vendor.fromJson),
+    );
+  }
+
+  Future<ModelCompare> hotCompare(
+    List<String> keys, {
+    bool normalized = true,
+  }) async {
+    final response = await _client.blog.get<dynamic>(
+      'hot/models/compare',
+      queryParameters: <String, Object?>{
+        'keys': keys,
+        'normalized': normalized,
+      },
+    );
+    return unwrapResult<ModelCompare>(
+      response,
+      (data) => ModelCompare.fromJson(asMap(data)),
+    );
+  }
+
+  Future<LeaderboardTrend> hotLeaderboardTrend(
+    String modality, {
+    int days = 30,
+    int top = 5,
+  }) async {
+    final response = await _client.blog.get<dynamic>(
+      'hot/leaderboards/trend',
+      queryParameters: <String, Object?>{
+        'modality': modality,
+        'days': days,
+        'top': top,
+      },
+    );
+    return unwrapResult<LeaderboardTrend>(
+      response,
+      (data) => LeaderboardTrend.fromJson(asMap(data)),
+    );
+  }
+
+  // ===== 留言板 / 友链 =====
+  Future<List<Message>> messages() async {
+    final response = await _client.blog.get<dynamic>('messages');
+    return unwrapResult<List<Message>>(
+      response,
+      (data) => asList(data, Message.fromJson),
+    );
+  }
+
+  Future<Message> postMessage({
+    required String nickname,
+    required String content,
+    String avatar = '',
+    int? parentId,
+  }) async {
+    final response = await _client.blog.post<dynamic>(
+      'messages',
+      data: <String, Object?>{
+        'message': <String, Object?>{
+          'content': content,
+          'nickname': nickname,
+          'avatar': avatar,
+          'parentId': parentId ?? -1,
+        },
+      },
+    );
+    return unwrapResult<Message>(
+      response,
+      (data) => Message.fromJson(asMap(data)),
+      fallbackMessage: '留言失败，请稍后重试',
+    );
+  }
+
+  Future<List<FriendLink>> friendLinks() async {
+    final response = await _client.blog.get<dynamic>('friendLinks');
+    return unwrapResult<List<FriendLink>>(
+      response,
+      (data) => asList(data, FriendLink.fromJson),
+    );
+  }
+
+  Future<FriendLink> applyFriendLink({
+    required String name,
+    required String url,
+    required String description,
+    String? avatar,
+    String? applyText,
+  }) async {
+    final response = await _client.blog.post<dynamic>(
+      'friendLinks/apply',
+      data: <String, Object?>{
+        'name': name,
+        'url': url,
+        'description': description,
+        'type': 'friend',
+        'recommend': false,
+        'published': false,
+        'avatar': avatar ?? '',
+        'applyText': ?applyText,
+      },
+    );
+    return unwrapResult<FriendLink>(
+      response,
+      (data) => FriendLink.fromJson(asMap(data)),
+      fallbackMessage: '申请失败，请稍后重试',
+    );
   }
 }

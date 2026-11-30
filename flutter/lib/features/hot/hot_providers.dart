@@ -1,0 +1,75 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/model/hot.dart';
+import '../../data/repo/hot_repository.dart';
+
+final FutureProvider<HotOverview> hotOverviewProvider =
+    FutureProvider.autoDispose<HotOverview>(
+  (ref) => ref.watch(hotRepositoryProvider).overview(),
+);
+
+final hotFeedProvider =
+    FutureProvider.autoDispose.family<List<HotFeedItem>, String>(
+  (ref, category) =>
+      ref.watch(hotRepositoryProvider).feed(category.isEmpty ? null : category),
+);
+
+final hotLeaderboardProvider =
+    FutureProvider.autoDispose.family<ModelLeaderboard, String>(
+  (ref, modality) =>
+      ref.watch(hotRepositoryProvider).leaderboard(modality),
+);
+
+final hotTrendProvider =
+    FutureProvider.autoDispose.family<LeaderboardTrend, String>(
+  (ref, modality) => ref.watch(hotRepositoryProvider).trend(modality),
+);
+
+/// family 的 key 用逗号拼接的 modelKey（List 是引用相等，不能直接做 key）。
+final hotCompareProvider =
+    FutureProvider.autoDispose.family<ModelCompare, String>((ref, keysCsv) {
+  final keys = keysCsv.split(',').where((key) => key.isNotEmpty).toList();
+  return ref.watch(hotRepositoryProvider).compare(keys);
+});
+
+final hotModelSearchProvider =
+    FutureProvider.autoDispose.family<List<ModelBenchmarkRow>, String>(
+  (ref, query) => ref.watch(hotRepositoryProvider).models(query),
+);
+
+final NotifierProvider<CompareSelection, List<ModelBenchmarkRow>>
+    compareSelectionProvider =
+    NotifierProvider<CompareSelection, List<ModelBenchmarkRow>>(
+  CompareSelection.new,
+);
+
+class CompareSelection extends Notifier<List<ModelBenchmarkRow>> {
+  static const int maxCount = 6;
+
+  @override
+  List<ModelBenchmarkRow> build() => const <ModelBenchmarkRow>[];
+
+  bool contains(String modelKey) =>
+      state.any((model) => model.modelKey == modelKey);
+
+  void toggle(ModelBenchmarkRow model) {
+    final next = List<ModelBenchmarkRow>.of(state);
+    final index =
+        next.indexWhere((item) => item.modelKey == model.modelKey);
+    if (index >= 0) {
+      next.removeAt(index);
+    } else {
+      if (next.length >= maxCount) return;
+      next.add(model);
+    }
+    state = next;
+  }
+
+  void remove(String modelKey) {
+    state = state
+        .where((model) => model.modelKey != modelKey)
+        .toList(growable: false);
+  }
+
+  void clear() => state = const <ModelBenchmarkRow>[];
+}
