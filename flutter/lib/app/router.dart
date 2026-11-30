@@ -1,8 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/article/article_screen.dart';
+import '../features/auth/login_screen.dart';
+import '../features/docs/doc_preview_screen.dart';
+import '../features/docs/docs_screen.dart';
+import '../features/essay/essay_detail_screen.dart';
+import '../features/essay/essays_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/placeholder/placeholder_screen.dart';
+import '../features/project/projects_screen.dart';
+import '../features/search/search_screen.dart';
 import 'app_shell.dart';
 
 final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
@@ -24,10 +32,7 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
             routes: <RouteBase>[
               GoRoute(
                 path: '/essays',
-                builder: (context, state) => const PlaceholderScreen(
-                  title: '随笔',
-                  note: 'M1 实现：朋友圈式列表、九宫格图片与评论',
-                ),
+                builder: (context, state) => const EssaysScreen(),
               ),
             ],
           ),
@@ -37,7 +42,7 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
                 path: '/me',
                 builder: (context, state) => const PlaceholderScreen(
                   title: '我的',
-                  note: 'M2 实现：登录、资料、通知、收藏',
+                  note: 'M2 实现：资料、通知、收藏与登录设备',
                 ),
               ),
             ],
@@ -46,17 +51,50 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/search',
-        builder: (context, state) => const PlaceholderScreen(
-          title: '搜索',
-          note: 'M1 实现：类型筛选、防抖与结果高亮',
-        ),
+        builder: (context, state) => const SearchScreen(),
+      ),
+      GoRoute(
+        path: '/login',
+        builder: (context, state) => const LoginScreen(),
       ),
       GoRoute(
         path: '/blog/:id',
-        builder: (context, state) => PlaceholderScreen(
-          title: '文章 #${state.pathParameters['id'] ?? ''}',
-          note: 'M1 实现：正文、评论、点赞、收藏与相关推荐',
-        ),
+        builder: (context, state) {
+          final id = int.tryParse(state.pathParameters['id'] ?? '');
+          if (id == null) {
+            return const PlaceholderScreen(title: '文章不存在');
+          }
+          return ArticleScreen(id: id);
+        },
+      ),
+      GoRoute(
+        path: '/essays/:id',
+        builder: (context, state) {
+          final id = int.tryParse(state.pathParameters['id'] ?? '');
+          if (id == null) {
+            return const PlaceholderScreen(title: '随笔不存在');
+          }
+          return EssayDetailScreen(id: id);
+        },
+      ),
+      GoRoute(
+        path: '/projects',
+        builder: (context, state) => const ProjectsScreen(),
+      ),
+      GoRoute(
+        path: '/docs',
+        builder: (context, state) => const DocsScreen(),
+      ),
+      GoRoute(
+        path: '/docs/preview',
+        builder: (context, state) {
+          final query = state.uri.queryParameters;
+          return DocPreviewScreen(
+            url: query['url'] ?? '',
+            title: query['title'] ?? '文库',
+            docId: query['docId'],
+          );
+        },
       ),
       GoRoute(
         path: '/settings',

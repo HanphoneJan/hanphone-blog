@@ -12,6 +12,21 @@ class AuthApi {
 
   final Dio _dio;
 
+  Future<AuthSession> login({
+    required String username,
+    required String password,
+  }) async {
+    final response = await _dio.post<dynamic>(
+      'login',
+      data: <String, String>{'username': username, 'password': password},
+    );
+    return unwrapResult<AuthSession>(
+      response,
+      (data) => AuthSession.fromJson(asMap(data)),
+      fallbackMessage: '登录失败，请检查用户名和密码',
+    );
+  }
+
   Future<AuthSession> refresh(String refreshToken) async {
     final response = await _dio.post<dynamic>(
       'auth/refresh',

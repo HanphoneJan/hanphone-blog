@@ -71,7 +71,7 @@ cd server && python3 test.py       # 39 security test cases；注册/找回密�
 | `chat-server`       | `chat-server/`       | Express 4 + socket.io + PostgreSQL（聊天/私信实时服务，`/chat-api`，独立 pm2/DB） |
 | `judge-server`      | `judge-server/`      | Express 5 + PostgreSQL + go-judge（Python 代码评测，`/judge-api`，沙箱见 README/DEPLOYMENT） |
 | `android`           | `android/`           | Kotlin 2.4 + Jetpack Compose (M3) + Retrofit            |
-| `hanphone_blog`     | `flutter/`           | Flutter 3.50 + Riverpod 3 + go_router（多端客户端，M0 骨架/首页） |
+| `hanphone_blog`     | `flutter/`           | Flutter 3.50 + Riverpod 3 + go_router（多端客户端，M0/M1 阅读主线） |
 
 ### Data Flow
 
@@ -107,7 +107,8 @@ cd server && python3 test.py       # 39 security test cases；注册/找回密�
 - 一套 Dart 代码覆盖 Linux / Windows / macOS / Android / iOS，与 `android/` 原生**并存**（不替代它）；应用 id `cn.hanphone.blog.app`，**不声明 App Links**，避免与原生 `com.hanphone.blog` 争抢深链。
 - 计划与里程碑：[docs/flutter/PLAN.md](docs/flutter/PLAN.md)；开发说明：[flutter/README.md](flutter/README.md)。
 - 分层：`app/`（路由与断点外壳）→ `features/`（页面 + Riverpod ViewModel）→ `data/repo` → `data/api`；平台差异只在 `core/platform/`，feature 之间不互相 import。
-- **Flutter 3.50 起 Material 移出 framework**：一律 `import 'package:material_ui/material_ui.dart';`，`package:flutter/material.dart` 已弃用。
+- **Flutter 3.50 起 Material 移出 framework**：一律 `import 'package:material_ui/material_ui.dart';`，`package:flutter/material.dart` 已弃用。只依赖旧 Material 的第三方包（gpt_markdown 除外，它已用 material_ui）由根部的 `MaterialUiCompatibilityBridge` 兜底，别再手写一套 Theme 桥。
+- Markdown 用 `gpt_markdown`（依赖 material_ui）；**不要**换回 `flutter_markdown` / `flutter_markdown_plus`，它们的 `ThemeData` 与 `material_ui` 不是同一类型。
 - 接口约定照搬原生：密码先 `md5`；博客 `Token` 头、聊天 `Bearer`；`Result<T>` 解包；分页 0/1 基准走 `ApiPaging`；refresh 单飞且 `/login`、`/auth/*`、`/oauth/*` 不触发；日期走 `parseApiDate`。
 - 缓存三层（内存 → 磁盘 → 网络），首页冷启动先读磁盘再静默刷新；模型手写 `fromJson`，不引 freezed / build_runner。
 - 桌面降级：Linux 无内置 WebView（照片墙/HTML 文库走系统浏览器）、桌面无推送（前台轮询未读数）。

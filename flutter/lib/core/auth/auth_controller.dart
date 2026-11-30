@@ -10,6 +10,7 @@ import '../utils/log.dart';
 import '../../data/api/auth_api.dart';
 import '../../data/model/auth_session.dart';
 import 'jwt.dart';
+import 'md5.dart';
 import 'secure_store.dart';
 
 final Provider<SecureStore> secureStoreProvider = Provider<SecureStore>(
@@ -71,6 +72,18 @@ class AuthController extends Notifier<AuthSession?> {
   Future<void> signIn(AuthSession session) async {
     await _persist(session);
     state = session;
+  }
+
+  /// 用户名 + 密码登录（密码先 md5，与 web / 原生一致）。
+  Future<void> signInWithPassword({
+    required String username,
+    required String password,
+  }) async {
+    final session = await _api.login(
+      username: username,
+      password: md5Hex(password),
+    );
+    await signIn(session);
   }
 
   /// 单飞刷新；[staleToken] 是触发刷新的旧令牌，若已被别人换掉则直接复用。

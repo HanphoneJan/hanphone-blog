@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/config.dart';
@@ -13,8 +14,8 @@ class HomeEntryGrid extends ConsumerWidget {
 
   static const List<_Entry> _entries = <_Entry>[
     _Entry(label: '热点', icon: Icons.local_fire_department_outlined),
-    _Entry(label: '项目', icon: Icons.folder_open_outlined),
-    _Entry(label: '文库', icon: Icons.menu_book_outlined),
+    _Entry(label: '项目', icon: Icons.folder_open_outlined, route: '/projects'),
+    _Entry(label: '文库', icon: Icons.menu_book_outlined, route: '/docs'),
     _Entry(label: '音乐库', icon: Icons.music_note_outlined),
     _Entry(label: '照片墙', icon: Icons.photo_library_outlined, external: true),
     _Entry(label: '留言板', icon: Icons.chat_bubble_outline_rounded),
@@ -51,6 +52,11 @@ class HomeEntryGrid extends ConsumerWidget {
     WidgetRef ref,
     _Entry entry,
   ) async {
+    final route = entry.route;
+    if (route != null) {
+      context.push(route);
+      return;
+    }
     if (entry.external) {
       final ok = await ref
           .read(linkOpenerProvider)
@@ -75,11 +81,13 @@ class _Entry {
   const _Entry({
     required this.label,
     required this.icon,
+    this.route,
     this.external = false,
   });
 
   final String label;
   final IconData icon;
+  final String? route;
   final bool external;
 }
 

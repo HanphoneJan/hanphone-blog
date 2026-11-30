@@ -54,6 +54,7 @@ class Blog {
     this.description,
     this.views = 0,
     this.likes = 0,
+    this.liked = false,
     this.recommend = false,
     this.createTime,
     this.type,
@@ -67,6 +68,7 @@ class Blog {
   final String? description;
   final int views;
   final int likes;
+  final bool liked;
   final bool recommend;
   final DateTime? createTime;
   final BlogType? type;
@@ -89,6 +91,7 @@ class Blog {
       description: asString(json['description']),
       views: asInt(json['views']),
       likes: asInt(json['likes']),
+      liked: asBool(json['liked']),
       recommend: asBool(json['recommend']),
       createTime: parseApiDate(json['createTime']),
       type: rawType is Map ? BlogType.fromJson(asMap(rawType)) : null,
@@ -104,6 +107,7 @@ class Blog {
         'description': description,
         'views': views,
         'likes': likes,
+        'liked': liked,
         'recommend': recommend,
         'createTime': createTime?.millisecondsSinceEpoch,
         'type': type?.toJson(),

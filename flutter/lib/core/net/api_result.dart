@@ -57,3 +57,16 @@ T unwrapResult<T>(
   final result = ApiResult<T>.fromJson(asMap(response.data), decode);
   return result.unwrap(fallbackMessage: fallbackMessage);
 }
+
+/// 只关心成功与否（点赞、浏览量等 `data` 为空的写接口）。
+void requireOk(
+  Response<dynamic> response, {
+  String fallbackMessage = '操作失败，请稍后重试',
+}) {
+  final json = asMap(response.data);
+  if (json['flag'] == true) return;
+  final message = asString(json['message']);
+  throw ApiException(
+    message != null && message.isNotEmpty ? message : fallbackMessage,
+  );
+}

@@ -17,6 +17,14 @@ class HanphoneBlogApp extends ConsumerWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: ThemeMode.system,
+      builder: (context, child) {
+        // gpt_markdown / 其他仍依赖 package:flutter/material.dart 的包需要旧版
+        // Theme 与 MaterialLocalizations；material_ui 提供官方桥接。
+        // ignore: deprecated_member_use
+        return MaterialUiCompatibilityBridge(
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       routerConfig: router,
     );
   }

@@ -23,4 +23,12 @@ abstract final class ApiPaging {
   }) {
     return <String, Object?>{'page': page, 'size': size};
   }
+
+  /// 随笔列表参数名是 `pageSize`（不是 `size`），且 1 起始。
+  static Map<String, Object?> essayList({
+    required int page,
+    required int size,
+  }) {
+    return <String, Object?>{'page': page, 'pageSize': size};
+  }
 }

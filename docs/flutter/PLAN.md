@@ -1,6 +1,6 @@
 # 云林有风 Flutter 多端客户端 — 实施计划
 
-> 状态：M0 已落地 · 2026-12-01（Flutter 3.50.1 / Dart 3.14.0）
+> 状态：M0 / M1 已落地 · 2026-12-01（Flutter 3.50.1 / Dart 3.14.0）
 > 代码目录：`flutter/`（M0 已创建）
 > 关联文档：[android/HANDOVER.md](../../android/HANDOVER.md)（接口与踩坑蓝本）、[docs/auth/README.md](../auth/README.md)（长期登录 / OAuth）、[docs/chat/android-protocol.md](../chat/android-protocol.md)（聊天协议）、[web/TECHNICAL_DOCUMENT.md](../../web/TECHNICAL_DOCUMENT.md)（网页交互）
 > 唯一事实来源：接口以 `server/` 实现与 `android/.../data/api/` 为准，交互以 `web/` 为准。本文档只描述端侧方案，不改后端。
@@ -279,16 +279,18 @@ abstract interface class Updater { ... }     // 仅桌面实现
 - [x] Flutter 模板 `.gitignore` 覆盖 `.dart_tool/`、`build/`、`**/ephemeral/`；AGENTS.md 增加 `flutter/` 条目
 - [x] **验收**：`flutter analyze` 0 issue；`flutter test` 38 passed；Linux release 构建成功且可启动
 
-### M1 · 阅读主线（2–3 周）
+### M1 · 阅读主线（2–3 周）— ✅ 2026-12-01（登录仅完成最小可用部分，其余顺延 M2）
 
-- [ ] 首页：最新 / 归档、排序、分类 / 标签 / 年份筛选、宫格入口（未实现项先外链或「即将上线」）
-- [ ] 文章详情：Markdown（代码高亮 / 表格 / 图片宽度）、点赞、收藏、评论列表与发布 / 回复、相关推荐、分享
-- [ ] 随笔：列表九宫格（只用 `thumbPath`）、详情、评论、草稿（按场景分键）
-- [ ] 搜索：类型筛选、350ms 防抖、取消旧请求、结果高亮
-- [ ] 项目：类型筛选 + 分组卡片 + 系统浏览器打开
-- [ ] 文库（只读）：文件夹树、类型筛选、MD 预览；HTML / PDF / DOCX 走浏览器或系统程序
-- [ ] 分页、下拉刷新、无限滚动、首屏不弹刷新圈
-- [ ] **验收**：与 `web/` 逐页对照；冷启动有缓存秒显；图片无原图直出；真机 / 桌面对比
+- [x] 首页：最新 / 归档、排序、分类 / 标签 / 年份筛选、宫格入口（未实现项提示「后续上线」）；最近随笔、分页 + 无限滚动
+- [x] 文章详情：Markdown（gpt_markdown：标题 / 表格 / 代码块 / 图片）、点赞、收藏、评论列表与发布 / 回复、相关推荐、复制链接
+- [x] 随笔：列表九宫格（只用 `thumbPath`）、详情、评论（含回复）；草稿缓存顺延 M2
+- [x] 搜索：类型筛选、350ms 防抖、结果高亮
+- [x] 项目：类型筛选 + 分组卡片 + 系统浏览器打开
+- [x] 文库（只读）：按 `docNamespace` 的文件夹树、类型筛选、MD 预览；HTML / PDF / DOCX 走系统浏览器
+- [x] 分页、下拉刷新、无限滚动、首屏骨架不弹刷新圈
+- [x] 前置：极简登录页（用户名 / 密码 + md5），用于点赞 / 评论 / 收藏的登录闸门
+- [ ] 验收：与 `web/` 逐页真机对照（本机锁屏未能截图，已有 widget 测试兜底）
+- [ ] 草稿缓存、注册 / 找回 / OAuth / 资料 / 通知 / 收藏页 → 并入 M2
 
 ### M2 · 账号与社交（2 周）
 
@@ -465,4 +467,13 @@ flutter config --enable-linux-desktop
   2. Linux 安全存储用 `flutter_secure_storage_linux_secret_service`（纯 Dart D-Bus），不依赖 libsecret 头文件；keyring 缺失时降级为会话内存储。
   3. `core/platform` 只落 `PlatformCapabilities` 与 `LinkOpener`，其余能力接口随对应里程碑补。
 - 待办：CI 首次 push 后确认 Linux/Windows 构建；Android 真机与 Windows 实机冒烟；M1 逐页实现。
+
+### M1（2026-12-01）
+
+- 已实现：首页筛选 / 归档 / 排序 / 分页 / 最近随笔；文章详情（Markdown、评论、点赞、收藏、相关推荐）；随笔列表与详情；搜索（类型 + 防抖 + 高亮）；项目；文库（文件夹树 + MD 预览）；极简登录。测试 51 个，Linux release 构建 + 启动通过。
+- **关键发现（Material 生态分叉）**：Flutter 3.50 的 `package:flutter/material.dart` 与 `package:material_ui` 是两个不同的 `ThemeData`。只依赖旧 `flutter/material` 的第三方包（如 `flutter_markdown_plus`）在 `material_ui` 应用里会出现类型/运行时 Theme 缺失问题。
+  方案：Markdown 改用依赖 `material_ui` 的 **gpt_markdown**，并在 `MaterialApp.router` 的 `builder` 挂一层 `MaterialUiCompatibilityBridge`（已废弃的官方过渡工具），给仍在用旧 Material 的子树提供 `Theme` 与 `MaterialLocalizations`。
+- 偏差：登录只做了用户名 + 密码（注册 / 找回 / OAuth / 资料 / 通知 / 收藏页顺延 M2），因为点赞 / 评论 / 收藏需要登录闸门。
+- 待办：与 `web/` 真机逐页对照；草稿缓存；M2 账号与社交。
+
 
