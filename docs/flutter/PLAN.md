@@ -315,7 +315,8 @@ abstract interface class Updater { ... }     // 仅桌面实现
 - [x] `window_manager`：最小 900×600、记住位置与尺寸（最大化只记标记）
 - [x] 更新检查：只认 `app-v` 前缀、按语义化版本取最新、优先平台资产（deb/zip/dmg）、回退 Release 页面；设置页入口
 - [x] 外链一律系统浏览器
-- [ ] 待补：干净机 `apt install ./xxx.deb` 实测、双击 `hanphone://` 真机回跳、MSIX
+- [x] 协议回跳：`xdg-open hanphone://oauth/callback?...` 已把 URI 传给 App（进程命令行可见）
+- [ ] 待补：干净机 `apt install ./xxx.deb` 实测、MSIX
 
 ### M4 · 富内容（1–2 周）— ✅ 2026-12-01
 
@@ -499,9 +500,9 @@ flutter config --enable-linux-desktop
 ### M3（2026-12-01）
 
 - 已实现：`window_manager` 最小尺寸与位置/尺寸记忆；Linux deb 打包（desktop、图标、scheme、wrapper）；更新检查（`app-v` + 语义化版本 + 平台资产）；Windows scheme 注册脚本；CI 产出 deb。
-- 验证：`flutter analyze` 0 issue；59 个测试；`flutter build linux --release` 成功；deb 产出 11MB 并解包运行 6s 无崩溃；`dpkg-deb -I/-c` 核对 control 与文件清单；AppImage 23MB 启动验证；CI YAML 解析通过。
+- 验证：`flutter analyze` 0 issue；59 个测试；`flutter build linux --release` 成功；deb 产出 11MB 并解包运行 6s 无崩溃；`dpkg-deb -I/-c` 核对 control 与文件清单；AppImage 23MB 启动验证；`xdg-open hanphone://…` 成功把 URI 传给 App；CI YAML 解析通过。
 - 偏差：托盘未做（计划标注可选）；Windows 运行实例的 scheme 转发留到安装器/真机验证。
-- 待补：干净机安装、文件管理器双击 `hanphone://`、MSIX。
+- 待补：干净机 apt 安装、MSIX。
 
 ### M4（2026-12-01）
 
