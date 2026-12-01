@@ -167,22 +167,23 @@ class ModelBenchmarkRow {
       displayName: asString(json['displayName']) ?? '',
       vendor: asString(json['vendor']),
       modality: asString(json['modality']),
-      openWeights:
-          json['openWeights'] == null ? null : asBool(json['openWeights']),
+      openWeights: json['openWeights'] == null
+          ? null
+          : asBool(json['openWeights']),
       releaseDate: parseApiDate(json['releaseDate']),
       link: asString(json['link']),
       rank: json['rank'] == null ? null : asInt(json['rank']),
-      rankChange:
-          json['rankChange'] == null ? null : asInt(json['rankChange']),
-      scores: rawScores.map(
-        (key, value) => MapEntry(key, asDouble(value)),
-      ),
-      inputPrice:
-          json['inputPrice'] == null ? null : asDouble(json['inputPrice']),
-      outputPrice:
-          json['outputPrice'] == null ? null : asDouble(json['outputPrice']),
-      contextWindow:
-          json['contextWindow'] == null ? null : asInt(json['contextWindow']),
+      rankChange: json['rankChange'] == null ? null : asInt(json['rankChange']),
+      scores: rawScores.map((key, value) => MapEntry(key, asDouble(value))),
+      inputPrice: json['inputPrice'] == null
+          ? null
+          : asDouble(json['inputPrice']),
+      outputPrice: json['outputPrice'] == null
+          ? null
+          : asDouble(json['outputPrice']),
+      contextWindow: json['contextWindow'] == null
+          ? null
+          : asInt(json['contextWindow']),
     );
   }
 }
@@ -328,6 +329,7 @@ class HotSourceStatus {
     this.itemCount,
     this.lastStatus,
     this.lastError,
+    this.lastSuccessAt,
   });
 
   final String sourceKey;
@@ -338,6 +340,7 @@ class HotSourceStatus {
   final int? itemCount;
   final String? lastStatus;
   final String? lastError;
+  final DateTime? lastSuccessAt;
 
   factory HotSourceStatus.fromJson(Map<String, dynamic> json) {
     return HotSourceStatus(
@@ -349,6 +352,7 @@ class HotSourceStatus {
       itemCount: json['itemCount'] == null ? null : asInt(json['itemCount']),
       lastStatus: asString(json['lastStatus']),
       lastError: asString(json['lastError']),
+      lastSuccessAt: parseApiDate(json['lastSuccessAt']),
     );
   }
 }

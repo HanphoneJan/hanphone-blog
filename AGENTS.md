@@ -121,6 +121,13 @@ cd server && python3 test.py       # 39 security test cases；注册/找回密�
 - 聊天 Socket：`socket_io_client` **3.1.x 在 native 端只实现了 WebSocket**，但默认 transports 以 `polling` 开头，会生成 `transport=polling` 的 WebSocket 握手并被服务端挂起。`flutter/lib/data/chat/chat_socket.dart` 必须显式 `.setTransports(['websocket'])`；不要改回默认 transports。
 - 骨架屏与真实内容同构（2026-12）：同一 `ContentWidth`/`maxWidth`、相同头像尺寸与顶部区块（首页：宫格→最近随笔→最新文章；文章详情：标题→元信息→封面→正文；随笔详情：头像行→正文；随笔列表：6 行正文 + 9 宫格）。Android 用 `components/Skeleton.kt` 里的 `ArticleDetailSkeleton` / `EssayDetailSkeleton` / `DocPreviewSkeleton` / `RecentEssaysSkeleton` / `BookmarkListSkeleton`，不要再用通用 `DetailSkeleton`。
 - 聊天 token：access 只有 30 分钟。原生 `ChatSocket` / Flutter `ChatSocket` 都必须在首次连接和每次重连前检查过期并先 `/auth/refresh` 再 `authenticate`；否则服务端会回 `jwt expired` / `认证失败，无效的令牌`，用户看到的就像「消息页令牌过期」。
+- **管理中心（M8，2026-12）**：`flutter/lib/features/admin/` + `data/api/admin_api.dart`、`admin_file_api.dart`、`data/repo/admin_repository.dart`、`admin_payloads.dart`。入口仅在「我的」页 `User.isAdmin`；`AdminGate` 先判权限，非管理员不创建 provider、不发请求。14 个模块与原生 `ui/admin/` 对齐，接口坑见 `flutter/README.md`「接口约定」。
+  - 博客更新必须回传全部 boolean 与完整 tags；新建不带 id；清空封面/简介传空字符串（`null` 会被忽略）。
+  - 随笔保存不读 `published/recommend`：新建后单独调发布接口，修改不改发布状态；空附件列表会清空并回收物理文件。
+  - 友链同时回传 `url` / `linkUrl`，更新省略 `applyText`；PersonInfo 的可选字段传空串（库是 NOT NULL）；重置密码前端先 md5。
+  - admin-file 使用独立 Dio（Token + 180s），**过期 Token 返回 403**（不是 401），上传/删除/目录接口必须同时按 401/403 续期一次。
+  - 图片命名空间沿用生产目录：`blog/blogs`、`blog/docs`、`blog/essay/<标题>`、`blog/friendlink`、`blog/project`、`blog/type`、`blog/personal`；头像走公共 `upload/avatar`。
+  - 博客详情页已有 `revalidate = 300`，保存后最多 5 分钟更新；不要再写「需要重新构建部署」。
 
 ### Backend Architecture (server/src/main/java/com/example/blog/)
 

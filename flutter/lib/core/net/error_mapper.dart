@@ -8,14 +8,25 @@ ApiException mapDioException(DioException error) {
   final response = error.response;
   if (response != null) {
     final data = asMap(response.data);
-    final message = asString(data['message']);
-    if (message != null && message.isNotEmpty) {
-      return ApiException(message, code: response.statusCode);
+    final status = response.statusCode;
+    final message =
+        asString(data['message']) ??
+        asString(data['msg']) ??
+        asString(data['error']);
+    final auth = status == 401 || status == 403;
+    if (auth) {
+      return ApiException(
+        message != null && message.isNotEmpty && !_isTokenMessage(message)
+            ? message
+            : '登录状态已失效，请重新登录',
+        code: status,
+        isAuth: true,
+      );
     }
-    return ApiException(
-      '服务暂时不可用（${response.statusCode}）',
-      code: response.statusCode,
-    );
+    if (message != null && message.isNotEmpty) {
+      return ApiException(message, code: status);
+    }
+    return ApiException('服务暂时不可用（$status）', code: status);
   }
 
   switch (error.type) {
@@ -34,4 +45,12 @@ ApiException mapDioException(DioException error) {
     case DioExceptionType.unknown:
       return const ApiException('网络请求失败，请稍后重试', isNetwork: true);
   }
+}
+
+bool _isTokenMessage(String message) {
+  final lower = message.toLowerCase();
+  return lower.contains('token') ||
+      lower.contains('认证失败') ||
+      lower.contains('登录状态已失效') ||
+      lower.contains('无效的令牌');
 }

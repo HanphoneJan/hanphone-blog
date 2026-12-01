@@ -51,7 +51,7 @@ fun AdminHomeScreen(
     AdminScaffold(title = "管理中心", onBack = onBack) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Text(
-                "内容发布后，网页文章详情页需要重新构建部署才会更新；随笔列表 5 分钟内自动刷新。",
+                "内容发布后，网页详情页与列表均通过 ISR 自动更新（通常 5 分钟内）；无需重新构建部署。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 10.dp)

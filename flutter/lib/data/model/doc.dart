@@ -7,6 +7,7 @@ import '../../core/utils/json.dart';
 /// `filename` 只有文件名；URL = `{fileBase}/{namespace 各段}/{filename}`，逐段 URI 编码。
 class Doc {
   const Doc({
+    this.id = 0,
     required this.docId,
     this.title = '',
     this.description = '',
@@ -15,9 +16,13 @@ class Doc {
     this.docNamespace = '',
     this.viewCount = 0,
     this.recommend = false,
+    this.published,
     this.createTime = '',
+    this.updateTime,
   });
 
+  /// 数据库主键（管理端更新需要）。
+  final int id;
   final String docId;
   final String title;
   final String description;
@@ -26,7 +31,9 @@ class Doc {
   final String docNamespace;
   final int viewCount;
   final bool recommend;
+  final bool? published;
   final String createTime;
+  final String? updateTime;
 
   String get ext {
     final type = fileType.trim().toLowerCase();
@@ -40,12 +47,12 @@ class Doc {
   bool get isHtml => ext == '.html' || ext == '.htm';
 
   String get typeLabel => switch (ext) {
-        '.md' => 'MD',
-        '.html' || '.htm' => 'HTML',
-        '.pdf' => 'PDF',
-        '.docx' || '.doc' => 'Word',
-        _ => '文件',
-      };
+    '.md' => 'MD',
+    '.html' || '.htm' => 'HTML',
+    '.pdf' => 'PDF',
+    '.docx' || '.doc' => 'Word',
+    _ => '文件',
+  };
 
   String get displayName {
     if (title.isNotEmpty) return title;
@@ -69,6 +76,7 @@ class Doc {
 
   factory Doc.fromJson(Map<String, dynamic> json) {
     return Doc(
+      id: asInt(json['id']),
       docId: asString(json['docId']) ?? '',
       title: asString(json['title']) ?? '',
       description: asString(json['description']) ?? '',
@@ -77,7 +85,41 @@ class Doc {
       docNamespace: asString(json['docNamespace']) ?? '',
       viewCount: asInt(json['viewCount']),
       recommend: asBool(json['recommend']),
+      published: json.containsKey('published')
+          ? asBool(json['published'])
+          : null,
       createTime: asString(json['createTime']) ?? '',
+      updateTime: asString(json['updateTime']),
+    );
+  }
+
+  Doc copyWith({
+    int? id,
+    String? docId,
+    String? title,
+    String? description,
+    String? filename,
+    String? fileType,
+    String? docNamespace,
+    int? viewCount,
+    bool? recommend,
+    bool? published,
+    String? createTime,
+    String? updateTime,
+  }) {
+    return Doc(
+      id: id ?? this.id,
+      docId: docId ?? this.docId,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      filename: filename ?? this.filename,
+      fileType: fileType ?? this.fileType,
+      docNamespace: docNamespace ?? this.docNamespace,
+      viewCount: viewCount ?? this.viewCount,
+      recommend: recommend ?? this.recommend,
+      published: published ?? this.published,
+      createTime: createTime ?? this.createTime,
+      updateTime: updateTime ?? this.updateTime,
     );
   }
 }

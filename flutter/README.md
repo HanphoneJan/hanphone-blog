@@ -2,7 +2,7 @@
 
 一套 Dart 代码覆盖 Linux / Windows / macOS / Android / iOS，与 [`android/`](../android) 原生客户端**并存**（不替代它）。计划、决策与里程碑见 [`docs/flutter/PLAN.md`](../docs/flutter/PLAN.md)。
 
-> 当前进度：**M0–M6 完成**，所有已实现页面已按原生 Android 逐页对齐；Linux / Android / Windows 已出包，Android 已装真机验证。macOS/iOS 因没有 Apple 开发者账号按用户要求跳过；后台管理不在此客户端。
+> 当前进度：**M0–M6 + M8 管理中心完成**，所有已实现页面已按原生 Android 逐页对齐；Linux / Android / Windows 已出包，Android 已装真机验证。macOS/iOS 因没有 Apple 开发者账号按用户要求跳过。
 
 ## 已实现
 
@@ -61,6 +61,14 @@
 - 移动端后台播放：`audio_service` + `audio_session`（Android 前台服务 / 通知控制，iOS 后台音频）；API 35 模拟器已验证后台播放与媒体键
 - 桌面托盘：显示窗口 / 播放暂停 / 上一首 / 下一首 / 退出（GNOME 需 AppIndicator 扩展，KDE/Ubuntu 默认可用）
 - 启动图标：Android 自适应 / iOS / macOS / Windows 均由站点 PWA 图标生成（`flutter_launcher_icons.yaml`）
+
+**M8 · 管理中心（仅管理员）**
+
+- 入口：「我的 → 管理中心」；非管理员直接访问 `/admin*` 只显示提示，不发请求
+- 14 个模块：站点概览、访客、随笔、博客、评论、文库、标签、分类、友链、项目、文件管理、个人中心、用户、聚合数据
+- 博客编辑器为「Markdown 源码 + 预览」；封面/插图/附件均支持本地上传或手填 http(s) URL
+- 文件管理走 admin-file（独立 180s Dio，401/403 续期）；图片命名空间沿用 `blog/blogs`、`blog/type`、`blog/project`、`blog/personal` 等生产目录
+- 桌面隐藏空 AppBar，使用浮动返回键；表单宽度上限 920
 
 ## 与原生设计对齐
 
@@ -194,8 +202,9 @@ lib/
   data/         api（BlogApi / AuthApi）、model、repo
   features/     home / article / essay / search / project / docs / hot / chat / music
                 auth / profile / notification / bookmark / message / friendlink / settings
+                admin（概览/访客/内容/分类/文件/个人/用户/聚合）
   ui/           共享组件（Markdown、骨架、空态、错误、图片、头像）
-test/           纯 Dart 单测 + widget 测试（80 个，另有 1 个手动播放冒烟）
+test/           纯 Dart 单测 + widget 测试（108 个，另有 1 个手动播放冒烟）
 linux/ windows/ macos/ android/ ios/
 ```
 
@@ -212,6 +221,7 @@ linux/ windows/ macos/ android/ ios/
 - 图片列表只用缩略图（`thumbPath` / 服务端 WebP），原图单张可达十几 MB。
 - 文库文件 URL = `https://hanphone.top/{docNamespace}/{filename 最后一段}`，逐段 URI 编码；目录层级来自 `docNamespace`。
 - 收藏的 key：BLOG/ESSAY 是数值 id 字符串，DOC 是 docId。
+- 管理中心：博客更新必须回传全部 boolean 与完整 tags；新建不带 id；清空封面/简介传空字符串。随笔保存不读 `published/recommend`，新建后要单独调发布接口；修改不改发布状态。友链同时回传 `url` / `linkUrl`，更新省略 `applyText`。PersonInfo 可选字段传空串。重置密码先 md5。admin-file 过期 Token 返回 403，上传 Dio 必须同时处理 401/403。
 
 ## 平台差异
 

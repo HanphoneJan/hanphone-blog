@@ -5,11 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/net/api_client.dart';
 import '../../core/net/api_client_provider.dart';
 import '../../core/net/api_exception.dart';
+import '../../core/utils/image_compress.dart';
 import '../../core/utils/json.dart';
 
-final Provider<FileRepository> fileRepositoryProvider = Provider<FileRepository>(
-  (ref) => FileRepository(ref.watch(apiClientProvider)),
-);
+final Provider<FileRepository> fileRepositoryProvider =
+    Provider<FileRepository>(
+      (ref) => FileRepository(ref.watch(apiClientProvider)),
+    );
 
 class FileRepository {
   const FileRepository(this._client);
@@ -18,9 +20,10 @@ class FileRepository {
 
   /// 头像上传（admin-file 公共接口，字段名 `avatar`，≤5MB）。
   Future<String> uploadAvatar(XFile file) async {
+    final prepared = await compressForUpload(file);
     final multipart = await MultipartFile.fromFile(
-      file.path,
-      filename: file.name,
+      prepared.path,
+      filename: prepared.name,
     );
     final response = await _client.file.post<dynamic>(
       'upload/avatar',

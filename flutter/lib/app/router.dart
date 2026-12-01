@@ -3,6 +3,26 @@ import 'package:go_router/go_router.dart';
 
 import '../features/article/article_screen.dart';
 import '../features/auth/forgot_password_screen.dart';
+import '../features/admin/admin_home_screen.dart';
+import '../features/admin/blogs/blog_edit_screen.dart';
+import '../features/admin/blogs/blogs_screen.dart';
+import '../features/admin/comments/comments_screen.dart';
+import '../features/admin/dashboard/dashboard_screen.dart';
+import '../features/admin/docs/docs_screen.dart';
+import '../features/admin/essays/essay_edit_screen.dart';
+import '../features/admin/essays/essays_screen.dart';
+import '../features/admin/files/files_screen.dart';
+import '../features/admin/gate.dart';
+import '../features/admin/insight/insight_screen.dart';
+import '../features/admin/links/links_screen.dart';
+import '../features/admin/personal/personal_screen.dart';
+import '../features/admin/projects/projects_screen.dart';
+import '../features/admin/taxonomy/tags_screen.dart';
+import '../features/admin/taxonomy/types_screen.dart';
+import '../features/admin/users/users_screen.dart';
+import '../features/admin/visitors/visitors_screen.dart';
+import '../data/model/blog.dart';
+import '../data/model/essay.dart';
 import '../features/chat/chat_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/register_screen.dart';
@@ -68,6 +88,122 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
                 builder: (context, state) => const ProfileScreen(),
               ),
             ],
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/admin',
+        builder: (context, state) => const AdminGate(child: AdminHomeScreen()),
+        routes: <RouteBase>[
+          GoRoute(
+            path: 'dashboard',
+            builder: (context, state) =>
+                const AdminGate(child: AdminDashboardScreen()),
+          ),
+          GoRoute(
+            path: 'visitors',
+            builder: (context, state) =>
+                const AdminGate(child: AdminVisitorsScreen()),
+          ),
+          GoRoute(
+            path: 'essays',
+            builder: (context, state) =>
+                const AdminGate(child: AdminEssaysScreen()),
+            routes: <RouteBase>[
+              GoRoute(
+                path: 'new',
+                builder: (context, state) =>
+                    const AdminGate(child: AdminEssayEditScreen()),
+              ),
+              GoRoute(
+                path: ':id/edit',
+                builder: (context, state) {
+                  final id = int.tryParse(state.pathParameters['id'] ?? '');
+                  final extra = state.extra;
+                  return AdminGate(
+                    child: AdminEssayEditScreen(
+                      id: id,
+                      initial: extra is Essay ? extra : null,
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+          GoRoute(
+            path: 'blogs',
+            builder: (context, state) =>
+                const AdminGate(child: AdminBlogsScreen()),
+            routes: <RouteBase>[
+              GoRoute(
+                path: 'new',
+                builder: (context, state) =>
+                    const AdminGate(child: AdminBlogEditScreen()),
+              ),
+              GoRoute(
+                path: ':id/edit',
+                builder: (context, state) {
+                  final id = int.tryParse(state.pathParameters['id'] ?? '');
+                  final extra = state.extra;
+                  return AdminGate(
+                    child: AdminBlogEditScreen(
+                      id: id,
+                      initial: extra is Blog ? extra : null,
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+          GoRoute(
+            path: 'comments',
+            builder: (context, state) =>
+                const AdminGate(child: AdminCommentsScreen()),
+          ),
+          GoRoute(
+            path: 'docs',
+            builder: (context, state) =>
+                const AdminGate(child: AdminDocsScreen()),
+          ),
+          GoRoute(
+            path: 'tags',
+            builder: (context, state) =>
+                const AdminGate(child: AdminTagsScreen()),
+          ),
+          GoRoute(
+            path: 'types',
+            builder: (context, state) =>
+                const AdminGate(child: AdminTypesScreen()),
+          ),
+          GoRoute(
+            path: 'links',
+            builder: (context, state) =>
+                const AdminGate(child: AdminLinksScreen()),
+          ),
+          GoRoute(
+            path: 'projects',
+            builder: (context, state) =>
+                const AdminGate(child: AdminProjectsScreen()),
+          ),
+          GoRoute(
+            path: 'files',
+            builder: (context, state) =>
+                const AdminGate(child: AdminFilesScreen()),
+          ),
+          GoRoute(
+            path: 'personal',
+            builder: (context, state) =>
+                const AdminGate(child: AdminPersonalScreen()),
+          ),
+          GoRoute(
+            path: 'users',
+            builder: (context, state) =>
+                const AdminGate(child: AdminUsersScreen()),
+          ),
+          GoRoute(
+            path: 'insight',
+            builder: (context, state) =>
+                const AdminGate(child: AdminInsightScreen()),
           ),
         ],
       ),

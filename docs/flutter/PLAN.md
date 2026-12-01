@@ -1,6 +1,6 @@
 # 云林有风 Flutter 多端客户端 — 实施计划
 
-> 状态：M0–M6 已落地，所有已实现页面已按原生 Android 逐页对齐；Linux / Android / Windows 构建与验证完成；聊天连接与令牌续期已修复；M7 按用户要求跳过（无 Apple 账号）· 2026-12-01（Flutter 3.50.1 / Dart 3.14.0）
+> 状态：M0–M6 已落地，所有已实现页面已按原生 Android 逐页对齐；Linux / Android / Windows 构建与验证完成；聊天连接与令牌续期已修复；M7 按用户要求跳过（无 Apple 账号）；M8 Flutter 管理中心已纳入计划 · 2026-12-02（Flutter 3.50.1 / Dart 3.14.0）
 > 代码目录：`flutter/`（M0 已创建）
 > 关联文档：[android/HANDOVER.md](../../android/HANDOVER.md)（接口与踩坑蓝本）、[docs/auth/README.md](../auth/README.md)（长期登录 / OAuth）、[docs/chat/android-protocol.md](../chat/android-protocol.md)（聊天协议）、[web/TECHNICAL_DOCUMENT.md](../../web/TECHNICAL_DOCUMENT.md)（网页交互）
 > 唯一事实来源：接口以 `server/` 实现与 `android/.../data/api/` 为准，交互以 `web/` 为准。本文档只描述端侧方案，不改后端。
@@ -35,7 +35,7 @@ Android 端已覆盖：阅读、账号、评论、收藏、通知、聊天、音
 | 项 | 原因 / 替代 |
 | --- | --- |
 | 替代 Android 原生 | 原生继续维护并保留后台管理与自更新 |
-| 后台管理（`/admin/**`，68 个接口） | Flutter 缺少 richeditor 等价物，富文本编辑体验差；后台留在网页 / 原生 |
+| 富文本 WYSIWYG 编辑器 | Flutter 没有与 richeditor 等价且能无损往返 Markdown 的组件；博客改用「Markdown 源码 + 预览」，后台其余表单用原生控件 |
 | 桌面「杀进程」推送 | FCM 不覆盖桌面；改为前台轮询 + 本地通知 |
 | Linux 内置 WebView | `webview_flutter` 不支持 Linux（4.14.1 仅 Android/iOS/macOS），实验版 `webview_flutter_linux` 仍是 0.1.0-dev 且要求 WPE WebKit ≥ 2.52；照片墙 / HTML 文库 / 关于本站走系统浏览器 |
 | 桌面静默自动更新 | 首版只做「检查更新 → 打开下载页 / 下载安装包」 |
@@ -55,7 +55,7 @@ Android 端已覆盖：阅读、账号、评论、收藏、通知、聊天、音
 | D6 | 响应式只做三档断点 | 避免第四档带来的布局分支爆炸（见 §4.1） |
 | D7 | 状态管理用 Riverpod，路由用 go_router | 对应原生 VM + Repository；Riverpod 的 provider 可测试、可替换 |
 | D8 | 版本线与原生解耦 | Flutter 从 `0.1.0` 起，tag 用 `app-vX.Y.Z` 且**发布为 pre-release**（见 §9.2，避免原生「检查更新」拿到没有 APK 的 release） |
-| D9 | 后台管理永久留在 Web / 原生 | 见 §1.3 |
+| D9 | 后台管理进入 Flutter（M8） | 原生管理中心已是完整需求文档；Flutter 用源码编辑 + 预览替代 richeditor，文件管理/个人中心不再依赖 WebView |
 
 ---
 
@@ -106,7 +106,8 @@ Android 端已覆盖：阅读、账号、评论、收藏、通知、聊天、音
 | v0.5（M4） | 热点聚合（热点 / 榜单 / 对比）、文库 MD 预览、留言板、友链申请 |
 | v0.6（M5） | 聊天室、私信、未读红点、已读回执 |
 | v0.7（M6） | 音乐库（歌单 / 歌词 / 进度 / 倍速 / 托盘） |
-| 不做 | 后台管理、照片墙原生页（外链 / WebView）、文件管理 |
+| v1.1（M8） | 管理中心：概览、访客、随笔、博客、评论、文库、标签、分类、友链、项目、文件、个人、用户、聚合数据 |
+| 不做 | 照片墙原生页（外链 / 系统浏览器）、桌面内置 WebView |
 
 ### 4.4 桌面交互规范
 
@@ -256,7 +257,7 @@ abstract interface class Updater { ... }     // 仅桌面实现
 | 音乐 | `/next-api/music?server=netease&type=playlist&id=`、`type=songUrl`、`type=lyric` | M6 |
 | 上传 | `https://hanphone.top/upload/avatar`、`/upload`、`/upload/batch` | M2 / M6 |
 | 设备 | `POST /devices`、`/devices/remove`、`/chat-api/api/devices`（+ remove） | M7（移动端） |
-| 后台 | `/admin/**` 68 个 | 不做 |
+| 后台 | `/admin/**` 68 个 + admin-file 目录/上传 | M8 |
 
 ---
 
@@ -359,6 +360,86 @@ abstract interface class Updater { ... }     // 仅桌面实现
 
 > 阻塞：构建需要 macOS（本机 Linux 无法编译 iOS/macOS），签名/AASA/APNs 需要 Apple 开发者账号与 Team ID，国内上架需要 APP 备案；这些只能由用户提供。
 > 说明：用户明确没有 Apple 开发者账号，按用户要求跳过 macOS/iOS 的构建与上架；GitHub 的 macOS runner 可做无签名编译（`workflow_dispatch` 传 `apple=true`），但产不出可分发安装包，本轮未跑。
+
+### M8 · 管理中心（Flutter）· 2026-12-02 起
+
+> 功能与交互以 `android/.../ui/admin/` 为唯一事实来源，接口以 `AdminRepo.kt` / `AdminApi.kt` / `AdminFileApi.kt` 与 `server/.../web/admin/` 为准。
+> 入口：`我的 → 管理中心`，仅 `User.isAdmin`（`type == "1"`）可见；直接访问 `/admin*` 且非管理员时只显示「仅管理员可用」，不创建 provider、不发请求。
+
+#### M8.1 模块与接口
+
+| 模块 | 页面 | 主要接口 | 关键约定 |
+| --- | --- | --- | --- |
+| 首页 | `/admin` | — | 纯入口 + 更新提示；不再写「需要重新构建部署」 |
+| 概览 | `/admin/dashboard` | `get*Count`、`get*ByMonth`、`getFullTagListAndBlogNumber`、`getFullTypeList`、`visitor/area-list` | 月度 `"2024-01,12"` 在仓库层切分并补齐连续月份；阅读/访问两个口径分开 |
+| 访客 | `/admin/visitors` | `visitor/{overview,area-list,ip-list,clear}` | `ip-list` page 1 起始、`sortBy=lastVisitTime|visitCount`、`order=asc|desc`；清理全量 |
+| 随笔 | `/admin/essays` | `essays`、`essay`、`essays/published`、`essays/recommend`、`essay/{id}` | 保存不读 `published/recommend`；新建后单独发布；修改不改状态；空附件列表会清空并回收物理文件 |
+| 博客 | `/admin/blogs` | `getBlogList`、`blogs`、`blogs/recommend`、`blogs/{id}` | 更新必须回传全部 boolean 与完整 tags；新建不带 id；清空封面/简介传空字符串；发布切换 = 整篇回传 |
+| 评论 | `/admin/comments` | `getCommentList`、`DELETE comments/{id}` | 删除已鉴权（本人或管理员），管理端用管理员 Token；列表需 `blog.title` |
+| 文库 | `/admin/docs` | `docs`、`docs/{id}`、`doc`、`docs/recommend`、`docs/published`、`doc/{id}` | 先上传文件再登记 Doc；`docId` 前端生成；删除只删记录 |
+| 标签 | `/admin/tags` | `getFullTagListAndBlogNumber`、`tags`、`tags/{id}` | 同名拒绝；带文章数 |
+| 分类 | `/admin/types` | `getFullTypeList`、`types`、`types/{id}` | 图片字段 `pic_url`；颜色由后端固定 blue，不提供编辑 |
+| 友链 | `/admin/links` | `friendLinks`、`friendLink`、`friendLink/{id}`、`friendLinks/{recommend,published}` | 同时回传 `url` 与 `linkUrl`；更新不传 `applyText` 以保留原文；可选字段清空传空串 |
+| 项目 | `/admin/projects` | `projects`、`project`、`project/{id}`、`projects/{recommend,published}` | 图片字段 `pic_url`；type 1–4 |
+| 文件 | `/admin/files` | admin-file `files`、`upload`、`upload/batch`、`directory`、`delete` | 独立 Dio（Token + 180s）；admin-file 过期 Token 返回 403，需 401/403 都续期；根目录上传禁用 |
+| 个人 | `/admin/personal` | `personInfos`、`personInfo`、`personInfo/{id}`、`user`、`setAvatar`、`user/resetPassword`、`mcp-keys/*` | NOT NULL 可选字段传空串；改密吊销全部会话；MCP 明文只显示一次 |
+| 用户 | `/admin/users` | `users`、`user`、`user/resetPassword`、`users/{id}` | 重置密码先 md5；只传要改字段 + id；id=1 与自己不可降级/删除 |
+| 聚合 | `/admin/insight` | `hot/{status,collect,sources,runs/page,models/rebuild-normalization,settings/summary}` | `runs/page` 0 起始；采集异步轮询；摘要配置 body 全字符串；重建先预演 |
+
+#### M8.2 代码结构
+
+```text
+flutter/lib/
+  core/net/api_client.dart                 # + adminFile Dio（180s；Token）
+  core/net/auth_interceptor.dart           # + refreshStatusCodes（401/403）+ 失败回调
+  core/net/error_mapper.dart               # + {msg}/{error}；鉴权错误统一文案
+  core/utils/country_zh.dart               # 国家名中文映射
+  core/utils/url.dart                      # 严格 http(s) 校验
+  data/api/admin_api.dart
+  data/api/admin_file_api.dart
+  data/repo/admin_repository.dart
+  data/repo/admin_payloads.dart            # 纯函数 payload，单测覆盖
+  data/model/admin_stats.dart
+  data/model/admin_visitor.dart
+  data/model/admin_insight.dart
+  data/model/file_entry.dart
+  data/model/person_info.dart
+  data/model/mcp_key.dart
+  ui/components/image_input_field.dart
+  features/admin/
+    gate.dart  admin_scaffold.dart  widgets.dart  list_controller.dart  trend_chart.dart
+    admin_home_screen.dart
+    dashboard/ visitors/ essays/ blogs/ comments/ docs/
+    taxonomy/ links/ projects/ files/ personal/ users/ insight/
+```
+
+共享模型直接补后台字段，不另造公开模型：
+`Blog`（flag/commentabled/published/shareStatement/appreciation）、`Essay`（published）、`Doc`（id/published/updateTime）、`FriendLink`（published/applyText）、`Project`（published）、`Comment`（blogTitle）、`HotSourceStatus`（lastSuccessAt）。
+
+#### M8.3 交互规范
+
+- 手机：44dp AppBar；桌面（≥640）：隐藏空 AppBar，顶部标题 + 操作区，左上角浮动 `DesktopBackButton`；内容 `ContentWidth(maxWidth: 920)`。
+- 列表：下拉刷新、分页/加载更多、搜索 350ms 防抖；每行只留一个固定宽度「⋮」菜单，推荐用固定 18dp 星标。
+- 简单表单（标签/分类/文库/友链/项目/用户/个人条目）用受限宽度对话框；随笔/博客正文用独立编辑页。
+- 删除/下线/清理/重建一律 `AlertDialog` 二次确认；保存/切换后刷新列表。
+- 所有图片字段同时支持本地上传和手填 URL；只接受 `http/https`，拒绝 `javascript:` / `data:`。
+- 管理页不使用 WebView；文件/外链一律系统浏览器。
+- 博客正文用 Markdown 源码 + 预览；不做 WYSIWYG。图片字段上传前压缩到长边 1600 / JPEG 0.85（纯 Dart `image`，isolate 执行）。
+- 图片命名空间沿用生产目录：`blog/blogs`、`blog/docs`、`blog/essay/<标题>`、`blog/friendlink`、`blog/project`、`blog/type`、`blog/personal`、`blog/user`；头像继续用公共 `upload/avatar`。
+
+#### M8.4 里程碑与验收
+
+1. **M8.0 底座**：模型、AdminApi/Repo、payload 纯函数、adminFile Dio、错误映射、AdminGate/AdminScaffold、列表基类、图片字段、路由、我的入口。验收：非管理员不发请求；管理员可进首页；`flutter analyze` 0、新增模型/payload/gate 测试全绿。
+2. **M8.1 标签/分类/评论**：CRUD + 文章数 + 分类图 + 评论删除。验收：真实管理员账号 CRUD、保存后列表刷新、删除失败展示服务端文案。
+3. **M8.2 随笔/博客**：分页、编辑器、附件九宫格、封面/插图上传、发布/推荐/删除。验收：只改标题保存不会覆盖 boolean/tags；随笔新建后自动发布；删除回收物理文件。
+4. **M8.3 文库/友链/项目**：文件登记、友链头像/截图/原文解析、项目封面/技术栈/类型。验收：三类数据走完发布/推荐/编辑/删除。
+5. **M8.4 文件管理**：根/目录浏览、批量上传、新建目录、recursive 删除、系统浏览器打开。验收：上传/建目录/删除全链路；根目录不可上传。
+6. **M8.5 个人/用户**：资料、条目 CRUD、头像、改密、MCP 密钥、用户权限/重置/删除。验收：改自己密码后本地退出；MCP 明文只显示一次；不能锁死自己。
+7. **M8.6 概览/访客**：指标、趋势、分布、访客分页/搜索/清理。验收：数字与网页后台一致；月度缺口补 0；切换指标无旧响应覆盖。
+8. **M8.7 聚合数据**：采集轮询、信源、记录筛选/分页、摘要配置/测试、归一预演/执行。验收：0 起始分页正确；执行重建前必须预演并二次确认。
+9. **M8.8 收尾**：`flutter analyze`、`flutter test`、`flutter build linux --release`、`flutter build apk --release`、桌面 X11 截图、真机逐页真实接口、文档同步。
+
+每个里程碑本地提交；`flutter analyze` 0 issue、`flutter test` 全绿后再进下一个。版本保持 1.0.0，发版等用户明确要求。
 
 ---
 
@@ -614,3 +695,17 @@ flutter config --enable-linux-desktop
 - 多平台首发 1.0：Linux deb/AppImage、Android release APK、Windows zip（CI），macOS/iOS 仍需 Apple 账号。
 - 版本：`pubspec.yaml` 1.0.0+10，运行期 `AppConfig.version` 1.0.0；更新检查只认 `app-v*` Release，与原生 `v*` 分开。发布：https://github.com/HanphoneJan/hanphone-blog/releases/tag/app-v1.0.0
 - 本次内容：桌面 SSO（复用网页登录态）、详情/随笔 70% 自适应宽度与浮动返回、骨架屏与真实内容同构、全页面 Android 对齐。
+
+### M8 管理中心（2026-12-02）
+
+- 已实现：14 个模块（概览、访客、随笔、博客、评论、文库、标签、分类、友链、项目、文件、个人、用户、聚合数据）+ 管理入口/权限闸门。
+- 网络：`admin_file_api.dart` 使用独立 Dio（Token、180s、401/403 续期）；`error_mapper` 兼容 TokenInterceptor 的 `{msg}` 与 admin-file 的 `{error}`。
+- 内容编辑：博客为 Markdown 源码 + 预览；封面/正文插图/随笔附件/分类图/友链图/项目封面/个人配图/用户头像均支持本地上传或 http(s) URL；图片上传前压缩长边 1600 / JPEG 0.85。
+- 数据：博客 payload 回传全部 boolean 与完整 tags；随笔新建后单独发布；友链同时回传 `url`/`linkUrl` 且不传 `applyText`；PersonInfo 可选字段空串；友链/项目新建不带 id=0。
+- 偏差：
+  1. 不做 WYSIWYG（Flutter 无 richeditor 等价物），改为源码 + 预览。
+  2. 文件管理根目录禁用上传（避免落到 `blog` 后根列表看不到）；目录删除仍 recursive。
+  3. 头像沿用公共 `upload/avatar`，其余后台图片走 admin-file。
+  4. 聚合数据「执行重建」与访客清理保留真实操作，但 QA 默认只做预演/只读；执行前需用户确认。
+- 验证：`flutter analyze` 0 issue；`flutter test` 108 passed（新增 admin 模型/payload/权限闸门测试）；`flutter build linux --release` 与 `flutter build apk --release` 成功；待管理员账号在桌面/真机逐页走真实接口。
+- 文档：`flutter/README.md`、`AGENTS.md` 已同步；Android 端过期的「评论无鉴权」「详情需重新构建」注释已删除。

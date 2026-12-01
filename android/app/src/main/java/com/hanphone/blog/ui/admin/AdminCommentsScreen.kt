@@ -35,8 +35,8 @@ import android.widget.Toast
 /**
  * 评论管理。
  *
- * ⚠️ 后端 `DELETE /comments/{id}` 目前**没有做鉴权**（只靠界面藏按钮），
- * 所以这里只对管理员开放入口；后续建议后端补上拦截。
+ * `DELETE /comments/{id}` 已鉴权：本人或管理员可删，匿名评论仅管理员。
+ * 管理端使用管理员 Token，因此可以删除任意评论。
  */
 @Composable
 fun AdminCommentsScreen(

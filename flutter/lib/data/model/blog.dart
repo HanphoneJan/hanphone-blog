@@ -51,7 +51,12 @@ class Blog {
     this.views = 0,
     this.likes = 0,
     this.liked = false,
+    this.flag = '原创',
+    this.commentabled = true,
+    this.published = false,
     this.recommend = false,
+    this.shareStatement = false,
+    this.appreciation = 0,
     this.createTime,
     this.type,
     this.tags = const <Tag>[],
@@ -66,7 +71,14 @@ class Blog {
   final int views;
   final int likes;
   final bool liked;
+
+  /// 原创 / 转载 / 翻译。
+  final String flag;
+  final bool commentabled;
+  final bool published;
   final bool recommend;
+  final bool shareStatement;
+  final int appreciation;
   final DateTime? createTime;
   final BlogType? type;
   final List<Tag> tags;
@@ -92,11 +104,58 @@ class Blog {
       views: asInt(json['views']),
       likes: asInt(json['likes']),
       liked: asBool(json['liked']),
+      flag: asString(json['flag']) ?? '原创',
+      commentabled: asBool(json['commentabled'], true),
+      published: asBool(json['published']),
       recommend: asBool(json['recommend']),
+      shareStatement: asBool(json['shareStatement']),
+      appreciation: asInt(json['appreciation']),
       createTime: parseApiDate(json['createTime']),
       type: rawType is Map ? BlogType.fromJson(asMap(rawType)) : null,
       tags: asList(json['tags'], Tag.fromJson),
       user: json['user'] is Map ? User.fromJson(asMap(json['user'])) : null,
+    );
+  }
+
+  Blog copyWith({
+    int? id,
+    String? title,
+    String? content,
+    String? firstPicture,
+    String? description,
+    int? views,
+    int? likes,
+    bool? liked,
+    String? flag,
+    bool? commentabled,
+    bool? published,
+    bool? recommend,
+    bool? shareStatement,
+    int? appreciation,
+    DateTime? createTime,
+    BlogType? type,
+    List<Tag>? tags,
+    User? user,
+  }) {
+    return Blog(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      content: content ?? this.content,
+      firstPicture: firstPicture ?? this.firstPicture,
+      description: description ?? this.description,
+      views: views ?? this.views,
+      likes: likes ?? this.likes,
+      liked: liked ?? this.liked,
+      flag: flag ?? this.flag,
+      commentabled: commentabled ?? this.commentabled,
+      published: published ?? this.published,
+      recommend: recommend ?? this.recommend,
+      shareStatement: shareStatement ?? this.shareStatement,
+      appreciation: appreciation ?? this.appreciation,
+      createTime: createTime ?? this.createTime,
+      type: type ?? this.type,
+      tags: tags ?? this.tags,
+      user: user ?? this.user,
     );
   }
 
@@ -109,7 +168,12 @@ class Blog {
     'views': views,
     'likes': likes,
     'liked': liked,
+    'flag': flag,
+    'commentabled': commentabled,
+    'published': published,
     'recommend': recommend,
+    'shareStatement': shareStatement,
+    'appreciation': appreciation,
     'createTime': createTime?.millisecondsSinceEpoch,
     'type': type?.toJson(),
     'tags': tags.map((tag) => tag.toJson()).toList(growable: false),

@@ -45,13 +45,13 @@ class EssayFileUrl {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'url': url,
-        'urlType': urlType,
-        'width': width,
-        'height': height,
-        'thumbPath': thumbPath,
-      };
+    'id': id,
+    'url': url,
+    'urlType': urlType,
+    'width': width,
+    'height': height,
+    'thumbPath': thumbPath,
+  };
 }
 
 /// 随笔（朋友圈式）。
@@ -64,6 +64,7 @@ class Essay {
     this.likes = 0,
     this.liked = false,
     this.recommend = false,
+    this.published,
     this.createTime,
     this.user,
     this.files = const <EssayFileUrl>[],
@@ -76,6 +77,9 @@ class Essay {
   final int likes;
   final bool liked;
   final bool recommend;
+
+  /// 管理端列表会返回；公开接口可能没有该字段（null）。
+  final bool? published;
   final DateTime? createTime;
   final User? user;
   final List<EssayFileUrl> files;
@@ -93,23 +97,54 @@ class Essay {
       likes: asInt(json['likes']),
       liked: asBool(json['liked']),
       recommend: asBool(json['recommend']),
+      published: json.containsKey('published')
+          ? asBool(json['published'])
+          : null,
       createTime: parseApiDate(json['createTime']),
       user: rawUser is Map ? User.fromJson(asMap(rawUser)) : null,
       files: asList(json['essayFileUrls'], EssayFileUrl.fromJson),
     );
   }
 
+  Essay copyWith({
+    int? id,
+    String? title,
+    String? content,
+    String? image,
+    int? likes,
+    bool? liked,
+    bool? recommend,
+    bool? published,
+    DateTime? createTime,
+    User? user,
+    List<EssayFileUrl>? files,
+  }) {
+    return Essay(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      content: content ?? this.content,
+      image: image ?? this.image,
+      likes: likes ?? this.likes,
+      liked: liked ?? this.liked,
+      recommend: recommend ?? this.recommend,
+      published: published ?? this.published,
+      createTime: createTime ?? this.createTime,
+      user: user ?? this.user,
+      files: files ?? this.files,
+    );
+  }
+
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'title': title,
-        'content': content,
-        'image': image,
-        'likes': likes,
-        'liked': liked,
-        'recommend': recommend,
-        'createTime': createTime?.millisecondsSinceEpoch,
-        'user': user?.toJson(),
-        'essayFileUrls':
-            files.map((file) => file.toJson()).toList(growable: false),
-      };
+    'id': id,
+    'title': title,
+    'content': content,
+    'image': image,
+    'likes': likes,
+    'liked': liked,
+    'recommend': recommend,
+    'published': published,
+    'createTime': createTime?.millisecondsSinceEpoch,
+    'user': user?.toJson(),
+    'essayFileUrls': files.map((file) => file.toJson()).toList(growable: false),
+  };
 }

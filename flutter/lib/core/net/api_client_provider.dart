@@ -9,5 +9,6 @@ final Provider<ApiClient> apiClientProvider = Provider<ApiClient>((ref) {
     refresh: (staleToken) => ref
         .read(authControllerProvider.notifier)
         .refresh(staleToken: staleToken),
+    onAuthFailed: () => ref.read(authControllerProvider.notifier).clearLocal(),
   );
 });

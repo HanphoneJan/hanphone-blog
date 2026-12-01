@@ -69,6 +69,13 @@ class ProfileScreen extends ConsumerWidget {
                 const SizedBox(height: 20),
                 _EntryCard(
                   children: <Widget>[
+                    if (user?.isAdmin == true)
+                      _EntryTile(
+                        icon: Icons.admin_panel_settings_outlined,
+                        label: '管理中心',
+                        description: '内容 · 站点 · 文件',
+                        onTap: () => context.push('/admin'),
+                      ),
                     _EntryTile(
                       icon: Icons.notifications,
                       label: '通知',

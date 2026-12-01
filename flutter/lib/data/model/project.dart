@@ -11,6 +11,7 @@ class Project {
     this.techs = '',
     this.type = 0,
     this.recommend = false,
+    this.published,
   });
 
   final int id;
@@ -21,14 +22,15 @@ class Project {
   final String techs;
   final int type;
   final bool recommend;
+  final bool? published;
 
   String get typeLabel => switch (type) {
-        1 => '完整项目',
-        2 => '工具箱',
-        3 => '小游戏',
-        4 => '小练习',
-        _ => '其他',
-      };
+    1 => '完整项目',
+    2 => '工具箱',
+    3 => '小游戏',
+    4 => '小练习',
+    _ => '其他',
+  };
 
   List<String> get techList => techs
       .split(RegExp('[,，]'))
@@ -46,6 +48,33 @@ class Project {
       techs: asString(json['techs']) ?? '',
       type: asInt(json['type']),
       recommend: asBool(json['recommend']),
+      published: json.containsKey('published')
+          ? asBool(json['published'])
+          : null,
+    );
+  }
+
+  Project copyWith({
+    int? id,
+    String? title,
+    String? content,
+    String? picUrl,
+    String? url,
+    String? techs,
+    int? type,
+    bool? recommend,
+    bool? published,
+  }) {
+    return Project(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      content: content ?? this.content,
+      picUrl: picUrl ?? this.picUrl,
+      url: url ?? this.url,
+      techs: techs ?? this.techs,
+      type: type ?? this.type,
+      recommend: recommend ?? this.recommend,
+      published: published ?? this.published,
     );
   }
 }

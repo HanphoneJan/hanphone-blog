@@ -11,6 +11,7 @@ class Comment {
     this.content = '',
     this.createTime,
     this.adminComment = false,
+    this.blogTitle,
   });
 
   final int id;
@@ -21,7 +22,11 @@ class Comment {
   final DateTime? createTime;
   final bool adminComment;
 
+  /// 管理端评论列表会内嵌 `blog.title`。
+  final String? blogTitle;
+
   factory Comment.fromJson(Map<String, dynamic> json) {
+    final rawBlog = json['blog'];
     return Comment(
       id: asInt(json['id']),
       userId: json['userId'] == null ? null : asInt(json['userId']),
@@ -30,6 +35,7 @@ class Comment {
       content: asString(json['content']) ?? '',
       createTime: parseApiDate(json['createTime']),
       adminComment: asBool(json['adminComment']),
+      blogTitle: rawBlog is Map ? asString(asMap(rawBlog)['title']) : null,
     );
   }
 }
@@ -60,8 +66,9 @@ class EssayComment {
       content: asString(json['content']) ?? '',
       createTime: parseApiDate(json['createTime']),
       adminComment: asBool(json['adminComment']),
-      parentCommentId:
-          json['parentCommentId'] == null ? null : asInt(json['parentCommentId']),
+      parentCommentId: json['parentCommentId'] == null
+          ? null
+          : asInt(json['parentCommentId']),
     );
   }
 }

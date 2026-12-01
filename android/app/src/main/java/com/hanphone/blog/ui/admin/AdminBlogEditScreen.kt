@@ -254,7 +254,7 @@ fun AdminBlogEditScreen(
             AdminSwitchRow("允许评论", vm.commentabled, vm::updateCommentabled)
             if (vm.published) {
                 Text(
-                    "⚠️ 网页文章详情页是构建期静态化的：保存后正文不会立刻上线，需要重新构建部署 web 前端。",
+                    "网页文章详情页通过 ISR 自动更新：保存后通常 5 分钟内生效，无需重新构建部署。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )

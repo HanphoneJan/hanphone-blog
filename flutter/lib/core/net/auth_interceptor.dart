@@ -17,12 +17,20 @@ class AuthInterceptor extends Interceptor {
     required this.refresh,
     required this.bearer,
     required this.refreshOn401,
+    this.refreshStatusCodes = const <int>{401},
+    this.onAuthFailed,
   });
 
   final TokenGetter getToken;
   final TokenRefresher refresh;
   final bool bearer;
   final bool refreshOn401;
+
+  /// 需要触发续期的 HTTP 状态码。admin-file 对过期 Token 返回 403。
+  final Set<int> refreshStatusCodes;
+
+  /// 续期失败（refresh token 失效 / 会话被吊销）时通知上层清登录态。
+  final Future<void> Function()? onAuthFailed;
 
   late final Dio dio;
 
@@ -62,7 +70,8 @@ class AuthInterceptor extends Interceptor {
     final options = err.requestOptions;
     final retried = options.extra['auth_retried'] == true;
 
-    if (status == 401 &&
+    if (status != null &&
+        refreshStatusCodes.contains(status) &&
         refreshOn401 &&
         !retried &&
         !_shouldSkipRefresh(options.path)) {
@@ -73,8 +82,10 @@ class AuthInterceptor extends Interceptor {
           final response = await dio.fetch<dynamic>(options);
           return handler.resolve(response);
         } catch (error) {
-          AppLog.w('401 retry failed: $error');
+          AppLog.w('auth retry failed: $error');
         }
+      } else {
+        await onAuthFailed?.call();
       }
     }
     handler.next(err);
