@@ -1,11 +1,12 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../data/model/blog.dart';
 import '../../../ui/components/remote_image.dart';
 
+/// 文章卡片：与原生 `ArticleCard` 一致 —— 封面 16:9 顶置，正文 16dp 内边距，
+/// 底部分类胶囊 + 点赞数 + 日期。
 class ArticleCard extends StatelessWidget {
   const ArticleCard({super.key, required this.blog});
 
@@ -22,114 +23,79 @@ class ArticleCard extends StatelessWidget {
     return Card(
       child: InkWell(
         onTap: () => context.push('/blog/${blog.id}'),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        if (blog.recommend) ...<Widget>[
-                          const Padding(
-                            padding: EdgeInsets.only(top: 2),
-                            child: Icon(
-                              Icons.star_rounded,
-                              size: 16,
-                              color: AppTones.recommend,
-                            ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (cover.isNotEmpty)
+              AspectRatio(
+                aspectRatio: 16 / 9,
+                child: RemoteImage(url: cover, borderRadius: 0),
+              ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    blog.title.isEmpty ? '无标题' : blog.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  if (description != null &&
+                      description.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 8),
+                    Text(
+                      description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  Row(
+                    children: <Widget>[
+                      if (typeName != null && typeName.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
                           ),
-                          const SizedBox(width: 4),
-                        ],
-                        Expanded(
+                          decoration: BoxDecoration(
+                            color: scheme.primaryContainer,
+                            borderRadius: BorderRadius.circular(50),
+                          ),
                           child: Text(
-                            blog.title.isEmpty ? '无标题' : blog.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              height: 1.35,
+                            typeName,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: scheme.onPrimaryContainer,
                             ),
                           ),
                         ),
-                      ],
-                    ),
-                    if (description != null && description.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: 6),
+                      const Spacer(),
+                      Icon(Icons.favorite, size: 13, color: scheme.outline),
+                      const SizedBox(width: 3),
                       Text(
-                        description,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
+                        '${blog.likes}',
+                        style: theme.textTheme.labelSmall?.copyWith(
                           color: scheme.onSurfaceVariant,
-                          height: 1.5,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        formatDate(blog.createTime),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
                         ),
                       ),
                     ],
-                    const SizedBox(height: 10),
-                    Row(
-                      children: <Widget>[
-                        if (typeName != null && typeName.isNotEmpty) ...<Widget>[
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: scheme.primary.withValues(alpha: 0.10),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              typeName,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: scheme.primary,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        Expanded(
-                          child: Text(
-                            formatDate(blog.createTime),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                        Icon(
-                          Icons.visibility_outlined,
-                          size: 14,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 3),
-                        Text(
-                          formatCount(blog.views),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              if (cover.isNotEmpty) ...<Widget>[
-                const SizedBox(width: 12),
-                RemoteImage(
-                  url: cover,
-                  width: 104,
-                  height: 78,
-                  borderRadius: 8,
-                ),
-              ],
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

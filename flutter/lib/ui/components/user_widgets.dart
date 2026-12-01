@@ -4,12 +4,7 @@ import '../../core/theme/app_theme.dart';
 import '../../data/model/user.dart';
 
 class Avatar extends StatelessWidget {
-  const Avatar({
-    super.key,
-    this.url,
-    this.size = 36,
-    this.radius = 8,
-  });
+  const Avatar({super.key, this.url, this.size = 36, this.radius = 999});
 
   final String? url;
   final double size;

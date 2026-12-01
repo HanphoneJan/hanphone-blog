@@ -11,8 +11,8 @@ import '../../ui/components/user_widgets.dart';
 
 final FutureProvider<List<FriendLink>> friendLinksProvider =
     FutureProvider.autoDispose<List<FriendLink>>(
-  (ref) => ref.watch(communityRepositoryProvider).friendLinks(),
-);
+      (ref) => ref.watch(communityRepositoryProvider).friendLinks(),
+    );
 
 class FriendLinksScreen extends ConsumerWidget {
   const FriendLinksScreen({super.key});
@@ -51,9 +51,7 @@ class FriendLinksScreen extends ConsumerWidget {
           data: (links) {
             if (links.isEmpty) {
               return ListView(
-                children: const <Widget>[
-                  AppEmptyView(message: '还没有友链'),
-                ],
+                children: const <Widget>[AppEmptyView(message: '还没有友链')],
               );
             }
             return ListView.separated(
@@ -79,7 +77,7 @@ class FriendLinksScreen extends ConsumerWidget {
                     },
                     child: Row(
                       children: <Widget>[
-                        Avatar(url: link.avatar, size: 44, radius: 10),
+                        Avatar(url: link.avatar, size: 44),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
@@ -111,9 +109,7 @@ class FriendLinksScreen extends ConsumerWidget {
                                 link.description,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
+                                style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(
                                       color: Theme.of(context)
                                           .colorScheme

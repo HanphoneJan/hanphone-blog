@@ -4,46 +4,53 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/config.dart';
 import '../../../core/platform/link_opener.dart';
-import '../../../core/theme/app_theme.dart';
 
-/// 首页宫格入口。未实现的入口明确提示，不留死路；站内页面优先系统浏览器。
+/// 首页宫格入口：与原生 `HomeEntryGrid` 一致（图标圆形底、3 列、卡片承载）。
 class HomeEntryGrid extends ConsumerWidget {
   const HomeEntryGrid({super.key, required this.columns});
 
   final int columns;
 
   static const List<_Entry> _entries = <_Entry>[
-    _Entry(label: '热点', icon: Icons.local_fire_department_outlined, route: '/hot'),
-    _Entry(label: '项目', icon: Icons.folder_open_outlined, route: '/projects'),
-    _Entry(label: '文库', icon: Icons.menu_book_outlined, route: '/docs'),
-    _Entry(label: '音乐库', icon: Icons.music_note_outlined, route: '/music'),
-    _Entry(label: '照片墙', icon: Icons.photo_library_outlined, external: true),
-    _Entry(label: '留言板', icon: Icons.chat_bubble_outline_rounded, route: '/messages'),
+    _Entry(label: '热点', icon: Icons.local_fire_department, route: '/hot'),
+    _Entry(label: '项目', icon: Icons.build, route: '/projects'),
+    _Entry(label: '文库', icon: Icons.format_list_bulleted, route: '/docs'),
+    _Entry(label: '音乐库', icon: Icons.library_music, route: '/music'),
+    _Entry(label: '照片墙', icon: Icons.photo_library, external: true),
+    _Entry(label: '留言板', icon: Icons.email, route: '/messages'),
   ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const spacing = 8.0;
-        final safeColumns = columns <= 0 ? 1 : columns;
-        final itemWidth =
-            (constraints.maxWidth - spacing * (safeColumns - 1)) / safeColumns;
-        return Wrap(
-          spacing: spacing,
-          runSpacing: 12,
+    final safeColumns = columns <= 0 ? 1 : columns;
+    final rows = <List<_Entry>>[
+      for (var i = 0; i < _entries.length; i += safeColumns)
+        _entries.sublist(
+          i,
+          i + safeColumns > _entries.length ? _entries.length : i + safeColumns,
+        ),
+    ];
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
           children: <Widget>[
-            for (final entry in _entries)
-              SizedBox(
-                width: itemWidth,
-                child: _EntryTile(
-                  entry: entry,
-                  onTap: () => _handleTap(context, ref, entry),
-                ),
+            for (final row in rows)
+              Row(
+                children: <Widget>[
+                  for (final entry in row)
+                    Expanded(
+                      child: _EntryTile(
+                        entry: entry,
+                        onTap: () => _handleTap(context, ref, entry),
+                      ),
+                    ),
+                  for (var i = row.length; i < safeColumns; i++) const Spacer(),
+                ],
               ),
           ],
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -62,9 +69,8 @@ class HomeEntryGrid extends ConsumerWidget {
           .read(linkOpenerProvider)
           .open(Uri.parse('${AppConfig.siteBase}/atlas/'));
       if (!ok && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('无法打开浏览器')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('无法打开浏览器')));
       }
       return;
     }
@@ -100,30 +106,33 @@ class _EntryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return InkWell(
-      borderRadius: BorderRadius.circular(12),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 10),
         child: Column(
           children: <Widget>[
             Container(
-              width: 44,
-              height: 44,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
-                color: AppTones.primary.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(12),
+                color: scheme.primaryContainer,
+                shape: BoxShape.circle,
               ),
+              alignment: Alignment.center,
               child: Icon(
                 entry.icon,
-                size: 22,
-                color: AppTones.primary,
+                size: 20,
+                color: scheme.onPrimaryContainer,
               ),
             ),
-            const SizedBox(height: 7),
+            const SizedBox(height: 6),
             Text(
               entry.label,
-              style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelMedium,
             ),
           ],
         ),

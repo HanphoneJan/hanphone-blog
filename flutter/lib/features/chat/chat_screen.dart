@@ -69,53 +69,53 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     return SafeArea(
       child: Column(
         children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-            child: Row(
-              children: <Widget>[
-                Text(
-                  '消息',
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                ValueListenableBuilder<ChatConnectionState>(
-                  valueListenable: socket.state,
-                  builder: (context, state, child) {
-                    if (state == ChatConnectionState.connected) {
-                      return const SizedBox.shrink();
-                    }
-                    final label = switch (state) {
-                      ChatConnectionState.connecting => '连接中…',
-                      ChatConnectionState.error => '连接异常，正在重试…',
-                      _ => '未连接',
-                    };
-                    return Row(
-                      children: <Widget>[
-                        Text(
-                          label,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.error,
-                          ),
+          ValueListenableBuilder<ChatConnectionState>(
+            valueListenable: socket.state,
+            builder: (context, state, child) {
+              if (state == ChatConnectionState.connected) {
+                return const SizedBox.shrink();
+              }
+              final isError = state == ChatConnectionState.error;
+              final label = switch (state) {
+                ChatConnectionState.connecting => '连接中…',
+                ChatConnectionState.error => '网络异常，点击重连',
+                _ => '未连接',
+              };
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: isError
+                              ? theme.colorScheme.error
+                              : theme.colorScheme.outline,
                         ),
-                        TextButton(
-                          onPressed: socket.reconnect,
-                          child: const Text('重连'),
-                        ),
-                      ],
-                    );
-                  },
+                      ),
+                    ),
+                    if (isError)
+                      TextButton(
+                        onPressed: socket.reconnect,
+                        child: const Text('重连'),
+                      ),
+                  ],
                 ),
+              );
+            },
+          ),
+          SizedBox(
+            height: 34,
+            child: TabBar(
+              controller: _tabs,
+              dividerHeight: 0,
+              indicatorWeight: 3,
+              tabs: const <Widget>[
+                Tab(height: 34, text: '聊天室'),
+                Tab(height: 34, text: '私信'),
               ],
             ),
-          ),
-          TabBar(
-            controller: _tabs,
-            tabs: const <Widget>[
-              Tab(text: '聊天室'),
-              Tab(text: '私信'),
-            ],
           ),
           Expanded(
             child: TabBarView(
@@ -187,11 +187,7 @@ class _PublicChatViewState extends ConsumerState<_PublicChatView> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           child: Row(
             children: <Widget>[
-              Icon(
-                Icons.circle,
-                size: 7,
-                color: theme.colorScheme.primary,
-              ),
+              Icon(Icons.circle, size: 7, color: theme.colorScheme.primary),
               const SizedBox(width: 5),
               ValueListenableBuilder<int>(
                 valueListenable: socket.onlineCount,
@@ -234,11 +230,7 @@ class _PublicChatViewState extends ConsumerState<_PublicChatView> {
             },
           ),
         ),
-        _ChatComposer(
-          controller: _controller,
-          hint: '发送到聊天室…',
-          onSend: _send,
-        ),
+        _ChatComposer(controller: _controller, hint: '发送到聊天室…', onSend: _send),
       ],
     );
   }
@@ -260,9 +252,7 @@ class _PublicBubble extends StatelessWidget {
       ),
       padding: const EdgeInsets.fromLTRB(11, 7, 11, 7),
       decoration: BoxDecoration(
-        color: mine
-            ? scheme.primary.withValues(alpha: 0.14)
-            : scheme.surface,
+        color: mine ? scheme.primary.withValues(alpha: 0.14) : scheme.surface,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Column(
@@ -308,8 +298,9 @@ class _PublicBubble extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
-        mainAxisAlignment:
-            mine ? MainAxisAlignment.end : MainAxisAlignment.start,
+        mainAxisAlignment: mine
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           if (!mine) ...<Widget>[
@@ -439,22 +430,14 @@ class _PrivateConversationViewState
             },
           ),
         ),
-        _ChatComposer(
-          controller: _controller,
-          hint: '发送私信…',
-          onSend: _send,
-        ),
+        _ChatComposer(controller: _controller, hint: '发送私信…', onSend: _send),
       ],
     );
   }
 }
 
 class _PrivateBubble extends StatelessWidget {
-  const _PrivateBubble({
-    required this.message,
-    required this.mine,
-    this.admin,
-  });
+  const _PrivateBubble({required this.message, required this.mine, this.admin});
 
   final PrivateChatMessage message;
   final bool mine;
@@ -467,8 +450,9 @@ class _PrivateBubble extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
-        mainAxisAlignment:
-            mine ? MainAxisAlignment.end : MainAxisAlignment.start,
+        mainAxisAlignment: mine
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           if (!mine) ...<Widget>[
@@ -557,64 +541,103 @@ class _AdminInbox extends ConsumerWidget {
         return ValueListenableBuilder<Map<int, int>>(
           valueListenable: socket.unreadByUser,
           builder: (context, unread, child) {
-            return ListView.separated(
+            return ListView.builder(
+              padding: const EdgeInsets.symmetric(vertical: 6),
               itemCount: users.length,
-              separatorBuilder: (context, index) =>
-                  const Divider(height: 1, indent: 60),
               itemBuilder: (context, index) {
                 final user = users[index];
                 final count = unread[user.id] ?? 0;
-                return ListTile(
-                  leading: Stack(
-                    children: <Widget>[
-                      Avatar(url: user.avatar, size: 40),
-                      Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            color: user.isOnline
-                                ? const Color(0xFF2E9E5B)
-                                : Colors.grey,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: theme.colorScheme.surface,
-                              width: 2,
-                            ),
+                return InkWell(
+                  onTap: () => context.push('/chat/${user.id}'),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: <Widget>[
+                              Avatar(url: user.avatar, size: 44),
+                              Positioned(
+                                right: 0,
+                                bottom: 0,
+                                child: Container(
+                                  width: 12,
+                                  height: 12,
+                                  decoration: BoxDecoration(
+                                    color: user.isOnline
+                                        ? const Color(0xFF27AE60)
+                                        : const Color(0xFFB0B7C3),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: theme
+                                          .colorScheme
+                                          .surfaceContainerLowest,
+                                      width: 2,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  title: Text(user.displayName),
-                  subtitle: Text(
-                    user.isOnline
-                        ? '在线'
-                        : _lastSeen(user.lastSeenAt),
-                    style: theme.textTheme.labelSmall,
-                  ),
-                  trailing: count > 0
-                      ? Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                user.displayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyLarge?.copyWith(
+                                  fontSize: 16,
+                                  height: 21 / 16,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              Text(
+                                user.isOnline
+                                    ? '在线'
+                                    : (user.lastSeenAt != null &&
+                                              user.lastSeenAt! > 0
+                                          ? '最后在线 ${_lastSeen(user.lastSeenAt)}'
+                                          : '离线'),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  height: 17 / 11,
+                                  color: user.isOnline
+                                      ? theme.colorScheme.primary
+                                      : theme.colorScheme.outline,
+                                ),
+                              ),
+                            ],
                           ),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.error,
-                            borderRadius: BorderRadius.circular(9),
-                          ),
-                          child: Text(
-                            '$count',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
+                        ),
+                        if (count > 0)
+                          Container(
+                            width: 20,
+                            height: 20,
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primary,
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              count > 99 ? '99+' : '$count',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.onPrimary,
+                                fontSize: 10,
+                              ),
                             ),
                           ),
-                        )
-                      : const Icon(Icons.chevron_right_rounded, size: 18),
-                  onTap: () => context.push('/chat/${user.id}'),
+                      ],
+                    ),
+                  ),
                 );
               },
             );
@@ -628,10 +651,11 @@ class _AdminInbox extends ConsumerWidget {
     if (epochMs == null || epochMs <= 0) return '离线';
     final date = DateTime.fromMillisecondsSinceEpoch(epochMs);
     final diff = DateTime.now().difference(date);
-    if (diff.inMinutes < 1) return '刚刚在线';
-    if (diff.inMinutes < 60) return '最后在线 ${diff.inMinutes} 分钟前';
-    if (diff.inHours < 24) return '最后在线 ${diff.inHours} 小时前';
-    return '最后在线 ${diff.inDays} 天前';
+    if (diff.inMinutes < 1) return '刚刚';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}分钟前';
+    if (diff.inHours < 24) return '${diff.inHours}小时前';
+    if (diff.inDays < 7) return '${diff.inDays}天前';
+    return '${date.month}月${date.day}日';
   }
 }
 
@@ -682,9 +706,7 @@ class _ChatComposer extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.surface,
         border: Border(
-          top: BorderSide(
-            color: scheme.outlineVariant.withValues(alpha: 0.6),
-          ),
+          top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6)),
         ),
       ),
       child: Row(
@@ -700,14 +722,17 @@ class _ChatComposer extends StatelessWidget {
                 hintText: hint,
                 isDense: true,
                 filled: true,
-                fillColor:
-                    scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                fillColor: scheme.surfaceContainerHighest.withValues(
+                  alpha: 0.5,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(20),
                   borderSide: BorderSide.none,
                 ),
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
               ),
             ),
           ),

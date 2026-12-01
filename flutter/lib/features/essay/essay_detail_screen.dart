@@ -40,18 +40,15 @@ class _EssayDetailScreenState extends ConsumerState<EssayDetailScreen> {
     final userId = ref.read(authControllerProvider)?.user?.id;
     if (userId == null) return;
     try {
-      await ref.read(essayRepositoryProvider).like(
-            essayId: widget.id,
-            userId: userId,
-            isLike: !data.essay.liked,
-          );
+      await ref
+          .read(essayRepositoryProvider)
+          .like(essayId: widget.id, userId: userId, isLike: !data.essay.liked);
       ref.invalidate(essayDetailProvider(widget.id));
       ref.invalidate(essayFeedProvider);
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
     }
   }
 
@@ -63,9 +60,8 @@ class _EssayDetailScreenState extends ConsumerState<EssayDetailScreen> {
           .toggle('ESSAY', '${widget.id}');
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
     }
   }
 
@@ -77,7 +73,9 @@ class _EssayDetailScreenState extends ConsumerState<EssayDetailScreen> {
     if (userId == null) return;
     setState(() => _sending = true);
     try {
-      await ref.read(essayRepositoryProvider).postComment(
+      await ref
+          .read(essayRepositoryProvider)
+          .postComment(
             essayId: widget.id,
             userId: userId,
             content: content,
@@ -89,9 +87,8 @@ class _EssayDetailScreenState extends ConsumerState<EssayDetailScreen> {
       ref.invalidate(essayFeedProvider);
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -138,7 +135,8 @@ class _EssayDetailScreenState extends ConsumerState<EssayDetailScreen> {
     final scheme = theme.colorScheme;
     final essay = data.essay;
     final loggedIn = ref.watch(authControllerProvider)?.user != null;
-    final bookmarked = ref
+    final bookmarked =
+        ref
             .watch(bookmarkStoreProvider)
             .value
             ?.contains('ESSAY:${widget.id}') ??
@@ -193,7 +191,9 @@ class _EssayDetailScreenState extends ConsumerState<EssayDetailScreen> {
                             ? Icons.favorite_rounded
                             : Icons.favorite_border_rounded,
                         size: 18,
-                        color: essay.liked ? Colors.redAccent : null,
+                        color: essay.liked
+                            ? Theme.of(context).colorScheme.primary
+                            : null,
                       ),
                       label: Text('${essay.likes}'),
                     ),
@@ -255,10 +255,10 @@ class _EssayDetailScreenState extends ConsumerState<EssayDetailScreen> {
                         onTap: loggedIn
                             ? null
                             : () => ensureSignedIn(
-                                  context,
-                                  ref,
-                                  message: '登录后才能评论',
-                                ),
+                                context,
+                                ref,
+                                message: '登录后才能评论',
+                              ),
                         decoration: InputDecoration(
                           hintText: loggedIn ? '写下你的评论…' : '登录后参与评论',
                           border: InputBorder.none,
@@ -322,7 +322,7 @@ class _EssayCommentTile extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Avatar(url: comment.user?.avatar, size: 32),
+            Avatar(url: comment.user?.avatar, size: 36),
             const SizedBox(width: 10),
             Expanded(
               child: Column(

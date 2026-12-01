@@ -5,14 +5,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/breakpoints.dart';
-import '../../core/config.dart';
 import '../../core/utils/format.dart';
-import '../../core/utils/markdown.dart';
 import '../../data/model/essay.dart';
-import '../../data/model/site_stats.dart';
 import '../../ui/components/app_skeleton.dart';
 import '../../ui/components/app_state_views.dart';
 import '../../ui/components/content_width.dart';
+import '../../ui/components/remote_image.dart';
 import '../../ui/components/section_header.dart';
 import 'home_controller.dart';
 import 'home_data.dart';
@@ -85,7 +83,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               child: ContentWidth(
                 maxWidth: maxWidth,
                 child: _HomeHeader(
-                  onRefresh: refresh,
                   onFilter: () => _openFilter(data),
                   filterActive: filter.hasActiveFilter,
                 ),
@@ -161,12 +158,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ? '归档${filter.year == null ? '' : ' · ${filter.year}'}'
         : '最新文章';
     return <Widget>[
-      SliverToBoxAdapter(
-        child: ContentWidth(
-          maxWidth: maxWidth,
-          child: _StatsStrip(stats: data.stats),
-        ),
-      ),
       if (filter.isDefault && data.recentEssays.isNotEmpty)
         SliverToBoxAdapter(
           child: ContentWidth(
@@ -174,20 +165,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const Padding(
-                  padding: EdgeInsets.only(top: 6),
-                  child: SectionHeader(title: '最近随笔'),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: SectionHeader(
+                    title: '最近随笔',
+                    trailing: _SeeAllLink(onTap: () => context.go('/essays')),
+                  ),
                 ),
                 SizedBox(
-                  height: 146,
+                  height: 208,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: data.recentEssays.length,
                     separatorBuilder: (context, index) =>
-                        const SizedBox(width: 10),
-                    itemBuilder: (context, index) => _RecentEssayCard(
-                      essay: data.recentEssays[index],
-                    ),
+                        const SizedBox(width: 12),
+                    itemBuilder: (context, index) =>
+                        _RecentEssayCard(essay: data.recentEssays[index]),
                   ),
                 ),
               ],
@@ -212,42 +205,57 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         )
       else
         SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (context, index) {
-              if (index >= data.blogs.length) {
-                return const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 20),
-                  child: Center(
-                    child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
+          delegate: SliverChildBuilderDelegate((context, index) {
+            if (index >= data.blogs.length) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Center(
+                  child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
                   ),
-                );
-              }
-              return ContentWidth(
-                maxWidth: maxWidth,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-                child: ArticleCard(blog: data.blogs[index]),
+                ),
               );
-            },
-            childCount: data.blogs.length + (data.loadingMore ? 1 : 0),
-          ),
+            }
+            return ContentWidth(
+              maxWidth: maxWidth,
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+              child: ArticleCard(blog: data.blogs[index]),
+            );
+          }, childCount: data.blogs.length + (data.loadingMore ? 1 : 0)),
         ),
     ];
   }
 }
 
 class _HomeHeader extends StatelessWidget {
-  const _HomeHeader({
-    required this.onRefresh,
+  const _HomeHeader({required this.onFilter, required this.filterActive});
+
+  final VoidCallback onFilter;
+  final bool filterActive;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 12, bottom: 8),
+      child: _SearchEntry(
+        onTap: () => context.push('/search'),
+        onFilter: onFilter,
+        filterActive: filterActive,
+      ),
+    );
+  }
+}
+
+class _SearchEntry extends StatelessWidget {
+  const _SearchEntry({
+    required this.onTap,
     required this.onFilter,
     required this.filterActive,
   });
 
-  final Future<void> Function() onRefresh;
+  final VoidCallback onTap;
   final VoidCallback onFilter;
   final bool filterActive;
 
@@ -255,115 +263,103 @@ class _HomeHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(top: 14, bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
+    return Material(
+      color: scheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 40,
+          child: Row(
             children: <Widget>[
+              const SizedBox(width: 14),
+              Icon(Icons.search, size: 18, color: scheme.onSurfaceVariant),
+              const SizedBox(width: 8),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      AppConfig.appName,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '记录技术与生活',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  '搜索博客、随笔、文档…',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
-              Stack(
-                clipBehavior: Clip.none,
-                children: <Widget>[
-                  IconButton(
-                    onPressed: onFilter,
-                    tooltip: '筛选',
-                    icon: Icon(
-                      Icons.tune_rounded,
-                      color: filterActive ? scheme.primary : null,
-                    ),
-                  ),
-                  if (filterActive)
-                    Positioned(
-                      right: 9,
-                      top: 9,
-                      child: Container(
-                        width: 7,
-                        height: 7,
-                        decoration: BoxDecoration(
-                          color: scheme.primary,
-                          shape: BoxShape.circle,
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: SizedBox(
+                  width: 32,
+                  height: 32,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: <Widget>[
+                      IconButton(
+                        onPressed: onFilter,
+                        tooltip: '筛选',
+                        padding: EdgeInsets.zero,
+                        iconSize: 20,
+                        splashRadius: 18,
+                        icon: Icon(
+                          Icons.format_list_bulleted,
+                          color: filterActive
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant,
                         ),
                       ),
-                    ),
-                ],
-              ),
-              IconButton(
-                onPressed: () => unawaited(onRefresh()),
-                tooltip: '刷新',
-                icon: const Icon(Icons.refresh_rounded),
+                      if (filterActive)
+                        Positioned(
+                          right: 4,
+                          top: 4,
+                          child: Container(
+                            width: 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              color: scheme.primary,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          _SearchEntry(onTap: () => context.push('/search')),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _SearchEntry extends StatelessWidget {
-  const _SearchEntry({required this.onTap});
+class _SeeAllLink extends StatelessWidget {
+  const _SeeAllLink({required this.onTap});
 
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Material(
-      color: scheme.surface,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Container(
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: scheme.outlineVariant.withValues(alpha: 0.6),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(50),
+      child: Padding(
+        padding: const EdgeInsets.only(left: 8, right: 2, top: 2, bottom: 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              '全部',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.primary,
+              ),
             ),
-          ),
-          child: Row(
-            children: <Widget>[
-              Icon(
-                Icons.search_rounded,
-                size: 19,
-                color: scheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '搜索文章、随笔、文库',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
+            Icon(
+              Icons.chevron_right,
+              size: 16,
+              color: theme.colorScheme.primary,
+            ),
+          ],
         ),
       ),
     );
@@ -424,10 +420,7 @@ class _ActiveFilters extends ConsumerWidget {
               label: '排序: ${filter.sortLabel}',
               onDeleted: controller.resetSort,
             ),
-          ActionChip(
-            label: const Text('清除'),
-            onPressed: controller.clear,
-          ),
+          ActionChip(label: const Text('清除'), onPressed: controller.clear),
         ],
       ),
     );
@@ -526,78 +519,63 @@ class _FilterSheetState extends State<_FilterSheet> {
                 ),
               ),
               const SizedBox(height: 14),
-              _section(
-                '视图',
-                <Widget>[
-                  _choice('最新', _mode == 'latest', () {
+              _section('视图', <Widget>[
+                _choice('最新', _mode == 'latest', () {
+                  setState(() {
+                    _mode = 'latest';
+                    _year = null;
+                  });
+                }),
+                _choice('归档', _mode == 'archive', () {
+                  setState(() {
+                    _mode = 'archive';
+                    _year ??= _years.isEmpty ? null : _years.first;
+                  });
+                }),
+              ]),
+              _section('排序', <Widget>[
+                for (final option in <(String, String)>[
+                  ('newest', '最新'),
+                  ('oldest', '最早'),
+                  ('recommend', '推荐'),
+                  ('mostViewed', '最多阅读'),
+                  ('leastViewed', '最少阅读'),
+                ])
+                  _choice(option.$2, _sort == option.$1, () {
+                    setState(() => _sort = option.$1);
+                  }),
+              ]),
+              _section('分类', <Widget>[
+                _choice('全部', _typeId == null, () {
+                  setState(() => _typeId = null);
+                }),
+                for (final type in types)
+                  _choice(type.name, _typeId == type.id, () {
                     setState(() {
-                      _mode = 'latest';
-                      _year = null;
+                      _typeId = type.id;
+                      _tagId = null;
                     });
                   }),
-                  _choice('归档', _mode == 'archive', () {
+              ]),
+              _section('标签', <Widget>[
+                _choice('全部', _tagId == null, () {
+                  setState(() => _tagId = null);
+                }),
+                for (final tag in tags)
+                  _choice(tag.name, _tagId == tag.id, () {
                     setState(() {
-                      _mode = 'archive';
-                      _year ??= _years.isEmpty ? null : _years.first;
+                      _tagId = tag.id;
+                      _typeId = null;
                     });
                   }),
-                ],
-              ),
-              _section(
-                '排序',
-                <Widget>[
-                  for (final option in <(String, String)>[
-                    ('newest', '最新'),
-                    ('oldest', '最早'),
-                    ('recommend', '推荐'),
-                    ('mostViewed', '最多阅读'),
-                    ('leastViewed', '最少阅读'),
-                  ])
-                    _choice(option.$2, _sort == option.$1, () {
-                      setState(() => _sort = option.$1);
-                    }),
-                ],
-              ),
-              _section(
-                '分类',
-                <Widget>[
-                  _choice('全部', _typeId == null, () {
-                    setState(() => _typeId = null);
-                  }),
-                  for (final type in types)
-                    _choice(type.name, _typeId == type.id, () {
-                      setState(() {
-                        _typeId = type.id;
-                        _tagId = null;
-                      });
-                    }),
-                ],
-              ),
-              _section(
-                '标签',
-                <Widget>[
-                  _choice('全部', _tagId == null, () {
-                    setState(() => _tagId = null);
-                  }),
-                  for (final tag in tags)
-                    _choice(tag.name, _tagId == tag.id, () {
-                      setState(() {
-                        _tagId = tag.id;
-                        _typeId = null;
-                      });
-                    }),
-                ],
-              ),
+              ]),
               if (_mode == 'archive')
-                _section(
-                  '年份',
-                  <Widget>[
-                    for (final year in _years)
-                      _choice(year, _year == year, () {
-                        setState(() => _year = year);
-                      }),
-                  ],
-                ),
+                _section('年份', <Widget>[
+                  for (final year in _years)
+                    _choice(year, _year == year, () {
+                      setState(() => _year = year);
+                    }),
+                ]),
               const SizedBox(height: 8),
               Row(
                 children: <Widget>[
@@ -632,8 +610,8 @@ class _FilterSheetState extends State<_FilterSheet> {
           Text(
             title,
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 6),
           Wrap(spacing: 8, runSpacing: 8, children: children),
@@ -652,58 +630,6 @@ class _FilterSheetState extends State<_FilterSheet> {
   }
 }
 
-class _StatsStrip extends StatelessWidget {
-  const _StatsStrip({required this.stats});
-
-  final SiteStats stats;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final items = <String, int>{
-      '博客': stats.blogCount,
-      '随笔': stats.essayCount,
-      '项目': stats.projectCount,
-      '文档': stats.docCount,
-      '留言': stats.messageCount,
-    };
-    return Container(
-      margin: const EdgeInsets.only(top: 6, bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: scheme.primary.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: <Widget>[
-          for (final entry in items.entries)
-            Expanded(
-              child: Column(
-                children: <Widget>[
-                  Text(
-                    '${entry.value}',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: scheme.primary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    entry.key,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 class _RecentEssayCard extends StatelessWidget {
   const _RecentEssayCard({required this.essay});
 
@@ -714,89 +640,57 @@ class _RecentEssayCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final image = essay.images.isEmpty ? null : essay.images.first.displayUrl;
+    final text = essay.content.trim().isEmpty
+        ? (essay.title.trim().isEmpty ? '分享了一组图片' : essay.title.trim())
+        : essay.content.trim();
     return SizedBox(
-      width: 232,
-      child: Material(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(12),
+      width: 220,
+      height: 208,
+      child: Card(
         child: InkWell(
           onTap: () => context.push('/essays/${essay.id}'),
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Icon(
-                      Icons.format_quote_rounded,
-                      size: 16,
-                      color: scheme.primary,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        essay.user?.displayName ?? '随笔',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: scheme.primary,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (image != null && image.isNotEmpty)
+                RemoteImage(url: image, height: 92, borderRadius: 0),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          text,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium,
                         ),
                       ),
-                    ),
-                    if (essay.recommend)
-                      Icon(
-                        Icons.star_rounded,
-                        size: 13,
-                        color: scheme.primary,
+                      Row(
+                        children: <Widget>[
+                          Text(
+                            formatDate(essay.createTime),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const Spacer(),
+                          Icon(Icons.favorite, size: 12, color: scheme.outline),
+                          Text(
+                            ' ${essay.likes}',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Expanded(
-                  child: Text(
-                    ellipsize(
-                      essay.content.isEmpty ? essay.title : essay.content,
-                      96,
-                    ),
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(height: 1.55),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 6),
-                Row(
-                  children: <Widget>[
-                    if (image != null && image.isNotEmpty) ...<Widget>[
-                      Container(
-                        width: 18,
-                        height: 18,
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Image.network(
-                          image,
-                          fit: BoxFit.cover,
-                          cacheWidth: 36,
-                          errorBuilder: (context, error, stackTrace) =>
-                              const SizedBox.shrink(),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                    Text(
-                      formatDate(essay.createTime),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

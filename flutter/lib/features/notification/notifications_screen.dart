@@ -101,9 +101,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 data: (feed) {
                   if (feed.items.isEmpty) {
                     return ListView(
-                      children: const <Widget>[
-                        AppEmptyView(message: '还没有通知'),
-                      ],
+                      children: const <Widget>[AppEmptyView(message: '还没有通知')],
                     );
                   }
                   return ListView.separated(
@@ -163,7 +161,7 @@ class _NotificationTile extends StatelessWidget {
             Stack(
               clipBehavior: Clip.none,
               children: <Widget>[
-                Avatar(url: item.actorAvatar, size: 38),
+                Avatar(url: item.actorAvatar, size: 40),
                 if (!item.read)
                   Positioned(
                     right: -1,
@@ -196,7 +194,8 @@ class _NotificationTile extends StatelessWidget {
                     ),
                     style: theme.textTheme.bodyMedium,
                   ),
-                  if (item.excerpt != null && item.excerpt!.isNotEmpty) ...<Widget>[
+                  if (item.excerpt != null &&
+                      item.excerpt!.isNotEmpty) ...<Widget>[
                     const SizedBox(height: 4),
                     Text(
                       item.excerpt!,

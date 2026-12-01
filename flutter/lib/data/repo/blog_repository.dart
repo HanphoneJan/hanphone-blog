@@ -24,15 +24,20 @@ final Provider<BlogApi> blogApiProvider = Provider<BlogApi>(
   (ref) => BlogApi(ref.watch(apiClientProvider)),
 );
 
-final Provider<BlogRepository> blogRepositoryProvider = Provider<BlogRepository>(
-  (ref) => BlogRepository(
-    api: ref.watch(blogApiProvider),
-    memory: ref.watch(memoryCacheProvider),
-  ),
-);
+final Provider<BlogRepository> blogRepositoryProvider =
+    Provider<BlogRepository>(
+      (ref) => BlogRepository(
+        api: ref.watch(blogApiProvider),
+        memory: ref.watch(memoryCacheProvider),
+      ),
+    );
 
 final FutureProvider<SiteStats> siteStatsProvider = FutureProvider<SiteStats>(
   (ref) => ref.watch(blogRepositoryProvider).siteStats(),
+);
+
+final FutureProvider<int> visitCountProvider = FutureProvider<int>(
+  (ref) => ref.watch(blogRepositoryProvider).visitCount(),
 );
 
 class BlogRepository {
@@ -47,11 +52,15 @@ class BlogRepository {
       if (cached != null) return cached;
     }
     final fresh = await api.siteStats();
-    memory.put(
-      CacheKeys.siteStats,
-      fresh,
-      ttl: const Duration(minutes: 5),
-    );
+    memory.put(CacheKeys.siteStats, fresh, ttl: const Duration(minutes: 5));
+    return fresh;
+  }
+
+  Future<int> visitCount() async {
+    final cached = memory.get<int>(CacheKeys.visitCount);
+    if (cached != null) return cached;
+    final fresh = await api.visitCount();
+    memory.put(CacheKeys.visitCount, fresh, ttl: const Duration(minutes: 5));
     return fresh;
   }
 

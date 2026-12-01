@@ -43,9 +43,7 @@ Future<void> _pumpHome(WidgetTester tester, Size size) async {
 
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [
-        homeControllerProvider.overrideWith(_FakeHomeController.new),
-      ],
+      overrides: [homeControllerProvider.overrideWith(_FakeHomeController.new)],
       child: MaterialApp(
         theme: AppTheme.light(),
         home: const Scaffold(body: HomeScreen()),
@@ -59,10 +57,10 @@ void main() {
   testWidgets('桌面宽度渲染首页内容', (tester) async {
     await _pumpHome(tester, const Size(1280, 900));
 
-    expect(find.text('云林有风'), findsOneWidget);
+    expect(find.text('搜索博客、随笔、文档…'), findsOneWidget);
     expect(find.text('最新文章'), findsOneWidget);
     expect(find.text('测试文章标题'), findsOneWidget);
-    expect(find.text('45'), findsOneWidget);
+    expect(find.text('热点'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

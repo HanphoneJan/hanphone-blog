@@ -11,8 +11,7 @@ import '../../data/repo/file_repository.dart';
 import '../../core/utils/validation.dart';
 import '../../ui/components/user_widgets.dart';
 
-final currentUserProvider =
-    FutureProvider.autoDispose.family<User, int>(
+final currentUserProvider = FutureProvider.autoDispose.family<User, int>(
   (ref, id) => ref.watch(accountRepositoryProvider).currentUser(id),
 );
 
@@ -148,7 +147,9 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
       _error = null;
     });
     try {
-      final updated = await ref.read(accountRepositoryProvider).updateProfile(
+      final updated = await ref
+          .read(accountRepositoryProvider)
+          .updateProfile(
             userId: user.id,
             nickname: nickname,
             avatar: _avatar.text.trim(),
@@ -159,9 +160,8 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
       await ref.read(authControllerProvider.notifier).updateUser(updated);
       if (!mounted) return;
       context.pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('资料已更新')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('资料已更新')));
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = error.toString());
@@ -180,26 +180,28 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
       appBar: AppBar(title: const Text('编辑资料')),
       body: user == null || userId == null
           ? _loginPrompt(context)
-          : ref.watch(currentUserProvider(userId)).when(
-                loading: () => const Center(
-                  child: SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+          : ref
+                .watch(currentUserProvider(userId))
+                .when(
+                  loading: () => const Center(
+                    child: SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
                   ),
-                ),
-                error: (error, stackTrace) => Center(
-                  child: TextButton(
-                    onPressed: () =>
-                        ref.invalidate(currentUserProvider(userId)),
-                    child: Text('加载失败，点击重试：$error'),
+                  error: (error, stackTrace) => Center(
+                    child: TextButton(
+                      onPressed: () =>
+                          ref.invalidate(currentUserProvider(userId)),
+                      child: Text('加载失败，点击重试：$error'),
+                    ),
                   ),
+                  data: (profile) {
+                    _fill(profile);
+                    return _buildForm(profile);
+                  },
                 ),
-                data: (profile) {
-                  _fill(profile);
-                  return _buildForm(profile);
-                },
-              ),
     );
   }
 
@@ -233,7 +235,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  Avatar(url: _avatar.text, size: 64, radius: 16),
+                  Avatar(url: _avatar.text, size: 72),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Text(

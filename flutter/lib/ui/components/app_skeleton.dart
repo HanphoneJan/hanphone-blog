@@ -18,9 +18,7 @@ class SkeletonBox extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: Theme.of(context)
-            .colorScheme
-            .surfaceContainerHighest
+        color: Theme.of(context).colorScheme.surfaceContainerHighest
             .withValues(alpha: 0.65),
         borderRadius: BorderRadius.circular(radius),
       ),
@@ -29,7 +27,7 @@ class SkeletonBox extends StatelessWidget {
 }
 
 class ArticleSkeleton extends StatelessWidget {
-  const ArticleSkeleton({super.key, this.count = 4});
+  const ArticleSkeleton({super.key, this.count = 3});
 
   final int count;
 
@@ -40,37 +38,50 @@ class ArticleSkeleton extends StatelessWidget {
       children: <Widget>[
         for (var index = 0; index < count; index++)
           Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(14),
+            margin: const EdgeInsets.only(bottom: 14),
             decoration: BoxDecoration(
               color: scheme.surface,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Row(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const Expanded(
+                if (index % 2 == 0)
+                  AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: SkeletonBox(height: double.infinity, radius: 0),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      SkeletonBox(height: 16),
-                      SizedBox(height: 10),
-                      SkeletonBox(height: 12),
-                      SizedBox(height: 6),
                       FractionallySizedBox(
-                        widthFactor: 0.6,
-                        child: SkeletonBox(height: 12),
+                        widthFactor: 0.85,
+                        child: SkeletonBox(height: 17, radius: 4),
                       ),
-                      SizedBox(height: 14),
+                      const SizedBox(height: 8),
                       FractionallySizedBox(
-                        widthFactor: 0.35,
-                        child: SkeletonBox(height: 10),
+                        widthFactor: 0.55,
+                        child: SkeletonBox(height: 17, radius: 4),
+                      ),
+                      const SizedBox(height: 10),
+                      FractionallySizedBox(
+                        widthFactor: 0.92,
+                        child: SkeletonBox(height: 12, radius: 4),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: <Widget>[
+                          SkeletonBox(width: 52, height: 18, radius: 50),
+                          const Spacer(),
+                          SkeletonBox(width: 76, height: 11, radius: 4),
+                        ],
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 14),
-                SkeletonBox(width: 104, height: 78, radius: 8),
               ],
             ),
           ),

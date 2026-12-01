@@ -45,9 +45,8 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
       ClipboardData(text: '${AppConfig.siteBase}/blog/${widget.id}'),
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('文章链接已复制')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('文章链接已复制')));
   }
 
   Future<void> _toggleLike(ArticleData data) async {
@@ -55,7 +54,9 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
     final userId = ref.read(authControllerProvider)?.user?.id;
     if (userId == null) return;
     try {
-      await ref.read(blogRepositoryProvider).likeBlog(
+      await ref
+          .read(blogRepositoryProvider)
+          .likeBlog(
             blogId: widget.id,
             userId: userId,
             isLike: !data.blog.liked,
@@ -63,9 +64,8 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
       ref.invalidate(articleProvider(widget.id));
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
     }
   }
 
@@ -76,14 +76,12 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
           .read(bookmarkStoreProvider.notifier)
           .toggle('BLOG', '${widget.id}');
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(bookmarked ? '已取消收藏' : '已收藏')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(bookmarked ? '已取消收藏' : '已收藏')));
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
     }
   }
 
@@ -95,7 +93,9 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
     if (userId == null) return;
     setState(() => _sending = true);
     try {
-      await ref.read(blogRepositoryProvider).postComment(
+      await ref
+          .read(blogRepositoryProvider)
+          .postComment(
             blogId: widget.id,
             userId: userId,
             content: content,
@@ -105,14 +105,12 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
       setState(() => _replyTo = null);
       ref.invalidate(articleProvider(widget.id));
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('评论成功')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('评论成功')));
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -121,10 +119,8 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(articleProvider(widget.id));
-    final bookmarked = ref
-            .watch(bookmarkStoreProvider)
-            .value
-            ?.contains('BLOG:${widget.id}') ??
+    final bookmarked =
+        ref.watch(bookmarkStoreProvider).value?.contains('BLOG:${widget.id}') ??
         false;
     return Scaffold(
       appBar: AppBar(
@@ -210,8 +206,9 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHighest
-                                .withValues(alpha: 0.6),
+                            color: scheme.surfaceContainerHighest.withValues(
+                              alpha: 0.6,
+                            ),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
@@ -285,9 +282,7 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: scheme.outlineVariant.withValues(alpha: 0.6),
-        ),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.6)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -379,7 +374,7 @@ class _ActionBar extends StatelessWidget {
           icon: Icon(
             liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
             size: 18,
-            color: liked ? Colors.redAccent : null,
+            color: liked ? Theme.of(context).colorScheme.primary : null,
           ),
           label: Text(likes > 0 ? '喜欢 $likes' : '喜欢'),
         ),
@@ -419,7 +414,7 @@ class _CommentTile extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Avatar(url: comment.avatar, size: 34),
+            Avatar(url: comment.avatar, size: 36),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -455,9 +450,7 @@ class _CommentTile extends StatelessWidget {
                   SelectionArea(
                     child: Text(
                       comment.content,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        height: 1.6,
-                      ),
+                      style: theme.textTheme.bodyMedium?.copyWith(height: 1.6),
                     ),
                   ),
                 ],

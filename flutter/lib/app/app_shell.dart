@@ -3,9 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/config.dart';
-import '../core/theme/app_theme.dart';
 import '../data/chat/chat_socket.dart';
-import '../features/notification/notification_provider.dart';
 import 'breakpoints.dart';
 
 class AppShell extends ConsumerWidget {
@@ -13,84 +11,37 @@ class AppShell extends ConsumerWidget {
 
   final StatefulNavigationShell shell;
 
+  /// 与原生 `MainTab` 一致：图标用 filled，文案 4 个，选中只换主色不加胶囊底。
   static const List<_NavItem> _items = <_NavItem>[
-    _NavItem(
-      label: '首页',
-      icon: Icons.home_outlined,
-      selectedIcon: Icons.home_rounded,
-    ),
-    _NavItem(
-      label: '随笔',
-      icon: Icons.article_outlined,
-      selectedIcon: Icons.article_rounded,
-    ),
-    _NavItem(
-      label: '消息',
-      icon: Icons.forum_outlined,
-      selectedIcon: Icons.forum_rounded,
-    ),
-    _NavItem(
-      label: '我的',
-      icon: Icons.person_outline,
-      selectedIcon: Icons.person_rounded,
-    ),
+    _NavItem(label: '首页', icon: Icons.home, selectedIcon: Icons.home),
+    _NavItem(label: '随笔', icon: Icons.edit, selectedIcon: Icons.edit),
+    _NavItem(label: '消息', icon: Icons.email, selectedIcon: Icons.email),
+    _NavItem(label: '我的', icon: Icons.person, selectedIcon: Icons.person),
   ];
 
   void _goBranch(int index) {
     shell.goBranch(index, initialLocation: index == shell.currentIndex);
   }
 
-  Widget _badgedIcon(
-    _NavItem item,
-    int index,
-    List<int> badges, {
-    required bool selected,
-  }) {
-    final icon = Icon(selected ? item.selectedIcon : item.icon);
-    final count = index < badges.length ? badges[index] : 0;
-    if (count <= 0) return icon;
-    return Badge(
-      label: Text(count > 99 ? '99+' : '$count'),
-      child: icon,
-    );
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final breakpoint = breakpointOf(MediaQuery.sizeOf(context).width);
-    final notificationUnread = ref.watch(unreadCountProvider);
     final chatSocket = ref.watch(chatSocketProvider);
+    final imeVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return ValueListenableBuilder<int>(
       valueListenable: chatSocket.unreadTotal,
       builder: (context, chatUnread, child) {
-        final badges = <int>[0, 0, chatUnread, notificationUnread];
-
         if (breakpoint == AppBreakpoint.compact) {
           return Scaffold(
             body: shell,
-            bottomNavigationBar: NavigationBar(
-              selectedIndex: shell.currentIndex,
-              onDestinationSelected: _goBranch,
-              destinations: <Widget>[
-                for (var index = 0; index < _items.length; index++)
-                  NavigationDestination(
-                    icon: _badgedIcon(
-                      _items[index],
-                      index,
-                      badges,
-                      selected: false,
-                    ),
-                    selectedIcon: _badgedIcon(
-                      _items[index],
-                      index,
-                      badges,
-                      selected: true,
-                    ),
-                    label: _items[index].label,
+            bottomNavigationBar: imeVisible
+                ? null
+                : _CompactBottomBar(
+                    selectedIndex: shell.currentIndex,
+                    chatUnread: chatUnread,
+                    onSelected: _goBranch,
                   ),
-              ],
-            ),
           );
         }
 
@@ -106,17 +57,15 @@ class AppShell extends ConsumerWidget {
                     destinations: <NavigationRailDestination>[
                       for (var index = 0; index < _items.length; index++)
                         NavigationRailDestination(
-                          icon: _badgedIcon(
-                            _items[index],
-                            index,
-                            badges,
+                          icon: _RailIcon(
+                            item: _items[index],
                             selected: false,
+                            hasUnread: index == 2 && chatUnread > 0,
                           ),
-                          selectedIcon: _badgedIcon(
-                            _items[index],
-                            index,
-                            badges,
+                          selectedIcon: _RailIcon(
+                            item: _items[index],
                             selected: true,
+                            hasUnread: index == 2 && chatUnread > 0,
                           ),
                           label: Text(_items[index].label),
                         ),
@@ -135,7 +84,7 @@ class AppShell extends ConsumerWidget {
             children: <Widget>[
               _SideBar(
                 selectedIndex: shell.currentIndex,
-                badges: badges,
+                chatUnread: chatUnread,
                 onSelected: _goBranch,
               ),
               const VerticalDivider(width: 1),
@@ -145,6 +94,129 @@ class AppShell extends ConsumerWidget {
         );
       },
     );
+  }
+}
+
+class _CompactBottomBar extends StatelessWidget {
+  const _CompactBottomBar({
+    required this.selectedIndex,
+    required this.chatUnread,
+    required this.onSelected,
+  });
+
+  final int selectedIndex;
+  final int chatUnread;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Material(
+      color: scheme.surface,
+      elevation: 8,
+      shadowColor: scheme.shadow.withValues(alpha: 0.12),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 54,
+          child: Row(
+            children: <Widget>[
+              for (var index = 0; index < AppShell._items.length; index++)
+                Expanded(
+                  child: InkWell(
+                    onTap: () => onSelected(index),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        _BottomIcon(
+                          item: AppShell._items[index],
+                          selected: index == selectedIndex,
+                          hasUnread: index == 2 && chatUnread > 0,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          AppShell._items[index].label,
+                          maxLines: 1,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: index == selectedIndex
+                                ? scheme.primary
+                                : scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BottomIcon extends StatelessWidget {
+  const _BottomIcon({
+    required this.item,
+    required this.selected,
+    required this.hasUnread,
+  });
+
+  final _NavItem item;
+  final bool selected;
+  final bool hasUnread;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: 26,
+      height: 26,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          Align(
+            alignment: Alignment.center,
+            child: Icon(
+              selected ? item.selectedIcon : item.icon,
+              size: 24,
+              color: selected ? scheme.primary : scheme.onSurfaceVariant,
+            ),
+          ),
+          if (hasUnread)
+            Positioned(
+              right: 0,
+              top: 0,
+              child: Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: scheme.error,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RailIcon extends StatelessWidget {
+  const _RailIcon({
+    required this.item,
+    required this.selected,
+    required this.hasUnread,
+  });
+
+  final _NavItem item;
+  final bool selected;
+  final bool hasUnread;
+
+  @override
+  Widget build(BuildContext context) {
+    return _BottomIcon(item: item, selected: selected, hasUnread: hasUnread);
   }
 }
 
@@ -163,12 +235,12 @@ class _NavItem {
 class _SideBar extends StatelessWidget {
   const _SideBar({
     required this.selectedIndex,
-    required this.badges,
+    required this.chatUnread,
     required this.onSelected,
   });
 
   final int selectedIndex;
-  final List<int> badges;
+  final int chatUnread;
   final ValueChanged<int> onSelected;
 
   @override
@@ -190,7 +262,7 @@ class _SideBar extends StatelessWidget {
                       width: 34,
                       height: 34,
                       decoration: BoxDecoration(
-                        color: AppTones.primary,
+                        color: theme.colorScheme.primary,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       alignment: Alignment.center,
@@ -218,7 +290,7 @@ class _SideBar extends StatelessWidget {
                 _SideBarItem(
                   item: AppShell._items[index],
                   selected: index == selectedIndex,
-                  badge: index < badges.length ? badges[index] : 0,
+                  hasUnread: index == 2 && chatUnread > 0,
                   onTap: () => onSelected(index),
                 ),
               const Spacer(),
@@ -243,13 +315,13 @@ class _SideBarItem extends StatelessWidget {
   const _SideBarItem({
     required this.item,
     required this.selected,
-    required this.badge,
+    required this.hasUnread,
     required this.onTap,
   });
 
   final _NavItem item;
   final bool selected;
-  final int badge;
+  final bool hasUnread;
   final VoidCallback onTap;
 
   @override
@@ -269,10 +341,37 @@ class _SideBarItem extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             child: Row(
               children: <Widget>[
-                Icon(
-                  selected ? item.selectedIcon : item.icon,
-                  size: 21,
-                  color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: <Widget>[
+                      Align(
+                        alignment: Alignment.center,
+                        child: Icon(
+                          selected ? item.selectedIcon : item.icon,
+                          size: 21,
+                          color: selected
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      if (hasUnread)
+                        Positioned(
+                          right: 0,
+                          top: 0,
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: scheme.error,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -285,25 +384,6 @@ class _SideBarItem extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (badge > 0)
-                  Container(
-                    constraints: const BoxConstraints(minWidth: 18),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: scheme.error,
-                      borderRadius: BorderRadius.circular(9),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      badge > 99 ? '99+' : '$badge',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
               ],
             ),
           ),

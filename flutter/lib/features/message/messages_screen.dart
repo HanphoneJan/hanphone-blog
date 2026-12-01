@@ -11,8 +11,8 @@ import '../../ui/components/user_widgets.dart';
 
 final FutureProvider<List<Message>> messagesProvider =
     FutureProvider.autoDispose<List<Message>>(
-  (ref) => ref.watch(communityRepositoryProvider).messages(),
-);
+      (ref) => ref.watch(communityRepositoryProvider).messages(),
+    );
 
 class MessagesScreen extends ConsumerStatefulWidget {
   const MessagesScreen({super.key});
@@ -38,7 +38,9 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     final user = ref.read(authControllerProvider)?.user;
     setState(() => _sending = true);
     try {
-      await ref.read(communityRepositoryProvider).postMessage(
+      await ref
+          .read(communityRepositoryProvider)
+          .postMessage(
             nickname: user?.displayName ?? '匿名用户',
             content: content,
             avatar: user?.avatar ?? '',
@@ -49,9 +51,8 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
       ref.invalidate(messagesProvider);
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -193,8 +194,9 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                             ? const SizedBox(
                                 width: 16,
                                 height: 16,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             : const Icon(Icons.send_rounded, size: 18),
                       ),
@@ -228,7 +230,7 @@ class _MessageTile extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Avatar(url: message.avatar, size: 38),
+            Avatar(url: message.avatar, size: 40),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -268,8 +270,9 @@ class _MessageTile extends StatelessWidget {
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: scheme.surfaceContainerHighest
-                            .withValues(alpha: 0.5),
+                        color: scheme.surfaceContainerHighest.withValues(
+                          alpha: 0.5,
+                        ),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
@@ -286,9 +289,7 @@ class _MessageTile extends StatelessWidget {
                   SelectionArea(
                     child: Text(
                       message.content,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        height: 1.6,
-                      ),
+                      style: theme.textTheme.bodyMedium?.copyWith(height: 1.6),
                     ),
                   ),
                 ],

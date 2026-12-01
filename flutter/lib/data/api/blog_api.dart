@@ -114,9 +114,8 @@ class BlogApi {
   Future<Map<String, List<Blog>>> archive() async {
     final response = await _client.blog.get<dynamic>('archiveBlog');
     return unwrapResult<Map<String, List<Blog>>>(response, (data) {
-      return asMap(data).map(
-        (year, blogs) => MapEntry(year, asList(blogs, Blog.fromJson)),
-      );
+      return asMap(data)
+          .map((year, blogs) => MapEntry(year, asList(blogs, Blog.fromJson)));
     });
   }
 
@@ -126,6 +125,12 @@ class BlogApi {
       response,
       (data) => SiteStats.fromJson(asMap(data)),
     );
+  }
+
+  /// 累计访问量（服务端每次调用会 +1，与原生一致，只在「我的」拉取）。
+  Future<int> visitCount() async {
+    final response = await _client.blog.get<dynamic>('visit-count');
+    return unwrapResult<int>(response, (data) => asInt(data));
   }
 
   // ===== 评论 / 点赞 =====
@@ -193,8 +198,9 @@ class BlogApi {
   }
 
   Future<List<EssayComment>> essayComments(int essayId) async {
-    final response =
-        await _client.blog.get<dynamic>('essays/$essayId/comments');
+    final response = await _client.blog.get<dynamic>(
+      'essays/$essayId/comments',
+    );
     return unwrapResult<List<EssayComment>>(
       response,
       (data) => asList(data, EssayComment.fromJson),
@@ -278,8 +284,9 @@ class BlogApi {
   }
 
   Future<void> incrementDocView(String docId) async {
-    final response =
-        await _client.blog.post<dynamic>('docs/${Uri.encodeComponent(docId)}/view');
+    final response = await _client.blog.post<dynamic>(
+      'docs/${Uri.encodeComponent(docId)}/view',
+    );
     final json = asMap(response.data);
     if (json['flag'] != true) {
       // 浏览量上报失败不影响阅读，只留日志。
@@ -385,14 +392,14 @@ class BlogApi {
   }
 
   Future<int> notificationUnreadCount() async {
-    final response =
-        await _client.blog.get<dynamic>('notifications/unread-count');
+    final response = await _client.blog.get<dynamic>(
+      'notifications/unread-count',
+    );
     return unwrapResult<int>(response, (data) => asInt(asMap(data)['count']));
   }
 
   Future<void> markNotificationRead(int id) async {
-    final response =
-        await _client.blog.post<dynamic>('notifications/$id/read');
+    final response = await _client.blog.post<dynamic>('notifications/$id/read');
     requireOk(response, fallbackMessage: '标记已读失败');
   }
 
@@ -413,10 +420,7 @@ class BlogApi {
   Future<List<HotFeedItem>> hotFeed({String? category, int limit = 30}) async {
     final response = await _client.blog.get<dynamic>(
       'hot/feed',
-      queryParameters: <String, Object?>{
-        'category': ?category,
-        'limit': limit,
-      },
+      queryParameters: <String, Object?>{'category': ?category, 'limit': limit},
     );
     return unwrapResult<List<HotFeedItem>>(
       response,

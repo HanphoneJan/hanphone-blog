@@ -230,7 +230,7 @@ abstract interface class Updater { ... }     // 仅桌面实现
 
 ### 5.8 主题与视觉
 
-- 只做 Light / Dark 两套（与原生一致，不加 Macaron / Cyberpunk）；主色 `#2C7BE5`，派生 M3 色彩角色。
+- 只做 Light / Dark 两套（与原生一致，不加 Macaron / Cyberpunk）；色板逐项照搬 `android/.../ui/theme/Color.kt`（主色 `#2563EB`，Light 背景 `#FFFFFF`、卡片 `#FAFBFD`，Dark 背景 `#020617`），不用 `fromSeed` 另生成一套。
 - 装订 token：背景 `#F2F6FB`（浅色）、surface 白；「推荐」用 `#FBBF24` 实心星。
 - 字体：中文优先 `Noto Sans CJK SC`（Linux 需系统已装），回退 `Source Han Sans`；等宽用 `JetBrains Mono`。
 - 组件对齐原生规范：紧凑返回栏 44、搜索胶囊 40、输入框 48、主按钮 38、底部 Tab 54 + 安全区。
@@ -550,6 +550,19 @@ flutter config --enable-linux-desktop
 - 验证：75 个测试；`flutter analyze` 0 issue；Linux release / deb / AppImage 构建与启动通过；**真实播放**：本地解包 libmpv 后 `MUSIC_SMOKE=1` 手动冒烟 8s，`position=0:00:07.6`、`duration=0:03:29`、`playing=true`；无 libmpv 时应用仍可启动，音乐页提示不可用；**Android debug APK** 构建通过（全 ABI），真机安装被系统限制拦截。
 - 环境：本机没有 libmpv 系统包（无 sudo），验证时把 `libmpv2/libmpv-dev` 及 4 个缺失依赖解包到 `/tmp` 并设置 `LD_LIBRARY_PATH`；正式 deb 已声明 `libmpv2`。
 - 验证补充：桌面托盘初始化成功（写入 `tray_icon.png`，nativeapi 提示当前 GNOME 无 StatusNotifierWatcher）；真机安装被 `INSTALL_FAILED_USER_RESTRICTED` 拦截，模拟器已验证后台/通知/媒体键；媒体通知卡的封面/标题/控制正常、媒体会话 position 持续更新；Dart 侧已在时长已知后发送带 duration 的 MediaItem（audio_service 的 MediaItem 只按 id 判等，之前同 id 更新会被吞），系统通知 dump 的 progress 仍为 0（SystemUI 媒体卡显示层，待真机复核），不影响后台播放与控制。播放中签名 URL 失效已做一次自动重解析续播。模拟器在测试后因 swiftshader 卡住 SIGSEGV，未影响产物。
+
+### 界面与原生对齐（2026-12-01）
+
+- 用户反馈：Flutter 安卓版与原生版设计差距明显（图标、对齐等），且四个 Tab 顶部重复显示页面标题。本轮按原生当前界面逐项对齐，不新增交互。
+- 色板：`AppTheme` 改为显式 `ColorScheme`（Light/Dark），色值照搬 `android/.../ui/theme/Color.kt`；`fromSeed` 会生成另一套 tonal 色板，是「看起来不像原生」的主要来源。
+- 导航：`AppShell` 底部栏改为自定义 54dp（Surface 阴影 8、图标 24、labelSmall、选中 primary、键盘弹出隐藏）；图标换成原生同款 filled `home/edit/email/person`；消息只显示红点，不显示数字。
+- 四个 Tab 删除顶部标题：首页移除品牌标题与刷新按钮，搜索框内嵌筛选；随笔移除「随笔 / 记录碎片与想法」；消息移除「消息」标题，Tab 压到 34dp；我的移除「我的」标题。
+- 首页：功能宫格改原生 Card + 圆形 `primaryContainer` 图标；文章卡改 16:9 封面顶置 + 分类胶囊 + 点赞/日期；最近随笔卡 220×208；骨架同步。
+- 随笔：列表改原生朋友圈样式（头像 44 圆角方、蓝色昵称、正文 6 行 + 全文、九宫格、时间 + 三个 36dp 图标按钮）；移除卡片感与标题。
+- 我的：居中头像 76 + 编辑角标、昵称/@用户名、统计卡（博客/随笔/项目/留言/文档 + 累计访问量）、原生入口行；新增 `/visit-count` 拉取（带内存缓存）。移除页内退出登录（设置页已有）。
+- 消息：连接状态只在连接中/异常时显示，异常才出现「重连」；私信列表改原生行（44 头像 + 在线点 + 未读角标）。
+- 头像默认改圆形（随笔列表保留圆角方），尺寸对齐原生：评论 36、通知/留言 40、私信列表 44、个人页 76。
+- 验证：`flutter analyze` 0 issue；75 个测试通过；Android release APK 重建并安装真机，四个 Tab、首页长列表、深色模式截图核对；暗色背景/卡片/主色与原生一致。
 
 ### M7 准备（2026-12-01）
 
