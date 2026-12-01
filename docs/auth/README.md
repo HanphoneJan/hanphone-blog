@@ -1,8 +1,8 @@
 # 登录与会话（access + refresh · 第三方登录）
 
-> 适用：Web（Next.js）、Android。
+> 适用：Web（Next.js）、Android、Flutter 桌面（Linux/Windows/macOS）。
 > 代码位置：`server/.../web/AuthController.java`、`web/OAuthController.java`、`service/AuthSessionService*`、`service/OAuthExchangeCodeStore.java`、`po/UserSession.java`、`service/impl/{Github,Google}OAuthProvider.java`；
-> Web 侧 `web/src/lib/authApi.ts` + `web/src/app/next-api/auth/*` + `web/src/components/LoginForm.tsx`；Android 侧 `data/auth/{TokenRefresher,OAuthLogin}.kt`。
+> Web 侧 `web/src/lib/authApi.ts` + `web/src/app/next-api/auth/*` + `web/src/components/LoginForm.tsx`；Android 侧 `data/auth/{TokenRefresher,OAuthLogin}.kt`；Flutter 侧 `flutter/lib/core/auth/`。
 
 ## 1. 模型
 
@@ -91,6 +91,31 @@ App 流程：
 >   --user 0 --package com.hanphone.blog true hanphone.cn`。
 > - 路径注意：中转页在 `/api/oauth/app/return`（nginx 只把 `/api` 转给后端），Manifest 的
 >   `pathPrefix` 与 `OAuthLogin.isCallback` 都按 `/api/oauth/app/` 匹配。
+
+### 桌面客户端复用网页登录态（SSO 交接）
+
+网页登录态是 HttpOnly Cookie（`hp_rt`），Flutter 读不到浏览器 Cookie，也不能把 Cookie 传进 App。
+桌面版的「使用网页登录状态」走一次性 code 交接：
+
+1. App 用系统浏览器打开 `https://hanphone.cn/desktop-login`（`web/src/app/desktop-login/page.tsx`）；
+2. 网页用当前 access 调同源 BFF `POST /next-api/auth/desktop-code/`；
+3. BFF 透传到后端 `POST /auth/desktop-code`：校验 access（签名 + `pwdv`）→ `AuthSessionService.create`
+   为桌面端新建**独立会话**（登录设备列表里是一条「桌面客户端」）→ 把 `{user, 会话}` 放进
+   `OAuthExchangeCodeStore`，返回 2 分钟、一次性的 `code`；
+4. 网页把 `hanphone://oauth/callback?code=…&provider=desktop` 交回 App（用户点击「打开桌面版完成登录」，
+   浏览器只放行用户手势触发的外部 scheme）；
+5. App `POST /oauth/app/exchange {code}` 换成自己的 access + refresh，落进系统 keyring。
+
+约束：
+
+- code 只能兑换一次、2 分钟过期；token 不进 URL（自定义 scheme 谁都能注册，URL 可能被别的应用看到）。
+- 没有网页登录态时后端返回 `flag=false` / `请先在网页登录`。
+- BFF 把设备名放在 **JSON body**（`{"deviceName":"桌面客户端"}`），不能放 HTTP 头：头值只能是 latin-1，
+  中文会让 Node fetch 抛 `Cannot convert argument to a ByteString`（实测表现是 502）。
+- Linux：自定义 scheme 回跳依赖 GApplication 单实例。`flutter/linux/runner/my_application.cc` 必须使用
+  `G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_HANDLES_OPEN`（**不能** `G_APPLICATION_NON_UNIQUE`），
+  且 `local_command_line` 返回 `FALSE`，由 `app_links` 的 `command-line` 钩子读出 `hanphone://` URL；
+  App 已在运行时第二次启动会把命令行转发给原进程，不再新开窗口。
 
 账号规则（`GithubOAuthProvider.matchOrCreateUser` / `GoogleOAuthProvider.matchOrCreateUser`）：
 

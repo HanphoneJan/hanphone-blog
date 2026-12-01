@@ -1,13 +1,18 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/config.dart';
+import '../core/settings/app_settings.dart';
 import '../core/theme/app_theme.dart';
 import '../core/auth/auth_controller.dart';
 import '../core/auth/oauth_service.dart';
 import '../core/platform/tray_service.dart';
 import '../data/chat/chat_socket.dart';
 import 'router.dart';
+import 'startup_update_checker.dart';
 
 class HanphoneBlogApp extends ConsumerWidget {
   const HanphoneBlogApp({super.key});
@@ -15,6 +20,13 @@ class HanphoneBlogApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(routerProvider);
+    final settings = ref.watch(appSettingsProvider);
+    // 自定义背景：App 私有目录里的本地文件（主题 / 背景设置见 AppearanceScreen）。
+    final backgroundPath = settings.backgroundPath;
+    final background = backgroundPath == null || backgroundPath.isEmpty
+        ? null
+        : File(backgroundPath);
+
     // 冷启动时也要接住 OAuth 回跳。
     ref.watch(oauthServiceProvider);
     ref.watch(trayServiceProvider);
@@ -32,21 +44,69 @@ class HanphoneBlogApp extends ConsumerWidget {
     ref.listen(authControllerProvider, (previous, next) {
       syncChat(next?.token);
     });
-    return MaterialApp.router(
-      title: AppConfig.appName,
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      themeMode: ThemeMode.system,
-      builder: (context, child) {
-        // gpt_markdown / 其他仍依赖 package:flutter/material.dart 的包需要旧版
-        // Theme 与 MaterialLocalizations；material_ui 提供官方桥接。
-        // ignore: deprecated_member_use
-        return MaterialUiCompatibilityBridge(
-          child: child ?? const SizedBox.shrink(),
-        );
-      },
-      routerConfig: router,
+    return StartupUpdateChecker(
+      router: router,
+      child: MaterialApp.router(
+        title: AppConfig.appName,
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        themeMode: settings.themeMode,
+        builder: (context, child) {
+          // gpt_markdown / 其他仍依赖 package:flutter/material.dart 的包需要旧版
+          // Theme 与 MaterialLocalizations；material_ui 提供官方桥接。
+          // ignore: deprecated_member_use
+          final content = MaterialUiCompatibilityBridge(
+            child: child ?? const SizedBox.shrink(),
+          );
+          final theme = Theme.of(context);
+          final backgroundFile = background;
+          // 没有背景（或文件已被清理）时保持原样，不动任何页面的底色。
+          if (backgroundFile == null || !backgroundFile.existsSync()) {
+            return content;
+          }
+          final blur = settings.backgroundBlur.toDouble();
+          // 有背景时把 Scaffold / AppBar 底色让出来，背景层才可见（原生同样是透明容器 +
+          // 卡片保持 surface 色）。图片加载失败时底下仍是主题底色，不会变黑屏。
+          final layered = Theme(
+            data: theme.copyWith(
+              scaffoldBackgroundColor: Colors.transparent,
+              appBarTheme: theme.appBarTheme.copyWith(
+                backgroundColor: Colors.transparent,
+              ),
+            ),
+            child: content,
+          );
+          // 轻微放大再模糊：避免 blur 在图片边缘采样到透明，屏幕四周出现浅色描边。
+          final image = Transform.scale(
+            scale: 1.15,
+            child: Image.file(
+              backgroundFile,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) =>
+                  const SizedBox.shrink(),
+            ),
+          );
+          return Stack(
+            fit: StackFit.expand,
+            alignment: Alignment.topLeft,
+            children: <Widget>[
+              ColoredBox(color: theme.scaffoldBackgroundColor),
+              if (blur > 0)
+                ImageFiltered(
+                  imageFilter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+                  child: image,
+                )
+              else
+                image,
+              // 遮罩：让前景文字/卡片保持可读（与原生一致的 0.22 黑）。
+              ColoredBox(color: Colors.black.withValues(alpha: 0.22)),
+              layered,
+            ],
+          );
+        },
+        routerConfig: router,
+      ),
     );
   }
 }

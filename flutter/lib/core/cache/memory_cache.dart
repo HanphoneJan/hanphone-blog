@@ -27,6 +27,8 @@ class MemoryCache {
   void remove(String key) => _entries.remove(key);
 
   void clear() => _entries.clear();
+
+  int get length => _entries.length;
 }
 
 class _CacheEntry {

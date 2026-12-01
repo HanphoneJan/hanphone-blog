@@ -6,10 +6,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/breakpoints.dart';
 import '../../core/utils/format.dart';
+import '../../data/model/blog.dart';
 import '../../data/model/essay.dart';
 import '../../ui/components/app_skeleton.dart';
 import '../../ui/components/app_state_views.dart';
 import '../../ui/components/content_width.dart';
+import '../../ui/components/list_footer.dart';
 import '../../ui/components/remote_image.dart';
 import '../../ui/components/section_header.dart';
 import 'home_controller.dart';
@@ -27,6 +29,7 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   final ScrollController _scrollController = ScrollController();
+  bool _showFilter = false;
 
   @override
   void initState() {
@@ -45,19 +48,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (!_scrollController.hasClients) return;
     if (_scrollController.position.extentAfter < 400) {
       ref.read(homeControllerProvider.notifier).loadMore();
-    }
-  }
-
-  Future<void> _openFilter(HomeData? data) async {
-    final current = ref.read(homeFilterProvider);
-    final result = await showModalBottomSheet<HomeFilter>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (context) => _FilterSheet(current: current, data: data),
-    );
-    if (result != null) {
-      ref.read(homeFilterProvider.notifier).update(result);
     }
   }
 
@@ -83,26 +73,65 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               child: ContentWidth(
                 maxWidth: maxWidth,
                 child: _HomeHeader(
-                  onFilter: () => _openFilter(data),
-                  filterActive: filter.hasActiveFilter,
+                  onFilter: () => setState(() => _showFilter = !_showFilter),
+                  filterActive: filter.hasContentFilter,
                 ),
               ),
             ),
-            if (filter.hasActiveFilter && data != null)
+            if (_showFilter)
+              SliverToBoxAdapter(
+                child: ContentWidth(
+                  maxWidth: maxWidth,
+                  padding: EdgeInsets.zero,
+                  child: _FilterPanel(filter: filter, data: data),
+                ),
+              ),
+            if (filter.hasContentFilter && data != null)
               SliverToBoxAdapter(
                 child: ContentWidth(
                   maxWidth: maxWidth,
                   child: _ActiveFilters(filter: filter, data: data),
                 ),
               ),
-            SliverToBoxAdapter(
-              child: ContentWidth(
-                maxWidth: maxWidth,
-                child: HomeEntryGrid(columns: breakpoint.isCompact ? 3 : 6),
+            if (filter.mode == 'latest' && !filter.hasContentFilter)
+              SliverToBoxAdapter(
+                child: ContentWidth(
+                  maxWidth: maxWidth,
+                  child: HomeEntryGrid(columns: breakpoint.isCompact ? 3 : 6),
+                ),
               ),
-            ),
             ...async.when<List<Widget>>(
               loading: () => <Widget>[
+                SliverToBoxAdapter(
+                  child: ContentWidth(
+                    maxWidth: maxWidth,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        const Padding(
+                          padding: EdgeInsets.only(top: 6),
+                          child: SectionHeader(title: '最近随笔'),
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          height: 208,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: 4,
+                            separatorBuilder: (context, index) =>
+                                const SizedBox(width: 12),
+                            itemBuilder: (context, index) => const SkeletonBox(
+                              width: 220,
+                              height: 208,
+                              radius: 12,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 SliverToBoxAdapter(
                   child: ContentWidth(
                     maxWidth: maxWidth,
@@ -141,7 +170,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ],
               data: (data) => _buildContent(data, filter, breakpoint),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 28)),
+            SliverToBoxAdapter(
+              child: ContentWidth(
+                maxWidth: maxWidth,
+                child: Builder(
+                  builder: (context) {
+                    final data = async.value;
+                    if (data == null) {
+                      return const SizedBox(height: 28);
+                    }
+                    return ListFooter(
+                      loadingMore: data.loadingMore,
+                      hasMore: data.hasMore,
+                      showText: data.blogs.isNotEmpty,
+                    );
+                  },
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -154,11 +200,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     AppBreakpoint breakpoint,
   ) {
     final maxWidth = breakpoint.contentMaxWidth;
-    final title = filter.isArchive
-        ? '归档${filter.year == null ? '' : ' · ${filter.year}'}'
-        : '最新文章';
+    if (filter.isArchive) {
+      return _buildArchive(data, filter, maxWidth);
+    }
     return <Widget>[
-      if (filter.isDefault && data.recentEssays.isNotEmpty)
+      if (!filter.hasContentFilter && data.recentEssays.isNotEmpty)
         SliverToBoxAdapter(
           child: ContentWidth(
             maxWidth: maxWidth,
@@ -187,44 +233,131 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
         ),
-      SliverToBoxAdapter(
-        child: ContentWidth(
-          maxWidth: maxWidth,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: SectionHeader(title: title),
+      if (!filter.hasContentFilter)
+        SliverToBoxAdapter(
+          child: ContentWidth(
+            maxWidth: maxWidth,
+            child: const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: SectionHeader(title: '最新文章'),
+            ),
           ),
         ),
-      ),
       if (data.blogs.isEmpty)
         SliverToBoxAdapter(
           child: ContentWidth(
             maxWidth: maxWidth,
-            child: const AppEmptyView(message: '没有符合条件的文章'),
+            child: const AppEmptyView(message: '暂无文章'),
           ),
         )
       else
         SliverList(
           delegate: SliverChildBuilderDelegate((context, index) {
-            if (index >= data.blogs.length) {
-              return const Padding(
-                padding: EdgeInsets.symmetric(vertical: 20),
-                child: Center(
-                  child: SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                ),
-              );
-            }
             return ContentWidth(
               maxWidth: maxWidth,
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
               child: ArticleCard(blog: data.blogs[index]),
             );
-          }, childCount: data.blogs.length + (data.loadingMore ? 1 : 0)),
+          }, childCount: data.blogs.length),
         ),
+    ];
+  }
+
+  List<Widget> _buildArchive(
+    HomeData data,
+    HomeFilter filter,
+    double maxWidth,
+  ) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final years = filter.year != null
+        ? <String>[filter.year!]
+        : (data.archive.keys.toList()..sort((a, b) => b.compareTo(a)));
+    final yearBlogs = <String, List<Blog>>{
+      for (final year in years)
+        year: sortBlogs(data.archive[year] ?? const <Blog>[], filter.sort),
+    };
+    if (years.isEmpty) {
+      return <Widget>[
+        SliverToBoxAdapter(
+          child: ContentWidth(
+            maxWidth: maxWidth,
+            child: const AppEmptyView(message: '还没有内容'),
+          ),
+        ),
+      ];
+    }
+    return <Widget>[
+      for (final year in years) ...<Widget>[
+        SliverToBoxAdapter(
+          child: ContentWidth(
+            maxWidth: maxWidth,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Row(
+                children: <Widget>[
+                  Text(
+                    year,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '（${yearBlogs[year]?.length ?? 0} 篇）',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.outline,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        SliverList(
+          delegate: SliverChildBuilderDelegate((context, index) {
+            final blogs = sortBlogs(
+              data.archive[year] ?? const <Blog>[],
+              filter.sort,
+            );
+            final blog = blogs[index];
+            return ContentWidth(
+              maxWidth: maxWidth,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                children: <Widget>[
+                  InkWell(
+                    onTap: () => context.push('/blog/${blog.id}'),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              blog.title.isEmpty ? '无标题' : blog.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyLarge,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            formatDate(blog.createTime),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: scheme.outline,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Divider(color: scheme.outline.withValues(alpha: 0.15)),
+                ],
+              ),
+            );
+          }, childCount: data.archive[year]?.length ?? 0),
+        ),
+      ],
     ];
   }
 }
@@ -366,6 +499,251 @@ class _SeeAllLink extends StatelessWidget {
   }
 }
 
+class _FilterPanel extends ConsumerWidget {
+  const _FilterPanel({required this.filter, required this.data});
+
+  final HomeFilter filter;
+  final HomeData? data;
+
+  void _update(WidgetRef ref, HomeFilter next) {
+    ref.read(homeFilterProvider.notifier).update(next);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final types = data?.types ?? const <BlogType>[];
+    final tags = data?.tags ?? const <Tag>[];
+    final archive = data?.archive ?? const <String, List<Blog>>{};
+    final years = archive.keys.toList()..sort((a, b) => b.compareTo(a));
+
+    Widget label(String text) => Padding(
+      padding: const EdgeInsets.only(left: 2),
+      child: Text(
+        text,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+
+    Widget horizontalChips(List<Widget> chips) => SizedBox(
+      height: 38,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: chips.length,
+        separatorBuilder: (context, index) => const SizedBox(width: 8),
+        itemBuilder: (context, index) => chips[index],
+      ),
+    );
+
+    return Container(
+      color: scheme.surfaceContainerLow,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          label('视图'),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            children: <Widget>[
+              FilterChip(
+                label: const Text('最新'),
+                selected: filter.mode == 'latest',
+                onSelected: (_) => _update(
+                  ref,
+                  HomeFilter(
+                    mode: 'latest',
+                    sort: filter.sort,
+                    typeId: filter.typeId,
+                    tagId: filter.tagId,
+                  ),
+                ),
+              ),
+              FilterChip(
+                label: const Text('归档'),
+                selected: filter.mode == 'archive',
+                onSelected: (_) => _update(
+                  ref,
+                  HomeFilter(
+                    mode: 'archive',
+                    sort: filter.sort,
+                    typeId: filter.typeId,
+                    tagId: filter.tagId,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          label('排序'),
+          const SizedBox(height: 6),
+          horizontalChips(<Widget>[
+            for (final option in <(String, String)>[
+              ('newest', '最新发布'),
+              ('oldest', '最早发布'),
+              ('recommend', '推荐优先'),
+              ('mostViewed', '最多阅读'),
+              ('leastViewed', '最少阅读'),
+            ])
+              FilterChip(
+                label: Text(option.$2),
+                selected: filter.sort == option.$1,
+                onSelected: (_) => _update(
+                  ref,
+                  HomeFilter(
+                    mode: filter.mode,
+                    sort: option.$1,
+                    typeId: filter.typeId,
+                    tagId: filter.tagId,
+                    year: filter.year,
+                  ),
+                ),
+              ),
+          ]),
+          const SizedBox(height: 8),
+          label('分类'),
+          const SizedBox(height: 6),
+          horizontalChips(<Widget>[
+            FilterChip(
+              label: const Text('全部'),
+              selected: filter.typeId == null,
+              onSelected: (_) => _update(
+                ref,
+                HomeFilter(
+                  mode: filter.mode,
+                  sort: filter.sort,
+                  tagId: filter.tagId,
+                  year: filter.year,
+                ),
+              ),
+            ),
+            for (final type in types)
+              FilterChip(
+                selected: filter.typeId == type.id,
+                onSelected: (_) => _update(
+                  ref,
+                  HomeFilter(
+                    mode: filter.mode,
+                    sort: filter.sort,
+                    typeId: type.id,
+                    year: filter.year,
+                  ),
+                ),
+                label: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    if (_parseHexColor(type.color) != null) ...<Widget>[
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: _parseHexColor(type.color),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    Text(type.name),
+                  ],
+                ),
+              ),
+          ]),
+          const SizedBox(height: 8),
+          label('标签'),
+          const SizedBox(height: 6),
+          horizontalChips(<Widget>[
+            FilterChip(
+              label: const Text('全部标签'),
+              selected: filter.tagId == null,
+              onSelected: (_) => _update(
+                ref,
+                HomeFilter(
+                  mode: filter.mode,
+                  sort: filter.sort,
+                  typeId: filter.typeId,
+                  year: filter.year,
+                ),
+              ),
+            ),
+            for (final tag in tags)
+              FilterChip(
+                label: Text(tag.name),
+                selected: filter.tagId == tag.id,
+                onSelected: (_) => _update(
+                  ref,
+                  HomeFilter(
+                    mode: filter.mode,
+                    sort: filter.sort,
+                    tagId: tag.id,
+                    year: filter.year,
+                  ),
+                ),
+              ),
+          ]),
+          if (filter.isArchive && years.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 8),
+            label('年份'),
+            const SizedBox(height: 6),
+            horizontalChips(<Widget>[
+              FilterChip(
+                label: const Text('全部年份'),
+                selected: filter.year == null,
+                onSelected: (_) => _update(
+                  ref,
+                  HomeFilter(
+                    mode: filter.mode,
+                    sort: filter.sort,
+                    typeId: filter.typeId,
+                    tagId: filter.tagId,
+                  ),
+                ),
+              ),
+              for (final year in years)
+                FilterChip(
+                  label: Text('$year · ${archive[year]?.length ?? 0}'),
+                  selected: filter.year == year,
+                  onSelected: (_) => _update(
+                    ref,
+                    HomeFilter(
+                      mode: filter.mode,
+                      sort: filter.sort,
+                      typeId: filter.typeId,
+                      tagId: filter.tagId,
+                      year: year,
+                    ),
+                  ),
+                ),
+            ]),
+          ],
+          if (filter.hasActiveFilter) ...<Widget>[
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () => ref.read(homeFilterProvider.notifier).clear(),
+                icon: const Icon(Icons.close, size: 16),
+                label: const Text('重置筛选'),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+Color? _parseHexColor(String? value) {
+  final raw = value?.trim().replaceFirst('#', '');
+  if (raw == null || raw.isEmpty) return null;
+  final hex = raw.length == 6 ? 'FF$raw' : raw;
+  final parsed = int.tryParse(hex, radix: 16);
+  return parsed == null ? null : Color(parsed);
+}
+
 class _ActiveFilters extends ConsumerWidget {
   const _ActiveFilters({required this.filter, required this.data});
 
@@ -395,11 +773,6 @@ class _ActiveFilters extends ConsumerWidget {
         spacing: 6,
         runSpacing: 6,
         children: <Widget>[
-          if (filter.isArchive)
-            _FilterChip(
-              label: filter.year == null ? '归档' : '归档 ${filter.year}',
-              onDeleted: controller.clearMode,
-            ),
           if (filter.typeId != null)
             _FilterChip(
               label: '分类: ${_typeName()}',
@@ -414,11 +787,6 @@ class _ActiveFilters extends ConsumerWidget {
             _FilterChip(
               label: '${filter.year} 年',
               onDeleted: controller.clearYear,
-            ),
-          if (filter.sort != 'newest')
-            _FilterChip(
-              label: '排序: ${filter.sortLabel}',
-              onDeleted: controller.resetSort,
             ),
           ActionChip(label: const Text('清除'), onPressed: controller.clear),
         ],
@@ -439,192 +807,6 @@ class _FilterChip extends StatelessWidget {
       label: Text(label),
       onDeleted: onDeleted,
       deleteIcon: const Icon(Icons.close_rounded, size: 15),
-      visualDensity: VisualDensity.compact,
-    );
-  }
-}
-
-class _FilterSheet extends StatefulWidget {
-  const _FilterSheet({required this.current, required this.data});
-
-  final HomeFilter current;
-  final HomeData? data;
-
-  @override
-  State<_FilterSheet> createState() => _FilterSheetState();
-}
-
-class _FilterSheetState extends State<_FilterSheet> {
-  late String _mode = widget.current.mode;
-  late String _sort = widget.current.sort;
-  late int? _typeId = widget.current.typeId;
-  late int? _tagId = widget.current.tagId;
-  late String? _year = widget.current.year;
-
-  List<String> get _years {
-    final keys = widget.data?.archive.keys.toList() ?? <String>[];
-    keys.sort((a, b) => b.compareTo(a));
-    return keys;
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    if (_mode == 'archive' && _year == null && _years.isNotEmpty) {
-      _year = _years.first;
-    }
-  }
-
-  void _apply() {
-    Navigator.of(context).pop(
-      HomeFilter(
-        mode: _mode,
-        sort: _sort,
-        typeId: _typeId,
-        tagId: _tagId,
-        year: _year,
-      ),
-    );
-  }
-
-  void _reset() {
-    setState(() {
-      _mode = 'latest';
-      _sort = 'newest';
-      _typeId = null;
-      _tagId = null;
-      _year = null;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final types = widget.data?.types ?? const [];
-    final tags = widget.data?.tags ?? const [];
-    return SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.78,
-        ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                '筛选',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 14),
-              _section('视图', <Widget>[
-                _choice('最新', _mode == 'latest', () {
-                  setState(() {
-                    _mode = 'latest';
-                    _year = null;
-                  });
-                }),
-                _choice('归档', _mode == 'archive', () {
-                  setState(() {
-                    _mode = 'archive';
-                    _year ??= _years.isEmpty ? null : _years.first;
-                  });
-                }),
-              ]),
-              _section('排序', <Widget>[
-                for (final option in <(String, String)>[
-                  ('newest', '最新'),
-                  ('oldest', '最早'),
-                  ('recommend', '推荐'),
-                  ('mostViewed', '最多阅读'),
-                  ('leastViewed', '最少阅读'),
-                ])
-                  _choice(option.$2, _sort == option.$1, () {
-                    setState(() => _sort = option.$1);
-                  }),
-              ]),
-              _section('分类', <Widget>[
-                _choice('全部', _typeId == null, () {
-                  setState(() => _typeId = null);
-                }),
-                for (final type in types)
-                  _choice(type.name, _typeId == type.id, () {
-                    setState(() {
-                      _typeId = type.id;
-                      _tagId = null;
-                    });
-                  }),
-              ]),
-              _section('标签', <Widget>[
-                _choice('全部', _tagId == null, () {
-                  setState(() => _tagId = null);
-                }),
-                for (final tag in tags)
-                  _choice(tag.name, _tagId == tag.id, () {
-                    setState(() {
-                      _tagId = tag.id;
-                      _typeId = null;
-                    });
-                  }),
-              ]),
-              if (_mode == 'archive')
-                _section('年份', <Widget>[
-                  for (final year in _years)
-                    _choice(year, _year == year, () {
-                      setState(() => _year = year);
-                    }),
-                ]),
-              const SizedBox(height: 8),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _reset,
-                      child: const Text('重置'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: _apply,
-                      child: const Text('应用'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _section(String title, List<Widget> children) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            title,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Wrap(spacing: 8, runSpacing: 8, children: children),
-        ],
-      ),
-    );
-  }
-
-  Widget _choice(String label, bool selected, VoidCallback onSelected) {
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) => onSelected(),
       visualDensity: VisualDensity.compact,
     );
   }

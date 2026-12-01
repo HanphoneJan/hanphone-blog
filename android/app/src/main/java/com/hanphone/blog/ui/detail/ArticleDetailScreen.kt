@@ -74,7 +74,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.hanphone.blog.ui.components.rememberToast
 import com.hanphone.blog.ui.components.Avatar
 import com.hanphone.blog.ui.components.CommentInputBar
-import com.hanphone.blog.ui.components.DetailSkeleton
+import com.hanphone.blog.ui.components.ArticleDetailSkeleton
 import com.hanphone.blog.ui.components.ErrorBox
 import com.hanphone.blog.ui.components.PullRefresh
 import com.hanphone.blog.ui.components.SectionTitle
@@ -213,7 +213,7 @@ fun ArticleDetailScreen(
         )
 
         when {
-            loading && blog == null -> Box(Modifier.weight(1f).fillMaxWidth()) { DetailSkeleton() }
+            loading && blog == null -> Box(Modifier.weight(1f).fillMaxWidth()) { ArticleDetailSkeleton() }
             error != null && blog == null -> Box(Modifier.weight(1f).fillMaxWidth()) { ErrorBox(error!!, onRetry = { vm.retry() }) }
             blog != null -> {
                 // 目录数据（有标题才显示入口）

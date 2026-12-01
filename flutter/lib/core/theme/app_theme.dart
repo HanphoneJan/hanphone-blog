@@ -107,15 +107,53 @@ abstract final class AppTheme {
       colorScheme: scheme,
       fontFamilyFallback: AppTones.fontFallback,
     );
+    final textTheme = base.textTheme.copyWith(
+      // 对齐 android/.../ui/theme/Type.kt
+      titleLarge: base.textTheme.titleLarge?.copyWith(
+        fontSize: 20,
+        height: 28 / 20,
+        fontWeight: FontWeight.w600,
+      ),
+      titleMedium: base.textTheme.titleMedium?.copyWith(
+        fontSize: 16,
+        height: 24 / 16,
+        fontWeight: FontWeight.w600,
+      ),
+      bodyLarge: base.textTheme.bodyLarge?.copyWith(
+        fontSize: 16,
+        height: 26 / 16,
+      ),
+      bodyMedium: base.textTheme.bodyMedium?.copyWith(
+        fontSize: 14,
+        height: 22 / 14,
+      ),
+      labelSmall: base.textTheme.labelSmall?.copyWith(
+        fontSize: 11,
+        height: 16 / 11,
+      ),
+    );
 
     return base.copyWith(
+      textTheme: textTheme,
       scaffoldBackgroundColor: scheme.surfaceContainerLowest,
       appBarTheme: AppBarThemeData(
         backgroundColor: scheme.surfaceContainerLowest,
         surfaceTintColor: Colors.transparent,
         foregroundColor: scheme.onSurface,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
+        // 原生 AppBackBar：44dp 行、返回按钮 40dp、标题 titleMedium（16sp, w600），无额外左边距
+        toolbarHeight: 44,
+        titleSpacing: 0,
+        leadingWidth: 40,
+        iconTheme: IconThemeData(size: 24, color: scheme.onSurface),
+        actionsIconTheme: IconThemeData(size: 24, color: scheme.onSurface),
+        titleTextStyle: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          color: scheme.onSurface,
+        ),
       ),
       dividerTheme: DividerThemeData(
         color: scheme.outlineVariant.withValues(alpha: 0.7),

@@ -2,8 +2,10 @@ package com.hanphone.blog.data.chat
 
 import io.socket.client.IO
 import io.socket.client.Socket
+import com.hanphone.blog.data.auth.TokenRefresher
 import com.hanphone.blog.data.auth.TokenStore
 import com.hanphone.blog.data.cache.ContentStore
+import com.hanphone.blog.util.Jwt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -214,10 +216,21 @@ object ChatSocket {
 
         s.on(Socket.EVENT_CONNECT) {
             _state.value = ChatConnectionState.CONNECTED
-            // 每次（重）连都取当前 token：access 只有 30 分钟，重连时旧 token 可能已过期
-            s.emit("authenticate", TokenStore.token.value ?: token)
-            s.emit("requestPublicHistory", JSONObject().put("limit", 100))
-            startHeartbeat(s)
+            // 每次（重）连都取当前 token；access 只有 30 分钟，过期时先静默续期再认证，
+            // 否则服务端会回「认证失败，无效的令牌」，用户看到的就是「令牌过期」。
+            val current = TokenStore.token.value ?: token
+            if (Jwt.isExpired(current, skewSeconds = 120)) {
+                heartbeatScope.launch {
+                    val fresh = TokenRefresher.refresh(current) ?: current
+                    s.emit("authenticate", fresh)
+                    s.emit("requestPublicHistory", JSONObject().put("limit", 100))
+                    startHeartbeat(s)
+                }
+            } else {
+                s.emit("authenticate", current)
+                s.emit("requestPublicHistory", JSONObject().put("limit", 100))
+                startHeartbeat(s)
+            }
         }
         s.on(Socket.EVENT_DISCONNECT) {
             // 非手动断开时 socket.io 会自动重连，此间视为"重连中"而非失败

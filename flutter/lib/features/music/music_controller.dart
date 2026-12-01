@@ -14,16 +14,16 @@ enum PlayMode { list, single, shuffle }
 
 extension PlayModeLabel on PlayMode {
   String get label => switch (this) {
-        PlayMode.list => '列表循环',
-        PlayMode.single => '单曲循环',
-        PlayMode.shuffle => '随机播放',
-      };
+    PlayMode.list => '列表循环',
+    PlayMode.single => '单曲循环',
+    PlayMode.shuffle => '随机播放',
+  };
 
   PlayMode get next => switch (this) {
-        PlayMode.list => PlayMode.single,
-        PlayMode.single => PlayMode.shuffle,
-        PlayMode.shuffle => PlayMode.list,
-      };
+    PlayMode.list => PlayMode.single,
+    PlayMode.single => PlayMode.shuffle,
+    PlayMode.shuffle => PlayMode.list,
+  };
 }
 
 class MusicState {
@@ -32,23 +32,40 @@ class MusicState {
     this.index = -1,
     this.playing = false,
     this.loading = false,
+    this.preparing = false,
     this.position = Duration.zero,
     this.duration = Duration.zero,
+    this.buffer = Duration.zero,
     this.speed = 1.0,
     this.mode = PlayMode.list,
     this.lyrics = const <LyricLine>[],
+    this.lyricsLoading = false,
     this.error,
   });
 
   final List<MusicTrack> tracks;
   final int index;
   final bool playing;
+
+  /// 正在拉歌单（整页 loading）。
   final bool loading;
+
+  /// 正在解析播放地址 / 打开媒体（只让封面与播放键转圈，不遮整页）。
+  final bool preparing;
+
   final Duration position;
   final Duration duration;
+
+  /// 已缓冲到的位置，进度条上画浅色缓冲段。
+  final Duration buffer;
+
   final double speed;
   final PlayMode mode;
   final List<LyricLine> lyrics;
+
+  /// 正在拉当前曲目的歌词。
+  final bool lyricsLoading;
+
   final String? error;
 
   MusicTrack? get current =>
@@ -64,11 +81,14 @@ class MusicState {
     int? index,
     bool? playing,
     bool? loading,
+    bool? preparing,
     Duration? position,
     Duration? duration,
+    Duration? buffer,
     double? speed,
     PlayMode? mode,
     List<LyricLine>? lyrics,
+    bool? lyricsLoading,
     String? error,
     bool clearError = false,
   }) {
@@ -77,11 +97,14 @@ class MusicState {
       index: index ?? this.index,
       playing: playing ?? this.playing,
       loading: loading ?? this.loading,
+      preparing: preparing ?? this.preparing,
       position: position ?? this.position,
       duration: duration ?? this.duration,
+      buffer: buffer ?? this.buffer,
       speed: speed ?? this.speed,
       mode: mode ?? this.mode,
       lyrics: lyrics ?? this.lyrics,
+      lyricsLoading: lyricsLoading ?? this.lyricsLoading,
       error: clearError ? null : (error ?? this.error),
     );
   }
@@ -105,6 +128,11 @@ class MusicController extends Notifier<MusicState> {
       <StreamSubscription<dynamic>>[];
   final Random _random = Random();
   bool _recovering = false;
+  bool _loadingPlaylist = false;
+
+  /// 播放器里是否已经装载了音频（`player.open` 成功过）。
+  /// 首次进页面只拉歌单、不预载，所以按播放键时要先解析当前曲目的地址。
+  bool _mediaLoaded = false;
   int _recoverAttempts = 0;
   DateTime _lastHandlerSync = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -129,6 +157,12 @@ class MusicController extends Notifier<MusicState> {
           if (!ref.mounted) return;
           state = state.copyWith(duration: duration);
           _syncHandler();
+        }),
+      );
+      _subscriptions.add(
+        player.stream.buffer.listen((buffer) {
+          if (!ref.mounted) return;
+          state = state.copyWith(buffer: buffer);
         }),
       );
       _subscriptions.add(
@@ -173,23 +207,36 @@ class MusicController extends Notifier<MusicState> {
       _player = null;
     });
 
-    return const MusicState();
+    // 首次进页面会立刻 loadPlaylist；先给加载态，避免闪一下「暂无歌曲」。
+    return const MusicState(loading: true);
   }
 
   Future<void> loadPlaylist({bool force = false}) async {
-    if (state.loading) return;
-    if (state.tracks.isNotEmpty && !force) return;
+    if (_loadingPlaylist) return;
+    if (state.tracks.isNotEmpty && !force) {
+      if (state.loading) state = state.copyWith(loading: false);
+      return;
+    }
+    _loadingPlaylist = true;
     state = state.copyWith(loading: true, clearError: true);
     try {
       final tracks = await ref.read(musicRepositoryProvider).playlist();
+      if (tracks.isEmpty) {
+        state = state.copyWith(loading: false, error: '歌单加载失败，请稍后重试');
+        return;
+      }
       state = state.copyWith(
         tracks: tracks,
         loading: false,
-        index: state.index < 0 && tracks.isNotEmpty ? 0 : state.index,
+        index: state.index < 0 || state.index >= tracks.length
+            ? 0
+            : state.index,
       );
       _syncQueue();
     } catch (error) {
       state = state.copyWith(loading: false, error: error.toString());
+    } finally {
+      _loadingPlaylist = false;
     }
   }
 
@@ -202,33 +249,41 @@ class MusicController extends Notifier<MusicState> {
     }
     final track = state.tracks[index];
     _recoverAttempts = 0;
+    // 只进「准备中」，不动 loading：整页加载只属于拉歌单。
     state = state.copyWith(
       index: index,
-      loading: true,
+      preparing: true,
       position: Duration.zero,
       duration: Duration.zero,
+      buffer: Duration.zero,
       lyrics: const <LyricLine>[],
+      lyricsLoading: true,
       clearError: true,
     );
     try {
       final url = await ref.read(musicRepositoryProvider).songUrl(track.id);
       if (url == null || url.isEmpty) {
+        _mediaLoaded = false;
         state = state.copyWith(
-          loading: false,
+          preparing: false,
           playing: false,
+          lyricsLoading: false,
           error: '该歌曲暂不可播放（可能需要会员）',
         );
         return;
       }
       if (state.index != index) return;
       await player.open(Media(url, httpHeaders: _headers), play: true);
-      state = state.copyWith(loading: false, playing: true);
+      _mediaLoaded = true;
+      state = state.copyWith(preparing: false, playing: true);
       _syncHandler();
       unawaited(_loadLyrics(track));
     } catch (error) {
+      _mediaLoaded = false;
       state = state.copyWith(
-        loading: false,
+        preparing: false,
         playing: false,
+        lyricsLoading: false,
         error: error.toString(),
       );
     }
@@ -250,6 +305,7 @@ class MusicController extends Notifier<MusicState> {
         Media(url, httpHeaders: _headers, start: state.position),
         play: true,
       );
+      _mediaLoaded = true;
     } catch (_) {
       // 保留原始错误提示，交给用户重试。
     } finally {
@@ -263,17 +319,27 @@ class MusicController extends Notifier<MusicState> {
       if (state.current?.id != track.id) return;
       state = state.copyWith(
         lyrics: parseLrc(lyric.lyric, lyric.tlyric),
+        lyricsLoading: false,
       );
     } catch (_) {
       if (state.current?.id == track.id) {
-        state = state.copyWith(lyrics: const <LyricLine>[]);
+        state = state.copyWith(
+          lyrics: const <LyricLine>[],
+          lyricsLoading: false,
+        );
       }
     }
   }
 
   Future<void> play() async {
-    if (state.current == null) {
+    final index = state.index;
+    if (index < 0) {
       if (state.tracks.isNotEmpty) await playAt(0);
+      return;
+    }
+    // 首次进页面只拉了歌单，播放器里还没装载音频：先解析地址再播。
+    if (!_mediaLoaded) {
+      await playAt(index);
       return;
     }
     await _player?.play();
@@ -286,12 +352,15 @@ class MusicController extends Notifier<MusicState> {
   }
 
   Future<void> toggle() async {
-    if (state.current == null) {
+    final index = state.index;
+    if (index < 0) {
       if (state.tracks.isNotEmpty) await playAt(0);
       return;
     }
     if (state.playing) {
       await pause();
+    } else if (!_mediaLoaded) {
+      await playAt(index);
     } else {
       await play();
     }
@@ -327,8 +396,7 @@ class MusicController extends Notifier<MusicState> {
 
   Future<void> previous() async {
     if (state.tracks.isEmpty) return;
-    final index =
-        (state.index - 1 + state.tracks.length) % state.tracks.length;
+    final index = (state.index - 1 + state.tracks.length) % state.tracks.length;
     await playAt(index);
   }
 
@@ -387,7 +455,7 @@ class MusicController extends Notifier<MusicState> {
         ],
         systemActions: const <MediaAction>{MediaAction.seek},
         androidCompactActionIndices: const <int>[0, 1, 2],
-        processingState: state.loading
+        processingState: state.preparing
             ? AudioProcessingState.loading
             : AudioProcessingState.ready,
         playing: state.playing,
@@ -402,15 +470,17 @@ class MusicController extends Notifier<MusicState> {
     final handler = musicAudioHandler;
     if (handler == null) return;
     handler.queue.add(
-      state.tracks.map((track) {
-        final cover = ref.read(musicRepositoryProvider).coverUrl(track);
-        return MediaItem(
-          id: track.id,
-          title: track.displayTitle,
-          artist: track.author,
-          artUri: cover.isEmpty ? null : Uri.tryParse(cover),
-        );
-      }).toList(growable: false),
+      state.tracks
+          .map((track) {
+            final cover = ref.read(musicRepositoryProvider).coverUrl(track);
+            return MediaItem(
+              id: track.id,
+              title: track.displayTitle,
+              artist: track.author,
+              artUri: cover.isEmpty ? null : Uri.tryParse(cover),
+            );
+          })
+          .toList(growable: false),
     );
   }
 

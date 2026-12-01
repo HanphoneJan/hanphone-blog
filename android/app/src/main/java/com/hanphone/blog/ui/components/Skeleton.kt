@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -112,7 +114,7 @@ fun ArticleCardSkeleton(showPicture: Boolean = true, modifier: Modifier = Modifi
 @Composable
 fun ArticleListSkeleton(modifier: Modifier = Modifier, count: Int = 3) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        repeat(count) { ArticleCardSkeleton(showPicture = it % 2 == 0) }
+        repeat(count) { ArticleCardSkeleton(showPicture = true) }
     }
 }
 
@@ -122,7 +124,10 @@ fun RowListSkeleton(
     modifier: Modifier = Modifier,
     count: Int = 6,
     leading: Dp? = 44.dp,
-    contentPadding: Dp = 16.dp
+    leadingShape: Shape = CircleShape,
+    contentPadding: Dp = 16.dp,
+    lines: Int = 2,
+    trailing: Dp? = null
 ) {
     Column(modifier.fillMaxWidth().padding(horizontal = contentPadding)) {
         repeat(count) {
@@ -131,10 +136,18 @@ fun RowListSkeleton(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (leading != null) SkeletonBox(Modifier.size(leading), CircleShape)
+                if (leading != null) SkeletonBox(Modifier.size(leading), leadingShape)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    SkeletonBox(Modifier.fillMaxWidth(0.45f).height(14.dp), RoundedCornerShape(4.dp))
-                    SkeletonBox(Modifier.fillMaxWidth(0.78f).height(12.dp), RoundedCornerShape(4.dp))
+                    val factors = listOf(if (lines >= 3) 0.5f else 0.45f, 0.78f, 0.62f)
+                    repeat(lines.coerceIn(1, 3)) { index ->
+                        SkeletonBox(
+                            Modifier.fillMaxWidth(factors[index]).height(if (index == 0) 14.dp else 12.dp),
+                            RoundedCornerShape(4.dp)
+                        )
+                    }
+                }
+                if (trailing != null) {
+                    SkeletonBox(Modifier.size(trailing, 11.dp), RoundedCornerShape(4.dp))
                 }
             }
         }
@@ -144,57 +157,172 @@ fun RowListSkeleton(
 /** 随笔动态骨架（对应 MomentsRow：头像 + 昵称 + 多行正文 + 九宫格 + 时间） */
 @Composable
 fun MomentsSkeleton(modifier: Modifier = Modifier, count: Int = 3) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         repeat(count) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                SkeletonBox(Modifier.size(36.dp), CircleShape)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // 与 MomentsRow 一致：头像为 44dp 圆角方形
+                SkeletonBox(Modifier.size(44.dp), RoundedCornerShape(8.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     SkeletonBox(Modifier.size(92.dp, 14.dp), RoundedCornerShape(4.dp))
-                    SkeletonBox(Modifier.fillMaxWidth().height(13.dp), RoundedCornerShape(4.dp))
-                    SkeletonBox(Modifier.fillMaxWidth(0.7f).height(13.dp), RoundedCornerShape(4.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        repeat(3) { SkeletonBox(Modifier.weight(1f).aspectRatio(1f), RoundedCornerShape(6.dp)) }
+                    repeat(5) { index ->
+                        SkeletonBox(
+                            Modifier.fillMaxWidth(if (index == 4) 0.7f else 1f).height(14.dp),
+                            RoundedCornerShape(4.dp)
+                        )
                     }
-                    SkeletonBox(Modifier.size(150.dp, 11.dp), RoundedCornerShape(4.dp))
+                    // 九宫格最多 3×3，与加载后的列表高度一致
+                    repeat(3) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            repeat(3) { SkeletonBox(Modifier.weight(1f).aspectRatio(1f), RoundedCornerShape(6.dp)) }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        SkeletonBox(Modifier.size(120.dp, 11.dp), RoundedCornerShape(4.dp))
+                        Spacer(Modifier.weight(1f))
+                        repeat(3) {
+                            SkeletonBox(Modifier.size(24.dp), RoundedCornerShape(4.dp))
+                            Spacer(Modifier.size(4.dp))
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-/** 详情页骨架（对应文章/随笔详情：头部信息 + 标题 + 正文段落） */
+/** 文章详情骨架：标题 + 元信息行 + 正文（对应 DetailHeader + Markdown） */
 @Composable
-fun DetailSkeleton(modifier: Modifier = Modifier) {
+fun ArticleDetailSkeleton(modifier: Modifier = Modifier) {
     Column(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier.fillMaxWidth().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SkeletonBox(Modifier.size(42.dp), CircleShape)
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SkeletonBox(Modifier.size(96.dp, 13.dp), RoundedCornerShape(4.dp))
-                SkeletonBox(Modifier.size(64.dp, 10.dp), RoundedCornerShape(4.dp))
-            }
+        SkeletonBox(Modifier.fillMaxWidth(0.92f).height(24.dp), RoundedCornerShape(4.dp))
+        SkeletonBox(Modifier.fillMaxWidth(0.55f).height(24.dp), RoundedCornerShape(4.dp))
+        Spacer(Modifier.height(4.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            SkeletonBox(Modifier.size(44.dp, 20.dp), RoundedCornerShape(50))
+            SkeletonBox(Modifier.size(18.dp), CircleShape)
+            SkeletonBox(Modifier.size(56.dp, 11.dp), RoundedCornerShape(4.dp))
+            SkeletonBox(Modifier.size(64.dp, 11.dp), RoundedCornerShape(4.dp))
+            Spacer(Modifier.weight(1f))
+            SkeletonBox(Modifier.size(48.dp, 11.dp), RoundedCornerShape(4.dp))
         }
         Spacer(Modifier.height(4.dp))
-        SkeletonBox(Modifier.fillMaxWidth(0.9f).height(21.dp), RoundedCornerShape(4.dp))
-        SkeletonBox(Modifier.fillMaxWidth(0.62f).height(21.dp), RoundedCornerShape(4.dp))
-        Spacer(Modifier.height(8.dp))
-        repeat(5) { i ->
+        // 封面：多数文章带 firstPicture，预留 16:9 避免正文整体下移
+        SkeletonBox(Modifier.fillMaxWidth().aspectRatio(16f / 9f), RoundedCornerShape(10.dp))
+        Spacer(Modifier.height(4.dp))
+        repeat(6) { index ->
             SkeletonBox(
-                Modifier.fillMaxWidth(if (i == 4) 0.58f else 1f).height(13.dp),
+                Modifier.fillMaxWidth(if (index == 5) 0.46f else 1f).height(14.dp),
                 RoundedCornerShape(4.dp)
             )
         }
         Spacer(Modifier.height(8.dp))
-        repeat(3) { i ->
+        repeat(4) { index ->
             SkeletonBox(
-                Modifier.fillMaxWidth(if (i == 2) 0.72f else 1f).height(13.dp),
+                Modifier.fillMaxWidth(if (index == 3) 0.72f else 1f).height(14.dp),
                 RoundedCornerShape(4.dp)
             )
+        }
+    }
+}
+
+/** 随笔详情骨架：头像 + 昵称/时间 + 正文（随笔详情没有大标题） */
+@Composable
+fun EssayDetailSkeleton(modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxWidth().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SkeletonBox(Modifier.size(42.dp), RoundedCornerShape(8.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SkeletonBox(Modifier.size(96.dp, 14.dp), RoundedCornerShape(4.dp))
+                SkeletonBox(Modifier.size(64.dp, 11.dp), RoundedCornerShape(4.dp))
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        repeat(5) { index ->
+            SkeletonBox(
+                Modifier.fillMaxWidth(if (index == 4) 0.62f else 1f).height(14.dp),
+                RoundedCornerShape(4.dp)
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        repeat(3) { index ->
+            SkeletonBox(
+                Modifier.fillMaxWidth(if (index == 2) 0.7f else 1f).height(14.dp),
+                RoundedCornerShape(4.dp)
+            )
+        }
+    }
+}
+
+/** 文档预览骨架：标题 + 元信息 + Markdown 正文 */
+@Composable
+fun DocPreviewSkeleton(modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxWidth().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        SkeletonBox(Modifier.fillMaxWidth(0.7f).height(22.dp), RoundedCornerShape(4.dp))
+        SkeletonBox(Modifier.size(120.dp, 11.dp), RoundedCornerShape(4.dp))
+        Spacer(Modifier.height(8.dp))
+        repeat(5) { index ->
+            SkeletonBox(
+                Modifier.fillMaxWidth(if (index == 4) 0.55f else 1f).height(14.dp),
+                RoundedCornerShape(4.dp)
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        repeat(4) { index ->
+            SkeletonBox(
+                Modifier.fillMaxWidth(if (index == 3) 0.72f else 1f).height(14.dp),
+                RoundedCornerShape(4.dp)
+            )
+        }
+    }
+}
+
+/** 首页「最近随笔」横向卡片骨架（对应 220×208 的 EssayPreviewCard） */
+@Composable
+fun RecentEssaysSkeleton(modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SkeletonBox(Modifier.size(96.dp, 18.dp), RoundedCornerShape(4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            repeat(2) { SkeletonBox(Modifier.size(220.dp, 208.dp), RoundedCornerShape(12.dp)) }
+        }
+    }
+}
+
+/** 收藏列表骨架：类型徽标 + 标题/副标题 + 右侧收藏图标 */
+@Composable
+fun BookmarkListSkeleton(modifier: Modifier = Modifier, count: Int = 6) {
+    Column(modifier.fillMaxWidth()) {
+        repeat(count) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SkeletonBox(Modifier.size(46.dp, 20.dp), RoundedCornerShape(6.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    SkeletonBox(Modifier.fillMaxWidth(0.55f).height(16.dp), RoundedCornerShape(4.dp))
+                    SkeletonBox(Modifier.fillMaxWidth(0.35f).height(11.dp), RoundedCornerShape(4.dp))
+                }
+                Spacer(Modifier.width(8.dp))
+                SkeletonBox(Modifier.size(22.dp), RoundedCornerShape(4.dp))
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
         }
     }
 }

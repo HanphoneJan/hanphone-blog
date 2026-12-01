@@ -90,6 +90,7 @@ cd server && python3 test.py       # 39 security test cases；注册/找回密�
 - **登录用户接口（2026-11）**：`CurrentUserService` 统一解析 `token`（JWT 签名 + `pwdv`），`UserAuthInterceptor` 保护 `/bookmarks/**`、`/notifications/**`（未登录 401）。`DELETE /comments/{id}`、`/essays/comments/{id}` 要求本人或管理员（匿名评论仅管理员），`DELETE /messages/{id}` 仅管理员；评论/随笔评论的身份以 token 为准，**忽略 body 里的 `userId`**（避免冒充触发错误通知）。
 - **长期登录（access + refresh）**：access JWT 30 分钟（`JWT_EXPIRE_TIME=1800000`），refresh 90 天、只存哈希于 `t_user_session`，每次刷新轮换，旧值被重放即吊销整个会话；改密码令 `password_version+1` 并吊销会话（保留当前 sid）。接口 `/auth/{refresh,logout,sessions,adopt}`，Web 用同源 BFF（`/next-api/auth/*`，refresh 在 HttpOnly Cookie），Android 直连并本地存 refresh。详见 [docs/auth/README.md](docs/auth/README.md)。chat-server 与 admin-file 只验 access，无需改动。
 - **第三方登录**：网页 GitHub（授权跳转）/ Google（GSI ID Token，服务端用 tokeninfo 验签并核对 aud）；Android 走**系统浏览器 + https 中转页 `/api/oauth/app/return` + `hanphone://oauth/callback` + 一次性 code**（`POST /oauth/app/exchange`，码 2 分钟、单次消费），token 不进 URL；中转页是因为国内浏览器会静默忽略 302→自定义 scheme，App Links 校验通过（`web/public/.well-known/assetlinks.json`，指纹=签名证书）时系统直接开 App。服务端 `web/OAuthController.java` + `service/OAuthExchangeCodeStore.java`，客户端 `android/.../data/auth/OAuthLogin.kt`。Google 服务端出站需代理（`GOOGLE_OAUTH_PROXY_*`，留空回退 `HOT_PROXY`）。详见 [docs/auth/README.md](docs/auth/README.md) §3。
+- **桌面 SSO（2026-12）**：Flutter 登录页「使用网页登录状态」→ 系统浏览器 `/desktop-login` → BFF `/next-api/auth/desktop-code/` → 后端 `POST /auth/desktop-code`（校验 access、为桌面新建独立会话、签发 2 分钟一次性 code）→ `hanphone://oauth/callback?code=…` → `POST /oauth/app/exchange`。Linux 回跳依赖 GApplication 单实例：`flutter/linux/runner/my_application.cc` 用 `HANDLES_COMMAND_LINE|HANDLES_OPEN`、`local_command_line` 返回 `FALSE`，**不能** `NON_UNIQUE`（否则每次回跳新开进程）；设备名必须走 JSON body（HTTP 头不接受中文，会让 Node fetch 抛 ByteString 错误、表现成 502）。
 
 ### Frontend Architecture (web/src/)
 
@@ -117,6 +118,9 @@ cd server && python3 test.py       # 39 security test cases；注册/找回密�
 - 构建产物：`flutter/build/package/` 下有 Android release APK（`cn.hanphone.blog.app`，debug 签名，可覆盖升级）、Linux deb/AppImage、Windows zip（CI 下载）。Android 已在真机 realme 验证；Windows 仅 CI 编译验证。
 - CI：`.github/workflows/flutter.yml` 在任意分支改 `flutter/` 时触发；Linux 跑 analyze/test/打包+debug APK，Windows 出 zip；Apple 任务仅手动 `apple=true` 时跑（无签名，无 Apple 账号不分发）。
 - 音频：`media_kit` + `audio_service`（移动端后台/通知，桌面托盘控制）；Android 前台服务与 iOS 后台模式已配置。
+- 聊天 Socket：`socket_io_client` **3.1.x 在 native 端只实现了 WebSocket**，但默认 transports 以 `polling` 开头，会生成 `transport=polling` 的 WebSocket 握手并被服务端挂起。`flutter/lib/data/chat/chat_socket.dart` 必须显式 `.setTransports(['websocket'])`；不要改回默认 transports。
+- 骨架屏与真实内容同构（2026-12）：同一 `ContentWidth`/`maxWidth`、相同头像尺寸与顶部区块（首页：宫格→最近随笔→最新文章；文章详情：标题→元信息→封面→正文；随笔详情：头像行→正文；随笔列表：6 行正文 + 9 宫格）。Android 用 `components/Skeleton.kt` 里的 `ArticleDetailSkeleton` / `EssayDetailSkeleton` / `DocPreviewSkeleton` / `RecentEssaysSkeleton` / `BookmarkListSkeleton`，不要再用通用 `DetailSkeleton`。
+- 聊天 token：access 只有 30 分钟。原生 `ChatSocket` / Flutter `ChatSocket` 都必须在首次连接和每次重连前检查过期并先 `/auth/refresh` 再 `authenticate`；否则服务端会回 `jwt expired` / `认证失败，无效的令牌`，用户看到的就像「消息页令牌过期」。
 
 ### Backend Architecture (server/src/main/java/com/example/blog/)
 

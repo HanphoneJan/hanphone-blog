@@ -4,23 +4,22 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_controller.dart';
 import '../../core/platform/link_opener.dart';
-import '../../core/utils/format.dart';
+import '../../core/utils/url.dart';
 import '../../data/model/bookmark.dart';
 import '../../data/repo/account_repository.dart';
+import '../../ui/components/app_skeleton.dart';
 import '../../ui/components/app_state_views.dart';
 import '../../ui/components/content_width.dart';
-import '../../ui/components/remote_image.dart';
-import '../../ui/components/user_widgets.dart';
 import 'bookmark_store.dart';
 
 final FutureProvider<List<BookmarkItem>> bookmarkListProvider =
     FutureProvider.autoDispose<List<BookmarkItem>>((ref) {
-  final session = ref.watch(authControllerProvider);
-  if (session?.user == null) {
-    return Future<List<BookmarkItem>>.value(const <BookmarkItem>[]);
-  }
-  return ref.watch(accountRepositoryProvider).bookmarks();
-});
+      final session = ref.watch(authControllerProvider);
+      if (session?.user == null) {
+        return Future<List<BookmarkItem>>.value(const <BookmarkItem>[]);
+      }
+      return ref.watch(accountRepositoryProvider).bookmarks();
+    });
 
 class BookmarksScreen extends ConsumerStatefulWidget {
   const BookmarksScreen({super.key});
@@ -39,15 +38,21 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen>
     super.dispose();
   }
 
+  Future<void> _refresh() async {
+    ref.invalidate(bookmarkListProvider);
+    await ref.read(bookmarkListProvider.future);
+  }
+
   Future<void> _remove(BookmarkItem item) async {
     try {
-      await ref.read(bookmarkStoreProvider.notifier).toggle(item.type, item.key);
+      await ref
+          .read(bookmarkStoreProvider.notifier)
+          .toggle(item.type, item.key);
       ref.invalidate(bookmarkListProvider);
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
     }
   }
 
@@ -62,7 +67,7 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen>
     }
     final url = item.url;
     if (url != null && url.isNotEmpty) {
-      ref.read(linkOpenerProvider).open(Uri.parse(url));
+      ref.read(linkOpenerProvider).open(Uri.parse(normalizeHttpUrl(url)));
     }
   }
 
@@ -75,74 +80,60 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen>
     return Scaffold(
       appBar: AppBar(
         title: const Text('我的收藏'),
-        bottom: TabBar(
-          controller: _tabs,
-          tabs: const <Widget>[
-            Tab(text: '博客'),
-            Tab(text: '随笔'),
-            Tab(text: '文档'),
-          ],
-        ),
-        actions: <Widget>[
-          IconButton(
-            tooltip: '刷新',
-            onPressed: () {
-              ref.invalidate(bookmarkListProvider);
-              ref.read(bookmarkStoreProvider.notifier).refresh();
-            },
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ],
+        // 对齐原生：未登录不显示分类 Tab。
+        bottom: loggedIn
+            ? TabBar(
+                controller: _tabs,
+                tabs: const <Widget>[
+                  Tab(text: '博客'),
+                  Tab(text: '随笔'),
+                  Tab(text: '文档'),
+                ],
+              )
+            : null,
       ),
       body: !loggedIn
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  const Icon(Icons.bookmark_border_rounded, size: 42),
-                  const SizedBox(height: 10),
-                  const Text('登录后查看收藏'),
-                  const SizedBox(height: 14),
-                  FilledButton(
-                    onPressed: () => context.push('/login'),
-                    child: const Text('去登录'),
-                  ),
-                ],
-              ),
-            )
-          : async.when(
-              loading: () => const Center(
-                child: SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
-              error: (error, stackTrace) => AppErrorView(
-                message: error.toString(),
-                onRetry: () => ref.invalidate(bookmarkListProvider),
-              ),
-              data: (items) => TabBarView(
-                controller: _tabs,
-                children: <Widget>[
-                  _BookmarkTab(
-                    items: items.where((item) => item.type == 'BLOG').toList(),
-                    onOpen: _open,
-                    onRemove: _remove,
-                  ),
-                  _BookmarkTab(
-                    items: items.where((item) => item.type == 'ESSAY').toList(),
-                    onOpen: _open,
-                    onRemove: _remove,
-                  ),
-                  _BookmarkTab(
-                    items: items.where((item) => item.type == 'DOC').toList(),
-                    onOpen: _open,
-                    onRemove: _remove,
-                  ),
-                ],
-              ),
-            ),
+          ? _LoginPrompt(onLogin: () => context.push('/login'))
+          : RefreshIndicator(onRefresh: _refresh, child: _buildBody(async)),
+    );
+  }
+
+  Widget _buildBody(AsyncValue<List<BookmarkItem>> async) {
+    final items = async.value;
+    if (items == null && async.isLoading && !async.hasError) {
+      return const _BookmarkSkeleton();
+    }
+    if (items == null && async.hasError) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: <Widget>[
+          AppErrorView(
+            message: async.error?.toString() ?? '加载失败',
+            onRetry: () => ref.invalidate(bookmarkListProvider),
+          ),
+        ],
+      );
+    }
+    final all = items ?? const <BookmarkItem>[];
+    return TabBarView(
+      controller: _tabs,
+      children: <Widget>[
+        _BookmarkTab(
+          items: all.where((item) => item.type == 'BLOG').toList(),
+          onOpen: _open,
+          onRemove: _remove,
+        ),
+        _BookmarkTab(
+          items: all.where((item) => item.type == 'ESSAY').toList(),
+          onOpen: _open,
+          onRemove: _remove,
+        ),
+        _BookmarkTab(
+          items: all.where((item) => item.type == 'DOC').toList(),
+          onOpen: _open,
+          onRemove: _remove,
+        ),
+      ],
     );
   }
 }
@@ -161,22 +152,42 @@ class _BookmarkTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (items.isEmpty) {
-      return const AppEmptyView(message: '这个分类还没有收藏');
+      return LayoutBuilder(
+        builder: (context, constraints) => ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: <Widget>[
+            SizedBox(
+              height: constraints.maxHeight,
+              child: const Center(child: AppEmptyView(message: '还没有收藏')),
+            ),
+          ],
+        ),
+      );
     }
-    return ListView.separated(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+    return ListView.builder(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       itemCount: items.length,
-      separatorBuilder: (context, index) =>
-          const Divider(height: 1, indent: 16, endIndent: 16),
       itemBuilder: (context, index) {
         final item = items[index];
         return ContentWidth(
           maxWidth: 860,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: _BookmarkTile(
-            item: item,
-            onTap: () => onOpen(item),
-            onRemove: () => onRemove(item),
+          padding: EdgeInsets.zero,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              _BookmarkTile(
+                item: item,
+                onTap: () => onOpen(item),
+                onRemove: () => onRemove(item),
+              ),
+              Divider(
+                height: 1,
+                thickness: 1,
+                color: Theme.of(context).colorScheme.outline
+                    .withValues(alpha: 0.1),
+              ),
+            ],
           ),
         );
       },
@@ -184,6 +195,7 @@ class _BookmarkTab extends StatelessWidget {
   }
 }
 
+/// 收藏条目：类型徽标 + 标题/副标题 + 取消收藏（右侧固定 40dp 点击区）。
 class _BookmarkTile extends StatelessWidget {
   const _BookmarkTile({
     required this.item,
@@ -199,71 +211,184 @@ class _BookmarkTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final cover = item.cover;
+    final subtitle = item.subtitle?.trim() ?? '';
+    final title = item.title.trim();
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.only(left: 16, right: 4, top: 10, bottom: 10),
         child: Row(
           children: <Widget>[
-            if (cover != null && cover.isNotEmpty) ...<Widget>[
-              RemoteImage(url: cover, width: 64, height: 48, borderRadius: 8),
-              const SizedBox(width: 12),
-            ],
+            _BookmarkTypeBadge(type: item.type),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      TypeBadge(label: item.typeLabel),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          item.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
+                  Text(
+                    title.isEmpty ? '（无标题）' : title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
-                  if (item.subtitle != null && item.subtitle!.isNotEmpty) ...<Widget>[
+                  if (subtitle.isNotEmpty) ...<Widget>[
                     const SizedBox(height: 3),
                     Text(
-                      item.subtitle!,
+                      subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
+                      style: theme.textTheme.labelSmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
                   ],
-                  const SizedBox(height: 3),
-                  Text(
-                    formatDate(item.createdAt),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
                 ],
               ),
             ),
+            const SizedBox(width: 8),
             IconButton(
               tooltip: '取消收藏',
               onPressed: onRemove,
-              icon: Icon(
-                Icons.bookmark_remove_outlined,
-                size: 20,
-                color: scheme.onSurfaceVariant,
-              ),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+              iconSize: 22,
+              icon: Icon(Icons.bookmark, color: scheme.primary),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 34×34 圆角 6 的类型徽标：博客 primary / 随笔 tertiary / 文档 secondary。
+class _BookmarkTypeBadge extends StatelessWidget {
+  const _BookmarkTypeBadge({required this.type});
+
+  final String type;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final (String label, Color tone) = switch (type.toUpperCase()) {
+      'ESSAY' => ('随笔', scheme.tertiary),
+      'DOC' => ('文档', scheme.secondary),
+      _ => ('博客', scheme.primary),
+    };
+    return Container(
+      width: 34,
+      height: 34,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: tone.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        style: theme.textTheme.labelMedium?.copyWith(
+          color: tone,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+class _LoginPrompt extends StatelessWidget {
+  const _LoginPrompt({required this.onLogin});
+
+  final VoidCallback onLogin;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text('请先登录', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 6),
+            Text(
+              '登录后可收藏博客、随笔与文档',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: onLogin, child: const Text('去登录')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 收藏列表骨架：类型徽标 + 标题/副标题 + 右侧收藏图标。
+class _BookmarkSkeleton extends StatelessWidget {
+  const _BookmarkSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      children: <Widget>[
+        for (var index = 0; index < 6; index++)
+          ContentWidth(
+            maxWidth: 860,
+            padding: EdgeInsets.zero,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.only(
+                    left: 16,
+                    right: 4,
+                    top: 10,
+                    bottom: 10,
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      const SkeletonBox(width: 46, height: 20, radius: 6),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            FractionallySizedBox(
+                              widthFactor: 0.55,
+                              child: SkeletonBox(height: 16, radius: 4),
+                            ),
+                            SizedBox(height: 5),
+                            FractionallySizedBox(
+                              widthFactor: 0.35,
+                              child: SkeletonBox(height: 11, radius: 4),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const SkeletonBox(width: 22, height: 22, radius: 4),
+                    ],
+                  ),
+                ),
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: scheme.outline.withValues(alpha: 0.1),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

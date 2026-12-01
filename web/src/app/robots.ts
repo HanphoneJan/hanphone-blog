@@ -17,6 +17,7 @@ export default function robots(): MetadataRoute.Robots {
           '/bookmarks/',
           '/notifications/',
           '/sessions/',
+          '/desktop-login/',
         ],
       },
       {

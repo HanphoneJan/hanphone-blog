@@ -4,10 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_controller.dart';
 import '../../core/platform/link_opener.dart';
+import '../../core/utils/url.dart';
 import '../../core/utils/format.dart';
 import '../../data/model/notification.dart';
+import '../../ui/components/app_skeleton.dart';
 import '../../ui/components/app_state_views.dart';
 import '../../ui/components/content_width.dart';
+import '../../ui/components/list_footer.dart';
 import '../../ui/components/user_widgets.dart';
 import 'notification_provider.dart';
 
@@ -55,7 +58,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     }
     final url = item.url;
     if (url != null && url.isNotEmpty) {
-      ref.read(linkOpenerProvider).open(Uri.parse(url));
+      ref.read(linkOpenerProvider).open(Uri.parse(normalizeHttpUrl(url)));
     }
   }
 
@@ -64,12 +67,14 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     final session = ref.watch(authControllerProvider);
     final loggedIn = session?.user != null;
     final async = ref.watch(notificationsProvider);
+    final feed = async.value;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('通知'),
         actions: <Widget>[
-          if (loggedIn)
+          // 对齐原生：登录且有未读才给「全部已读」。
+          if (loggedIn && (feed?.unread ?? 0) > 0)
             TextButton(
               onPressed: () =>
                   ref.read(notificationsProvider.notifier).markAllRead(),
@@ -82,65 +87,81 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           : RefreshIndicator(
               onRefresh: () =>
                   ref.read(notificationsProvider.notifier).refresh(),
-              child: async.when(
-                loading: () => const Center(
-                  child: SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                ),
-                error: (error, stackTrace) => ListView(
-                  children: <Widget>[
-                    AppErrorView(
-                      message: error.toString(),
-                      onRetry: () => ref.invalidate(notificationsProvider),
-                    ),
-                  ],
-                ),
-                data: (feed) {
-                  if (feed.items.isEmpty) {
-                    return ListView(
-                      children: const <Widget>[AppEmptyView(message: '还没有通知')],
-                    );
-                  }
-                  return ListView.separated(
-                    controller: _scrollController,
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    itemCount: feed.items.length + (feed.loadingMore ? 1 : 0),
-                    separatorBuilder: (context, index) =>
-                        const Divider(height: 1, indent: 66),
-                    itemBuilder: (context, index) {
-                      if (index >= feed.items.length) {
-                        return const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 18),
-                          child: Center(
-                            child: SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                          ),
-                        );
-                      }
-                      final item = feed.items[index];
-                      return ContentWidth(
-                        maxWidth: 820,
-                        padding: EdgeInsets.zero,
-                        child: _NotificationTile(
-                          item: item,
-                          onTap: () => _open(item),
-                        ),
-                      );
-                    },
-                  );
-                },
-              ),
+              child: _buildList(async),
             ),
+    );
+  }
+
+  Widget _buildList(AsyncValue<NotificationFeed> async) {
+    final feed = async.value;
+    final items = feed?.items ?? const <NotificationItem>[];
+
+    if (items.isEmpty && async.isLoading && !async.hasError) {
+      return const RowListSkeleton(
+        count: 6,
+        leading: 40,
+        maxWidth: 820,
+        trailingWidth: 52,
+        showDividers: true,
+      );
+    }
+    if (items.isEmpty && async.hasError) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: <Widget>[
+          AppErrorView(
+            message: async.error?.toString() ?? '加载失败',
+            onRetry: () => ref.invalidate(notificationsProvider),
+          ),
+        ],
+      );
+    }
+    if (items.isEmpty) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: const <Widget>[AppEmptyView(message: '暂无通知')],
+      );
+    }
+    return ListView.builder(
+      controller: _scrollController,
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(bottom: 12),
+      itemCount: items.length + 1,
+      itemBuilder: (context, index) {
+        if (index >= items.length) {
+          return ContentWidth(
+            maxWidth: 820,
+            padding: EdgeInsets.zero,
+            child: ListFooter(
+              loadingMore: feed?.loadingMore ?? false,
+              hasMore: feed?.hasMore ?? false,
+              showText: items.isNotEmpty,
+            ),
+          );
+        }
+        final item = items[index];
+        return ContentWidth(
+          maxWidth: 820,
+          padding: EdgeInsets.zero,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              _NotificationTile(item: item, onTap: () => _open(item)),
+              Divider(
+                height: 1,
+                thickness: 1,
+                color: Theme.of(context).colorScheme.outline
+                    .withValues(alpha: 0.1),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
 
+/// 单条通知：头像（未读小圆点）+ 昵称/类型 + 摘要 + 时间。
 class _NotificationTile extends StatelessWidget {
   const _NotificationTile({required this.item, required this.onTap});
 
@@ -151,6 +172,9 @@ class _NotificationTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final rawName = item.actorName?.trim() ?? '';
+    final actorName = rawName.isEmpty ? '有人' : rawName;
+    final excerpt = item.excerpt?.trim() ?? '';
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -161,14 +185,14 @@ class _NotificationTile extends StatelessWidget {
             Stack(
               clipBehavior: Clip.none,
               children: <Widget>[
-                Avatar(url: item.actorAvatar, size: 40),
+                Avatar(url: item.actorAvatar, name: actorName, size: 40),
                 if (!item.read)
                   Positioned(
                     right: -1,
                     top: -1,
                     child: Container(
-                      width: 8,
-                      height: 8,
+                      width: 9,
+                      height: 9,
                       decoration: BoxDecoration(
                         color: scheme.error,
                         shape: BoxShape.circle,
@@ -182,46 +206,49 @@ class _NotificationTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text.rich(
-                    TextSpan(
-                      children: <TextSpan>[
-                        TextSpan(
-                          text: item.actorName ?? '有人',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
+                  Row(
+                    children: <Widget>[
+                      Flexible(
+                        child: Text(
+                          actorName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                        TextSpan(text: ' ${item.title}'),
-                      ],
-                    ),
-                    style: theme.textTheme.bodyMedium,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        _typeLabel(item.type),
+                        maxLines: 1,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.primary,
+                        ),
+                      ),
+                    ],
                   ),
-                  if (item.excerpt != null &&
-                      item.excerpt!.isNotEmpty) ...<Widget>[
+                  if (excerpt.isNotEmpty) ...<Widget>[
                     const SizedBox(height: 4),
                     Text(
-                      item.excerpt!,
+                      excerpt,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
+                      style: theme.textTheme.bodyMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
-                        height: 1.5,
                       ),
                     ),
                   ],
-                  const SizedBox(height: 4),
-                  Text(
-                    formatDateTime(item.createTime),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
                 ],
               ),
             ),
-            const SizedBox(width: 6),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 18,
-              color: scheme.onSurfaceVariant,
+            const SizedBox(width: 12),
+            Text(
+              formatDateTime(item.createTime),
+              maxLines: 1,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: scheme.outline,
+              ),
             ),
           ],
         ),
@@ -230,6 +257,12 @@ class _NotificationTile extends StatelessWidget {
   }
 }
 
+String _typeLabel(String type) => switch (type.toUpperCase()) {
+  'BLOG_COMMENT' => '博客评论',
+  'ESSAY_COMMENT' => '随笔评论',
+  _ => '通知',
+};
+
 class _LoginPrompt extends StatelessWidget {
   const _LoginPrompt({required this.onLogin});
 
@@ -237,16 +270,26 @@ class _LoginPrompt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          const Icon(Icons.notifications_none_rounded, size: 42),
-          const SizedBox(height: 10),
-          const Text('登录后查看站内通知'),
-          const SizedBox(height: 14),
-          FilledButton(onPressed: onLogin, child: const Text('去登录')),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text('请先登录', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 6),
+            Text(
+              '登录后可查看评论与回复提醒',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: onLogin, child: const Text('去登录')),
+          ],
+        ),
       ),
     );
   }

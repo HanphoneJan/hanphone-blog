@@ -60,6 +60,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hanphone.blog.data.auth.TokenRefresher
 import com.hanphone.blog.data.auth.TokenStore
 import com.hanphone.blog.data.cache.ContentStore
 import com.hanphone.blog.data.chat.ChatConnectionState
@@ -68,6 +69,7 @@ import com.hanphone.blog.data.chat.ChatUser
 import com.hanphone.blog.data.chat.PrivateChatMessage
 import com.hanphone.blog.data.chat.PublicChatMessage
 import com.hanphone.blog.data.repo.BlogRepository
+import com.hanphone.blog.util.Jwt
 import com.hanphone.blog.ui.components.Avatar
 import com.hanphone.blog.ui.components.RowListSkeleton
 import com.hanphone.blog.ui.components.imeLiftAboveKeyboard
@@ -95,7 +97,11 @@ fun ChatScreen(onLogin: () -> Unit) {
 
     // 连接/断连（token 变化即切换；单例已连接则忽略重复 connect）
     LaunchedEffect(token) {
-        val t = token
+        var t = token
+        // access 只有 30 分钟：进入消息页时先续期，避免 socket/REST 带着过期令牌
+        if (t != null && Jwt.isExpired(t, skewSeconds = 120)) {
+            t = TokenRefresher.refresh(t) ?: t
+        }
         if (t != null) ChatSocket.connect(t) else ChatSocket.disconnect()
     }
 

@@ -7,6 +7,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/utils/validation.dart';
 import '../../data/repo/account_repository.dart';
 
+/// 找回密码：对齐原生 `ForgotPasswordScreen.kt`。
+///
+/// 向注册邮箱发通用验证码，验证后设置新密码；重置成功会让该用户全端下线，
+/// 所以这里不自动登录，回到上一层让用户用新密码登录。
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
 
@@ -19,7 +23,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   final TextEditingController _email = TextEditingController();
   final TextEditingController _captcha = TextEditingController();
   final TextEditingController _password = TextEditingController();
-  final TextEditingController _confirm = TextEditingController();
 
   bool _submitting = false;
   bool _sendingCaptcha = false;
@@ -33,7 +36,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     _email.dispose();
     _captcha.dispose();
     _password.dispose();
-    _confirm.dispose();
     super.dispose();
   }
 
@@ -87,25 +89,22 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       setState(() => _error = '新密码至少 6 位，且包含字母和数字');
       return;
     }
-    if (password != _confirm.text) {
-      setState(() => _error = '两次输入的密码不一致');
-      return;
-    }
     setState(() {
       _submitting = true;
       _error = null;
     });
     try {
-      await ref.read(accountRepositoryProvider).resetPassword(
+      await ref
+          .read(accountRepositoryProvider)
+          .resetPassword(
             email: email,
             captcha: _captcha.text.trim(),
             newPassword: password,
           );
       if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
       context.pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('密码已重置，请用新密码登录')),
-      );
+      messenger.showSnackBar(const SnackBar(content: Text('密码重置成功，请用新密码登录')));
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = error.toString());
@@ -117,103 +116,117 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('找回密码')),
-      body: Center(
+      appBar: AppBar(),
+      body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Text(
-                  '向注册邮箱发送验证码，验证后设置新密码。重置成功会让所有设备下线。',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                TextField(
-                  controller: _email,
-                  autofocus: true,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: '注册邮箱',
-                    prefixIcon: Icon(Icons.mail_outline_rounded),
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: TextField(
-                        controller: _captcha,
-                        decoration: const InputDecoration(
-                          labelText: '邮箱验证码',
-                          border: OutlineInputBorder(),
-                        ),
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Center(
+                    child: ClipOval(
+                      child: Image.asset(
+                        'assets/tray_icon.png',
+                        width: 68,
+                        height: 68,
+                        fit: BoxFit.cover,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    SizedBox(
-                      height: 56,
-                      child: OutlinedButton(
-                        onPressed:
-                            _countdown > 0 || _sendingCaptcha ? null : _sendCaptcha,
-                        child: Text(
-                          _countdown > 0
-                              ? '${_countdown}s'
-                              : (_sendingCaptcha ? '发送中' : '获取验证码'),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _password,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: '新密码（≥6 位，含字母和数字）',
-                    prefixIcon: Icon(Icons.lock_outline_rounded),
-                    border: OutlineInputBorder(),
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _confirm,
-                  obscureText: true,
-                  onSubmitted: (_) => _submitting ? null : _submit(),
-                  decoration: const InputDecoration(
-                    labelText: '确认新密码',
-                    prefixIcon: Icon(Icons.lock_reset_rounded),
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                if (_error != null) ...<Widget>[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   Text(
-                    _error!,
-                    style: TextStyle(color: theme.colorScheme.error),
+                    '找回密码',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '向注册邮箱发送验证码，验证后设置新密码',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Expanded(
+                        child: TextField(
+                          controller: _email,
+                          keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          decoration: const InputDecoration(
+                            labelText: '邮箱',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        height: 56,
+                        child: OutlinedButton(
+                          onPressed: _countdown > 0 || _sendingCaptcha
+                              ? null
+                              : _sendCaptcha,
+                          child: Text(
+                            _countdown > 0
+                                ? '${_countdown}s'
+                                : (_sendingCaptcha ? '发送中' : '获取验证码'),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _captcha,
+                    keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(
+                      labelText: '验证码',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _password,
+                    obscureText: true,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) {
+                      if (!_submitting) _submit();
+                    },
+                    decoration: const InputDecoration(
+                      labelText: '新密码',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(
+                        _error!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.error,
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    height: 44,
+                    child: FilledButton(
+                      onPressed: _submitting ? null : _submit,
+                      child: Text(_submitting ? '提交中…' : '重置密码'),
+                    ),
                   ),
                 ],
-                const SizedBox(height: 20),
-                SizedBox(
-                  height: 44,
-                  child: FilledButton(
-                    onPressed: _submitting ? null : _submit,
-                    child: _submitting
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('重置密码'),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),

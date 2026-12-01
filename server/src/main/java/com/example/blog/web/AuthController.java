@@ -5,11 +5,14 @@ import com.example.blog.po.StatusCode;
 import com.example.blog.po.User;
 import com.example.blog.po.UserSession;
 import com.example.blog.service.AuthSessionService;
+import com.example.blog.service.OAuthExchangeCodeStore;
+import com.example.blog.service.UserService;
 import com.example.blog.util.ClientIpUtil;
 import com.example.blog.util.TokenUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
@@ -31,9 +34,15 @@ public class AuthController {
     private static final Logger logger = LoggerFactory.getLogger(AuthController.class);
 
     private final AuthSessionService authSessionService;
+    private final UserService userService;
+    private final OAuthExchangeCodeStore exchangeCodes;
 
-    public AuthController(AuthSessionService authSessionService) {
+    public AuthController(AuthSessionService authSessionService,
+                          UserService userService,
+                          OAuthExchangeCodeStore exchangeCodes) {
         this.authSessionService = authSessionService;
+        this.userService = userService;
+        this.exchangeCodes = exchangeCodes;
     }
 
     /**
@@ -81,6 +90,54 @@ public class AuthController {
                 user, deviceName, request.getHeader("User-Agent"), ClientIpUtil.getClientIp(request)
         );
         return new Result<>(true, StatusCode.OK, "会话已建立", toMap(bundle));
+    }
+
+    /**
+     * 网页登录态 → 桌面客户端 SSO 交接。
+     *
+     * 浏览器已登录时，由 Web BFF 携带当前 access 调用本接口；服务端为桌面端新建一条
+     * 独立会话，并把会话放进 2 分钟、一次性的 exchange code（与 OAuth App 共用）。
+     * 桌面端只需 hanphone://oauth/callback?code=... 回调，再用 /oauth/app/exchange 兑换，
+     * 不把 access/refresh 放进 URL。
+     */
+    @PostMapping("/desktop-code")
+    public ResponseEntity<Result<Map<String, Object>>> desktopCode(
+            @RequestBody(required = false) Map<String, String> body,
+            HttpServletRequest request) {
+        String token = extractToken(request);
+        Long userId = requireUserId(token);
+        if (userId == null) {
+            // 用真正的 401：BFF/网页据状态码决定是否先用 HttpOnly Cookie 里的 refresh 续期。
+            return ResponseEntity.status(401)
+                    .body(new Result<>(false, StatusCode.ERROR, "请先在网页登录", null));
+        }
+        try {
+            User user = userService.findUserById(userId);
+            if (user == null) {
+                return ResponseEntity.status(401)
+                        .body(new Result<>(false, StatusCode.ERROR, "用户不存在", null));
+            }
+            String deviceName = headerOr(body, request, "deviceName");
+            if (deviceName == null || deviceName.isBlank()) {
+                deviceName = "桌面客户端";
+            }
+            AuthSessionService.TokenBundle bundle = authSessionService.create(
+                    user,
+                    deviceName,
+                    request.getHeader("User-Agent"),
+                    ClientIpUtil.getClientIp(request)
+            );
+            userService.clearSensitiveFields(user);
+            String code = exchangeCodes.issue(user, bundle);
+            Map<String, Object> data = new HashMap<>();
+            data.put("code", code);
+            data.put("expiresIn", 120);
+            return ResponseEntity.ok(new Result<>(true, StatusCode.OK, "桌面登录凭证已生成", data));
+        } catch (Exception e) {
+            logger.error("desktop-code 生成失败 userId={}", userId, e);
+            return ResponseEntity.status(500)
+                    .body(new Result<>(false, StatusCode.ERROR, "生成桌面登录凭证失败", null));
+        }
     }
 
     /** 退出登录：吊销当前会话（refresh 或 sid 任一即可） */

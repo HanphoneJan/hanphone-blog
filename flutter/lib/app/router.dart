@@ -5,6 +5,7 @@ import '../features/article/article_screen.dart';
 import '../features/auth/forgot_password_screen.dart';
 import '../features/chat/chat_screen.dart';
 import '../features/auth/login_screen.dart';
+import '../features/auth/register_screen.dart';
 import '../features/bookmark/bookmarks_screen.dart';
 import '../features/docs/doc_preview_screen.dart';
 import '../features/docs/docs_screen.dart';
@@ -23,6 +24,8 @@ import '../features/profile/profile_edit_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/project/projects_screen.dart';
 import '../features/search/search_screen.dart';
+import '../features/settings/appearance_screen.dart';
+import '../features/settings/data_management_screen.dart';
 import '../features/settings/sessions_screen.dart';
 import '../features/settings/settings_screen.dart';
 import 'app_shell.dart';
@@ -73,6 +76,10 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const SearchScreen(),
       ),
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
+      GoRoute(
+        path: '/register',
+        builder: (context, state) => const RegisterScreen(),
+      ),
       GoRoute(
         path: '/forgot',
         builder: (context, state) => const ForgotPasswordScreen(),
@@ -164,6 +171,14 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/settings',
         builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: '/settings/appearance',
+        builder: (context, state) => const AppearanceScreen(),
+      ),
+      GoRoute(
+        path: '/settings/data',
+        builder: (context, state) => const DataManagementScreen(),
       ),
     ],
     errorBuilder: (context, state) =>

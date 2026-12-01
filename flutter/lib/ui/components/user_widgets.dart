@@ -1,37 +1,53 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/image_url.dart';
 import '../../data/model/user.dart';
 
 class Avatar extends StatelessWidget {
-  const Avatar({super.key, this.url, this.size = 36, this.radius = 999});
+  const Avatar({
+    super.key,
+    this.url,
+    this.name,
+    this.size = 36,
+    this.radius = 999,
+  });
 
   final String? url;
+  final String? name;
   final double size;
   final double radius;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final picture = url;
-    final cacheWidth =
-        (size * MediaQuery.devicePixelRatioOf(context) * 1.25).round();
+    final picture = resolveImageUrl(url);
+    final cacheWidth = (size * MediaQuery.devicePixelRatioOf(context) * 1.25)
+        .round();
     final radiusValue = BorderRadius.circular(radius);
-    if (picture == null || picture.isEmpty) {
+    Widget placeholder() {
+      final display = name?.trim() ?? '';
+      final initial = display.isEmpty ? '匿' : display.substring(0, 1);
       return Container(
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: scheme.primary.withValues(alpha: 0.12),
+          color: scheme.primaryContainer,
           borderRadius: radiusValue,
         ),
         alignment: Alignment.center,
-        child: Icon(
-          Icons.person_rounded,
-          size: size * 0.55,
-          color: scheme.primary,
+        child: Text(
+          initial,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: scheme.onPrimaryContainer,
+            fontSize: size * 0.42,
+          ),
         ),
       );
+    }
+
+    if (picture == null || picture.isEmpty) {
+      return placeholder();
     }
     return ClipRRect(
       borderRadius: radiusValue,
@@ -41,17 +57,7 @@ class Avatar extends StatelessWidget {
         height: size,
         fit: BoxFit.cover,
         cacheWidth: cacheWidth,
-        errorBuilder: (context, error, stackTrace) => Container(
-          width: size,
-          height: size,
-          color: scheme.surfaceContainerHighest,
-          alignment: Alignment.center,
-          child: Icon(
-            Icons.person_rounded,
-            size: size * 0.55,
-            color: scheme.onSurfaceVariant,
-          ),
-        ),
+        errorBuilder: (context, error, stackTrace) => placeholder(),
       ),
     );
   }
@@ -77,7 +83,7 @@ class UserLine extends StatelessWidget {
     final displayName = user?.displayName ?? fallbackName;
     return Row(
       children: <Widget>[
-        Avatar(url: user?.avatar, size: 38),
+        Avatar(url: user?.avatar, name: displayName, size: 38),
         const SizedBox(width: 10),
         Expanded(
           child: Column(

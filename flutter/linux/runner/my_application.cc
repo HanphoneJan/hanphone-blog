@@ -20,6 +20,15 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
 
+  // 已经有窗口（第二次启动 / 深链回跳）时只把它提到前面：
+  // 注册的 GApplication id 是唯一的，第二次启动会把命令行转给本进程，
+  // 由 app_links 的 "command-line" 钩子读出 hanphone:// URL。
+  GList* windows = gtk_application_get_windows(GTK_APPLICATION(application));
+  if (windows != nullptr) {
+    gtk_window_present(GTK_WINDOW(windows->data));
+    return;
+  }
+
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
   gtk_window_set_default_size(window, 1280, 720);
@@ -77,7 +86,9 @@ static gboolean my_application_local_command_line(GApplication* application,
   g_application_activate(application);
   *exit_status = 0;
 
-  return TRUE;
+  // 返回 FALSE：让 GApplication 继续发出 "command-line" 信号（app_links 在这里
+  // 读取 argv[1] 的 hanphone:// URL），第二次启动时也会转发给已在运行的实例。
+  return FALSE;
 }
 
 // Implements GApplication::startup.
@@ -123,7 +134,12 @@ MyApplication* my_application_new() {
   // the application to be recognized beyond its binary name.
   g_set_prgname(APPLICATION_ID);
 
+  // 不能再用 G_APPLICATION_NON_UNIQUE：自定义 scheme 回跳（xdg-open hanphone://…）
+  // 需要把命令行转交给已在运行的实例，否则每次都会新开一个进程，登录 code
+  // 停在新进程里，原窗口永远收不到。
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID, "flags",
-                                     G_APPLICATION_NON_UNIQUE, nullptr));
+                                     G_APPLICATION_HANDLES_COMMAND_LINE |
+                                         G_APPLICATION_HANDLES_OPEN,
+                                     nullptr));
 }

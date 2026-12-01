@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/utils/image_url.dart';
+
 class RemoteImage extends StatelessWidget {
   const RemoteImage({
     super.key,
@@ -20,27 +22,21 @@ class RemoteImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(borderRadius);
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    if (url.isEmpty) {
-      return _Placeholder(
-        width: width,
-        height: height,
-        radius: radius,
-      );
+    final resolved = resolveImageUrl(url) ?? '';
+    if (resolved.isEmpty) {
+      return _Placeholder(width: width, height: height, radius: radius);
     }
-    final targetWidth = width;
+    final targetWidth = width != null && width!.isFinite ? width : null;
     return ClipRRect(
       borderRadius: radius,
       child: Image.network(
-        url,
+        resolved,
         width: width,
         height: height,
         fit: fit,
         cacheWidth: targetWidth == null ? null : (targetWidth * dpr).round(),
-        errorBuilder: (context, error, stackTrace) => _Placeholder(
-          width: width,
-          height: height,
-          radius: radius,
-        ),
+        errorBuilder: (context, error, stackTrace) =>
+            _Placeholder(width: width, height: height, radius: radius),
         loadingBuilder: (context, child, progress) {
           if (progress == null) return child;
           return _Placeholder(

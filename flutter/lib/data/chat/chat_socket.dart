@@ -16,10 +16,10 @@ import '../../data/repo/blog_repository.dart';
 
 final Provider<ChatSocketService> chatSocketProvider =
     Provider<ChatSocketService>((ref) {
-  final service = ChatSocketService(ref);
-  ref.onDispose(service.dispose);
-  return service;
-});
+      final service = ChatSocketService(ref);
+      ref.onDispose(service.dispose);
+      return service;
+    });
 
 /// socket.io 常连（聊天室 + 私信 + 已读回执 + 未读）。
 ///
@@ -36,8 +36,9 @@ class ChatSocketService {
       ValueNotifier<List<PublicChatMessage>>(const <PublicChatMessage>[]);
   final ValueNotifier<List<PrivateChatMessage>> privateMessages =
       ValueNotifier<List<PrivateChatMessage>>(const <PrivateChatMessage>[]);
-  final ValueNotifier<List<ChatUser>> users =
-      ValueNotifier<List<ChatUser>>(const <ChatUser>[]);
+  final ValueNotifier<List<ChatUser>> users = ValueNotifier<List<ChatUser>>(
+    const <ChatUser>[],
+  );
   final ValueNotifier<Map<int, int>> unreadByUser =
       ValueNotifier<Map<int, int>>(const <int, int>{});
   final ValueNotifier<int> unreadTotal = ValueNotifier<int>(0);
@@ -46,10 +47,21 @@ class ChatSocketService {
   final ValueNotifier<ChatUser?> adminProfile = ValueNotifier<ChatUser?>(null);
   final ValueNotifier<int> currentPeer = ValueNotifier<int>(0);
 
+  /// 私信历史加载失败原因（空态页展示 + 重试）。
+  final ValueNotifier<String?> privateError = ValueNotifier<String?>(null);
+
+  /// 管理员收件箱是否正在拉取全量用户（首屏骨架）。
+  final ValueNotifier<bool> usersLoading = ValueNotifier<bool>(false);
+
   io.Socket? _socket;
   Timer? _heartbeat;
   Timer? _publicPersistTimer;
   Timer? _privatePersistTimer;
+  final Map<int, DateTime> _privateFetchedAt = <int, DateTime>{};
+
+  /// [privateMessages] 当前归属的会话对端（0/null 表示无）。
+  int? _privateListPeer;
+  static const Duration _privateRefreshWindow = Duration(seconds: 30);
   bool _manuallyClosed = false;
   bool _seeded = false;
   int? _myUserId;
@@ -84,6 +96,11 @@ class ChatSocketService {
 
     final options = io.OptionBuilder()
         .setPath('/chat-api/socket.io')
+        // socket_io_client 3.1.x 的 native Transports 只实现了 WebSocket：
+        // 默认 transports 为 ['polling', ...] 时仍用 WebSocketTransport，但查询串
+        // 会写成 transport=polling，服务端按 polling 处理导致握手一直挂起。
+        // 显式只启用 websocket，查询串才是 transport=websocket。
+        .setTransports(['websocket'])
         .enableReconnection()
         .setReconnectionDelay(1000)
         .setReconnectionDelayMax(5000)
@@ -114,7 +131,9 @@ class ChatSocketService {
       if (!text.startsWith('认证成功')) notice.value = text;
     });
     socket.on('publicHistory', (data) {
-      final items = asList(data, PublicChatMessage.fromJson);
+      final items = _sortedPublicHistory(
+        asList(data, PublicChatMessage.fromJson),
+      );
       publicMessages.value = items;
       _persistPublic(force: true);
     });
@@ -180,10 +199,7 @@ class ChatSocketService {
       publicMessages.value = publicMessages.value
           .map(
             (item) => item.tempId == tempId
-                ? item.copyWith(
-                    content: '（AI 回复生成失败）',
-                    clearTempId: true,
-                  )
+                ? item.copyWith(content: '（AI 回复生成失败）', clearTempId: true)
                 : item,
           )
           .toList(growable: false);
@@ -227,6 +243,10 @@ class ChatSocketService {
       users.value = const <ChatUser>[];
       adminProfile.value = null;
       currentPeer.value = 0;
+      privateError.value = null;
+      usersLoading.value = false;
+      _privateFetchedAt.clear();
+      _privateListPeer = null;
     }
   }
 
@@ -234,7 +254,9 @@ class ChatSocketService {
     var token = _ref.read(authControllerProvider)?.token ?? fallbackToken;
     if (token == null || token.isEmpty) return;
     if (isTokenExpired(token, leeway: const Duration(seconds: 60))) {
-      await _ref.read(authControllerProvider.notifier).refresh(staleToken: token);
+      await _ref
+          .read(authControllerProvider.notifier)
+          .refresh(staleToken: token);
       token = _ref.read(authControllerProvider)?.token ?? token;
     }
     _socket?.emit('authenticate', token);
@@ -273,37 +295,70 @@ class ChatSocketService {
   }
 
   // ===== 会话 =====
-  Future<void> openConversation(int peer) async {
+  /// 打开与 [peer] 的会话。[force] 跳过 30s 节流（错误重试时用）。
+  ///
+  /// 节流与原生一致：切 Tab / 反复进入页面不重复拉 REST，避免闪烁与请求风暴。
+  Future<void> openConversation(int peer, {bool force = false}) async {
+    if (peer <= 0) return;
     currentPeer.value = peer;
-    privateMessages.value = const <PrivateChatMessage>[];
-    final key = _privateKey(peer);
-    final raw = await _cache.read(key);
-    if (raw is List) {
-      privateMessages.value = raw
-          .whereType<Map<Object?, Object?>>()
-          .map((item) => PrivateChatMessage.fromJson(asMap(item)))
-          .toList(growable: false);
+    privateError.value = null;
+
+    final listPeer = _privateListPeer;
+    final lastFetchedAt = _privateFetchedAt[peer];
+    final isFresh =
+        lastFetchedAt != null &&
+        DateTime.now().difference(lastFetchedAt) < _privateRefreshWindow;
+    // 节流命中：列表本就是该会话、30s 内拉过、且期间没有未读新消息。
+    if (!force &&
+        listPeer == peer &&
+        isFresh &&
+        privateMessages.value.isNotEmpty &&
+        (unreadByUser.value[peer] ?? 0) == 0) {
+      _emitMarkRead(peer);
+      return;
+    }
+
+    if (listPeer != peer) {
+      privateMessages.value = const <PrivateChatMessage>[];
+    }
+    if (privateMessages.value.isEmpty) {
+      final raw = await _cache.read(_privateKey(peer));
+      if (raw is List) {
+        privateMessages.value = _sortedPrivateHistory(
+          raw
+              .whereType<Map<Object?, Object?>>()
+              .map((item) => PrivateChatMessage.fromJson(asMap(item)))
+              .toList(growable: false),
+        );
+      }
+      _privateListPeer = peer;
     }
     try {
       final history = peer == 1000
           ? await _api.messagesWithAdmin()
           : await _api.messagesWithUser(peer);
-      privateMessages.value = history;
+      privateMessages.value = _sortedPrivateHistory(history);
+      _privateListPeer = peer;
+      _privateFetchedAt[peer] = DateTime.now();
       await _cache.write(
-        key,
-        history.map((message) => message.toJson()).toList(growable: false),
+        _privateKey(peer),
+        privateMessages.value
+            .map((message) => message.toJson())
+            .toList(growable: false),
       );
       if (peer == 1000 && adminProfile.value == null) {
         adminProfile.value = await _api.adminProfile();
       }
     } catch (error, stackTrace) {
       AppLog.w('load private history failed', error, stackTrace);
-      notice.value = '聊天记录加载失败';
+      privateError.value = '历史消息加载失败，点击重试';
     }
     _emitMarkRead(peer);
   }
 
-  void closeConversation() {
+  /// 关闭会话；只有当前会话仍是 [peer] 时才复位（切会话时旧页面 dispose 不会误清）。
+  void closeConversation([int? peer]) {
+    if (peer != null && currentPeer.value != peer) return;
     currentPeer.value = 0;
   }
 
@@ -327,8 +382,8 @@ class ChatSocketService {
     final myId = _myUserId;
     final mine = message.isMine(myId);
     final peer = currentPeer.value;
-    final belongs = peer > 0 &&
-        (message.senderId == peer || message.receiverId == peer);
+    final belongs =
+        peer > 0 && (message.senderId == peer || message.receiverId == peer);
 
     if (belongs &&
         message.id > 0 &&
@@ -337,6 +392,7 @@ class ChatSocketService {
         ...privateMessages.value,
         message,
       ];
+      _privateListPeer = peer;
       _persistPrivate();
     }
 
@@ -357,17 +413,19 @@ class ChatSocketService {
     final readUpTo = asInt(json['readUpToMessageId']);
     if (peer <= 0 || readUpTo <= 0) return;
     var changed = false;
-    final updated = privateMessages.value.map((message) {
-      if (!message.isRead &&
-          message.senderId == _myUserId &&
-          message.receiverId == peer &&
-          message.id > 0 &&
-          message.id <= readUpTo) {
-        changed = true;
-        return message.copyWith(isRead: true);
-      }
-      return message;
-    }).toList(growable: false);
+    final updated = privateMessages.value
+        .map((message) {
+          if (!message.isRead &&
+              message.senderId == _myUserId &&
+              message.receiverId == peer &&
+              message.id > 0 &&
+              message.id <= readUpTo) {
+            changed = true;
+            return message.copyWith(isRead: true);
+          }
+          return message;
+        })
+        .toList(growable: false);
     if (changed) {
       privateMessages.value = updated;
       _persistPrivate(force: true);
@@ -400,6 +458,7 @@ class ChatSocketService {
 
   // ===== REST 预取 =====
   Future<void> _loadAdminData() async {
+    if (users.value.isEmpty) usersLoading.value = true;
     try {
       final (userList, unreadMap) = await (_api.users(), _api.unread()).wait;
       users.value = userList;
@@ -407,6 +466,8 @@ class ChatSocketService {
       _persistUsers();
     } catch (error, stackTrace) {
       AppLog.w('load admin chat data failed', error, stackTrace);
+    } finally {
+      usersLoading.value = false;
     }
   }
 
@@ -447,10 +508,12 @@ class ChatSocketService {
     try {
       final publicRaw = await _cache.read('chat.public.v1');
       if (publicRaw is List && publicMessages.value.isEmpty) {
-        publicMessages.value = publicRaw
-            .whereType<Map<Object?, Object?>>()
-            .map((item) => PublicChatMessage.fromJson(asMap(item)))
-            .toList(growable: false);
+        publicMessages.value = _sortedPublicHistory(
+          publicRaw
+              .whereType<Map<Object?, Object?>>()
+              .map((item) => PublicChatMessage.fromJson(asMap(item)))
+              .toList(growable: false),
+        );
       }
       final usersRaw = await _cache.read('chat.users.v1');
       if (usersRaw is List && users.value.isEmpty) {
@@ -528,6 +591,51 @@ class ChatSocketService {
     if (token != null && token.isNotEmpty) connect(token);
   }
 
+  // ===== 排序 =====
+  /// 历史消息按时间升序（无时间戳的置后），同时间按 id 升序，保持稳定。
+  List<PublicChatMessage> _sortedPublicHistory(List<PublicChatMessage> items) {
+    return _sortStable(
+      items,
+      (a, b) => _compareChatOrder(a.time, a.id, b.time, b.id),
+    );
+  }
+
+  List<PrivateChatMessage> _sortedPrivateHistory(
+    List<PrivateChatMessage> items,
+  ) {
+    return _sortStable(
+      items,
+      (a, b) => _compareChatOrder(a.time, a.id, b.time, b.id),
+    );
+  }
+
+  static int _compareChatOrder(
+    DateTime? leftTime,
+    int leftId,
+    DateTime? rightTime,
+    int rightId,
+  ) {
+    if (leftTime != null && rightTime != null) {
+      final byTime = leftTime.compareTo(rightTime);
+      if (byTime != 0) return byTime;
+    } else if (leftTime == null && rightTime != null) {
+      return 1;
+    } else if (leftTime != null && rightTime == null) {
+      return -1;
+    }
+    return leftId.compareTo(rightId);
+  }
+
+  static List<T> _sortStable<T>(List<T> items, int Function(T a, T b) compare) {
+    if (items.length < 2) return items;
+    final order = List<int>.generate(items.length, (index) => index);
+    order.sort((a, b) {
+      final result = compare(items[a], items[b]);
+      return result != 0 ? result : a.compareTo(b);
+    });
+    return <T>[for (final index in order) items[index]];
+  }
+
   void dispose() {
     _heartbeat?.cancel();
     _publicPersistTimer?.cancel();
@@ -544,5 +652,7 @@ class ChatSocketService {
     notice.dispose();
     adminProfile.dispose();
     currentPeer.dispose();
+    privateError.dispose();
+    usersLoading.dispose();
   }
 }

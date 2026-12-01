@@ -1,0 +1,18 @@
+/// 把后端返回的相对路径 / 无 scheme 地址补全为可打开的 http(s) URL。
+///
+/// 原生 `SearchScreen.kt` / `ProjectsScreen.kt` 的兜底逻辑：
+/// - 已是 http(s) 原样返回；
+/// - 以 `/` 开头拼站点域名；
+/// - 其余无 scheme 的地址补 `https://`。
+String normalizeHttpUrl(String raw, {String siteBase = 'https://hanphone.cn'}) {
+  final input = raw.trim();
+  if (input.isEmpty) return input;
+  final lower = input.toLowerCase();
+  if (lower.startsWith('http://') || lower.startsWith('https://')) {
+    return input;
+  }
+  if (input.startsWith('/')) {
+    return '$siteBase$input';
+  }
+  return 'https://$input';
+}

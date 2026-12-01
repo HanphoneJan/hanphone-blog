@@ -97,7 +97,7 @@ fun NotificationsScreen(
             token == null -> LoginGuide(onLogin)
             else -> PullRefresh(vm, Modifier.weight(1f).fillMaxWidth()) {
                 when {
-                    vm.loading && items.isEmpty() -> RowListSkeleton(leading = 40.dp, contentPadding = 16.dp)
+                    vm.loading && items.isEmpty() -> RowListSkeleton(leading = 40.dp, contentPadding = 16.dp, trailing = 52.dp)
                     vm.error != null && items.isEmpty() -> ErrorBox(vm.error!!, onRetry = { vm.refresh() })
                     items.isEmpty() -> EmptyBox("暂无通知")
                     else -> LazyColumn(

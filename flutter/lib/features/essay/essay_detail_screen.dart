@@ -1,19 +1,25 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_controller.dart';
 import '../../core/auth/auth_guard.dart';
+import '../../core/config.dart';
 import '../../core/utils/format.dart';
 import '../../data/model/comment.dart';
+import '../../data/model/essay.dart';
 import '../../data/repo/essay_repository.dart';
+import '../../app/breakpoints.dart';
 import '../../ui/components/app_skeleton.dart';
-import '../../ui/components/app_state_views.dart';
 import '../../ui/components/content_width.dart';
-import '../../ui/components/section_header.dart';
+import '../../ui/components/desktop_back_button.dart';
+import '../../ui/components/app_state_views.dart';
+import '../../ui/components/detail_actions.dart';
+import '../../ui/components/markdown_view.dart';
+import '../../ui/components/remote_image.dart';
 import '../../ui/components/user_widgets.dart';
 import '../bookmark/bookmark_store.dart';
 import 'essay_provider.dart';
-import 'essays_screen.dart';
 
 class EssayDetailScreen extends ConsumerStatefulWidget {
   const EssayDetailScreen({super.key, required this.id});
@@ -25,39 +31,76 @@ class EssayDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _EssayDetailScreenState extends ConsumerState<EssayDetailScreen> {
-  final TextEditingController _commentController = TextEditingController();
-  EssayComment? _replyTo;
-  bool _sending = false;
+  List<EssayComment>? _comments;
+  bool? _likedOverride;
+  int? _likesOverride;
 
-  @override
-  void dispose() {
-    _commentController.dispose();
-    super.dispose();
+  Future<void> _refresh() async {
+    if (mounted) {
+      setState(() {
+        _comments = null;
+        _likedOverride = null;
+        _likesOverride = null;
+      });
+    }
+    try {
+      final refreshed = ref.refresh(essayDetailProvider(widget.id).future);
+      await refreshed;
+    } catch (_) {
+      // 错误态由 provider 呈现。
+    }
   }
 
-  Future<void> _toggleLike(EssayDetailData data) async {
+  Future<void> _share() async {
+    await Clipboard.setData(
+      ClipboardData(text: '${AppConfig.siteBase}/essays/${widget.id}'),
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('随笔链接已复制')));
+  }
+
+  Future<void> _toggleLike() async {
+    final data = ref.read(essayDetailProvider(widget.id)).value;
+    if (data == null) return;
     if (!ensureSignedIn(context, ref, message: '登录后才能点赞')) return;
     final userId = ref.read(authControllerProvider)?.user?.id;
     if (userId == null) return;
+
+    final previousLiked = _likedOverride ?? data.essay.liked;
+    final previousLikes = _likesOverride ?? data.essay.likes;
+    final nextLiked = !previousLiked;
+    var nextLikes = previousLikes + (nextLiked ? 1 : -1);
+    if (nextLikes < 0) nextLikes = 0;
+    setState(() {
+      _likedOverride = nextLiked;
+      _likesOverride = nextLikes;
+    });
+
     try {
       await ref
           .read(essayRepositoryProvider)
-          .like(essayId: widget.id, userId: userId, isLike: !data.essay.liked);
-      ref.invalidate(essayDetailProvider(widget.id));
-      ref.invalidate(essayFeedProvider);
+          .like(essayId: widget.id, userId: userId, isLike: nextLiked);
     } catch (error) {
       if (!mounted) return;
+      setState(() {
+        _likedOverride = previousLiked;
+        _likesOverride = previousLikes;
+      });
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(error.toString())));
     }
   }
 
-  Future<void> _toggleBookmark() async {
+  Future<void> _toggleBookmark(bool bookmarked) async {
     if (!ensureSignedIn(context, ref, message: '登录后才能收藏')) return;
     try {
       await ref
           .read(bookmarkStoreProvider.notifier)
           .toggle('ESSAY', '${widget.id}');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(bookmarked ? '已取消收藏' : '已收藏')));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -65,231 +108,173 @@ class _EssayDetailScreenState extends ConsumerState<EssayDetailScreen> {
     }
   }
 
-  Future<void> _submit() async {
-    final content = _commentController.text.trim();
-    if (content.isEmpty || _sending) return;
-    if (!ensureSignedIn(context, ref, message: '登录后才能评论')) return;
-    final userId = ref.read(authControllerProvider)?.user?.id;
-    if (userId == null) return;
-    setState(() => _sending = true);
-    try {
-      await ref
-          .read(essayRepositoryProvider)
-          .postComment(
-            essayId: widget.id,
-            userId: userId,
-            content: content,
-            parentCommentId: _replyTo?.id,
-          );
-      _commentController.clear();
-      setState(() => _replyTo = null);
-      ref.invalidate(essayDetailProvider(widget.id));
-      ref.invalidate(essayFeedProvider);
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error.toString())));
-    } finally {
-      if (mounted) setState(() => _sending = false);
-    }
+  Future<void> _openComment(EssayComment? replyTo) async {
+    if (!ensureSignedIn(context, ref, message: '请先登录')) return;
+    final posted = await showDialog<EssayComment>(
+      context: context,
+      builder: (dialogContext) =>
+          _EssayCommentDialog(essayId: widget.id, replyTo: replyTo),
+    );
+    if (posted == null || !mounted) return;
+    final current =
+        _comments ??
+        ref.read(essayDetailProvider(widget.id)).value?.comments ??
+        const <EssayComment>[];
+    setState(() => _comments = <EssayComment>[...current, posted]);
   }
 
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(essayDetailProvider(widget.id));
-    return Scaffold(
-      appBar: AppBar(title: const Text('随笔')),
-      body: async.when(
-        loading: () => const ContentWidth(
-          maxWidth: 760,
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                SkeletonBox(width: 160, height: 14),
-                SizedBox(height: 16),
-                SkeletonBox(height: 16),
-                SizedBox(height: 8),
-                SkeletonBox(height: 16),
-                SizedBox(height: 8),
-                FractionallySizedBox(
-                  widthFactor: 0.7,
-                  child: SkeletonBox(height: 16),
-                ),
-              ],
-            ),
-          ),
-        ),
-        error: (error, stackTrace) => AppErrorView(
+    final compact = breakpointOf(MediaQuery.sizeOf(context).width).isCompact;
+
+    final content = async.when(
+      skipLoadingOnRefresh: true,
+      loading: () => const _EssayDetailSkeleton(),
+      error: (error, stackTrace) => Center(
+        child: AppErrorView(
           message: error.toString(),
           onRetry: () => ref.invalidate(essayDetailProvider(widget.id)),
         ),
-        data: (data) => _buildBody(context, data),
+      ),
+      data: (data) {
+        final bookmarked =
+            ref
+                .watch(bookmarkStoreProvider)
+                .value
+                ?.contains('ESSAY:${widget.id}') ??
+            false;
+        return Column(
+          children: <Widget>[
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _refresh,
+                child: _buildContent(context, data),
+              ),
+            ),
+            _buildBottomBar(context, data, bookmarked),
+          ],
+        );
+      },
+    );
+
+    return Scaffold(
+      appBar: compact ? AppBar(title: const SizedBox.shrink()) : null,
+      body: Stack(
+        children: <Widget>[
+          Positioned.fill(child: content),
+          if (!compact)
+            const Positioned(top: 12, left: 12, child: DesktopBackButton()),
+        ],
       ),
     );
   }
 
-  Widget _buildBody(BuildContext context, EssayDetailData data) {
+  Widget _buildContent(BuildContext context, EssayDetailData data) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final essay = data.essay;
-    final loggedIn = ref.watch(authControllerProvider)?.user != null;
-    final bookmarked =
-        ref
-            .watch(bookmarkStoreProvider)
-            .value
-            ?.contains('ESSAY:${widget.id}') ??
-        false;
-    final commentsById = <int, EssayComment>{
-      for (final comment in data.comments) comment.id: comment,
-    };
+    final comments = _comments ?? data.comments;
+    final images = _collectImages(essay);
 
     return CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       slivers: <Widget>[
         SliverToBoxAdapter(
           child: ContentWidth(
-            maxWidth: 760,
+            maxWidth: readableContentWidth(MediaQuery.sizeOf(context).width),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const SizedBox(height: 16),
-                UserLine(
-                  user: essay.user,
-                  subtitle: formatDate(essay.createTime),
-                  trailing: essay.recommend ? const RecommendStar() : null,
-                ),
-                if (essay.title.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 12),
-                  Text(
-                    essay.title,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    detailTopPadding(MediaQuery.sizeOf(context).width),
+                    16,
+                    16,
                   ),
-                ],
-                const SizedBox(height: 12),
-                if (essay.content.trim().isNotEmpty)
-                  SelectionArea(
-                    child: Text(
-                      essay.content,
-                      style: theme.textTheme.bodyMedium?.copyWith(height: 1.8),
-                    ),
-                  ),
-                if (essay.images.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 12),
-                  EssayImageGrid(images: essay.images, thumbnail: false),
-                ],
-                const SizedBox(height: 16),
-                Wrap(
-                  spacing: 8,
-                  children: <Widget>[
-                    FilledButton.tonalIcon(
-                      onPressed: () => _toggleLike(data),
-                      icon: Icon(
-                        essay.liked
-                            ? Icons.favorite_rounded
-                            : Icons.favorite_border_rounded,
-                        size: 18,
-                        color: essay.liked
-                            ? Theme.of(context).colorScheme.primary
-                            : null,
-                      ),
-                      label: Text('${essay.likes}'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _toggleBookmark,
-                      icon: Icon(
-                        bookmarked
-                            ? Icons.bookmark_rounded
-                            : Icons.bookmark_border_rounded,
-                        size: 18,
-                      ),
-                      label: Text(bookmarked ? '已收藏' : '收藏'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Divider(color: scheme.outlineVariant.withValues(alpha: 0.6)),
-                const SizedBox(height: 12),
-                SectionHeader(title: '评论 ${data.comments.length}'),
-                Container(
-                  margin: const EdgeInsets.only(bottom: 14),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: scheme.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: scheme.outlineVariant.withValues(alpha: 0.6),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Row(
                     children: <Widget>[
-                      if (_replyTo != null)
-                        Row(
+                      Avatar(
+                        url: essay.user?.avatar,
+                        name: essay.user?.displayName ?? '友',
+                        size: 42,
+                        radius: 8,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
-                            Expanded(
-                              child: Text(
-                                '回复 @${_replyTo!.user?.displayName ?? '匿名'}',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: scheme.primary,
-                                ),
+                            Text(
+                              essay.user?.displayName ?? '友',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: scheme.primary,
                               ),
                             ),
-                            InkWell(
-                              onTap: () => setState(() => _replyTo = null),
-                              child: Icon(
-                                Icons.close_rounded,
-                                size: 16,
-                                color: scheme.onSurfaceVariant,
+                            Text(
+                              formatDateTime(essay.createTime),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: scheme.outline,
                               ),
                             ),
                           ],
-                        ),
-                      TextField(
-                        controller: _commentController,
-                        minLines: 1,
-                        maxLines: 4,
-                        readOnly: !loggedIn,
-                        onTap: loggedIn
-                            ? null
-                            : () => ensureSignedIn(
-                                context,
-                                ref,
-                                message: '登录后才能评论',
-                              ),
-                        decoration: InputDecoration(
-                          hintText: loggedIn ? '写下你的评论…' : '登录后参与评论',
-                          border: InputBorder.none,
-                          isDense: true,
-                        ),
-                      ),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton(
-                          onPressed: _sending ? null : _submit,
-                          child: const Text('发送'),
                         ),
                       ),
                     ],
                   ),
                 ),
-                if (data.comments.isEmpty)
-                  const AppEmptyView(message: '还没有评论')
-                else
-                  for (final comment in data.comments)
-                    _EssayCommentTile(
-                      comment: comment,
-                      replyToName: commentsById[comment.parentCommentId]
-                          ?.user
-                          ?.displayName,
-                      onReply: () {
-                        if (!ensureSignedIn(context, ref)) return;
-                        setState(() => _replyTo = comment);
-                      },
+                if (essay.content.trim().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: MarkdownView(data: essay.content),
+                  ),
+                if (images.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    child: Column(
+                      children: <Widget>[
+                        for (var index = 0; index < images.length; index++) ...[
+                          if (index > 0) const SizedBox(height: 8),
+                          RemoteImage(
+                            url: images[index],
+                            width: double.infinity,
+                            fit: BoxFit.fitWidth,
+                            borderRadius: 10,
+                          ),
+                        ],
+                      ],
                     ),
-                const SizedBox(height: 40),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 20,
+                  ),
+                  child: Divider(
+                    height: 1,
+                    color: scheme.outline.withValues(alpha: 0.3),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    '评论（${comments.length}）',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                for (final comment in comments)
+                  _EssayCommentTile(
+                    comment: comment,
+                    onReply: () => _openComment(comment),
+                  ),
+                const SizedBox(height: 24),
               ],
             ),
           ),
@@ -297,18 +282,89 @@ class _EssayDetailScreenState extends ConsumerState<EssayDetailScreen> {
       ],
     );
   }
+
+  Widget _buildBottomBar(
+    BuildContext context,
+    EssayDetailData data,
+    bool bookmarked,
+  ) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final liked = _likedOverride ?? data.essay.liked;
+    final likes = _likesOverride ?? data.essay.likes;
+
+    return ContentWidth(
+      maxWidth: readableContentWidth(MediaQuery.sizeOf(context).width),
+      padding: EdgeInsets.zero,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Divider(height: 1, color: scheme.outline.withValues(alpha: 0.15)),
+          ColoredBox(
+            color: scheme.surface,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: <Widget>[
+                    BottomActionItem(
+                      icon: liked ? Icons.favorite : Icons.favorite_border,
+                      label: '点赞 $likes',
+                      tint: liked ? scheme.primary : scheme.onSurfaceVariant,
+                      onTap: _toggleLike,
+                    ),
+                    BottomActionItem(
+                      icon: Icons.email,
+                      label: '评论',
+                      onTap: () => _openComment(null),
+                    ),
+                    BottomActionItem(
+                      icon: bookmarked ? Icons.bookmark : Icons.bookmark_border,
+                      label: '收藏',
+                      tint: bookmarked
+                          ? scheme.primary
+                          : scheme.onSurfaceVariant,
+                      onTap: () => _toggleBookmark(bookmarked),
+                    ),
+                    BottomActionItem(
+                      icon: Icons.share,
+                      label: '分享',
+                      onTap: _share,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<String> _collectImages(Essay essay) {
+    final urls = <String>[];
+    for (final file in essay.files) {
+      if (!file.isImage) continue;
+      final url = file.originalUrl.trim();
+      if (url.isNotEmpty) urls.add(url);
+    }
+    final legacy = essay.image?.trim();
+    if (legacy != null && legacy.isNotEmpty) urls.add(legacy);
+    final seen = <String>{};
+    return <String>[
+      for (final url in urls)
+        if (seen.add(url)) url,
+    ];
+  }
 }
 
 class _EssayCommentTile extends StatelessWidget {
-  const _EssayCommentTile({
-    required this.comment,
-    required this.onReply,
-    this.replyToName,
-  });
+  const _EssayCommentTile({required this.comment, required this.onReply});
 
   final EssayComment comment;
   final VoidCallback onReply;
-  final String? replyToName;
 
   @override
   Widget build(BuildContext context) {
@@ -316,13 +372,16 @@ class _EssayCommentTile extends StatelessWidget {
     final scheme = theme.colorScheme;
     return InkWell(
       onTap: onReply,
-      borderRadius: BorderRadius.circular(10),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 9),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Avatar(url: comment.user?.avatar, size: 36),
+            Avatar(
+              url: comment.user?.avatar,
+              name: comment.user?.displayName ?? '友',
+              size: 36,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -332,45 +391,174 @@ class _EssayCommentTile extends StatelessWidget {
                     children: <Widget>[
                       Flexible(
                         child: Text(
-                          comment.user?.displayName ?? '匿名',
+                          comment.user?.displayName ?? '友',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
+                          style: theme.textTheme.bodyMedium?.copyWith(
                             fontWeight: FontWeight.w600,
-                            color: scheme.primary,
+                            color: scheme.onSurface,
                           ),
                         ),
                       ),
                       if (comment.adminComment) ...<Widget>[
                         const SizedBox(width: 6),
-                        const TypeBadge(label: '博主'),
-                      ],
-                      const SizedBox(width: 8),
-                      Text(
-                        formatDate(comment.createTime),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
+                        Text(
+                          '【博主】',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.primary,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
-                  if (replyToName != null)
-                    Text(
-                      '回复 @$replyToName',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.primary,
-                      ),
-                    ),
-                  const SizedBox(height: 3),
-                  SelectionArea(
-                    child: Text(
-                      comment.content,
-                      style: theme.textTheme.bodyMedium?.copyWith(height: 1.6),
+                  const SizedBox(height: 4),
+                  Text(comment.content, style: theme.textTheme.bodyMedium),
+                  const SizedBox(height: 4),
+                  Text(
+                    formatDateTime(comment.createTime),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.outline,
                     ),
                   ),
                 ],
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EssayCommentDialog extends ConsumerStatefulWidget {
+  const _EssayCommentDialog({required this.essayId, this.replyTo});
+
+  final int essayId;
+  final EssayComment? replyTo;
+
+  @override
+  ConsumerState<_EssayCommentDialog> createState() =>
+      _EssayCommentDialogState();
+}
+
+class _EssayCommentDialogState extends ConsumerState<_EssayCommentDialog> {
+  final TextEditingController _controller = TextEditingController();
+  bool _sending = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final content = _controller.text.trim();
+    if (content.isEmpty || _sending) return;
+    final userId = ref.read(authControllerProvider)?.user?.id;
+    if (userId == null) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() => _sending = true);
+    try {
+      final comment = await ref
+          .read(essayRepositoryProvider)
+          .postComment(
+            essayId: widget.essayId,
+            userId: userId,
+            content: content,
+            parentCommentId: widget.replyTo?.id,
+          );
+      if (!mounted) return;
+      Navigator.of(context).pop(comment);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _sending = false);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final replyName = widget.replyTo?.user?.displayName ?? '匿名';
+    return AlertDialog(
+      title: Text(widget.replyTo == null ? '发表评论' : '回复 @$replyName'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        minLines: 2,
+        maxLines: 5,
+        enabled: !_sending,
+        decoration: const InputDecoration(
+          labelText: '说点什么…',
+          border: OutlineInputBorder(),
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: _sending ? null : () => Navigator.of(context).pop(),
+          child: const Text('取消'),
+        ),
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _controller,
+          builder: (context, value, child) {
+            final enabled = !_sending && value.text.trim().isNotEmpty;
+            return TextButton(
+              onPressed: enabled ? _submit : null,
+              child: Text(_sending ? '发送中…' : '发送'),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _EssayDetailSkeleton extends StatelessWidget {
+  const _EssayDetailSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    return SingleChildScrollView(
+      child: ContentWidth(
+        maxWidth: readableContentWidth(width),
+        padding: EdgeInsets.fromLTRB(16, detailTopPadding(width), 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            // 作者头像 + 昵称 / 时间（随笔详情没有大标题）
+            Row(
+              children: const <Widget>[
+                SkeletonBox(width: 42, height: 42, radius: 8),
+                SizedBox(width: 10),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    SkeletonBox(width: 96, height: 14, radius: 4),
+                    SizedBox(height: 6),
+                    SkeletonBox(width: 64, height: 11, radius: 4),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            for (var index = 0; index < 4; index++) ...<Widget>[
+              FractionallySizedBox(
+                widthFactor: index == 3 ? 0.62 : 1,
+                child: const SkeletonBox(height: 14, radius: 4),
+              ),
+              const SizedBox(height: 9),
+            ],
+            const SizedBox(height: 10),
+            for (var index = 0; index < 3; index++) ...<Widget>[
+              FractionallySizedBox(
+                widthFactor: index == 2 ? 0.7 : 1,
+                child: const SkeletonBox(height: 14, radius: 4),
+              ),
+              const SizedBox(height: 9),
+            ],
           ],
         ),
       ),

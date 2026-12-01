@@ -2,7 +2,7 @@
 
 一套 Dart 代码覆盖 Linux / Windows / macOS / Android / iOS，与 [`android/`](../android) 原生客户端**并存**（不替代它）。计划、决策与里程碑见 [`docs/flutter/PLAN.md`](../docs/flutter/PLAN.md)。
 
-> 当前进度：**M0–M6 完成**；Linux / Android / Windows 已出包，Android 已装真机验证。macOS/iOS 因没有 Apple 开发者账号按用户要求跳过；后台管理不在此客户端。
+> 当前进度：**M0–M6 完成**，所有已实现页面已按原生 Android 逐页对齐；Linux / Android / Windows 已出包，Android 已装真机验证。macOS/iOS 因没有 Apple 开发者账号按用户要求跳过；后台管理不在此客户端。
 
 ## 已实现
 
@@ -26,7 +26,7 @@
 **M2 · 账号与社交**
 
 - 登录 / 注册 / 找回密码（邮箱验证码 60s、密码规则、md5、注册后自动登录）
-- GitHub / Google 第三方登录（系统浏览器 + 一次性 code 去重兑换）
+- GitHub / Google 第三方登录（系统浏览器 + 一次性 code 去重兑换）；桌面「使用网页登录状态」SSO
 - 资料编辑：昵称、头像（上传或填 URL）、邮箱验证码、改密
 - 通知：列表 / 分页 / 未读角标（60s 轮询）/ 单条已读 / 全部已读
 - 收藏：全局收藏态（乐观更新、失败回滚），博客 / 随笔 / 文档三类 Tab
@@ -77,8 +77,19 @@
 - **骨架**：文章骨架改为 16:9 封面 + 文本行；随笔骨架改为头像 + 文本 + 九宫格。
 - **启动图标**：Android 自适应图标与原生共用同一张 1024 前景（`assets/icon_foreground.png`），并把 `flutter_launcher_icons` 的 foreground inset 设为 0；不再出现 Flutter 版图标被额外缩小的现象。
 - **头像清晰度**：`Avatar` / `RemoteImage` 的 `cacheWidth` 按设备像素比计算（之前固定 2× 逻辑尺寸，2.75 dpr 真机上会被放大发糊）。
-- **消息页**：顶部连接状态改为固定 26dp 细条（在线 N 人 / 正在连接 / 连接失败 + 重连），不再因状态出现/消失顶动 Tab；发送按钮改原生样式（40dp 线性发送图标，空输入时灰色禁用，有内容时主色）。
+- **消息页**：顶部状态按原生头部布局（左侧公告入口，右侧 labelSmall：未登录 / 聊天室在线 N / 连接中… / 网络异常，点击重连），不重复显示页面标题；发送按钮为原生 40dp 线性图标，空输入灰色禁用，有内容主色。
 - **隐私政策 / 服务条款**：改为 App 原生页面（`/legal/privacy`、`/legal/terms`），内容只描述客户端实际行为，不打开 WebView 或浏览器。
+- **子页顶栏/基础组件**：44dp AppBar（16sp/w600）、Empty/Error、头像首字占位、Type 字号行高全部对齐原生；列表空态纯文字、错误态 Warning 36 + 重试。
+- **文章详情**：标题→元信息（分类/作者/日期/阅读）→封面、2dp 阅读进度、底部点赞+评论输入+收藏+分享、评论行/相关推荐、目录 FAB + 目录弹层。
+- **随笔详情**：头像 42 圆角方、Markdown 正文、单列原图、底部四项操作、评论弹窗。
+- **搜索 / 项目 / 文库**：40dp 搜索胶囊、FilterChip 筛选、项目按类型分组与大/小卡片、文库文件夹/类型徽标/面包屑、文档预览 24h 缓存与去重计数。
+- **热点**：热点/榜单/对比 FilterChip + 名称归一、按来源分组卡片、趋势区块、对比三入口选择器与固定列宽表格、口径/来源脚注。
+- **音乐**：220 封面整页播放器、歌词当前行/自动滚动、缓冲与松手 seek、原生控制区、播放列表底部弹层。
+- **聊天**：状态条 + 公告、按发送者/5 分钟分组气泡、日期/时间分隔、AI 配色、本人/对端头像、已读仅组末、私信原位切换。
+- **聊天连接**：`socket_io_client 3.1.x` native 默认 transports 的 `polling` 实际走 WebSocket 却带 `transport=polling`，会一直超时；客户端显式 `setTransports(['websocket'])` 后恢复。access 30 分钟，首次连接/重连前过期会先 `/auth/refresh` 再 `authenticate`。
+- **通知 / 收藏 / 留言 / 友链**：行结构、类型徽标、筛选分组、申请友链表单/文本双模式与上传。
+- **设置**：外观（主题/背景/模糊）、数据管理、启动检查更新、关于卡片、中性退出登录；登录设备徽标/三段时间/下线规则。
+- **登录/注册/找回/编辑资料**：独立注册页、原生字段顺序、手机端编辑资料弹窗。
 
 ## 构建与产物
 
@@ -91,7 +102,7 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 
 - 包名 `cn.hanphone.blog.app`，与原生 `com.hanphone.blog` 独立，可共存
 - 当前 `0.7.2`（versionCode 9），**debug 签名**，可直接安装/覆盖升级；上架需替换为正式 keystore
-- 本地产物：`build/package/hanphone-blog_0.7.2_android-release.apk`（97MB）
+- 本地产物：`build/package/hanphone-blog_0.7.2_android-release.apk`（102.6MB）
 - 已在 realme `23049RAD8C` 真机安装启动，`logcat` 无 FATAL
 - CI 另出 debug APK（`hanphone-blog-android-debug`）
 
@@ -166,6 +177,10 @@ xdg-mime query default x-scheme-handler/hanphone
 
 Windows 用 `tool/register_scheme_windows.ps1` 写入 HKCU（zip 不含安装器）；Android / iOS / macOS 已在清单里声明。
 
+桌面版登录页还提供「使用网页登录状态」：用系统浏览器打开 `/desktop-login`，网页已登录时生成 2 分钟一次性 code，
+经 `hanphone://oauth/callback` 回到 App 兑换（不读取浏览器 Cookie）。Linux 依赖 GApplication 单实例转发回跳命令行：
+runner 必须用 `G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_HANDLES_OPEN`，**不要**加 `G_APPLICATION_NON_UNIQUE`。
+
 > **Flutter 3.50 起 Material 组件移出 framework**：统一 `import 'package:material_ui/material_ui.dart';`，`package:flutter/material.dart` 已弃用。
 >
 > 只依赖旧 Material 的第三方包由 `MaterialApp.router` 根部的 `MaterialUiCompatibilityBridge` 桥接（官方过渡工具，已标记 deprecated）。Markdown 用依赖 `material_ui` 的 **gpt_markdown**；不要换回 `flutter_markdown` / `flutter_markdown_plus`，两者的 `ThemeData` 不是同一类型。
@@ -180,7 +195,7 @@ lib/
   features/     home / article / essay / search / project / docs / hot / chat / music
                 auth / profile / notification / bookmark / message / friendlink / settings
   ui/           共享组件（Markdown、骨架、空态、错误、图片、头像）
-test/           纯 Dart 单测 + widget 测试（75 个，另有 1 个手动播放冒烟）
+test/           纯 Dart 单测 + widget 测试（80 个，另有 1 个手动播放冒烟）
 linux/ windows/ macos/ android/ ios/
 ```
 

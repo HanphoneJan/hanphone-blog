@@ -27,7 +27,7 @@ cat > "$DESKTOP_FILE" <<EOF
 Type=Application
 Name=$APP_NAME
 Comment=云林有风多端客户端
-Exec=$BIN %u
+Exec=env GDK_BACKEND=x11 $BIN %u
 Terminal=false
 Categories=Network;News;
 MimeType=x-scheme-handler/$SCHEME;

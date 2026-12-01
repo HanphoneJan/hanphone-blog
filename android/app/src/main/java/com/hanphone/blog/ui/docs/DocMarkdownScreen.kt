@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.hanphone.blog.data.cache.ContentStore
 import com.hanphone.blog.ui.MarkdownContent
 import com.hanphone.blog.ui.components.AppBackBar
-import com.hanphone.blog.ui.components.DetailSkeleton
+import com.hanphone.blog.ui.components.DocPreviewSkeleton
 import com.hanphone.blog.ui.components.ErrorBox
 import com.hanphone.blog.ui.components.PullRefresh
 import kotlinx.coroutines.Dispatchers
@@ -98,7 +98,7 @@ fun DocMarkdownScreen(url: String, title: String, onBack: () -> Unit) {
             modifier = Modifier.weight(1f).fillMaxWidth()
         ) {
             when {
-                loading && markdown == null -> DetailSkeleton(Modifier.padding(top = 8.dp))
+                loading && markdown == null -> DocPreviewSkeleton(Modifier.padding(top = 8.dp))
                 error != null -> ErrorBox(error!!, onRetry = { attempt++ })
                 markdown != null -> Column(
                     Modifier.fillMaxSize()

@@ -43,7 +43,7 @@ import com.hanphone.blog.ui.components.AppBackBar
 import com.hanphone.blog.ui.components.EmptyBox
 import com.hanphone.blog.ui.components.ErrorBox
 import com.hanphone.blog.ui.components.PullRefresh
-import com.hanphone.blog.ui.components.RowListSkeleton
+import com.hanphone.blog.ui.components.BookmarkListSkeleton
 import com.hanphone.blog.ui.components.rememberToast
 import kotlinx.coroutines.launch
 
@@ -113,7 +113,7 @@ fun BookmarksScreen(
 
             PullRefresh(vm, Modifier.weight(1f).fillMaxWidth()) {
                 when {
-                    vm.loading && vm.items.isEmpty() -> RowListSkeleton(leading = 36.dp, contentPadding = 16.dp)
+                    vm.loading && vm.items.isEmpty() -> BookmarkListSkeleton()
                     vm.error != null && vm.items.isEmpty() -> ErrorBox(vm.error!!, onRetry = { vm.refresh() })
                     visible.isEmpty() -> EmptyBox("还没有收藏")
                     else -> LazyColumn(

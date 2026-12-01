@@ -1,6 +1,6 @@
-# Android 客户端（云林有风 App）对接协议要点
+# Android / Flutter 客户端（云林有风 App）对接协议要点
 
-> 消费方：`android/` 的 `ChatSocket.kt` / `ChatScreen.kt`。
+> 消费方：`android/` 的 `ChatSocket.kt` / `ChatScreen.kt`，`flutter/` 的 `chat_socket.dart` / `chat_screen.dart`。
 > 修改本服务的 socket 事件、鉴权流程、超时参数前，务必核对本文档，避免悄悄打破 App 端。
 
 ## 连接参数
@@ -9,9 +9,11 @@
 |----|-----|------|
 | URL | `https://hanphone.cn` | |
 | path | `/chat-api/socket.io` | |
-| 认证 | 连接成功后 emit `authenticate`（**裸 token**，不带 Bearer 前缀） | 服务端 10s 内未认证成功会断开（`authTimeout`） |
+| 认证 | 连接成功后 emit `authenticate`（**裸 token**，不带 Bearer 前缀） | 服务端 10s 内未认证成功会断开（`authTimeout`）。access 只有 30 分钟：**每次 connect/重连前先检查 `Jwt.isExpired`，过期则先 `/auth/refresh` 再 authenticate**；否则服务端返回 `jwt expired`，客户端会收到 `notification: 认证失败，无效的令牌` |
 | 心跳 | 认证成功后每 **25s** emit `heartbeat` | 服务端 60s 无心跳强制断连（`HEARTBEAT_TIMEOUT_MS`）；Web 端同为 25s |
-| 重连 | socket.io 自动重连（1~5s 退避） | 每次 `connect` 后需重新 `authenticate` + `requestPublicHistory` |
+| 重连 | socket.io 自动重连（1~5s 退避） | 每次 `connect` 后需重新 `authenticate` + `requestPublicHistory`；重连时必须用**当前有效** access，不要复用已过期 token |
+
+> **Flutter 端注意**：`socket_io_client 3.1.x` 在 native 端 `Transports` 只实现了 WebSocket，但默认 transports 以 polling 开头，会构造 `transport=polling` 的 WebSocket 握手并被服务端挂起。Flutter 必须显式 `.setTransports(['websocket'])`。
 
 ## 使用的事件（App 端已实现）
 
@@ -35,15 +37,16 @@
   - `conversationRead` `{ peerUserId, readUpToMessageId }` —— 对方据此把自己发出的、`id <= readUpToMessageId`
     的消息标记为已读（断线/延迟补拉历史时由 REST 的 `isRead` 兜底）
 
-### REST（Bearer 鉴权）
-| 接口 | 说明 |
-|------|------|
-| `GET /chat-api/api/messages/admin` | 普通用户取与管理员的历史（`requireRegularUser`，管理员调用返回 403）；支持 `?limit=`（1~500，默认 200，返回最近 N 条）。消息 `isRead` 为 DB 真实已读状态 |
-| `GET /chat-api/api/messages/{userId}` | 管理员取与指定用户的历史（`requireAdmin`）；支持 `?limit=` 同上。`isRead` 同上 |
-| `GET /chat-api/api/users/all` | 管理员收件箱用户列表 |
-| `GET /chat-api/api/users/unread` | 管理员收件箱未读数：`{ success, unread: [{ userId, count }] }`，`count` = 该用户发给管理员且未读的消息数 |
-| `POST /chat-api/api/devices` | 上报 FCM 设备令牌（body `{ token, platform? }`）。**带 Bearer** 时关联到该用户（可收私信推送）；**匿名**上报仅收广播推送（热点更新） |
-| `POST /chat-api/api/devices/remove` | 删除 FCM 设备令牌（关闭通知 / 清除数据；body `{ token }`） |
+### REST
+| 接口 | 鉴权 | 说明 |
+|------|------|------|
+| `GET /chat-api/api/messages/admin` | Bearer | 普通用户取与管理员的历史（`requireRegularUser`，管理员调用返回 403）；支持 `?limit=`（1~500，默认 200，返回最近 N 条）。消息 `isRead` 为 DB 真实已读状态 |
+| `GET /chat-api/api/messages/{userId}` | Bearer | 管理员取与指定用户的历史（`requireAdmin`）；支持 `?limit=` 同上。`isRead` 同上 |
+| `GET /chat-api/api/users/all` | Bearer | 管理员收件箱用户列表 |
+| `GET /chat-api/api/users/unread` | Bearer | 管理员收件箱未读数：`{ success, unread: [{ userId, count }] }`，`count` = 该用户发给管理员且未读的消息数 |
+| `POST /chat-api/api/devices` | 可选 Bearer | 上报 FCM 设备令牌（body `{ token, platform? }`）。**带 Bearer** 时关联到该用户（可收私信推送）；**匿名**上报仅收广播推送（热点更新） |
+| `POST /chat-api/api/devices/remove` | 可选 Bearer | 删除 FCM 设备令牌（关闭通知 / 清除数据；body `{ token }`） |
+| `GET /chat-api/api/public/history?limit=` | 无 | 公共聊天室历史（1~500，默认 100；nginx 经 `/chat-api` 反代到 chat-server） |
 
 ## FCM 推送
 

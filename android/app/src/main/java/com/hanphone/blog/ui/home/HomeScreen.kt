@@ -62,6 +62,7 @@ import com.hanphone.blog.ui.components.ArticleListSkeleton
 import com.hanphone.blog.ui.components.EmptyBox
 import com.hanphone.blog.ui.components.ErrorBox
 import com.hanphone.blog.ui.components.ListFooter
+import com.hanphone.blog.ui.components.RecentEssaysSkeleton
 import com.hanphone.blog.ui.components.RowListSkeleton
 import com.hanphone.blog.ui.components.SectionTitle
 import com.hanphone.blog.util.formatDate
@@ -114,6 +115,17 @@ fun HomeScreen(
 
     val visible = remember(items, sortBy) { sortBlogs(items, sortBy) }
     val years = remember(vm.archive) { vm.archive.keys.sortedByDescending { it.toIntOrNull() ?: 0 } }
+
+    val openEntry: (HomeEntry) -> Unit = { entry ->
+        when (entry) {
+            HomeEntry.HOT -> onOpenInsight()
+            HomeEntry.PROJECTS -> onOpenProjects()
+            HomeEntry.DOCS -> onOpenDocs()
+            HomeEntry.MUSIC -> onOpenMusic()
+            HomeEntry.PHOTO -> onOpenPhotoWall()
+            HomeEntry.MESSAGE -> onOpenMessage()
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         // ===== 内容层 =====
@@ -213,7 +225,22 @@ fun HomeScreen(
                 PullRefresh(vm, Modifier.fillMaxSize()) {
                     if (mode == "latest") {
                         when {
-                            vm.isLoading && items.isEmpty() -> ArticleListSkeleton(Modifier.padding(16.dp))
+                            vm.isLoading && items.isEmpty() -> LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                // 与加载完成后的结构一致：宫格 + 最近随笔 + 最新文章标题，
+                                // 否则骨架会停在顶部、真实内容一出现就整体下移一大截。
+                                if (!hasFilter) {
+                                    item(key = "skeleton-entries") { HomeEntryGrid(onOpen = openEntry) }
+                                    item(key = "skeleton-essays") { RecentEssaysSkeleton() }
+                                    item(key = "skeleton-title") {
+                                        SectionTitle("最新文章", Modifier.padding(top = 2.dp))
+                                    }
+                                }
+                                item(key = "skeleton-cards") { ArticleListSkeleton() }
+                            }
                             vm.error != null && items.isEmpty() -> ErrorBox(vm.error!!, onRetry = { vm.refresh() })
                             items.isEmpty() -> EmptyBox("暂无文章")
                             else -> LazyColumn(
@@ -226,18 +253,7 @@ fun HomeScreen(
                                 // 筛选结果应直接给出结果，不被宫格/随笔顶掉首屏。
                                 if (!hasFilter) {
                                     item(key = "home-entries") {
-                                        HomeEntryGrid(
-                                            onOpen = { entry ->
-                                                when (entry) {
-                                                    HomeEntry.HOT -> onOpenInsight()
-                                                    HomeEntry.PROJECTS -> onOpenProjects()
-                                                    HomeEntry.DOCS -> onOpenDocs()
-                                                    HomeEntry.MUSIC -> onOpenMusic()
-                                                    HomeEntry.PHOTO -> onOpenPhotoWall()
-                                                    HomeEntry.MESSAGE -> onOpenMessage()
-                                                }
-                                            }
-                                        )
+                                        HomeEntryGrid(onOpen = openEntry)
                                     }
                                     if (vm.recentEssays.isNotEmpty()) {
                                         item(key = "home-essays") {

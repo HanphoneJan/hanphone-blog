@@ -27,6 +27,9 @@ class HomeFilter {
       tagId == null &&
       year == null;
 
+  /// 顶部筛选 chips / 漏斗高亮只跟分类、标签、年份有关（对齐原生 hasFilter；不含视图与排序）。
+  bool get hasContentFilter => typeId != null || tagId != null || year != null;
+
   bool get hasActiveFilter =>
       mode != 'latest' ||
       sort != 'newest' ||
@@ -35,12 +38,12 @@ class HomeFilter {
       year != null;
 
   String get sortLabel => switch (sort) {
-        'oldest' => '最早',
-        'recommend' => '推荐',
-        'mostViewed' => '最多阅读',
-        'leastViewed' => '最少阅读',
-        _ => '最新',
-      };
+    'oldest' => '最早',
+    'recommend' => '推荐',
+    'mostViewed' => '最多阅读',
+    'leastViewed' => '最少阅读',
+    _ => '最新',
+  };
 
   @override
   bool operator ==(Object other) {
@@ -58,8 +61,8 @@ class HomeFilter {
 
 final NotifierProvider<HomeFilterController, HomeFilter> homeFilterProvider =
     NotifierProvider<HomeFilterController, HomeFilter>(
-  HomeFilterController.new,
-);
+      HomeFilterController.new,
+    );
 
 class HomeFilterController extends Notifier<HomeFilter> {
   @override
@@ -67,7 +70,8 @@ class HomeFilterController extends Notifier<HomeFilter> {
 
   void update(HomeFilter filter) => state = filter;
 
-  void clear() => state = const HomeFilter();
+  /// 只清空分类/标签/年份，保留当前视图与排序（对齐原生 clearFilter）。
+  void clear() => state = HomeFilter(mode: state.mode, sort: state.sort);
 
   void clearMode() {
     state = HomeFilter(

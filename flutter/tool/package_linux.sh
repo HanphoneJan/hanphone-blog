@@ -41,6 +41,9 @@ cp -a "$BUNDLE/." "$PKG/usr/lib/hanphone-blog/"
 
 cat > "$PKG/usr/bin/hanphone-blog" <<'WRAPPER'
 #!/bin/sh
+# Flutter/GTK 在 Wayland 会话下可能只创建进程、不出窗口（本机实测）；
+# 默认走 XWayland，需要试 Wayland 时显式 GDK_BACKEND=wayland。
+export GDK_BACKEND="${GDK_BACKEND:-x11}"
 exec /usr/lib/hanphone-blog/hanphone_blog "$@"
 WRAPPER
 chmod 0755 "$PKG/usr/bin/hanphone-blog"
@@ -91,7 +94,7 @@ if command -v linuxdeploy >/dev/null 2>&1; then
 Type=Application
 Name=云林有风
 Comment=云林有风多端客户端
-Exec=hanphone_blog
+Exec=env GDK_BACKEND=x11 hanphone_blog %u
 Icon=hanphone-blog
 Terminal=false
 Categories=Network;News;

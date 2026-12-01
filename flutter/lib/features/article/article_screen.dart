@@ -10,12 +10,14 @@ import '../../core/utils/format.dart';
 import '../../data/model/blog.dart';
 import '../../data/model/comment.dart';
 import '../../data/repo/blog_repository.dart';
+import '../../app/breakpoints.dart';
 import '../../ui/components/app_skeleton.dart';
-import '../../ui/components/app_state_views.dart';
 import '../../ui/components/content_width.dart';
+import '../../ui/components/desktop_back_button.dart';
+import '../../ui/components/app_state_views.dart';
+import '../../ui/components/detail_actions.dart';
 import '../../ui/components/markdown_view.dart';
 import '../../ui/components/remote_image.dart';
-import '../../ui/components/section_header.dart';
 import '../../ui/components/user_widgets.dart';
 import '../bookmark/bookmark_store.dart';
 import 'article_provider.dart';
@@ -31,13 +33,53 @@ class ArticleScreen extends ConsumerStatefulWidget {
 
 class _ArticleScreenState extends ConsumerState<ArticleScreen> {
   final TextEditingController _commentController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
+  final ValueNotifier<double> _progress = ValueNotifier<double>(0);
+
   Comment? _replyTo;
   bool _sending = false;
+  List<Comment>? _comments;
+  bool? _likedOverride;
+  int? _likesOverride;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
 
   @override
   void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    _progress.dispose();
     _commentController.dispose();
     super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    final max = position.maxScrollExtent;
+    _progress.value = max <= 0
+        ? 0
+        : (position.pixels / max).clamp(0.0, 1.0).toDouble();
+  }
+
+  Future<void> _refresh() async {
+    if (mounted) {
+      setState(() {
+        _comments = null;
+        _likedOverride = null;
+        _likesOverride = null;
+      });
+    }
+    try {
+      final refreshed = ref.refresh(articleProvider(widget.id).future);
+      await refreshed;
+    } catch (_) {
+      // 错误态由 provider 呈现。
+    }
   }
 
   Future<void> _share() async {
@@ -49,21 +91,33 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
         .showSnackBar(const SnackBar(content: Text('文章链接已复制')));
   }
 
-  Future<void> _toggleLike(ArticleData data) async {
+  Future<void> _toggleLike() async {
+    final data = ref.read(articleProvider(widget.id)).value;
+    if (data == null) return;
     if (!ensureSignedIn(context, ref, message: '登录后才能点赞')) return;
     final userId = ref.read(authControllerProvider)?.user?.id;
     if (userId == null) return;
+
+    final previousLiked = _likedOverride ?? data.blog.liked;
+    final previousLikes = _likesOverride ?? data.blog.likes;
+    final nextLiked = !previousLiked;
+    var nextLikes = previousLikes + (nextLiked ? 1 : -1);
+    if (nextLikes < 0) nextLikes = 0;
+    setState(() {
+      _likedOverride = nextLiked;
+      _likesOverride = nextLikes;
+    });
+
     try {
       await ref
           .read(blogRepositoryProvider)
-          .likeBlog(
-            blogId: widget.id,
-            userId: userId,
-            isLike: !data.blog.liked,
-          );
-      ref.invalidate(articleProvider(widget.id));
+          .likeBlog(blogId: widget.id, userId: userId, isLike: nextLiked);
     } catch (error) {
       if (!mounted) return;
+      setState(() {
+        _likedOverride = previousLiked;
+        _likesOverride = previousLikes;
+      });
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(error.toString())));
     }
@@ -88,12 +142,13 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
   Future<void> _submitComment() async {
     final content = _commentController.text.trim();
     if (content.isEmpty || _sending) return;
-    if (!ensureSignedIn(context, ref, message: '登录后才能评论')) return;
+    if (!ensureSignedIn(context, ref, message: '请先登录')) return;
     final userId = ref.read(authControllerProvider)?.user?.id;
     if (userId == null) return;
+
     setState(() => _sending = true);
     try {
-      await ref
+      final comment = await ref
           .read(blogRepositoryProvider)
           .postComment(
             blogId: widget.id,
@@ -101,12 +156,16 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
             content: content,
             parentId: _replyTo?.id,
           );
-      _commentController.clear();
-      setState(() => _replyTo = null);
-      ref.invalidate(articleProvider(widget.id));
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('评论成功')));
+      final current =
+          _comments ??
+          ref.read(articleProvider(widget.id)).value?.comments ??
+          const <Comment>[];
+      setState(() {
+        _comments = <Comment>[...current, comment];
+        _replyTo = null;
+      });
+      _commentController.clear();
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -122,147 +181,330 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
     final bookmarked =
         ref.watch(bookmarkStoreProvider).value?.contains('BLOG:${widget.id}') ??
         false;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('文章'),
-        actions: <Widget>[
-          IconButton(
-            onPressed: _share,
-            tooltip: '分享',
-            icon: const Icon(Icons.ios_share_rounded),
-          ),
-        ],
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final compact = breakpointOf(screenWidth).isCompact;
+    final contentWidth = readableContentWidth(screenWidth);
+
+    Widget progressBar() => ValueListenableBuilder<double>(
+      valueListenable: _progress,
+      builder: (context, value, child) => LinearProgressIndicator(
+        value: value,
+        minHeight: 2,
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
       ),
-      body: async.when(
-        loading: () => const _ArticleSkeleton(),
-        error: (error, stackTrace) => AppErrorView(
+    );
+
+    final content = async.when(
+      skipLoadingOnRefresh: true,
+      loading: () => const _ArticleDetailSkeleton(),
+      error: (error, stackTrace) => Center(
+        child: AppErrorView(
           message: error.toString(),
           onRetry: () => ref.invalidate(articleProvider(widget.id)),
         ),
-        data: (data) => _buildBody(context, data, bookmarked),
+      ),
+      data: (data) => Column(
+        children: <Widget>[
+          Expanded(
+            child: Stack(
+              children: <Widget>[
+                Positioned.fill(
+                  child: RefreshIndicator(
+                    onRefresh: _refresh,
+                    child: _buildContent(context, data),
+                  ),
+                ),
+                if (_tocOf(data.blog.content).isNotEmpty)
+                  Positioned(
+                    right: screenWidth > contentWidth + 32
+                        ? (screenWidth - contentWidth) / 2 + 16
+                        : 16,
+                    bottom: 16,
+                    child: FloatingActionButton.small(
+                      heroTag: null,
+                      tooltip: '目录',
+                      backgroundColor: Theme.of(context).colorScheme.surface,
+                      foregroundColor: Theme.of(context).colorScheme.primary,
+                      onPressed: () =>
+                          _showToc(context, _tocOf(data.blog.content)),
+                      child: const Icon(Icons.list, size: 20),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          _buildInputBar(context, data, bookmarked),
+        ],
+      ),
+    );
+
+    return Scaffold(
+      appBar: compact
+          ? AppBar(
+              title: const SizedBox.shrink(),
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(2),
+                child: progressBar(),
+              ),
+            )
+          : null,
+      body: Stack(
+        children: <Widget>[
+          Positioned.fill(child: content),
+          if (!compact) ...<Widget>[
+            const Positioned(top: 12, left: 12, child: DesktopBackButton()),
+            Positioned(top: 0, left: 0, right: 0, child: progressBar()),
+          ],
+        ],
       ),
     );
   }
 
-  Widget _buildBody(BuildContext context, ArticleData data, bool bookmarked) {
+  List<_TocEntry> _tocOf(String markdown) {
+    final entries = <_TocEntry>[];
+    final heading = RegExp(r'^(#{1,6})\s+(.+)$');
+    var offset = 0;
+    var inFence = false;
+    for (final line in markdown.split('\n')) {
+      if (line.trimLeft().startsWith('```')) {
+        inFence = !inFence;
+      } else if (!inFence) {
+        final match = heading.firstMatch(line);
+        final title = match?.group(2)?.trim() ?? '';
+        if (match != null && title.isNotEmpty) {
+          entries.add(
+            _TocEntry(
+              level: match.group(1)!.length,
+              title: title,
+              index: offset,
+            ),
+          );
+        }
+      }
+      offset += line.length + 1;
+    }
+    return entries;
+  }
+
+  void _showToc(BuildContext context, List<_TocEntry> entries) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final total =
+        ref.read(articleProvider(widget.id)).value?.blog.content.length ?? 1;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 480),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text(
+                  '目录',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.only(bottom: 12),
+                  itemCount: entries.length,
+                  itemBuilder: (context, index) {
+                    final entry = entries[index];
+                    return InkWell(
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        final position = _scrollController.hasClients
+                            ? _scrollController.position
+                            : null;
+                        if (position == null) return;
+                        final fraction = (entry.index / total).clamp(0.0, 1.0);
+                        _scrollController.animateTo(
+                          fraction * position.maxScrollExtent,
+                          duration: const Duration(milliseconds: 320),
+                          curve: Curves.easeOut,
+                        );
+                      },
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          left: 20.0 + (entry.level - 1) * 14,
+                          right: 20,
+                          top: 10,
+                          bottom: 10,
+                        ),
+                        child: Text(
+                          entry.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: entry.level <= 2
+                                ? scheme.onSurface
+                                : scheme.onSurfaceVariant,
+                            fontWeight: entry.level <= 2
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildContent(BuildContext context, ArticleData data) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final blog = data.blog;
+    final comments = _comments ?? data.comments;
+    final cover = blog.firstPicture?.trim();
 
     return CustomScrollView(
+      controller: _scrollController,
+      physics: const AlwaysScrollableScrollPhysics(),
       slivers: <Widget>[
         SliverToBoxAdapter(
           child: ContentWidth(
-            maxWidth: 760,
+            maxWidth: readableContentWidth(MediaQuery.sizeOf(context).width),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              detailTopPadding(MediaQuery.sizeOf(context).width),
+              16,
+              16,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const SizedBox(height: 12),
-                if (blog.coverUrl.isNotEmpty)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: RemoteImage(
-                      url: blog.coverUrl,
-                      width: double.infinity,
-                      height: 260,
-                      borderRadius: 12,
-                    ),
-                  ),
-                const SizedBox(height: 18),
                 Text(
                   blog.title,
                   style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    height: 1.35,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
-                const SizedBox(height: 10),
-                Row(
-                  children: <Widget>[
-                    if (blog.type != null) ...<Widget>[
-                      TypeBadge(label: blog.type!.name),
-                      const SizedBox(width: 8),
-                    ],
-                    Expanded(
-                      child: Text(
-                        '${formatDate(blog.createTime)} · ${formatCount(blog.views)} 阅读',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
+                const SizedBox(height: 12),
+                _ArticleMetaRow(blog: blog),
+                if (cover != null && cover.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 12),
+                  RemoteImage(
+                    url: cover,
+                    width: double.infinity,
+                    fit: BoxFit.fitWidth,
+                    borderRadius: 10,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: ContentWidth(
+            maxWidth: readableContentWidth(MediaQuery.sizeOf(context).width),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+            child: blog.content.trim().isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    child: Text(
+                      '暂无正文',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
-                  ],
-                ),
-                if (blog.tags.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: <Widget>[
-                      for (final tag in blog.tags)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHighest.withValues(
-                              alpha: 0.6,
-                            ),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            '# ${tag.name}',
-                            style: theme.textTheme.labelSmall,
-                          ),
-                        ),
-                    ],
+                  )
+                : MarkdownView(data: blog.content),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: ContentWidth(
+            maxWidth: readableContentWidth(MediaQuery.sizeOf(context).width),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 20,
                   ),
-                ],
-                const SizedBox(height: 14),
-                Divider(color: scheme.outlineVariant.withValues(alpha: 0.6)),
-                const SizedBox(height: 10),
-                if (blog.content.trim().isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 24),
-                    child: Text('暂无正文'),
+                  child: Divider(
+                    height: 1,
+                    color: scheme.outline.withValues(alpha: 0.3),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    '评论（${comments.length}）',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                if (comments.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    child: Text(
+                      '还没有评论，来做第一个吧～',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
                   )
                 else
-                  MarkdownView(data: blog.content),
-                const SizedBox(height: 18),
-                _ActionBar(
-                  liked: blog.liked,
-                  likes: blog.likes,
-                  bookmarked: bookmarked,
-                  onLike: () => _toggleLike(data),
-                  onBookmark: () => _toggleBookmark(bookmarked),
-                  onShare: _share,
-                ),
-                const SizedBox(height: 20),
-                Divider(color: scheme.outlineVariant.withValues(alpha: 0.6)),
-                const SizedBox(height: 14),
-                SectionHeader(title: '评论 ${data.comments.length}'),
-                _buildComposer(context),
-                const SizedBox(height: 16),
-                if (data.comments.isEmpty)
-                  const AppEmptyView(message: '还没有评论，来说点什么吧')
-                else
-                  for (final comment in data.comments)
+                  for (final comment in comments)
                     _CommentTile(
                       comment: comment,
-                      onReply: () {
-                        if (!ensureSignedIn(context, ref)) return;
-                        setState(() => _replyTo = comment);
-                      },
+                      onReply: () => setState(() => _replyTo = comment),
                     ),
                 if (data.related.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 20),
-                  Divider(color: scheme.outlineVariant.withValues(alpha: 0.6)),
-                  const SizedBox(height: 14),
-                  const SectionHeader(title: '相关推荐'),
-                  for (final item in data.related) _RelatedTile(blog: item),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 20,
+                    ),
+                    child: Divider(
+                      height: 1,
+                      color: scheme.outline.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 4,
+                    ),
+                    child: Text(
+                      '相关推荐',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  for (var index = 0; index < data.related.length; index++) ...[
+                    if (index > 0)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Divider(
+                          height: 1,
+                          color: scheme.outline.withValues(alpha: 0.15),
+                        ),
+                      ),
+                    _RelatedTile(blog: data.related[index]),
+                  ],
                 ],
-                const SizedBox(height: 40),
+                const SizedBox(height: 24),
               ],
             ),
           ),
@@ -271,125 +513,160 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
     );
   }
 
-  Widget _buildComposer(BuildContext context) {
+  Widget _buildInputBar(
+    BuildContext context,
+    ArticleData data,
+    bool bookmarked,
+  ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final loggedIn = ref.watch(authControllerProvider)?.user != null;
+    final liked = _likedOverride ?? data.blog.liked;
+    final likes = _likesOverride ?? data.blog.likes;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.6)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          if (_replyTo != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
+    return ContentWidth(
+      maxWidth: readableContentWidth(MediaQuery.sizeOf(context).width),
+      padding: EdgeInsets.zero,
+      child: CommentInputBar(
+        controller: _commentController,
+        onSend: _submitComment,
+        placeholder: _replyTo != null ? '回复 @${_replyTo!.nickname}…' : '说点什么…',
+        replyName: _replyTo?.nickname,
+        onCancelReply: () => setState(() => _replyTo = null),
+        bottomSafe: true,
+        leading: _BarAction(
+          onTap: _toggleLike,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(
+                liked ? Icons.favorite : Icons.favorite_border,
+                size: 20,
+                color: liked ? scheme.primary : scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 3),
+              Text(
+                '$likes',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: liked ? scheme.primary : scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            _BarAction(
+              onTap: () => _toggleBookmark(bookmarked),
+              child: Icon(
+                bookmarked ? Icons.bookmark : Icons.bookmark_border,
+                size: 20,
+                color: bookmarked ? scheme.primary : scheme.onSurfaceVariant,
+              ),
+            ),
+            _BarAction(
+              onTap: _share,
               child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      '回复 @${_replyTo!.nickname}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.primary,
-                      ),
-                    ),
-                  ),
-                  InkWell(
-                    onTap: () => setState(() => _replyTo = null),
-                    child: Icon(
-                      Icons.close_rounded,
-                      size: 16,
+                  Icon(Icons.share, size: 20, color: scheme.onSurfaceVariant),
+                  const SizedBox(width: 3),
+                  Text(
+                    '分享',
+                    style: theme.textTheme.labelMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
                 ],
               ),
             ),
-          TextField(
-            controller: _commentController,
-            minLines: 1,
-            maxLines: 4,
-            readOnly: !loggedIn,
-            onTap: loggedIn
-                ? null
-                : () => ensureSignedIn(context, ref, message: '登录后才能评论'),
-            decoration: InputDecoration(
-              hintText: loggedIn ? '写下你的评论…' : '登录后参与评论',
-              border: InputBorder.none,
-              isDense: true,
-            ),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: <Widget>[
-              TextButton(
-                onPressed: _sending ? null : _submitComment,
-                child: _sending
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('发送'),
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-class _ActionBar extends StatelessWidget {
-  const _ActionBar({
-    required this.liked,
-    required this.likes,
-    required this.bookmarked,
-    required this.onLike,
-    required this.onBookmark,
-    required this.onShare,
-  });
+class _BarAction extends StatelessWidget {
+  const _BarAction({required this.onTap, required this.child});
 
-  final bool liked;
-  final int likes;
-  final bool bookmarked;
-  final VoidCallback onLike;
-  final VoidCallback onBookmark;
-  final VoidCallback onShare;
+  final VoidCallback onTap;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        child: child,
+      ),
+    );
+  }
+}
+
+class _ArticleMetaRow extends StatelessWidget {
+  const _ArticleMetaRow({required this.blog});
+
+  final Blog blog;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final author = blog.user?.nickname?.trim();
+
+    return Row(
       children: <Widget>[
-        FilledButton.tonalIcon(
-          onPressed: onLike,
-          icon: Icon(
-            liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-            size: 18,
-            color: liked ? Theme.of(context).colorScheme.primary : null,
+        if (blog.type != null) ...<Widget>[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer,
+              borderRadius: BorderRadius.circular(50),
+            ),
+            child: Text(
+              blog.type!.name,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: scheme.onPrimaryContainer,
+              ),
+            ),
           ),
-          label: Text(likes > 0 ? '喜欢 $likes' : '喜欢'),
-        ),
-        OutlinedButton.icon(
-          onPressed: onBookmark,
-          icon: Icon(
-            bookmarked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-            size: 18,
+          const SizedBox(width: 8),
+        ],
+        if (author != null && author.isNotEmpty) ...<Widget>[
+          Avatar(url: blog.user?.avatar, name: author, size: 18),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              author,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
           ),
-          label: Text(bookmarked ? '已收藏' : '收藏'),
+          const SizedBox(width: 8),
+        ],
+        Text(
+          '·',
+          style: theme.textTheme.labelSmall?.copyWith(color: scheme.outline),
         ),
-        TextButton.icon(
-          onPressed: onShare,
-          icon: const Icon(Icons.link_rounded, size: 18, color: null),
-          label: const Text('复制链接'),
+        const SizedBox(width: 8),
+        Text(
+          formatDate(blog.createTime),
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+        const Spacer(),
+        Text(
+          '${blog.views} 次阅读',
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
         ),
       ],
     );
@@ -406,58 +683,73 @@ class _CommentTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return InkWell(
-      onTap: onReply,
-      borderRadius: BorderRadius.circular(10),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Avatar(url: comment.avatar, size: 36),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      Flexible(
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Avatar(url: comment.avatar, name: comment.nickname, size: 36),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Flexible(
+                      child: Text(
+                        comment.nickname,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                    if (comment.adminComment) ...<Widget>[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
                         child: Text(
-                          comment.nickname,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: scheme.primary,
+                          '博主',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.onPrimaryContainer,
                           ),
                         ),
                       ),
-                      if (comment.adminComment) ...<Widget>[
-                        const SizedBox(width: 6),
-                        const TypeBadge(label: '博主'),
-                      ],
-                      const SizedBox(width: 8),
-                      Text(
-                        formatDate(comment.createTime),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
                     ],
-                  ),
-                  const SizedBox(height: 4),
-                  SelectionArea(
+                    const Spacer(),
+                    Text(
+                      formatDateTime(comment.createTime),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.outline,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onReply,
+                  child: SelectionArea(
                     child: Text(
                       comment.content,
-                      style: theme.textTheme.bodyMedium?.copyWith(height: 1.6),
+                      style: theme.textTheme.bodyMedium,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -471,10 +763,18 @@ class _RelatedTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final meta = <String>[
+      if (blog.type != null && blog.type!.name.isNotEmpty) blog.type!.name,
+      if (formatDate(blog.createTime).isNotEmpty) formatDate(blog.createTime),
+      if (blog.views > 0) '${blog.views} 阅读',
+    ].join(' · ');
+    final cover = blog.firstPicture?.trim();
+
     return InkWell(
       onTap: () => context.push('/blog/${blog.id}'),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Row(
           children: <Widget>[
             Expanded(
@@ -483,30 +783,98 @@ class _RelatedTile extends StatelessWidget {
                 children: <Widget>[
                   Text(
                     blog.title,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w500,
                     ),
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    formatDate(blog.createTime),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                  if (meta.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 4),
+                    Text(
+                      meta,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
-            if (blog.coverUrl.isNotEmpty) ...<Widget>[
-              const SizedBox(width: 10),
-              RemoteImage(
-                url: blog.coverUrl,
-                width: 64,
-                height: 48,
-                borderRadius: 6,
+            const SizedBox(width: 12),
+            if (cover != null && cover.isNotEmpty)
+              RemoteImage(url: cover, width: 56, height: 56, borderRadius: 8)
+            else
+              Icon(
+                Icons.keyboard_arrow_right_rounded,
+                size: 18,
+                color: scheme.outline,
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ArticleDetailSkeleton extends StatelessWidget {
+  const _ArticleDetailSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    return SingleChildScrollView(
+      child: ContentWidth(
+        maxWidth: readableContentWidth(width),
+        padding: EdgeInsets.fromLTRB(16, detailTopPadding(width), 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            // 标题
+            const SkeletonBox(height: 26, radius: 4),
+            const SizedBox(height: 8),
+            const FractionallySizedBox(
+              widthFactor: 0.55,
+              child: SkeletonBox(height: 26, radius: 4),
+            ),
+            const SizedBox(height: 14),
+            // 分类 · 作者 · 日期 · 阅读量
+            Row(
+              children: const <Widget>[
+                SkeletonBox(width: 44, height: 20, radius: 50),
+                SizedBox(width: 8),
+                SkeletonBox(width: 18, height: 18, radius: 9),
+                SizedBox(width: 6),
+                SkeletonBox(width: 60, height: 11, radius: 4),
+                SizedBox(width: 8),
+                SkeletonBox(width: 68, height: 11, radius: 4),
+                Spacer(),
+                SkeletonBox(width: 56, height: 11, radius: 4),
+              ],
+            ),
+            const SizedBox(height: 12),
+            // 文章详情多数带封面；骨架也留出 16:9，否则图片一加载正文会整体下移。
+            const AspectRatio(
+              aspectRatio: 16 / 9,
+              child: SkeletonBox(height: double.infinity, radius: 10),
+            ),
+            const SizedBox(height: 16),
+            for (var index = 0; index < 6; index++) ...<Widget>[
+              FractionallySizedBox(
+                widthFactor: index == 5 ? 0.46 : 1,
+                child: const SkeletonBox(height: 14, radius: 4),
+              ),
+              const SizedBox(height: 9),
+            ],
+            const SizedBox(height: 10),
+            for (var index = 0; index < 5; index++) ...<Widget>[
+              FractionallySizedBox(
+                widthFactor: index == 4 ? 0.72 : 1,
+                child: const SkeletonBox(height: 14, radius: 4),
+              ),
+              const SizedBox(height: 9),
             ],
           ],
         ),
@@ -515,38 +883,14 @@ class _RelatedTile extends StatelessWidget {
   }
 }
 
-class _ArticleSkeleton extends StatelessWidget {
-  const _ArticleSkeleton();
+class _TocEntry {
+  const _TocEntry({
+    required this.level,
+    required this.title,
+    required this.index,
+  });
 
-  @override
-  Widget build(BuildContext context) {
-    return const ContentWidth(
-      maxWidth: 760,
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            SkeletonBox(height: 220, radius: 12),
-            SizedBox(height: 18),
-            SkeletonBox(height: 26),
-            SizedBox(height: 10),
-            FractionallySizedBox(
-              widthFactor: 0.4,
-              child: SkeletonBox(height: 12),
-            ),
-            SizedBox(height: 24),
-            SkeletonBox(height: 14),
-            SizedBox(height: 8),
-            SkeletonBox(height: 14),
-            SizedBox(height: 8),
-            FractionallySizedBox(
-              widthFactor: 0.7,
-              child: SkeletonBox(height: 14),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  final int level;
+  final String title;
+  final int index;
 }

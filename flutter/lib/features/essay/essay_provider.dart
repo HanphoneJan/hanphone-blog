@@ -34,21 +34,16 @@ class EssayFeed {
   }
 }
 
-final AsyncNotifierProvider<EssayFeedController, EssayFeed>
-    essayFeedProvider =
+final AsyncNotifierProvider<EssayFeedController, EssayFeed> essayFeedProvider =
     AsyncNotifierProvider<EssayFeedController, EssayFeed>(
-  EssayFeedController.new,
-);
+      EssayFeedController.new,
+    );
 
 class EssayFeedController extends AsyncNotifier<EssayFeed> {
   @override
   Future<EssayFeed> build() async {
     final page = await ref.read(essayRepositoryProvider).list();
-    return EssayFeed(
-      items: page.content,
-      page: 1,
-      totalPages: page.totalPages,
-    );
+    return EssayFeed(items: page.content, page: 1, totalPages: page.totalPages);
   }
 
   Future<void> refresh() async {
@@ -90,12 +85,18 @@ class EssayDetailData {
   final List<EssayComment> comments;
 }
 
-final essayDetailProvider =
-    FutureProvider.autoDispose.family<EssayDetailData, int>((ref, id) async {
-  final repository = ref.watch(essayRepositoryProvider);
-  final (essay, comments) = await (
-    repository.detail(id),
-    repository.comments(id),
-  ).wait;
-  return EssayDetailData(essay: essay, comments: comments);
-});
+final essayDetailProvider = FutureProvider.autoDispose
+    .family<EssayDetailData, int>((ref, id) async {
+      final repository = ref.watch(essayRepositoryProvider);
+      final (essay, comments) = await (
+        repository.detail(id),
+        repository.comments(id),
+      ).wait;
+      return EssayDetailData(essay: essay, comments: comments);
+    });
+
+/// 随笔列表内嵌评论：只拉当前随笔的评论，离开列表自动释放。
+final essayCommentsProvider = FutureProvider.autoDispose
+    .family<List<EssayComment>, int>(
+      (ref, id) => ref.watch(essayRepositoryProvider).comments(id),
+    );

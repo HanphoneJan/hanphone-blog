@@ -49,17 +49,19 @@ class HomeController extends AsyncNotifier<HomeData> {
     }
     state = AsyncData(current.copyWith(loadingMore: true));
     try {
-      final next = await ref.read(blogRepositoryProvider).blogPage(
+      final next = await ref
+          .read(blogRepositoryProvider)
+          .blogPage(
             page: current.page + 1,
             typeId: filter.typeId,
             tagId: filter.tagId,
           );
       state = AsyncData(
         current.copyWith(
-          blogs: sortBlogs(
-            <Blog>[...current.blogs, ...next.content],
-            filter.sort,
-          ),
+          blogs: sortBlogs(<Blog>[
+            ...current.blogs,
+            ...next.content,
+          ], filter.sort),
           page: current.page + 1,
           totalPages: next.totalPages,
           loadingMore: false,
@@ -96,9 +98,8 @@ class HomeController extends AsyncNotifier<HomeData> {
 
     archive = await archiveFuture;
     if (filter.isArchive) {
-      final years = archive.keys.toList()..sort((a, b) => b.compareTo(a));
-      final year = filter.year ?? (years.isEmpty ? null : years.first);
-      blogs = sortBlogs(archive[year] ?? const <Blog>[], filter.sort);
+      // 归档视图按年份分组渲染，直接使用 archive map；不参与分页。
+      blogs = const <Blog>[];
     } else {
       final result = await repository.blogPage(
         page: 1,

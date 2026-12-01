@@ -1,13 +1,9 @@
 import '../../core/utils/json.dart';
+import 'user.dart';
 
 /// 分类。后端字段是 `pic_url`（下划线）。
 class BlogType {
-  const BlogType({
-    required this.id,
-    this.name = '',
-    this.picUrl,
-    this.color,
-  });
+  const BlogType({required this.id, this.name = '', this.picUrl, this.color});
 
   final int id;
   final String name;
@@ -24,11 +20,11 @@ class BlogType {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'name': name,
-        'pic_url': picUrl,
-        'color': color,
-      };
+    'id': id,
+    'name': name,
+    'pic_url': picUrl,
+    'color': color,
+  };
 }
 
 class Tag {
@@ -59,6 +55,7 @@ class Blog {
     this.createTime,
     this.type,
     this.tags = const <Tag>[],
+    this.user,
   });
 
   final int id;
@@ -73,6 +70,9 @@ class Blog {
   final DateTime? createTime;
   final BlogType? type;
   final List<Tag> tags;
+
+  /// 作者（详情接口返回，含 nickname/avatar）。
+  final User? user;
 
   /// 封面：优先文章封面，其次分类图（与 Web / Android 一致）。
   String get coverUrl {
@@ -96,21 +96,23 @@ class Blog {
       createTime: parseApiDate(json['createTime']),
       type: rawType is Map ? BlogType.fromJson(asMap(rawType)) : null,
       tags: asList(json['tags'], Tag.fromJson),
+      user: json['user'] is Map ? User.fromJson(asMap(json['user'])) : null,
     );
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'title': title,
-        'content': content,
-        'firstPicture': firstPicture,
-        'description': description,
-        'views': views,
-        'likes': likes,
-        'liked': liked,
-        'recommend': recommend,
-        'createTime': createTime?.millisecondsSinceEpoch,
-        'type': type?.toJson(),
-        'tags': tags.map((tag) => tag.toJson()).toList(growable: false),
-      };
+    'id': id,
+    'title': title,
+    'content': content,
+    'firstPicture': firstPicture,
+    'description': description,
+    'views': views,
+    'likes': likes,
+    'liked': liked,
+    'recommend': recommend,
+    'createTime': createTime?.millisecondsSinceEpoch,
+    'type': type?.toJson(),
+    'tags': tags.map((tag) => tag.toJson()).toList(growable: false),
+    'user': user?.toJson(),
+  };
 }

@@ -7,156 +7,195 @@ import '../../core/utils/format.dart';
 import '../../data/model/login_session.dart';
 import '../../data/repo/account_repository.dart';
 import '../../ui/components/app_state_views.dart';
+import '../../ui/components/app_skeleton.dart';
 import '../../ui/components/content_width.dart';
-import '../../ui/components/user_widgets.dart';
 
 final FutureProvider<List<LoginSession>> sessionsProvider =
     FutureProvider.autoDispose<List<LoginSession>>((ref) {
-  final session = ref.watch(authControllerProvider);
-  if (session?.user == null) {
-    return Future<List<LoginSession>>.value(const <LoginSession>[]);
-  }
-  return ref.watch(accountRepositoryProvider).sessions();
-});
+      final session = ref.watch(authControllerProvider);
+      if (session?.user == null) {
+        return Future<List<LoginSession>>.value(const <LoginSession>[]);
+      }
+      return ref.watch(accountRepositoryProvider).sessions();
+    });
 
-class SessionsScreen extends ConsumerWidget {
+/// 登录设备：查看当前账号登录过的设备，下线其他设备。
+///
+/// 对齐原生 `SessionsScreen.kt`：
+/// - 本机（current）不提供「下线」，避免误触把自己踢掉；
+/// - 只有本机在服务端已被吊销/过期时才给「退出登录」，直接执行（不再二次确认）；
+/// - 下线他机才弹确认框。
+class SessionsScreen extends ConsumerStatefulWidget {
   const SessionsScreen({super.key});
 
-  Future<void> _revoke(
-    BuildContext context,
-    WidgetRef ref,
-    LoginSession session,
-  ) async {
+  @override
+  ConsumerState<SessionsScreen> createState() => _SessionsScreenState();
+}
+
+class _SessionsScreenState extends ConsumerState<SessionsScreen> {
+  bool _busy = false;
+
+  /// 本机已失效/过期时的「退出登录」：只清本地，不再打 /auth（与原生一致）。
+  Future<void> _exitCurrent() async {
+    if (_busy) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(authControllerProvider.notifier)
+          .signOut(revokeRemote: false);
+      messenger.showSnackBar(const SnackBar(content: Text('已退出登录')));
+      if (!mounted) return;
+      context.go('/me');
+    } catch (error) {
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _revokeOther(LoginSession session) async {
+    if (_busy) return;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(session.current ? '退出本机' : '下线设备'),
-        content: Text(
-          session.current
-              ? '这会让当前设备立即退出登录。'
-              : '确定让「${session.title}」下线吗？',
-        ),
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('下线该设备？'),
+        content: Text('「${_deviceTitle(session)}」将立即退出登录，需要重新登录才能继续使用。'),
         actions: <Widget>[
           TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('取消'),
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('确定'),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(dialogContext).colorScheme.error,
+            ),
+            child: const Text('下线'),
           ),
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
     try {
       await ref.read(accountRepositoryProvider).revokeSession(session.sid);
-      if (session.current) {
-        await ref.read(authControllerProvider.notifier).signOut();
-        if (context.mounted) context.go('/');
-        return;
-      }
       ref.invalidate(sessionsProvider);
     } catch (error) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final session = ref.watch(authControllerProvider);
-    if (session?.user == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('登录设备')),
-        body: Center(
-          child: FilledButton(
-            onPressed: () => context.push('/login'),
-            child: const Text('去登录'),
-          ),
-        ),
-      );
-    }
-    final async = ref.watch(sessionsProvider);
-    return Scaffold(
-      appBar: AppBar(title: const Text('登录设备')),
-      body: async.when(
-        loading: () => const Center(
-          child: SizedBox(
-            width: 22,
-            height: 22,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        ),
-        error: (error, stackTrace) => AppErrorView(
-          message: error.toString(),
-          onRetry: () => ref.invalidate(sessionsProvider),
-        ),
-        data: (sessions) {
-          if (sessions.isEmpty) {
-            return const AppEmptyView(message: '没有登录记录');
-          }
-          return ListView.separated(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            itemCount: sessions.length,
-            separatorBuilder: (context, index) =>
-                const Divider(height: 1, indent: 16, endIndent: 16),
-            itemBuilder: (context, index) {
-              final item = sessions[index];
-              return ContentWidth(
-                maxWidth: 820,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: _SessionTile(
-                  session: item,
-                  onRevoke: () => _revoke(context, ref, item),
-                ),
+    final loggedIn = session?.user != null;
+
+    Widget body;
+    if (!loggedIn) {
+      body = const Center(child: AppEmptyView(message: '请先登录'));
+    } else {
+      body = ref
+          .watch(sessionsProvider)
+          .when(
+            loading: () => const RowListSkeleton(
+              count: 5,
+              leading: null,
+              maxWidth: 820,
+              lineCount: 3,
+              trailingWidth: 56,
+              showDividers: true,
+            ),
+            error: (error, stackTrace) => Center(
+              child: AppErrorView(
+                message: error.toString(),
+                onRetry: () => ref.invalidate(sessionsProvider),
+              ),
+            ),
+            data: (sessions) {
+              if (sessions.isEmpty) {
+                return const Center(child: AppEmptyView(message: '暂无登录设备'));
+              }
+              return ListView.separated(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                itemCount: sessions.length,
+                separatorBuilder: (context, index) {
+                  final scheme = Theme.of(context).colorScheme;
+                  return Divider(
+                    height: 1,
+                    thickness: 0.5,
+                    indent: 16,
+                    endIndent: 16,
+                    color: scheme.outline.withValues(alpha: 0.1),
+                  );
+                },
+                itemBuilder: (context, index) {
+                  final item = sessions[index];
+                  return ContentWidth(
+                    maxWidth: 820,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    child: _SessionRow(
+                      session: item,
+                      busy: _busy,
+                      onRevoke: () => _revokeOther(item),
+                      onExit: _exitCurrent,
+                    ),
+                  );
+                },
               );
             },
           );
-        },
-      ),
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('登录设备')),
+      body: body,
     );
   }
 }
 
-class _SessionTile extends StatelessWidget {
-  const _SessionTile({required this.session, required this.onRevoke});
+class _SessionRow extends StatelessWidget {
+  const _SessionRow({
+    required this.session,
+    required this.busy,
+    required this.onRevoke,
+    required this.onExit,
+  });
 
   final LoginSession session;
+  final bool busy;
   final VoidCallback onRevoke;
+  final VoidCallback onExit;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final statusLabel = session.revoked
-        ? '已失效'
-        : (session.active ? '活跃' : '已过期');
-    final statusColor = session.active
-        ? const Color(0xFF2E9E5B)
-        : scheme.onSurfaceVariant;
+    final reason = _revokedLabel(session.revokedReason);
+
     return Row(
+      spacing: 8,
       children: <Widget>[
-        Icon(
-          session.current
-              ? Icons.phone_iphone_rounded
-              : Icons.devices_other_rounded,
-          size: 26,
-          color: scheme.onSurfaceVariant,
-        ),
-        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 3,
             children: <Widget>[
               Row(
+                spacing: 6,
                 children: <Widget>[
                   Flexible(
                     child: Text(
-                      session.title,
+                      _deviceTitle(session),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodyMedium?.copyWith(
@@ -164,38 +203,157 @@ class _SessionTile extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (session.current) ...<Widget>[
-                    const SizedBox(width: 6),
-                    const TypeBadge(label: '本机'),
-                  ],
+                  if (session.current)
+                    _SessionBadge(
+                      label: '本机',
+                      background: scheme.primary.withValues(alpha: 0.14),
+                      foreground: scheme.primary,
+                    ),
+                  if (!session.active)
+                    _SessionBadge(
+                      label: '已失效',
+                      background: scheme.error.withValues(alpha: 0.12),
+                      foreground: scheme.error,
+                    )
+                  else if (!session.current)
+                    _SessionBadge(
+                      label: '活跃',
+                      background: scheme.surfaceContainerHighest,
+                      foreground: scheme.onSurfaceVariant,
+                    ),
                 ],
               ),
-              const SizedBox(height: 3),
               Text(
-                '${session.ip ?? '未知 IP'} · 最近使用 ${formatDateTime(session.lastUsedAt)}',
+                'IP ${_ipOf(session)}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
+                style: theme.textTheme.labelSmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
               ),
               Text(
-                session.revoked && session.revokedReason != null
-                    ? '$statusLabel（${session.revokedReason}）'
-                    : statusLabel,
+                _metaLine(session),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.labelSmall?.copyWith(
-                  color: statusColor,
+                  color: scheme.outline,
                 ),
               ),
+              if (reason != null)
+                Text(
+                  reason,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.error.withValues(alpha: 0.85),
+                  ),
+                ),
             ],
           ),
         ),
-        if (session.active)
+        // 本机不给「下线」；本机在服务端已失效时才给「退出登录」。
+        if (session.current && !session.active)
           TextButton(
-            onPressed: onRevoke,
-            child: Text(session.current ? '退出' : '下线'),
+            onPressed: busy ? null : onExit,
+            child: Text('退出登录', style: theme.textTheme.labelMedium),
+          )
+        else if (!session.current && session.active)
+          TextButton(
+            onPressed: busy ? null : onRevoke,
+            style: TextButton.styleFrom(foregroundColor: scheme.error),
+            child: Text('下线', style: theme.textTheme.labelMedium),
           ),
       ],
     );
   }
+}
+
+class _SessionBadge extends StatelessWidget {
+  const _SessionBadge({
+    required this.label,
+    required this.background,
+    required this.foreground,
+  });
+
+  final String label;
+  final Color background;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(50),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: foreground),
+      ),
+    );
+  }
+}
+
+String _ipOf(LoginSession session) {
+  final ip = session.ip?.trim() ?? '';
+  return ip.isEmpty ? '未知' : ip;
+}
+
+String _clip(String value, int max) =>
+    value.length > max ? value.substring(0, max) : value;
+
+/// 设备标题：优先 deviceName，其次 UA 里的机型片段，最后「未知设备」。
+String _deviceTitle(LoginSession session) {
+  final name = session.deviceName?.trim() ?? '';
+  if (name.isNotEmpty) return _clip(name, 40);
+
+  final ua = session.userAgent?.trim() ?? '';
+  if (ua.isEmpty) return '未知设备';
+
+  // Mozilla/5.0 (Linux; Android 14; RMX6699 Build/...) … → RMX6699
+  final open = ua.indexOf('(');
+  final inner = open >= 0 ? ua.substring(open + 1).split(')').first : '';
+  String? segment;
+  for (final part in inner.split(';')) {
+    final buildIndex = part.indexOf(' Build');
+    final candidate = (buildIndex >= 0 ? part.substring(0, buildIndex) : part)
+        .trim();
+    if (candidate.isEmpty ||
+        candidate.startsWith('Linux') ||
+        candidate.startsWith('Android') ||
+        candidate.startsWith('wv') ||
+        candidate == 'K') {
+      continue;
+    }
+    segment = candidate;
+  }
+
+  final fallback = ua.contains(' ') ? ua.split(' ').first : ua;
+  final title = _clip(segment ?? fallback, 32);
+  return title.isEmpty ? '未知设备' : title;
+}
+
+/// 第三行：最近使用 / 登录时间 / 到期（缺失用「—」占位，保持三段时间一致）。
+String _metaLine(LoginSession session) {
+  String value(DateTime? date) {
+    final text = formatDateTime(date);
+    return text.isEmpty ? '—' : text;
+  }
+
+  return '最近使用 ${value(session.lastUsedAt)}'
+      ' / 登录时间 ${value(session.createdAt)}'
+      ' / 到期 ${value(session.expiresAt)}';
+}
+
+/// 吊销原因文案（服务端取值：logout / password_changed / refresh_reused / user_revoked）。
+String? _revokedLabel(String? reason) {
+  final value = reason?.trim().toLowerCase() ?? '';
+  if (value.isEmpty) return null;
+  return switch (value) {
+    'logout' => '已退出登录',
+    'password_changed' || 'password' => '修改密码后失效',
+    'refresh_reused' || 'reuse' => '登录凭证被重复使用，已强制下线',
+    'user_revoked' => '已被下线',
+    _ => '已失效（$reason）',
+  };
 }

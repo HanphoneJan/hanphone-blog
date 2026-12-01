@@ -1,6 +1,6 @@
 # 云林有风 Flutter 多端客户端 — 实施计划
 
-> 状态：M0–M6 已落地；Linux / Android / Windows 构建与验证完成；M7 按用户要求跳过（无 Apple 账号）· 2026-12-01（Flutter 3.50.1 / Dart 3.14.0）
+> 状态：M0–M6 已落地，所有已实现页面已按原生 Android 逐页对齐；Linux / Android / Windows 构建与验证完成；聊天连接与令牌续期已修复；M7 按用户要求跳过（无 Apple 账号）· 2026-12-01（Flutter 3.50.1 / Dart 3.14.0）
 > 代码目录：`flutter/`（M0 已创建）
 > 关联文档：[android/HANDOVER.md](../../android/HANDOVER.md)（接口与踩坑蓝本）、[docs/auth/README.md](../auth/README.md)（长期登录 / OAuth）、[docs/chat/android-protocol.md](../chat/android-protocol.md)（聊天协议）、[web/TECHNICAL_DOCUMENT.md](../../web/TECHNICAL_DOCUMENT.md)（网页交互）
 > 唯一事实来源：接口以 `server/` 实现与 `android/.../data/api/` 为准，交互以 `web/` 为准。本文档只描述端侧方案，不改后端。
@@ -14,7 +14,7 @@
 | 端 | 位置 | 技术 | 规模 |
 | --- | --- | --- | --- |
 | 网站 | `web/` | Next.js 15 + React 18 | 公开页 + 后台 |
-| Android | `android/` | Kotlin + Compose (M3) | 144 个文件、约 3 万行、v1.4.2 |
+| Android | `android/` | Kotlin + Compose (M3) | 144 个文件、约 3 万行、v1.4.3 |
 | 聊天 | `chat-server/` | Express + socket.io | 独立服务，`/chat-api` |
 | 评测 / 文件 / 照片墙 | `judge-server/`、`admin-file/`、`photo-wall-server/` | Node | — |
 
@@ -387,7 +387,7 @@ realme `23049RAD8C`（1080×2400），release APK 安装后截图：
 
 | 平台 | 产物 | 验证 |
 | --- | --- | --- |
-| Android | `hanphone-blog_0.7.2_android-release.apk`（97MB，debug 签名，可安装） | 本地 `flutter build apk --release` + `apksigner verify`；**已安装到真机 realme 23049RAD8C 并启动，无 FATAL**；模拟器已跑通后台音频 |
+| Android | `hanphone-blog_0.7.2_android-release.apk`（102.6MB，debug 签名，可安装） | 本地 `flutter build apk --release` + `apksigner verify`；**已安装到真机 realme 23049RAD8C 并启动，无 FATAL**；模拟器已跑通后台音频 |
 | Windows | `hanphone-blog_0.7.2_windows-x64.zip`（25MB） | GitHub Actions run [46574750863](https://github.com/HanphoneJan/hanphone-blog/actions/runs/46574750863) 成功；zip 完整性/内容校验通过（exe、libmpv、插件 DLL）；Windows 真机未运行 |
 | Linux | deb（12MB）/ AppImage（23MB） | 本地构建 + Debian 容器 `apt install` + Xvfb 启动截图 |
 | macOS / iOS | — | 用户无 Apple 开发者账号，按用户要求跳过签名/上架；无签名编译可手动触发 `apple=true`，本轮未跑 |
@@ -575,8 +575,29 @@ flutter config --enable-linux-desktop
 - 验证：`flutter analyze` 0 issue；75 个测试通过；Android release APK 重建并安装真机，四个 Tab、首页长列表、深色模式截图核对；暗色背景/卡片/主色与原生一致。
 - 启动图标：Android 自适应图标改为与原生共用同一张 1024 前景（`assets/icon_foreground.png`），`adaptive_icon_foreground_inset: 0`；此前插件默认 16% inset + 前景自带留白，导致 Flutter 图标明显比原生小。
 - 头像清晰度：`Avatar` / `RemoteImage` 的 `cacheWidth` 改为按 `devicePixelRatio` 计算；之前固定 `size × 2`，在 2.75 dpr 的 76dp 头像上只解码 152px，必然发糊。
-- 消息页：连接状态改为固定 26dp 细条（在线人数 / 正在连接 / 连接失败 + 重连），不再因状态出现/消失导致 Tab 上移；发送按钮改原生样式（40dp、线性 send、空输入灰色禁用），输入胶囊改 `surfaceContainerHigh`、单行 44dp。
+- 消息页：连接状态按原生头部布局（左侧公告入口，右侧 labelSmall：未登录 / 聊天室在线 N / 连接中… / 网络异常，点击重连），不显示重复页标题、圆点或独立重连按钮；发送按钮为原生 40dp 线性图标，空输入灰色禁用，输入胶囊 `surfaceContainerHigh`、单行 44dp。
 - 隐私政策 / 服务条款：新增 App 原生页（`/legal/privacy`、`/legal/terms`），内容对齐 `android/.../ui/legal/LegalScreen.kt`，不打开 WebView/浏览器；新增 2 个 widget 测试（共 77 个）。
+
+### 全页面原生对齐（2026-12-01）
+
+- 目标：把 Flutter 端所有已实现页面按 `android/` 当前实现逐页对齐，而不是只改四个 Tab。
+- 子页基础：44dp AppBar/16sp w600、Type.kt 字号行高、Avatar 首字占位、Empty/Error、列表 Footer、`resolveImageUrl` 统一。
+- 文章详情：标题/元信息/封面的顺序与尺寸、阅读进度、底部点赞+评论输入+收藏+分享、评论行/空态、相关推荐 56×56、目录 FAB + 目录弹层（忽略代码块内的 # 行）。
+- 随笔详情：头像 42 圆角方、Markdown 正文、单列原图（补 `essay.image`）、底部四项、评论弹窗。
+- 登录/注册/找回：登录与注册拆页，字段顺序/邮箱验证码同行/无确认密码/圆心品牌图标；手机端编辑资料改 AlertDialog。
+- 通知/收藏/留言：行结构、类型标签、右对齐时间、34dp 类型徽标、站长/回复内联、CommentInputBar。
+- 友链：类型筛选 + 分组 + 推荐胶囊 + “前往”；申请页表单/文本双模式、头像与截图上传。
+- 设置：外观（主题/背景/模糊）、数据管理、启动检查更新、关于卡片、中性退出；登录设备徽标/三段时间/下线规则。
+- 搜索/项目/文库：SearchField、FilterChip、项目分组/卡片、文库文件夹/类型徽标/面包屑、MD 24h 磁盘缓存、浏览量只报一次。
+- 热点：FilterChip 视图切换 + 名称归一、来源分组卡片、榜单趋势区块、对比三入口选择器/固定列宽表格/脚注、归一缓存 key。
+- 音乐：整页播放器、歌词当前行与自动滚动、缓冲段/松手 seek、原生控制区、播放列表弹层。
+- 聊天：未登录 gate 下移、公告、气泡分组/日期时间分隔/AI 配色/本人头像/仅组末已读、私信原位切换、输入栏安全区。
+- 聊天连接修复：`socket_io_client 3.1.6` native Transports 只实现 WebSocket，但默认 `transports` 以 polling 开头，握手查询串写成 `transport=polling` 导致服务端挂起；显式 `.setTransports(['websocket'])` 后真机连接成功（生产日志 `认证成功: hanphone (ID: 1000)`）。
+- 后端顺带修复：`chat-server` 公共历史 REST 路由从 `/api/public/history` 改为 `/chat-api/api/public/history`，与 nginx `/chat-api` 前缀及 chat-client 的调用一致；**2026-12-01 已部署生产并验证 200**。
+- 原生 Android：聊天令牌续期修复发布 **v1.4.3**（versionCode 37，资产 `hanphone-1.4.3-android.apk`）；`releases/latest` 已指向 v1.4.3。
+- 外部链接策略：除照片墙等独立应用外不使用 WebView；项目/HTML 文库/关于本站等走系统浏览器，服务条款/隐私政策为 App 原生页。
+- 验证：`flutter analyze` 0 issue；80 个测试通过；Android release APK 重建并安装真机，逐页截图核对首页/筛选/归档/文章/随笔/搜索/项目/文库/文档预览/热点/榜单/对比/音乐/聊天/留言/通知/收藏/友链/申请/设置/外观/数据/登录设备/资料编辑/目录。
+- 登录态复用（2026-12）：桌面登录页新增「使用网页登录状态」→ 网页 `/desktop-login` 生成 2 分钟一次性 code → `hanphone://oauth/callback` → `/oauth/app/exchange`；Linux runner 改为 GApplication 单实例，`xdg-open hanphone://…` 转发到已在运行的窗口（实测进程数仍为 1，App 收到 code 并回显后端校验结果）。详情页正文与随笔列表宽度改为 `readableContentWidth`（窗口宽 70%，最窄 760）；浮动返回键占用左侧空白，正文顶部留白 16（窄窗才让 56）。
 
 ### M7 准备（2026-12-01）
 

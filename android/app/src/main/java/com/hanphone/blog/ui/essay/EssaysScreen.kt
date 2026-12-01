@@ -83,7 +83,7 @@ import com.hanphone.blog.ui.MarkdownContent
 import com.hanphone.blog.ui.components.Avatar
 import com.hanphone.blog.ui.components.BottomActionItem
 import com.hanphone.blog.ui.components.CommentInputBar
-import com.hanphone.blog.ui.components.DetailSkeleton
+import com.hanphone.blog.ui.components.EssayDetailSkeleton
 import com.hanphone.blog.ui.components.EmptyBox
 import com.hanphone.blog.ui.components.ErrorBox
 import com.hanphone.blog.ui.components.ListFooter
@@ -516,7 +516,7 @@ fun EssayDetailScreen(essayId: Long, onBack: () -> Unit, onLogin: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         AppBackBar(title = "", onBack = onBack)
         when {
-            loading && essay == null -> Box(Modifier.weight(1f).fillMaxWidth()) { DetailSkeleton() }
+            loading && essay == null -> Box(Modifier.weight(1f).fillMaxWidth()) { EssayDetailSkeleton() }
             error != null && essay == null -> Box(Modifier.weight(1f).fillMaxWidth()) { ErrorBox(error!!, onRetry = { vm.load() }) }
             essay != null -> {
                 PullRefresh(vm, Modifier.weight(1f).fillMaxWidth()) {

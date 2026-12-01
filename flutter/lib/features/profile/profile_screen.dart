@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/breakpoints.dart';
 import '../../core/auth/auth_controller.dart';
 import '../../data/model/site_stats.dart';
 import '../../data/model/user.dart';
@@ -9,6 +10,7 @@ import '../../data/repo/blog_repository.dart';
 import '../../ui/components/content_width.dart';
 import '../../ui/components/user_widgets.dart';
 import '../notification/notification_provider.dart';
+import 'profile_edit_dialog.dart';
 
 /// 我的：布局对齐原生 `ProfileScreen` —— 居中身份区 + 站点统计卡片 + 账号入口卡片，
 /// 页面顶部不再重复「我的」标题（底部导航已经说明了当前页面）。
@@ -49,7 +51,18 @@ class ProfileScreen extends ConsumerWidget {
                     ? _GuestIdentity(onLogin: () => context.push('/login'))
                     : _UserIdentity(
                         user: user,
-                        onEdit: () => context.push('/me/edit'),
+                        onEdit: () {
+                          // 窄屏（原生手机）点头像直接弹「编辑资料」；
+                          // 桌面保持整页编辑。
+                          final compact = breakpointOf(
+                            MediaQuery.sizeOf(context).width,
+                          ).isCompact;
+                          if (compact) {
+                            showProfileEditDialog(context, user);
+                          } else {
+                            context.push('/me/edit');
+                          }
+                        },
                       ),
                 const SizedBox(height: 20),
                 _StatsCard(stats: stats, visits: visits),
@@ -153,7 +166,12 @@ class _UserIdentity extends StatelessWidget {
           child: Stack(
             clipBehavior: Clip.none,
             children: <Widget>[
-              Avatar(url: user.avatar, size: 76, radius: 38),
+              Avatar(
+                url: user.avatar,
+                name: user.displayName,
+                size: 76,
+                radius: 38,
+              ),
               Positioned(
                 right: -1,
                 bottom: -1,

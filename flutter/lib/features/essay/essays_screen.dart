@@ -10,6 +10,7 @@ import '../../data/repo/essay_repository.dart';
 import '../../ui/components/app_skeleton.dart';
 import '../../ui/components/app_state_views.dart';
 import '../../ui/components/content_width.dart';
+import '../../ui/components/list_footer.dart';
 import '../../ui/components/remote_image.dart';
 import '../../ui/components/user_widgets.dart';
 import 'essay_provider.dart';
@@ -68,9 +69,12 @@ class _EssaysScreenState extends ConsumerState<EssaysScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: <Widget>[
                 if (feed.items.isEmpty)
-                  const SliverToBoxAdapter(
+                  SliverToBoxAdapter(
                     child: ContentWidth(
-                      child: AppEmptyView(message: '还没有随笔动态'),
+                      maxWidth: readableContentWidth(
+                        MediaQuery.sizeOf(context).width,
+                      ),
+                      child: const AppEmptyView(message: '还没有随笔动态'),
                     ),
                   )
                 else
@@ -79,22 +83,10 @@ class _EssaysScreenState extends ConsumerState<EssaysScreen> {
                     sliver: SliverList(
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {
-                          if (index >= feed.items.length) {
-                            return const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 20),
-                              child: Center(
-                                child: SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                ),
-                              ),
-                            );
-                          }
                           return ContentWidth(
-                            maxWidth: 760,
+                            maxWidth: readableContentWidth(
+                              MediaQuery.sizeOf(context).width,
+                            ),
                             padding: const EdgeInsets.symmetric(horizontal: 14),
                             child: Column(
                               children: <Widget>[
@@ -118,7 +110,13 @@ class _EssaysScreenState extends ConsumerState<EssaysScreen> {
                       ),
                     ),
                   ),
-                const SliverToBoxAdapter(child: SizedBox(height: 18)),
+                SliverToBoxAdapter(
+                  child: ListFooter(
+                    loadingMore: feed.loadingMore,
+                    hasMore: feed.hasMore,
+                    showText: feed.items.isNotEmpty,
+                  ),
+                ),
               ],
             );
           },
@@ -139,6 +137,7 @@ class EssayTile extends ConsumerStatefulWidget {
 
 class _EssayTileState extends ConsumerState<EssayTile> {
   bool _expanded = false;
+  bool _commentsExpanded = false;
 
   Future<void> _toggleLike() async {
     final essay = widget.essay;
@@ -168,7 +167,12 @@ class _EssayTileState extends ConsumerState<EssayTile> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Avatar(url: essay.user?.avatar, size: 44, radius: 8),
+        Avatar(
+          url: essay.user?.avatar,
+          name: essay.user?.displayName,
+          size: 44,
+          radius: 8,
+        ),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
@@ -210,7 +214,11 @@ class _EssayTileState extends ConsumerState<EssayTile> {
               ],
               if (images.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 6),
-                EssayImageGrid(images: images, thumbnail: true),
+                EssayImageGrid(
+                  images: images,
+                  thumbnail: true,
+                  onTap: () => context.push('/essays/${essay.id}'),
+                ),
               ],
               const SizedBox(height: 6),
               Row(
@@ -262,10 +270,98 @@ class _EssayTileState extends ConsumerState<EssayTile> {
                   ),
                 ],
               ),
+              _InlineComments(
+                essayId: essay.id,
+                expanded: _commentsExpanded,
+                onToggle: () =>
+                    setState(() => _commentsExpanded = !_commentsExpanded),
+              ),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+class _InlineComments extends ConsumerWidget {
+  const _InlineComments({
+    required this.essayId,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  final int essayId;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final comments = ref.watch(essayCommentsProvider(essayId)).value;
+    if (comments == null || comments.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    const limit = 5;
+    final visible = expanded ? comments : comments.take(limit).toList();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            for (final comment in visible)
+              InkWell(
+                onTap: () => context.push('/essays/$essayId'),
+                borderRadius: BorderRadius.circular(6),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: Text(
+                          comment.user?.displayName ?? '友',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: scheme.primary,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          comment.content,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (comments.length > limit)
+              GestureDetector(
+                onTap: onToggle,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    expanded ? '收起多余评论' : '展开全部评论（${comments.length} 条）',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.primary,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -275,10 +371,12 @@ class EssayImageGrid extends StatelessWidget {
     super.key,
     required this.images,
     this.thumbnail = true,
+    this.onTap,
   });
 
   final List<EssayFileUrl> images;
   final bool thumbnail;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -290,13 +388,15 @@ class EssayImageGrid extends StatelessWidget {
     if (urls.isEmpty) return const SizedBox.shrink();
 
     Widget cell(String url) {
-      return ClipRRect(
+      final image = ClipRRect(
         borderRadius: BorderRadius.circular(6),
         child: AspectRatio(
           aspectRatio: 1,
           child: RemoteImage(url: url, borderRadius: 0),
         ),
       );
+      if (onTap == null) return image;
+      return GestureDetector(onTap: onTap, child: image);
     }
 
     if (urls.length == 1) {
@@ -341,48 +441,88 @@ class _EssaySkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       children: <Widget>[
         for (var index = 0; index < 3; index++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 24),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          ContentWidth(
+            maxWidth: readableContentWidth(MediaQuery.sizeOf(context).width),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Column(
               children: <Widget>[
-                const SkeletonBox(width: 36, height: 36, radius: 18),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
+                if (index > 0)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Divider(
+                      color: scheme.outline.withValues(alpha: 0.15),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      const SkeletonBox(width: 92, height: 14, radius: 4),
-                      const SizedBox(height: 8),
-                      const SkeletonBox(height: 13, radius: 4),
-                      const SizedBox(height: 8),
-                      const FractionallySizedBox(
-                        widthFactor: 0.7,
-                        child: SkeletonBox(height: 13, radius: 4),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: <Widget>[
-                          for (var i = 0; i < 3; i++) ...<Widget>[
-                            if (i > 0) const SizedBox(width: 6),
-                            const Expanded(
-                              child: AspectRatio(
-                                aspectRatio: 1,
-                                child: SkeletonBox(
-                                  height: double.infinity,
-                                  radius: 6,
-                                ),
+                      const SkeletonBox(width: 44, height: 44, radius: 8),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            const SkeletonBox(width: 92, height: 14, radius: 4),
+                            const SizedBox(height: 6),
+                            // 正文最多 6 行，按最常见的多行状态占位
+                            for (var line = 0; line < 5; line++) ...<Widget>[
+                              FractionallySizedBox(
+                                widthFactor: line == 4 ? 0.7 : 1,
+                                child: const SkeletonBox(height: 14, radius: 4),
                               ),
+                              const SizedBox(height: 8),
+                            ],
+                            const SizedBox(height: 2),
+                            // 图片九宫格：最多 9 张（3×3），与加载后的高度一致
+                            for (var row = 0; row < 3; row++) ...<Widget>[
+                              if (row > 0) const SizedBox(height: 4),
+                              Row(
+                                children: <Widget>[
+                                  for (var i = 0; i < 3; i++) ...<Widget>[
+                                    if (i > 0) const SizedBox(width: 4),
+                                    const Expanded(
+                                      child: AspectRatio(
+                                        aspectRatio: 1,
+                                        child: SkeletonBox(
+                                          height: double.infinity,
+                                          radius: 6,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ],
+                            const SizedBox(height: 6),
+                            Row(
+                              children: <Widget>[
+                                const SkeletonBox(
+                                  width: 120,
+                                  height: 11,
+                                  radius: 4,
+                                ),
+                                const Spacer(),
+                                for (var i = 0; i < 3; i++) ...<Widget>[
+                                  if (i > 0) const SizedBox(width: 4),
+                                  const SkeletonBox(
+                                    width: 36,
+                                    height: 24,
+                                    radius: 4,
+                                  ),
+                                ],
+                              ],
                             ),
                           ],
-                        ],
+                        ),
                       ),
-                      const SizedBox(height: 8),
-                      const SkeletonBox(width: 150, height: 11, radius: 4),
                     ],
                   ),
                 ),

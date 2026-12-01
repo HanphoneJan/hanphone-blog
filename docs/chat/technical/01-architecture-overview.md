@@ -310,7 +310,7 @@ hanphone-chat/
 | `/chat/message` | POST | 普通聊天 |
 | `/chat/message/stream` | POST | 流式聊天(SSE) |
 | `/chat/memories/{user_id}/{conv_id}` | GET | 获取记忆摘要 |
-| `/api/public/history` | GET | 公共大厅消息历史（无需认证） |
+| `/chat-api/api/public/history` | GET | 公共大厅消息历史（无需认证） |
 | `/tools/list` | GET | 列出可用工具 |
 | `/admin/reload-prompt` | POST | 热重载Prompt |
 

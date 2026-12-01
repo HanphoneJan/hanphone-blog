@@ -110,7 +110,7 @@ fun MessageScreen(onBack: () -> Unit) {
         Column(Modifier.weight(1f).fillMaxWidth()) {
             PullRefresh(vm, Modifier.fillMaxSize()) {
                 when {
-                    vm.loading && items.isEmpty() -> RowListSkeleton(Modifier.padding(top = 8.dp), count = 5)
+                    vm.loading && items.isEmpty() -> RowListSkeleton(Modifier.padding(top = 8.dp), count = 5, leading = 40.dp)
                     vm.error != null && items.isEmpty() -> ErrorBox(vm.error!!, onRetry = { vm.refresh() })
                     items.isEmpty() -> EmptyBox("还没有留言，来踩一脚吧～")
                     else -> LazyColumn(

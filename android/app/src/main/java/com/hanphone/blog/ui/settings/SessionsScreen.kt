@@ -81,7 +81,7 @@ fun SessionsScreen(
         } else {
             PullRefresh(vm, Modifier.weight(1f).fillMaxWidth()) {
                 when {
-                    vm.loading && vm.items.isEmpty() -> RowListSkeleton(leading = null, contentPadding = 16.dp)
+                    vm.loading && vm.items.isEmpty() -> RowListSkeleton(leading = null, contentPadding = 16.dp, lines = 3, trailing = 56.dp)
                     vm.error != null && vm.items.isEmpty() -> ErrorBox(vm.error!!, onRetry = { vm.retry() })
                     vm.items.isEmpty() -> EmptyBox("暂无登录设备")
                     else -> LazyColumn(
