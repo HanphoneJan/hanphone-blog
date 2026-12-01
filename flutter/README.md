@@ -2,7 +2,7 @@
 
 一套 Dart 代码覆盖 Linux / Windows / macOS / Android / iOS，与 [`android/`](../android) 原生客户端**并存**（不替代它）。计划、决策与里程碑见 [`docs/flutter/PLAN.md`](../docs/flutter/PLAN.md)。
 
-> 当前进度：**M0–M6**（骨架、阅读主线、账号与社交、桌面交付、富内容、聊天、音乐库）。macOS/iOS 与后台管理在 M7/后续。
+> 当前进度：**M0–M6 完成**；Linux / Android / Windows 已出包，Android 已装真机验证。macOS/iOS 因没有 Apple 开发者账号按用户要求跳过；后台管理不在此客户端。
 
 ## 已实现
 
@@ -62,18 +62,61 @@
 - 桌面托盘：显示窗口 / 播放暂停 / 上一首 / 下一首 / 退出（GNOME 需 AppIndicator 扩展，KDE/Ubuntu 默认可用）
 - 启动图标：Android 自适应 / iOS / macOS / Windows 均由站点 PWA 图标生成（`flutter_launcher_icons.yaml`）
 
-## 打包
+## 构建与产物
+
+### Android
+
+```bash
+flutter build apk --release
+adb install -r build/app/outputs/flutter-apk/app-release.apk
+```
+
+- 包名 `cn.hanphone.blog.app`，与原生 `com.hanphone.blog` 独立，可共存
+- 当前 `0.7.2`（versionCode 9），**debug 签名**，可直接安装/覆盖升级；上架需替换为正式 keystore
+- 本地产物：`build/package/hanphone-blog_0.7.2_android-release.apk`（97MB）
+- 已在 realme `23049RAD8C` 真机安装启动，`logcat` 无 FATAL
+- CI 另出 debug APK（`hanphone-blog-android-debug`）
+
+### Windows
+
+Windows 包由 GitHub Actions 构建（Linux 无法交叉编译）：
+
+```bash
+gh run list --workflow=flutter.yml --limit 5
+gh run download <run-id> -n hanphone-blog-windows-x64 -D /tmp/win
+```
+
+- 产物：`hanphone-blog_0.7.2_windows-x64.zip`（25MB），解压后运行 `hanphone_blog.exe`
+- 内容：`hanphone_blog.exe`、`libmpv-2.dll`、`flutter_windows.dll`、全部插件 DLL 与 `data/`
+- 未签名，Windows SmartScreen 会提示；未在 Windows 真机运行过（编译由 CI 验证）
+- 最近成功 run：[46574750863](https://github.com/HanphoneJan/hanphone-blog/actions/runs/46574750863)（Windows 5m43s）
+
+### Linux
 
 ```bash
 flutter build linux --release
-flutter build apk --debug              # Android 编译验证（本机需可访问 Google Maven）
 ./tool/package_linux.sh --skip-build   # deb + AppImage（需要 linuxdeploy）
-# 无 FUSE 时运行 AppImage：
-APPIMAGE_EXTRACT_AND_RUN=1 ./build/package/hanphone-blog_<version>_amd64.AppImage
+APPIMAGE_EXTRACT_AND_RUN=1 ./build/package/hanphone-blog_0.7.2_amd64.AppImage  # 无 FUSE 时
+sudo apt install ./build/package/hanphone-blog_0.7.2_amd64.deb
 ```
 
-安装（需要 sudo）：`sudo apt install ./build/package/hanphone-blog_0.7.2_amd64.deb`。
-deb 安装后会自动注册 `hanphone://`；开发期也可单独跑 `./tool/register_scheme_linux.sh`。AppImage 不安装 desktop 文件，需要时用它自带的 `hanphone-blog.desktop` 手动关联 scheme。音乐播放两者都依赖系统 `libmpv2`。
+- deb 自带 desktop、512 图标与 `hanphone://` MimeType；安装后自动注册 scheme
+- AppImage 不安装 desktop 文件，需要时用其自带的 desktop 手动关联 scheme
+- 音乐播放依赖系统 `libmpv2`（deb 已声明依赖）
+- 已在 Debian trixie 容器 `apt install` 验证，并用 Xvfb 截图（`docs/flutter/assets/`）
+
+### macOS / iOS
+
+用户没有 Apple 开发者账号，按用户要求**跳过**签名、TestFlight 与上架。GitHub 的 macOS runner 可以做无签名编译（`workflow_dispatch` 传 `apple=true`），但无法分发；本轮未执行。
+
+### CI
+
+`.github/workflows/flutter.yml`：
+
+- 任意分支改动 `flutter/` 都会触发（`branches: ['**']`）
+- Linux：analyze / test / Linux release / deb + AppImage / debug APK
+- Windows：release 构建并压缩 zip
+- Apple：仅手动触发且 `apple=true` 时运行（无签名 macOS/iOS）
 
 ## 开发
 
@@ -103,7 +146,7 @@ sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
 xdg-mime query default x-scheme-handler/hanphone
 ```
 
-Windows 的 scheme 注册随后续安装器写入注册表（M3）；Android / iOS / macOS 已在清单里声明。
+Windows 用 `tool/register_scheme_windows.ps1` 写入 HKCU（zip 不含安装器）；Android / iOS / macOS 已在清单里声明。
 
 > **Flutter 3.50 起 Material 组件移出 framework**：统一 `import 'package:material_ui/material_ui.dart';`，`package:flutter/material.dart` 已弃用。
 >
@@ -143,8 +186,8 @@ linux/ windows/ macos/ android/ ios/
 | --- | --- |
 | 桌面内置 WebView | 不做：Linux 无官方实现，照片墙 / HTML 文库走系统浏览器 |
 | 桌面推送 | 不做：未读数每 60s 轮询 + 本地提示；推送留给移动端 |
-| OAuth 回跳 | 自定义 scheme；Linux 需注册脚本，Windows 随 M3 安装器 |
-| 更新 | 检查 `app-v` Release → 优先平台资产，回退 Release 页面；iOS 走 App Store（M7） |
+| OAuth 回跳 | 自定义 scheme；Linux 用 `tool/register_scheme_linux.sh`，Windows 用 `tool/register_scheme_windows.ps1`（zip 不含安装器） |
+| 更新 | 桌面检查 `app-v` Release → 优先平台资产，回退 Release 页面；Android 目前用 APK 覆盖安装；iOS 未做（无 Apple 账号） |
 | Android 包名 | `cn.hanphone.blog.app`，**不声明 App Links**，避免与原生 `com.hanphone.blog` 抢深链 |
 
 ## 构建依赖下载（网络受限时）

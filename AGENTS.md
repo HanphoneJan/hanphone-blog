@@ -33,6 +33,8 @@ cd android && ./gradlew :app:assembleRelease     # release APK（debug 密钥签
 cd flutter && flutter run -d linux               # 桌面调试（Flutter 3.50.1）
 cd flutter && flutter analyze && flutter test
 cd flutter && flutter build linux --release
+cd flutter && flutter build apk --release        # Android 发布包（debug 签名）
+cd flutter && flutter build apk --debug          # CI/快速验证
 
 # === Sub-apps ===
 pnpm build:gomoku                  # Build gomoku game (Uni-app → web/public/games/gomoku/)
@@ -71,7 +73,7 @@ cd server && python3 test.py       # 39 security test cases；注册/找回密�
 | `chat-server`       | `chat-server/`       | Express 4 + socket.io + PostgreSQL（聊天/私信实时服务，`/chat-api`，独立 pm2/DB） |
 | `judge-server`      | `judge-server/`      | Express 5 + PostgreSQL + go-judge（Python 代码评测，`/judge-api`，沙箱见 README/DEPLOYMENT） |
 | `android`           | `android/`           | Kotlin 2.4 + Jetpack Compose (M3) + Retrofit            |
-| `hanphone_blog`     | `flutter/`           | Flutter 3.50 + Riverpod 3 + go_router（多端客户端，M0–M6） |
+| `hanphone_blog`     | `flutter/`           | Flutter 3.50 + Riverpod 3 + go_router（M0–M6，Android/Windows/Linux 已出包） |
 
 ### Data Flow
 
@@ -112,6 +114,9 @@ cd server && python3 test.py       # 39 security test cases；注册/找回密�
 - 接口约定照搬原生：密码先 `md5`；博客 `Token` 头、聊天 `Bearer`；`Result<T>` 解包；分页 0/1 基准走 `ApiPaging`；refresh 单飞且 `/login`、`/auth/*`、`/oauth/*` 不触发；日期走 `parseApiDate`。
 - 缓存三层（内存 → 磁盘 → 网络），首页冷启动先读磁盘再静默刷新；模型手写 `fromJson`，不引 freezed / build_runner。
 - 桌面降级：Linux 无内置 WebView（照片墙/HTML 文库走系统浏览器）、桌面无推送（前台轮询未读数）。
+- 构建产物：`flutter/build/package/` 下有 Android release APK（`cn.hanphone.blog.app`，debug 签名，可覆盖升级）、Linux deb/AppImage、Windows zip（CI 下载）。Android 已在真机 realme 验证；Windows 仅 CI 编译验证。
+- CI：`.github/workflows/flutter.yml` 在任意分支改 `flutter/` 时触发；Linux 跑 analyze/test/打包+debug APK，Windows 出 zip；Apple 任务仅手动 `apple=true` 时跑（无签名，无 Apple 账号不分发）。
+- 音频：`media_kit` + `audio_service`（移动端后台/通知，桌面托盘控制）；Android 前台服务与 iOS 后台模式已配置。
 
 ### Backend Architecture (server/src/main/java/com/example/blog/)
 

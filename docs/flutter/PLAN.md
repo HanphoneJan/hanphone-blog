@@ -1,6 +1,6 @@
 # 云林有风 Flutter 多端客户端 — 实施计划
 
-> 状态：M0–M6 已落地 · 2026-12-01（Flutter 3.50.1 / Dart 3.14.0）
+> 状态：M0–M6 已落地；Linux / Android / Windows 构建与验证完成；M7 按用户要求跳过（无 Apple 账号）· 2026-12-01（Flutter 3.50.1 / Dart 3.14.0）
 > 代码目录：`flutter/`（M0 已创建）
 > 关联文档：[android/HANDOVER.md](../../android/HANDOVER.md)（接口与踩坑蓝本）、[docs/auth/README.md](../auth/README.md)（长期登录 / OAuth）、[docs/chat/android-protocol.md](../chat/android-protocol.md)（聊天协议）、[web/TECHNICAL_DOCUMENT.md](../../web/TECHNICAL_DOCUMENT.md)（网页交互）
 > 唯一事实来源：接口以 `server/` 实现与 `android/.../data/api/` 为准，交互以 `web/` 为准。本文档只描述端侧方案，不改后端。
@@ -302,15 +302,13 @@ abstract interface class Updater { ... }     // 仅桌面实现
 - [x] 收藏页：三类 Tab + 全局收藏态（登录拉一次、乐观更新、失败回滚）；文章 / 随笔 / 文库均可收藏
 - [x] 登录设备：列表 / 下线 / 本机退出
 - [x] **验收**：`flutter analyze` 0 issue；58 个测试；Linux release 构建 + 启动通过；OAuth 授权 URL 302 到 GitHub 已核验；Linux scheme 注册脚本用 `xdg-mime` 验证
-- [ ] 待人工：浏览器走完 GitHub / Google 授权回跳（需真实账号）；Windows 的 scheme 注册随 M3 安装器落地
+- [ ] 待人工：浏览器走完 GitHub / Google 授权回跳（需真实账号）；Windows scheme 用 HKCU 注册脚本（zip 不含安装器）
 
-### M3 · 桌面交付（1 周）
-
-### M3 · 桌面交付（1 周）— ✅ 2026-12-01（AppImage / 干净机安装待补）
+### M3 · 桌面交付（1 周）— ✅ 2026-12-01（MSIX 可选）
 
 - [x] Linux deb：`tool/package_linux.sh` 产出 `hanphone-blog_<version>_amd64.deb`（自带 desktop、512 图标、`hanphone://` MimeType）；已解包运行验证
 - [x] AppImage：`tool/package_linux.sh` 用 linuxdeploy 产出 `hanphone-blog_<version>_amd64.AppImage`（23MB），`APPIMAGE_EXTRACT_AND_RUN=1` 启动验证
-- [x] Windows zip：GitHub Actions `Flutter CI` 构建成功（run 46574750863，5m43s），产物含 `hanphone_blog.exe`、`libmpv-2.dll` 与全部插件 DLL；MSIX 顺延
+- [x] Windows zip：GitHub Actions `Flutter CI` 构建成功（run 46574750863，5m43s），产物含 `hanphone_blog.exe`、`libmpv-2.dll` 与全部插件 DLL；解压可直接运行（Windows 本机未实测）；MSIX 顺延
 - [x] 协议注册：Linux 脚本（xdg-mime 验证）+ Windows PowerShell 脚本；deb 安装即注册
 - [x] `window_manager`：最小 900×600、记住位置与尺寸（最大化只记标记）
 - [x] 更新检查：只认 `app-v` 前缀、按语义化版本取最新、优先平台资产（deb/zip/dmg）、回退 Release 页面；设置页入口
@@ -360,7 +358,7 @@ abstract interface class Updater { ... }     // 仅桌面实现
 - [ ] **验收**：TestFlight 可安装；深链直达文章；推送可达
 
 > 阻塞：构建需要 macOS（本机 Linux 无法编译 iOS/macOS），签名/AASA/APNs 需要 Apple 开发者账号与 Team ID，国内上架需要 APP 备案；这些只能由用户提供。
-> 说明：GitHub Actions 的 macOS runner 可以做**无签名**的 macOS/iOS 编译验证（`workflow_dispatch` 传 `apple=true`），但没有 Apple 账号无法签名分发；按用户要求本轮不做。
+> 说明：用户明确没有 Apple 开发者账号，按用户要求跳过 macOS/iOS 的构建与上架；GitHub 的 macOS runner 可做无签名编译（`workflow_dispatch` 传 `apple=true`），但产不出可分发安装包，本轮未跑。
 
 ---
 
@@ -379,10 +377,10 @@ abstract interface class Updater { ... }     // 仅桌面实现
 
 | 平台 | 产物 | 验证 |
 | --- | --- | --- |
-| Android | `hanphone-blog_0.7.2_android-release.apk`（97MB，debug 签名，可安装） | 本地 `flutter build apk --release` + `apksigner verify`；模拟器已跑通后台音频 |
-| Windows | `hanphone-blog_0.7.2_windows-x64.zip`（25MB） | GitHub Actions run [46574750863](https://github.com/HanphoneJan/hanphone-blog/actions/runs/46574750863) 成功；zip 含 exe/DLL/插件 |
+| Android | `hanphone-blog_0.7.2_android-release.apk`（97MB，debug 签名，可安装） | 本地 `flutter build apk --release` + `apksigner verify`；**已安装到真机 realme 23049RAD8C 并启动，无 FATAL**；模拟器已跑通后台音频 |
+| Windows | `hanphone-blog_0.7.2_windows-x64.zip`（25MB） | GitHub Actions run [46574750863](https://github.com/HanphoneJan/hanphone-blog/actions/runs/46574750863) 成功；zip 完整性/内容校验通过（exe、libmpv、插件 DLL）；Windows 真机未运行 |
 | Linux | deb（12MB）/ AppImage（23MB） | 本地构建 + Debian 容器 `apt install` + Xvfb 启动截图 |
-| macOS / iOS | — | 无 Apple 账号，按用户要求跳过 |
+| macOS / iOS | — | 用户无 Apple 开发者账号，按用户要求跳过签名/上架；无签名编译可手动触发 `apple=true`，本轮未跑 |
 
 ## 8. 工程环境与 CI
 
@@ -454,7 +452,7 @@ flutter config --enable-linux-desktop
 | Linux 无内置 WebView | 照片墙 / HTML 文库体验降级 | 外链浏览器；M0 就确定策略，不在页面上留死路 |
 | 桌面无推送 | 关掉 App 收不到通知 / 热点 | 前台轮询 + 本地通知；产品文案写清 |
 | keyring 不可用 | 无法保存 refresh token | 捕获后降级「仅本次登录」，不落明文 |
-| Windows 协议未注册 | OAuth 回跳失败 | 安装器写注册表；或 MSIX |
+| Windows 协议未注册 | OAuth 回跳失败 | 运行 `tool/register_scheme_windows.ps1`（HKCU）；或 MSIX |
 | 插件成熟度 | inappwebview / audio_service 桌面端坑 | M0 做 spike：media_kit 播放、scheme 唤起、通知各跑一遍 |
 | 中文字体缺失 | 方块字 | 构建机安装 Noto CJK，发行包写依赖 |
 | 服务器 2C2G | 图片 / 视频打爆带宽 | 列表只用 `thumbPath`，上传压缩（EXIF 转正 + 长边 1600 + JPEG 85） |
@@ -519,7 +517,7 @@ flutter config --enable-linux-desktop
 
 - 已实现：注册 / 找回密码（验证码 60s、密码规则）、GitHub / Google OAuth（app_links + 一次性 code 去重）、资料编辑（头像上传 / URL、邮箱验证码、改密）、通知页（分页 / 未读 / 已读 / 全部已读 / 60s 轮询角标）、收藏页（三类 Tab + 全局乐观态）、登录设备（下线 / 本机退出）。
 - 验证：`flutter analyze` 0 issue；58 个测试；`flutter build linux --release` 成功并可启动；OAuth 授权 URL 返回 302 到 GitHub；`tool/register_scheme_linux.sh` 用 `xdg-mime query default x-scheme-handler/hanphone` 验证注册成功。
-- 平台前提：Android/iOS/macOS 已声明 `hanphone` scheme；Linux 需先跑注册脚本（脚本已加 `~/.config` 兜底）；Windows 的注册表写入留到 M3 安装器。
+- 平台前提：Android/iOS/macOS 已声明 `hanphone` scheme；Linux 需先跑注册脚本（脚本已加 `~/.config` 兜底）；Windows 用 HKCU 注册脚本。
 - 待人工：用真实账号在浏览器走完 GitHub / Google 授权回跳；通知 / 收藏 / 设备的真实数据回归。
 
 ### M3（2026-12-01）
@@ -528,7 +526,7 @@ flutter config --enable-linux-desktop
 - 验证：`flutter analyze` 0 issue；59 个测试；`flutter build linux --release` 成功；deb 产出 11MB 并解包运行 6s 无崩溃；`dpkg-deb -I/-c` 核对 control 与文件清单；AppImage 23MB 启动验证；`xdg-open hanphone://…` 成功把 URI 传给 App；CI YAML 解析通过。后续在 Debian trixie 容器 `apt install` 实测通过，Xvfb 下截图：
 
 ![Linux 桌面首页](assets/home-desktop.png)
-- 偏差：托盘未做（计划标注可选）；Windows 运行实例的 scheme 转发留到安装器/真机验证。
+- 偏差：MSIX 未做（可选）；Windows 用 `register_scheme_windows.ps1` 注册 scheme，运行实例转发（app_links main.cpp）未做，冷启动回跳可用。
 - 待补：MSIX。
 
 ### M4（2026-12-01）
