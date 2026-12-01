@@ -594,7 +594,7 @@ flutter config --enable-linux-desktop
 - 聊天：未登录 gate 下移、公告、气泡分组/日期时间分隔/AI 配色/本人头像/仅组末已读、私信原位切换、输入栏安全区。
 - 聊天连接修复：`socket_io_client 3.1.6` native Transports 只实现 WebSocket，但默认 `transports` 以 polling 开头，握手查询串写成 `transport=polling` 导致服务端挂起；显式 `.setTransports(['websocket'])` 后真机连接成功（生产日志 `认证成功: hanphone (ID: 1000)`）。
 - 后端顺带修复：`chat-server` 公共历史 REST 路由从 `/api/public/history` 改为 `/chat-api/api/public/history`，与 nginx `/chat-api` 前缀及 chat-client 的调用一致；**2026-12-01 已部署生产并验证 200**。
-- 原生 Android：聊天令牌续期修复发布 **v1.4.3**（versionCode 37）；骨架屏对齐发布 **v1.4.4**（versionCode 38，资产 `hanphone-1.4.4-android.apk`），`releases/latest` 指向 v1.4.4。
+- 原生 Android：聊天令牌续期修复发布 **v1.4.3**（versionCode 37）；骨架屏对齐发布 **v1.4.4**（versionCode 38，资产 `hanphone-1.4.4-android.apk`，https://github.com/HanphoneJan/hanphone-blog/releases/tag/v1.4.4），`releases/latest` 指向 v1.4.4。
 - 外部链接策略：除照片墙等独立应用外不使用 WebView；项目/HTML 文库/关于本站等走系统浏览器，服务条款/隐私政策为 App 原生页。
 - 验证：`flutter analyze` 0 issue；87 个测试通过；Android release APK 重建并安装真机，逐页截图核对首页/筛选/归档/文章/随笔/搜索/项目/文库/文档预览/热点/榜单/对比/音乐/聊天/留言/通知/收藏/友链/申请/设置/外观/数据/登录设备/资料编辑/目录。
 - 登录态复用（2026-12）：桌面登录页新增「使用网页登录状态」→ 网页 `/desktop-login` 生成 2 分钟一次性 code → `hanphone://oauth/callback` → `/oauth/app/exchange`；Linux runner 改为 GApplication 单实例，`xdg-open hanphone://…` 转发到已在运行的窗口（实测进程数仍为 1，App 收到 code 并回显后端校验结果）。详情页正文与随笔列表宽度改为 `readableContentWidth`（窗口宽 70%，最窄 760）；浮动返回键占用左侧空白，正文顶部留白 16（窄窗才让 56）。
@@ -612,5 +612,5 @@ flutter config --enable-linux-desktop
 ### Flutter 1.0.0（2026-12-02）
 
 - 多平台首发 1.0：Linux deb/AppImage、Android release APK、Windows zip（CI），macOS/iOS 仍需 Apple 账号。
-- 版本：`pubspec.yaml` 1.0.0+10，运行期 `AppConfig.version` 1.0.0；更新检查只认 `app-v*` Release，与原生 `v*` 分开。
+- 版本：`pubspec.yaml` 1.0.0+10，运行期 `AppConfig.version` 1.0.0；更新检查只认 `app-v*` Release，与原生 `v*` 分开。发布：https://github.com/HanphoneJan/hanphone-blog/releases/tag/app-v1.0.0
 - 本次内容：桌面 SSO（复用网页登录态）、详情/随笔 70% 自适应宽度与浮动返回、骨架屏与真实内容同构、全页面 Android 对齐。
