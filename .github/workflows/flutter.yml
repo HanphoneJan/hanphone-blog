@@ -12,6 +12,11 @@ on:
       - 'flutter/**'
       - '.github/workflows/flutter.yml'
   workflow_dispatch:
+    inputs:
+      apple:
+        description: '同时构建 macOS/iOS（无签名，需要 macOS runner）'
+        type: boolean
+        default: false
 
 concurrency:
   group: flutter-${{ github.ref }}
@@ -125,7 +130,7 @@ jobs:
   # macOS / iOS 需要 Apple 账号与签名，先只做无签名的编译验证（手动触发）
   apple:
     name: macOS / iOS (no codesign)
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.apple
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5
