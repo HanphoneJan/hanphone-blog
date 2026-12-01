@@ -371,6 +371,16 @@ abstract interface class Updater { ... }     // 仅桌面实现
 ![模型榜单](assets/leaderboard-desktop.png)
 ![模型对比](assets/compare-desktop.png)
 
+> 桌面截图摄于 2026-12-01 对齐改版前；当前色板/导航已与原生一致，后续桌面复测时一并更新。
+
+### Android 真机视觉验收（2026-12-01 对齐后）
+
+realme `23049RAD8C`（1080×2400），release APK 安装后截图：
+
+![Android 首页](assets/android-home.png)
+![Android 随笔](assets/android-essay.png)
+![Android 我的](assets/android-profile.png)
+
 ---
 
 ### 构建验证（2026-12-01）
