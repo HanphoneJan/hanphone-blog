@@ -310,7 +310,7 @@ abstract interface class Updater { ... }     // 仅桌面实现
 
 - [x] Linux deb：`tool/package_linux.sh` 产出 `hanphone-blog_<version>_amd64.deb`（自带 desktop、512 图标、`hanphone://` MimeType）；已解包运行验证
 - [x] AppImage：`tool/package_linux.sh` 用 linuxdeploy 产出 `hanphone-blog_<version>_amd64.AppImage`（23MB），`APPIMAGE_EXTRACT_AND_RUN=1` 启动验证
-- [x] Windows zip：CI 已产出；MSIX 顺延
+- [x] Windows zip：GitHub Actions `Flutter CI` 构建成功（run 46574750863，5m43s），产物含 `hanphone_blog.exe`、`libmpv-2.dll` 与全部插件 DLL；MSIX 顺延
 - [x] 协议注册：Linux 脚本（xdg-mime 验证）+ Windows PowerShell 脚本；deb 安装即注册
 - [x] `window_manager`：最小 900×600、记住位置与尺寸（最大化只记标记）
 - [x] 更新检查：只认 `app-v` 前缀、按语义化版本取最新、优先平台资产（deb/zip/dmg）、回退 Release 页面；设置页入口
@@ -360,6 +360,7 @@ abstract interface class Updater { ... }     // 仅桌面实现
 - [ ] **验收**：TestFlight 可安装；深链直达文章；推送可达
 
 > 阻塞：构建需要 macOS（本机 Linux 无法编译 iOS/macOS），签名/AASA/APNs 需要 Apple 开发者账号与 Team ID，国内上架需要 APP 备案；这些只能由用户提供。
+> 说明：GitHub Actions 的 macOS runner 可以做**无签名**的 macOS/iOS 编译验证（`workflow_dispatch` 传 `apple=true`），但没有 Apple 账号无法签名分发；按用户要求本轮不做。
 
 ---
 
@@ -373,6 +374,15 @@ abstract interface class Updater { ... }     // 仅桌面实现
 ![模型对比](assets/compare-desktop.png)
 
 ---
+
+### 构建验证（2026-12-01）
+
+| 平台 | 产物 | 验证 |
+| --- | --- | --- |
+| Android | `hanphone-blog_0.7.2_android-release.apk`（97MB，debug 签名，可安装） | 本地 `flutter build apk --release` + `apksigner verify`；模拟器已跑通后台音频 |
+| Windows | `hanphone-blog_0.7.2_windows-x64.zip`（25MB） | GitHub Actions run [46574750863](https://github.com/HanphoneJan/hanphone-blog/actions/runs/46574750863) 成功；zip 含 exe/DLL/插件 |
+| Linux | deb（12MB）/ AppImage（23MB） | 本地构建 + Debian 容器 `apt install` + Xvfb 启动截图 |
+| macOS / iOS | — | 无 Apple 账号，按用户要求跳过 |
 
 ## 8. 工程环境与 CI
 
