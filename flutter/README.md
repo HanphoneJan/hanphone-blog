@@ -101,8 +101,8 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 ```
 
 - 包名 `cn.hanphone.blog.app`，与原生 `com.hanphone.blog` 独立，可共存
-- 当前 `0.7.2`（versionCode 9），**debug 签名**，可直接安装/覆盖升级；上架需替换为正式 keystore
-- 本地产物：`build/package/hanphone-blog_0.7.2_android-release.apk`（102.6MB）
+- 当前 `1.0.0`（versionCode 10），**debug 签名**，可直接安装/覆盖升级；上架需替换为正式 keystore
+- 本地产物：`build/package/hanphone-blog_1.0.0_android-release.apk`（102.6MB）
 - 已在 realme `23049RAD8C` 真机安装启动，`logcat` 无 FATAL
 - CI 另出 debug APK（`hanphone-blog-android-debug`）
 
@@ -115,7 +115,7 @@ gh run list --workflow=flutter.yml --limit 5
 gh run download <run-id> -n hanphone-blog-windows-x64 -D /tmp/win
 ```
 
-- 产物：`hanphone-blog_0.7.2_windows-x64.zip`（25MB），解压后运行 `hanphone_blog.exe`
+- 产物：`hanphone-blog_1.0.0_windows-x64.zip`（25MB），解压后运行 `hanphone_blog.exe`
 - 内容：`hanphone_blog.exe`、`libmpv-2.dll`、`flutter_windows.dll`、全部插件 DLL 与 `data/`
 - 未签名，Windows SmartScreen 会提示；未在 Windows 真机运行过（编译由 CI 验证）
 - 最近成功 run：[46574750863](https://github.com/HanphoneJan/hanphone-blog/actions/runs/46574750863)（Windows 5m43s）
@@ -125,8 +125,8 @@ gh run download <run-id> -n hanphone-blog-windows-x64 -D /tmp/win
 ```bash
 flutter build linux --release
 ./tool/package_linux.sh --skip-build   # deb + AppImage（需要 linuxdeploy）
-APPIMAGE_EXTRACT_AND_RUN=1 ./build/package/hanphone-blog_0.7.2_amd64.AppImage  # 无 FUSE 时
-sudo apt install ./build/package/hanphone-blog_0.7.2_amd64.deb
+APPIMAGE_EXTRACT_AND_RUN=1 ./build/package/hanphone-blog_1.0.0_amd64.AppImage  # 无 FUSE 时
+sudo apt install ./build/package/hanphone-blog_1.0.0_amd64.deb
 ```
 
 - deb 自带 desktop、512 图标与 `hanphone://` MimeType；安装后自动注册 scheme

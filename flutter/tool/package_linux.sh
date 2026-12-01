@@ -94,7 +94,7 @@ if command -v linuxdeploy >/dev/null 2>&1; then
 Type=Application
 Name=云林有风
 Comment=云林有风多端客户端
-Exec=env GDK_BACKEND=x11 hanphone_blog %u
+Exec=hanphone_blog %u
 Icon=hanphone-blog
 Terminal=false
 Categories=Network;News;
