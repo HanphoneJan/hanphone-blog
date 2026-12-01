@@ -2,7 +2,7 @@ name: Flutter CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: ['**']
     paths:
       - 'flutter/**'
       - '.github/workflows/flutter.yml'
