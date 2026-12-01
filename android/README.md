@@ -63,5 +63,5 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ## 版本
 
-当前 `versionName 1.3.4` / `versionCode 28`（上次正式发布）。其后功能已完成但**未发版**；
+当前 `versionName 1.4.3` / `versionCode 37`（2026-12-01 发布，修复消息页 access token 过期后未续期）。
 版本号与新 Release 等用户明确指定后再升，不要自行递增。

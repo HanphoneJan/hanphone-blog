@@ -125,6 +125,7 @@ ui/
 ### 3.5 聊天（hanphone-chat）— 协议
 - Socket：`https://hanphone.cn` + path `/chat-api/socket.io`（socket.io v4 / EIO=4）。
 - 连接后 10 秒内发 `authenticate(blogJWT)`，否则被断开。
+- **令牌续期（2026-12）**：access 只有 30 分钟。`ChatScreen` 进入消息页和 `ChatSocket` 每次 `EVENT_CONNECT`/自动重连前都会检查 `Jwt.isExpired(token, 120s)`，过期先 `TokenRefresher.refresh()` 再 `authenticate`；否则服务端会返回 `TokenExpiredError: jwt expired`，表现成消息页提示「令牌过期 / 认证失败，无效的令牌」。
 - 公共聊天室事件：`requestPublicHistory`→`publicHistory`；`publicMessage`→`publicMessageBroadcast`；`publicOnlineCount`；AI：`publicAiStreamStart/Chunk/End/Error`（@寒枫 触发）；`messageDeleted`。
 - 私信事件：`userMessage`（普通用户发给管理员）、`adminMessage(userId, content)`（管理员回）、`message`（收到私信）、`userListUpdated`（管理员在线用户）。
 - **已读回执**：进入会话即 emit `markConversationRead(peerUserId)`（普通用户=1000，管理员=对方 userId）；收到 `conversationRead { peerUserId, readUpToMessageId }` 时把自己发给对方、`id<=readUpToMessageId` 的消息标已读（`ChatSocket` 单例内存缓存 + 修订号 `privateCacheRevision` 驱动 UI 刷新）。管理员收件箱未读数 = REST `GET /chat-api/api/users/unread`（60s 节流）+ socket 新消息实时增量（未在查看该会话时 +1、查看时即时标记已读）。协议见 `docs/chat/android-protocol.md`。
