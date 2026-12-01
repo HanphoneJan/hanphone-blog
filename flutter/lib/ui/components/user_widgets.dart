@@ -14,6 +14,8 @@ class Avatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final picture = url;
+    final cacheWidth =
+        (size * MediaQuery.devicePixelRatioOf(context) * 1.25).round();
     final radiusValue = BorderRadius.circular(radius);
     if (picture == null || picture.isEmpty) {
       return Container(
@@ -38,7 +40,7 @@ class Avatar extends StatelessWidget {
         width: size,
         height: size,
         fit: BoxFit.cover,
-        cacheWidth: (size * 2).round(),
+        cacheWidth: cacheWidth,
         errorBuilder: (context, error, stackTrace) => Container(
           width: size,
           height: size,

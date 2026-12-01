@@ -66,16 +66,12 @@ class SettingsScreen extends ConsumerWidget {
                 _Row(
                   icon: Icons.privacy_tip_outlined,
                   label: '隐私政策',
-                  onTap: () => ref
-                      .read(linkOpenerProvider)
-                      .open(Uri.parse('${AppConfig.siteBase}/privacy')),
+                  onTap: () => context.push('/legal/privacy'),
                 ),
                 _Row(
                   icon: Icons.description_outlined,
                   label: '服务条款',
-                  onTap: () => ref
-                      .read(linkOpenerProvider)
-                      .open(Uri.parse('${AppConfig.siteBase}/terms')),
+                  onTap: () => context.push('/legal/terms'),
                 ),
               ],
             ),
@@ -198,14 +194,12 @@ class _Row extends StatelessWidget {
 Future<void> _checkUpdate(BuildContext context, WidgetRef ref) async {
   final messenger = ScaffoldMessenger.of(context);
   messenger.showSnackBar(
-    const SnackBar(
-      content: Text('正在检查更新…'),
-      duration: Duration(seconds: 1),
-    ),
+    const SnackBar(content: Text('正在检查更新…'), duration: Duration(seconds: 1)),
   );
   try {
-    final release =
-        await ref.read(updateServiceProvider).check(AppConfig.version);
+    final release = await ref
+        .read(updateServiceProvider)
+        .check(AppConfig.version);
     if (!context.mounted) return;
     if (release == null) {
       messenger.showSnackBar(
@@ -254,8 +248,6 @@ Future<void> _checkUpdate(BuildContext context, WidgetRef ref) async {
       ),
     );
   } catch (error) {
-    messenger.showSnackBar(
-      SnackBar(content: Text('检查更新失败：$error')),
-    );
+    messenger.showSnackBar(SnackBar(content: Text('检查更新失败：$error')));
   }
 }

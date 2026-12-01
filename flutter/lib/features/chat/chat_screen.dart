@@ -46,7 +46,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   Widget build(BuildContext context) {
     final session = ref.watch(authControllerProvider);
     final socket = ref.watch(chatSocketProvider);
-    final theme = Theme.of(context);
 
     if (session?.user == null) {
       return Center(
@@ -72,35 +71,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           ValueListenableBuilder<ChatConnectionState>(
             valueListenable: socket.state,
             builder: (context, state, child) {
-              if (state == ChatConnectionState.connected) {
-                return const SizedBox.shrink();
-              }
-              final isError = state == ChatConnectionState.error;
-              final label = switch (state) {
-                ChatConnectionState.connecting => '连接中…',
-                ChatConnectionState.error => '网络异常，点击重连',
-                _ => '未连接',
-              };
-              return Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        label,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: isError
-                              ? theme.colorScheme.error
-                              : theme.colorScheme.outline,
-                        ),
-                      ),
-                    ),
-                    if (isError)
-                      TextButton(
-                        onPressed: socket.reconnect,
-                        child: const Text('重连'),
-                      ),
-                  ],
+              return ValueListenableBuilder<int>(
+                valueListenable: socket.onlineCount,
+                builder: (context, count, child) => _ChatStatusBar(
+                  state: state,
+                  onlineCount: count,
+                  onReconnect: socket.reconnect,
                 ),
               );
             },
@@ -124,7 +100,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                 const _PublicChatView(),
                 socket.isAdmin
                     ? const _AdminInbox()
-                    : const _PrivateConversationView(peer: 1000),
+                    : const _PrivateConversationView(peer: 1000, inTab: true),
               ],
             ),
           ),
@@ -183,24 +159,6 @@ class _PublicChatViewState extends ConsumerState<_PublicChatView> {
 
     return Column(
       children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          child: Row(
-            children: <Widget>[
-              Icon(Icons.circle, size: 7, color: theme.colorScheme.primary),
-              const SizedBox(width: 5),
-              ValueListenableBuilder<int>(
-                valueListenable: socket.onlineCount,
-                builder: (context, count, child) => Text(
-                  '$count 人在线',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
         Expanded(
           child: ValueListenableBuilder<List<PublicChatMessage>>(
             valueListenable: socket.publicMessages,
@@ -230,7 +188,12 @@ class _PublicChatViewState extends ConsumerState<_PublicChatView> {
             },
           ),
         ),
-        _ChatComposer(controller: _controller, hint: '发送到聊天室…', onSend: _send),
+        _ChatComposer(
+          controller: _controller,
+          hint: '发送到聊天室…',
+          onSend: _send,
+          bottomSafe: false,
+        ),
       ],
     );
   }
@@ -321,9 +284,10 @@ class _PublicBubble extends StatelessWidget {
 // ==================== 私信 ====================
 
 class _PrivateConversationView extends ConsumerStatefulWidget {
-  const _PrivateConversationView({required this.peer});
+  const _PrivateConversationView({required this.peer, this.inTab = false});
 
   final int peer;
+  final bool inTab;
 
   @override
   ConsumerState<_PrivateConversationView> createState() =>
@@ -430,7 +394,12 @@ class _PrivateConversationViewState
             },
           ),
         ),
-        _ChatComposer(controller: _controller, hint: '发送私信…', onSend: _send),
+        _ChatComposer(
+          controller: _controller,
+          hint: '发送私信…',
+          onSend: _send,
+          bottomSafe: !widget.inTab,
+        ),
       ],
     );
   }
@@ -687,61 +656,157 @@ class _ChatComposer extends StatelessWidget {
     required this.controller,
     required this.hint,
     required this.onSend,
+    required this.bottomSafe,
   });
 
   final TextEditingController controller;
   final String hint;
   final Future<void> Function() onSend;
+  final bool bottomSafe;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: EdgeInsets.only(
-        left: 12,
-        right: 12,
-        top: 6,
-        bottom: 6 + MediaQuery.paddingOf(context).bottom,
-      ),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        border: Border(
-          top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6)),
-        ),
-      ),
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final bottomInset = bottomSafe ? MediaQuery.paddingOf(context).bottom : 0.0;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(10, 6, 10, 6 + bottomInset),
       child: Row(
         children: <Widget>[
           Expanded(
             child: TextField(
               controller: controller,
               minLines: 1,
-              maxLines: 4,
+              maxLines: 1,
               textInputAction: TextInputAction.send,
               onSubmitted: (_) => onSend(),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurface,
+              ),
               decoration: InputDecoration(
                 hintText: hint,
+                hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.outline,
+                ),
                 isDense: true,
                 filled: true,
-                fillColor: scheme.surfaceContainerHighest.withValues(
-                  alpha: 0.5,
-                ),
+                fillColor: scheme.surfaceContainerHigh,
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(22),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(22),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(22),
                   borderSide: BorderSide.none,
                 ),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 14,
-                  vertical: 10,
+                  vertical: 11,
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 6),
-          IconButton.filled(
-            onPressed: onSend,
-            icon: const Icon(Icons.send_rounded, size: 18),
+          const SizedBox(width: 2),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: controller,
+            builder: (context, value, child) {
+              final enabled = value.text.trim().isNotEmpty;
+              return IconButton(
+                onPressed: enabled ? onSend : null,
+                tooltip: '发送',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 40,
+                  height: 40,
+                ),
+                iconSize: 20,
+                icon: Icon(
+                  Icons.send,
+                  color: enabled ? scheme.primary : scheme.outline,
+                ),
+              );
+            },
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ChatStatusBar extends StatelessWidget {
+  const _ChatStatusBar({
+    required this.state,
+    required this.onlineCount,
+    required this.onReconnect,
+  });
+
+  final ChatConnectionState state;
+  final int onlineCount;
+  final VoidCallback onReconnect;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final connected = state == ChatConnectionState.connected;
+    final connecting = state == ChatConnectionState.connecting;
+    final isError = state == ChatConnectionState.error;
+    final color = connected
+        ? scheme.primary
+        : isError
+        ? scheme.error
+        : scheme.outline;
+    final label = connected
+        ? '聊天室在线 $onlineCount'
+        : connecting
+        ? '正在连接…'
+        : isError
+        ? '连接失败'
+        : '未连接';
+    return SizedBox(
+      height: 26,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 16, right: 8),
+        child: Row(
+          children: <Widget>[
+            if (connecting)
+              SizedBox(
+                width: 10,
+                height: 10,
+                child: CircularProgressIndicator(
+                  strokeWidth: 1.6,
+                  color: scheme.outline,
+                ),
+              )
+            else
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: theme.textTheme.labelSmall?.copyWith(color: color),
+            ),
+            const Spacer(),
+            if (isError)
+              TextButton(
+                onPressed: onReconnect,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 24),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  textStyle: theme.textTheme.labelSmall,
+                ),
+                child: const Text('重连'),
+              ),
+          ],
+        ),
       ),
     );
   }

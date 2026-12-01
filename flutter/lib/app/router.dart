@@ -14,6 +14,7 @@ import '../features/essay/essay_detail_screen.dart';
 import '../features/essay/essays_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/hot/hot_screen.dart';
+import '../features/legal/legal_screens.dart';
 import '../features/message/messages_screen.dart';
 import '../features/music/music_screen.dart';
 import '../features/notification/notifications_screen.dart';
@@ -71,10 +72,7 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
         path: '/search',
         builder: (context, state) => const SearchScreen(),
       ),
-      GoRoute(
-        path: '/login',
-        builder: (context, state) => const LoginScreen(),
-      ),
+      GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       GoRoute(
         path: '/forgot',
         builder: (context, state) => const ForgotPasswordScreen(),
@@ -106,6 +104,14 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const SessionsScreen(),
       ),
       GoRoute(
+        path: '/legal/privacy',
+        builder: (context, state) => const PrivacyPolicyScreen(),
+      ),
+      GoRoute(
+        path: '/legal/terms',
+        builder: (context, state) => const TermsScreen(),
+      ),
+      GoRoute(
         path: '/blog/:id',
         builder: (context, state) {
           final id = int.tryParse(state.pathParameters['id'] ?? '');
@@ -125,14 +131,8 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
           return EssayDetailScreen(id: id);
         },
       ),
-      GoRoute(
-        path: '/hot',
-        builder: (context, state) => const HotScreen(),
-      ),
-      GoRoute(
-        path: '/music',
-        builder: (context, state) => const MusicScreen(),
-      ),
+      GoRoute(path: '/hot', builder: (context, state) => const HotScreen()),
+      GoRoute(path: '/music', builder: (context, state) => const MusicScreen()),
       GoRoute(
         path: '/messages',
         builder: (context, state) => const MessagesScreen(),
@@ -149,10 +149,7 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
         path: '/projects',
         builder: (context, state) => const ProjectsScreen(),
       ),
-      GoRoute(
-        path: '/docs',
-        builder: (context, state) => const DocsScreen(),
-      ),
+      GoRoute(path: '/docs', builder: (context, state) => const DocsScreen()),
       GoRoute(
         path: '/docs/preview',
         builder: (context, state) {
@@ -169,10 +166,8 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const SettingsScreen(),
       ),
     ],
-    errorBuilder: (context, state) => PlaceholderScreen(
-      title: '页面不存在',
-      note: state.uri.toString(),
-    ),
+    errorBuilder: (context, state) =>
+        PlaceholderScreen(title: '页面不存在', note: state.uri.toString()),
   );
   ref.onDispose(router.dispose);
   return router;

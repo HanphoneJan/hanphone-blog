@@ -573,6 +573,10 @@ flutter config --enable-linux-desktop
 - 消息：连接状态只在连接中/异常时显示，异常才出现「重连」；私信列表改原生行（44 头像 + 在线点 + 未读角标）。
 - 头像默认改圆形（随笔列表保留圆角方），尺寸对齐原生：评论 36、通知/留言 40、私信列表 44、个人页 76。
 - 验证：`flutter analyze` 0 issue；75 个测试通过；Android release APK 重建并安装真机，四个 Tab、首页长列表、深色模式截图核对；暗色背景/卡片/主色与原生一致。
+- 启动图标：Android 自适应图标改为与原生共用同一张 1024 前景（`assets/icon_foreground.png`），`adaptive_icon_foreground_inset: 0`；此前插件默认 16% inset + 前景自带留白，导致 Flutter 图标明显比原生小。
+- 头像清晰度：`Avatar` / `RemoteImage` 的 `cacheWidth` 改为按 `devicePixelRatio` 计算；之前固定 `size × 2`，在 2.75 dpr 的 76dp 头像上只解码 152px，必然发糊。
+- 消息页：连接状态改为固定 26dp 细条（在线人数 / 正在连接 / 连接失败 + 重连），不再因状态出现/消失导致 Tab 上移；发送按钮改原生样式（40dp、线性 send、空输入灰色禁用），输入胶囊改 `surfaceContainerHigh`、单行 44dp。
+- 隐私政策 / 服务条款：新增 App 原生页（`/legal/privacy`、`/legal/terms`），内容对齐 `android/.../ui/legal/LegalScreen.kt`，不打开 WebView/浏览器；新增 2 个 widget 测试（共 77 个）。
 
 ### M7 准备（2026-12-01）
 

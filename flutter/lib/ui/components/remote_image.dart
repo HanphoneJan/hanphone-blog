@@ -19,6 +19,7 @@ class RemoteImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(borderRadius);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
     if (url.isEmpty) {
       return _Placeholder(
         width: width,
@@ -34,7 +35,7 @@ class RemoteImage extends StatelessWidget {
         width: width,
         height: height,
         fit: fit,
-        cacheWidth: targetWidth == null ? null : (targetWidth * 2).round(),
+        cacheWidth: targetWidth == null ? null : (targetWidth * dpr).round(),
         errorBuilder: (context, error, stackTrace) => _Placeholder(
           width: width,
           height: height,

@@ -12,4 +12,5 @@ flutter_launcher_icons:
     icon_size: 256
   adaptive_icon_background: "#FFFFFF"
   adaptive_icon_foreground: "assets/icon_foreground.png"
+  adaptive_icon_foreground_inset: 0
   min_sdk_android: 24
