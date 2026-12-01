@@ -221,6 +221,7 @@ linux/ windows/ macos/ android/ ios/
 - 图片列表只用缩略图（`thumbPath` / 服务端 WebP），原图单张可达十几 MB。
 - 文库文件 URL = `https://hanphone.top/{docNamespace}/{filename 最后一段}`，逐段 URI 编码；目录层级来自 `docNamespace`。
 - 收藏的 key：BLOG/ESSAY 是数值 id 字符串，DOC 是 docId。
+- 管理中心：`AppConfig.fileBase` 没有结尾斜杠，`ApiClient` 统一补 `/`；否则 Dio 拼出 `https://hanphone.topfiles`，真机文件管理/上传报「无法连接服务器」。
 - 管理中心：博客更新必须回传全部 boolean 与完整 tags；新建不带 id；清空封面/简介传空字符串。随笔保存不读 `published/recommend`，新建后要单独调发布接口；修改不改发布状态。友链同时回传 `url` / `linkUrl`，更新省略 `applyText`。PersonInfo 可选字段传空串。重置密码先 md5。admin-file 过期 Token 返回 403，上传 Dio 必须同时处理 401/403。
 
 ## 平台差异

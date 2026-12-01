@@ -54,7 +54,7 @@ class AdminTypesScreen extends ConsumerWidget {
                           ),
                         ),
                   title: Text(type.name),
-                  subtitle: Text('${type.id}'),
+                  subtitle: Text((type.picUrl ?? '').isEmpty ? '无分类图' : '有分类图'),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[

@@ -709,3 +709,10 @@ flutter config --enable-linux-desktop
   4. 聚合数据「执行重建」与访客清理保留真实操作，但 QA 默认只做预演/只读；执行前需用户确认。
 - 验证：`flutter analyze` 0 issue；`flutter test` 108 passed（新增 admin 模型/payload/权限闸门测试）；`flutter build linux --release` 与 `flutter build apk --release` 成功；待管理员账号在桌面/真机逐页走真实接口。
 - 文档：`flutter/README.md`、`AGENTS.md` 已同步；Android 端过期的「评论无鉴权」「详情需重新构建」注释已删除。
+
+#### M8 真机/桌面 QA（2026-12-02）
+
+- 桌面（Linux X11）与 realme `23049RAD8C` 均使用管理员账号登录并逐页打开。
+- 已验证真实数据：站点概览（文章 45 / 阅读 1.9w / 评论 7 / 点赞 2）、访客（UV 386 / PV 1212、IP 列表）、标签（文章数）、分类（分类图）、评论、随笔列表/编辑（9 个附件）、博客列表/编辑（分类、标签、封面、Markdown）、文库列表、文件管理（根目录/`blog`/新建目录/recursive 删除）、个人中心（信息/技能列表）、用户列表、聚合数据（10/10 信源正常）。
+- **发现并修复**：Dio 直接拼接 `baseUrl + path`，`AppConfig.fileBase` 无结尾斜杠时文件管理请求变成 `https://hanphone.topfiles`，真机报「无法连接服务器」。`ApiClient._build` 已统一补 `/`；修复后文件管理根目录/目录浏览/新建目录/删除均正常。
+- 测试数据：真机新建博客「Flutter」与文件目录 `flutter-qa-test` 已删除；未修改生产文章。

@@ -80,9 +80,12 @@ class ApiClient {
     Set<int> refreshStatusCodes = const <int>{401},
     Future<void> Function()? onAuthFailed,
   }) {
+    // Dio 直接拼接 baseUrl + path，缺少结尾斜杠会得到
+    // `https://hanphone.topfiles` 这类错误地址（admin-file 上传/目录会连不上）。
+    final normalizedBase = baseUrl.endsWith('/') ? baseUrl : '$baseUrl/';
     final dio = Dio(
       BaseOptions(
-        baseUrl: baseUrl,
+        baseUrl: normalizedBase,
         connectTimeout: connectTimeout ?? AppConfig.connectTimeout,
         sendTimeout: sendTimeout,
         receiveTimeout: receiveTimeout ?? AppConfig.receiveTimeout,

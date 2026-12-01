@@ -127,6 +127,7 @@ cd server && python3 test.py       # 39 security test cases；注册/找回密�
   - 友链同时回传 `url` / `linkUrl`，更新省略 `applyText`；PersonInfo 的可选字段传空串（库是 NOT NULL）；重置密码前端先 md5。
   - admin-file 使用独立 Dio（Token + 180s），**过期 Token 返回 403**（不是 401），上传/删除/目录接口必须同时按 401/403 续期一次。
   - 图片命名空间沿用生产目录：`blog/blogs`、`blog/docs`、`blog/essay/<标题>`、`blog/friendlink`、`blog/project`、`blog/type`、`blog/personal`；头像走公共 `upload/avatar`。
+  - `AppConfig.fileBase` 本身没有结尾斜杠；`ApiClient._build` 统一补 `/`。Dio 是直接拼接 baseUrl+path，漏掉会得到 `https://hanphone.topfiles`，真机表现为「无法连接服务器」，上传/目录全部失败。
   - 博客详情页已有 `revalidate = 300`，保存后最多 5 分钟更新；不要再写「需要重新构建部署」。
 
 ### Backend Architecture (server/src/main/java/com/example/blog/)
