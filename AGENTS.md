@@ -29,6 +29,13 @@ cd android && ./gradlew :app:assembleDebug       # debug APK
 cd android && ./gradlew :app:testDebugUnitTest   # JVM 单测（30 例）
 cd android && ./gradlew :app:assembleRelease     # release APK（debug 密钥签名）
 
+# === Flutter 多端客户端 (flutter/) ===
+cd flutter && flutter run -d linux               # 桌面调试（Flutter 3.50.1）
+cd flutter && flutter analyze && flutter test
+cd flutter && flutter build linux --release
+cd flutter && flutter build apk --release        # Android 发布包（debug 签名）
+cd flutter && flutter build apk --debug          # CI/快速验证
+
 # === Sub-apps ===
 pnpm build:gomoku                  # Build gomoku game (Uni-app → web/public/games/gomoku/)
 pnpm build:photo-wall              # Build photo wall (Vite → apps/photo-wall/atlas/；生产由 nginx alias /home/hanphone/html/atlas 托管)
@@ -66,6 +73,7 @@ cd server && python3 test.py       # 39 security test cases；注册/找回密�
 | `chat-server`       | `chat-server/`       | Express 4 + socket.io + PostgreSQL（聊天/私信实时服务，`/chat-api`，独立 pm2/DB） |
 | `judge-server`      | `judge-server/`      | Express 5 + PostgreSQL + go-judge（Python 代码评测，`/judge-api`，沙箱见 README/DEPLOYMENT） |
 | `android`           | `android/`           | Kotlin 2.4 + Jetpack Compose (M3) + Retrofit            |
+| `hanphone_blog`     | `flutter/`           | Flutter 3.50 + Riverpod 3 + go_router（M0–M6，Android/Windows/Linux 已出包） |
 
 ### Data Flow
 
@@ -95,6 +103,22 @@ cd server && python3 test.py       # 39 security test cases；注册/找回密�
 - **Themes**: 4 themes (light, dark, macaron, cyberpunk) via CSS custom properties + Tailwind variants; theme persisted in cookie set by middleware
 - **Middleware** (`middleware.ts`): Domain redirect (non-www → www), theme cookie, security headers
 - **图片输入约定（2026-11）**：所有图片字段（博客封面、头像、分类图、项目封面、友链头像/截图、关于页配图、随笔附件、正文插图）统一同时支持「本地上传」和「手填 http(s) URL」。Web 用 `web/src/components/shared/ImageField.tsx`（内部 `useImageUpload`，自动带登录 Token）；Android 用 `ui/admin/AdminCommon.kt` 的 `AdminImageField` + `AdminRepository.uploadImage()`。未登录场景（前台申请友链）走 admin-file `POST /upload/public-image`（仅图片、≤10MB、每 IP 每小时 10 次，固定落 `blog/public/`），前端用 `web/src/lib/publicUpload.ts` / Android `FileRepository.uploadPublicImage()`。只接受 http/https，拒绝 `javascript:`/`data:`；后端删除逻辑用 `isManagedFileUrl` 限定 `blog/` 托管文件，外链不会被误删。
+
+### Flutter 多端客户端 (flutter/)
+
+- 一套 Dart 代码覆盖 Linux / Windows / macOS / Android / iOS，与 `android/` 原生**并存**（不替代它）；应用 id `cn.hanphone.blog.app`，**不声明 App Links**，避免与原生 `com.hanphone.blog` 争抢深链。
+- 计划与里程碑：[docs/flutter/PLAN.md](docs/flutter/PLAN.md)；开发说明：[flutter/README.md](flutter/README.md)。
+- 分层：`app/`（路由与断点外壳）→ `features/`（页面 + Riverpod ViewModel）→ `data/repo` → `data/api`；平台差异只在 `core/platform/`，feature 之间不互相 import。
+- **Flutter 3.50 起 Material 移出 framework**：一律 `import 'package:material_ui/material_ui.dart';`，`package:flutter/material.dart` 已弃用。只依赖旧 Material 的第三方包（gpt_markdown 除外，它已用 material_ui）由根部的 `MaterialUiCompatibilityBridge` 兜底，别再手写一套 Theme 桥。
+- Markdown 用 `gpt_markdown`（依赖 material_ui）；**不要**换回 `flutter_markdown` / `flutter_markdown_plus`，它们的 `ThemeData` 与 `material_ui` 不是同一类型。
+- 接口约定照搬原生：密码先 `md5`；博客 `Token` 头、聊天 `Bearer`；`Result<T>` 解包；分页 0/1 基准走 `ApiPaging`；refresh 单飞且 `/login`、`/auth/*`、`/oauth/*` 不触发；日期走 `parseApiDate`。
+- 缓存三层（内存 → 磁盘 → 网络），首页冷启动先读磁盘再静默刷新；模型手写 `fromJson`，不引 freezed / build_runner。
+- 桌面降级：Linux 无内置 WebView（照片墙/HTML 文库走系统浏览器）、桌面无推送（前台轮询未读数）。
+- 构建产物：`flutter/build/package/` 下有 Android release APK（`cn.hanphone.blog.app`，debug 签名，可覆盖升级）、Linux deb/AppImage、Windows zip（CI 下载）。Android 已在真机 realme 验证；Windows 仅 CI 编译验证。
+- CI：`.github/workflows/flutter.yml` 在任意分支改 `flutter/` 时触发；Linux 跑 analyze/test/打包+debug APK，Windows 出 zip；Apple 任务仅手动 `apple=true` 时跑（无签名，无 Apple 账号不分发）。
+- 音频：`media_kit` + `audio_service`（移动端后台/通知，桌面托盘控制）；Android 前台服务与 iOS 后台模式已配置。
+- 聊天 Socket：`socket_io_client` **3.1.x 在 native 端只实现了 WebSocket**，但默认 transports 以 `polling` 开头，会生成 `transport=polling` 的 WebSocket 握手并被服务端挂起。`flutter/lib/data/chat/chat_socket.dart` 必须显式 `.setTransports(['websocket'])`；不要改回默认 transports。
+- 聊天 token：access 只有 30 分钟。原生 `ChatSocket` / Flutter `ChatSocket` 都必须在首次连接和每次重连前检查过期并先 `/auth/refresh` 再 `authenticate`；否则服务端会回 `jwt expired` / `认证失败，无效的令牌`，用户看到的就像「消息页令牌过期」。
 
 ### Backend Architecture (server/src/main/java/com/example/blog/)
 
@@ -133,4 +157,5 @@ Three jobs on push/PR to main: server tests (Maven), web unit tests (Vitest) + `
 - [部署指南](server/DEPLOYMENT.md)（Systemd / Docker）
 - [Swagger 使用说明](server/SWAGGER_USAGE.md)
 - [Android 客户端 AI 交接文档](android/HANDOVER.md)（架构/接口坑/设计规范/踩坑记录/开发规矩 —— 接手 Android 开发必读）
+- [Flutter 多端客户端计划](docs/flutter/PLAN.md)（Linux/Windows/macOS/iOS/Android 一套代码；**规划中**，代码目录 `flutter/` 尚未创建）
 - [聊天协议/部署文档](docs/chat/)（`android-protocol.md` ← App 对接 hanphone-chat 的协议"唯一事实来源"；`DEPLOYMENT.md` 生产部署；`technical/` 设计文档）

@@ -3,8 +3,8 @@ import { PostgresService } from './postgresService.js';
 
 const router = Router();
 
-// GET /api/public/history — 获取公共聊天历史（无需认证）
-router.get('/api/public/history', async (req: Request, res: Response) => {
+// GET /chat-api/api/public/history — 获取公共聊天历史（无需认证）
+router.get('/chat-api/api/public/history', async (req: Request, res: Response) => {
   try {
     const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 100;
     if (isNaN(limit) || limit <= 0 || limit > 500) {

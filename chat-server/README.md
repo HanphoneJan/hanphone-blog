@@ -42,6 +42,8 @@ pnpm dev                      # http://localhost:4010
 ## 鉴权与数据
 
 - Socket 连接后 10 秒内发 `authenticate(blogJWT)`，否则断开；HTTP 接口用 `Authorization: Bearer <token>`。
+- access JWT 只有 30 分钟；客户端**每次连接/重连前**应先 `/auth/refresh` 换新 token，否则服务端会按 `jwt expired` 拒绝并在 socket 上回 `notification: 认证失败，无效的令牌`。
+- 公共聊天室历史 REST：`GET /chat-api/api/public/history?limit=`（无需鉴权，1~500，默认 100）。
 - 消息/会话存 `chat_db`；用户资料经博客 API 获取，不在聊天库冗余。
 - 详细事件与字段见 `docs/chat/android-protocol.md`。
 
