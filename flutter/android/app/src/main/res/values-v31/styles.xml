@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Android 12+ 系统启动画面：
-         不使用 108dp 的 adaptive icon 放大，改用 1024 原图，避免启动图标糊。 -->
+         不使用 108dp 的 adaptive icon 放大，改用 1152 原图，避免启动图标糊。
+         图形只占画布中间 2/3（768px）：Android 12 会把图标缩放到 288dp
+         画布并裁成居中 192dp 的圆，超出部分直接丢弃。 -->
     <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowSplashScreenBackground">@android:color/white</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
