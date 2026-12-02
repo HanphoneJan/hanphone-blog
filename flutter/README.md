@@ -110,25 +110,36 @@
 
 ## 构建与产物
 
-### Android
+### 资产命名（唯一规则）
 
-按 CPU 架构分发（参考 FlClash），不要发通用 APK：
+```
+hanphone-blog_<版本>_<os>-<arch>[-<form>].<ext>
+```
+
+| 平台 | 架构 | 产物 |
+| --- | --- | --- |
+| Android | arm64 / armv7 / amd64 | `_android-arm64.apk` 等，三个 split APK |
+| Linux | amd64 / arm64 | `_linux-amd64.deb` / `.rpm` / `.AppImage` |
+| Windows | amd64 / arm64 | `_windows-amd64-setup.exe`、`_windows-amd64-portable.zip` |
+| macOS | arm64 / amd64 | `_macos-arm64.dmg`（无签名，暂不构建） |
+
+- 客户端 `lib/core/update/update_service.dart` 按同一规则推导下载地址，**不依赖资产顺序**；旧命名（`_windows-x64.zip`、`_amd64.deb`）仍能按扩展名 + 架构词匹配
+- 更新包只按架构分发，不发通用 APK；`Abi.current()` 映射不到时宁可回退到 Release 页面，也不下错架构的包
+- `tool/release_manifest.dart` 生成 `manifest.json` + `SHA256SUMS-<版本>.txt`，随 Release 一起上传
+
+### Android
 
 ```bash
 bash tool/package_android.sh
-# 产物：
 # build/package/hanphone-blog_<version>_android-arm64.apk
 # build/package/hanphone-blog_<version>_android-armv7.apk
 # build/package/hanphone-blog_<version>_android-amd64.apk
 ```
 
 - 真机绝大多数用 `android-arm64.apk`（约 37.5MB）；老设备用 `armv7`；模拟器/少数 x86 设备用 `amd64`
-- 更新检查用 `Abi.current()` 选择对应架构；没有匹配时回退 `universal` 资产
 - 通用 APK（约 110MB）只用于本地调试，不放进 Release
 - Android 12+ 启动画面用 `values-v31/styles.xml` 的 `windowSplashScreenAnimatedIcon`，图标是 `drawable-nodpi/splash_icon.png`（1024 原图），不要用 108dp adaptive icon 放大，否则会糊
-
-- 包名 `cn.hanphone.blog.app`，与原生 `com.hanphone.blog` 独立，可共存
-- 当前 `1.1.2`（versionCode 13），**debug 签名**，可直接安装/覆盖升级；上架需替换为正式 keystore
+- 包名 `cn.hanphone.blog.app`，与原生 `com.hanphone.blog` 独立，可共存；**debug 签名**，可直接安装/覆盖升级
 - CI 产物：`hanphone-blog-android-release`（三个架构 APK）+ `hanphone-blog-android-debug`
 
 ### Windows
@@ -141,34 +152,72 @@ gh run download <run-id> -n hanphone-blog-windows-x64 -D /tmp/win
 ```
 
 - 产物：
-  - `hanphone-blog_1.1.2_windows-x64.zip`：解压即用
-  - `hanphone-blog_1.1.2_windows-x64_setup.exe`：Inno Setup 安装包（当前用户目录，免管理员）
-  - `hanphone-blog_1.1.2_windows-x64.msi`：WiX 实验性产物，手动触发 `msi=true`
+  - `hanphone-blog_<version>_windows-amd64-portable.zip`：解压即用
+  - `hanphone-blog_<version>_windows-amd64-setup.exe`：Inno Setup 安装包（当前用户目录，免管理员）
+  - `hanphone-blog_<version>_windows-amd64.msi`：WiX 实验性产物，手动触发 `msi=true`
 - 内容：`hanphone_blog.exe`、`libmpv-2.dll`、`flutter_windows.dll`、全部插件 DLL 与 `data/`
 - Windows / Linux / macOS 桌面端统一使用**自绘标题栏**（`TitleBarStyle.hidden` + `WindowCaption`），原生标题栏不显示 16px 图标；Linux runner 默认 `GDK_BACKEND=x11`，Wayland 原生会话可能不出窗口。Windows 任务栏使用 material 仓库的 1024 头像原图，**不裁切**，只去掉最外层白底，生成单个 256px ICO（Windows shell 上限）。重新生成：`dart run tool/make_avatar_icon.dart`
 - 安装目录：`%LOCALAPPDATA%\Programs\HanphoneBlog`（ASCII，避免中文路径在脚本/备份工具里出问题）
 - 未签名，Windows SmartScreen 会提示；Windows 真机由用户验证
-- 架构：x64 出 `windows-x64.zip` + `setup.exe`；arm64 任务已保留（`arm_windows=true`），但 Flutter 3.50.1 官方 SDK 不提供 Windows arm64，当前会失败，暂时只能出 x64
 
 ### Linux
 
 ```bash
 flutter build linux --release
 ./tool/package_linux.sh --skip-build   # deb + rpm（有 fpm/rpm 时）+ AppImage（有 linuxdeploy 时）
-APPIMAGE_EXTRACT_AND_RUN=1 ./build/package/hanphone-blog_1.1.2_amd64.AppImage  # 无 FUSE 时
-sudo apt install ./build/package/hanphone-blog_1.1.2_amd64.deb
-sudo dnf install ./build/package/hanphone-blog_1.1.2_x86_64.rpm
+APPIMAGE_EXTRACT_AND_RUN=1 ./build/package/hanphone-blog_1.1.3_linux-amd64.AppImage  # 无 FUSE 时
+sudo apt install ./build/package/hanphone-blog_1.1.3_linux-amd64.deb
+sudo dnf install ./build/package/hanphone-blog_1.1.3_linux-amd64.rpm
 ```
 
 - deb 自带 desktop、512 图标与 `hanphone://` MimeType；安装后自动注册 scheme
 - rpm 依赖 `gtk3` / `libsecret` / `mpv-libs`，CI 安装 `fpm` 后自动产出
 - AppImage 不安装 desktop 文件，需要时用其自带的 desktop 手动关联 scheme
-- 架构：x64 产物名带 `amd64`；arm64 任务已保留（`arm_linux=true`），但 Flutter 3.50.1 官方 SDK 不提供 Linux arm64，当前会失败，暂时只能出 x64
-
-> 桌面端更新检查会按 `Abi.current()` 选择 `amd64` / `arm64` / `x64` 资产；找不到对应架构时回退 `universal` 或第一个匹配项。macOS 暂无可用构建（无 Apple 账号）。
 - 音乐播放依赖系统 `libmpv2`（deb 已声明依赖）
-- arm64：`workflow_dispatch` 勾选 `arm_linux=true`，在 `ubuntu-24.04-arm` 上构建 deb/rpm
 - 已在 Debian trixie 容器 `apt install` 验证，并用 Xvfb 截图（`docs/flutter/assets/`）
+
+### 桌面 arm64（Linux / Windows）
+
+Flutter 3.50.1 的 **stable 渠道不发布桌面 arm64 SDK 归档**，直接 `channel: stable` 会在装 SDK 时失败：
+
+```
+Unable to determine Flutter version for channel: stable version: 3.50.1 architecture: arm64
+```
+
+`linux-arm64` / `windows-arm64` 两个手动任务改用 `channel: master`（版本号仍固定 3.50.1）：subosito action 会按 tag clone SDK 源码，让 SDK 自己下载宿主架构的 Dart SDK（FlClash 同款做法）。代价是 master 渠道有兼容风险，需要真机验证；Windows arm64 还要确认 `media_kit` / `window_manager` 的 arm64 DLL。
+
+### 发布
+
+```bash
+# 1. 收集 CI 产物到 flutter/build/package（或本地构建）
+# 2. 确认 tag 已存在且指向独立提交（不要和原生 v* 共用 commit）
+git tag app-v1.1.3 && git push origin app-v1.1.3
+
+# 3. 一条命令：生成清单 → 上传 → 校验索引
+cd flutter
+tool/publish_release.sh --notes /tmp/opencode/release-1.1.3.md
+
+# 只演练不上传
+tool/publish_release.sh --dry-run
+```
+
+脚本会做这些事：
+
+- 产物不齐/命名不符合规则时（`--strict`）拒绝发布，避免上传不完整的清单
+- 生成 `manifest.json` + `SHA256SUMS-<版本>.txt` 并一起上传
+- 上传后检查 Release 是否被 GitHub 索引收录；没收录就打印网页修复链接（Edit release → 原样 Update release），并以退出码 2 提醒
+
+手工等价命令：
+
+```bash
+cd flutter && dart run tool/release_manifest.dart
+gh release create app-v1.1.3 build/package/* --title "Flutter 1.1.3" --notes-file /tmp/opencode/release-1.1.3.md
+gh api repos/HanphoneJan/hanphone-blog/releases --jq '.[].tag_name'
+```
+
+- GitHub 批量删除 Release 后索引可能失步：直接 tag URL 正常，但 `/releases` 页面和 REST 列表为空。修复是在网页逐个 **Edit release → 原样 Update release**（API PATCH 不触发索引刷新），仍为空再找 Support reindex
+- 客户端更新检查先查列表 API，失败/为空时回退 `releases.atom`，再按规范资产名拼下载地址，所以索引抖动不会让检查更新直接失效
+- Flutter Release 不设 Latest，`v*` 原生版本保持 Latest
 
 ### macOS / iOS
 
@@ -179,8 +228,9 @@ sudo dnf install ./build/package/hanphone-blog_1.1.2_x86_64.rpm
 `.github/workflows/flutter.yml`：
 
 - 任意分支改动 `flutter/` 都会触发（`branches: ['**']`）
-- Linux：analyze / test / Linux release / deb + AppImage / debug APK
-- Windows：release 构建并压缩 zip
+- Linux：analyze / test / Linux release / deb + rpm + AppImage / Android 三架构 APK / debug APK
+- Windows：release 构建、portable zip 与 setup.exe
+- Manifest：汇总各平台产物，生成 `manifest.json` + `SHA256SUMS-<版本>.txt`
 - Apple：仅手动触发且 `apple=true` 时运行（无签名 macOS/iOS）
 
 ## 开发

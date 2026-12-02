@@ -72,6 +72,14 @@ object AppUpdateManager {
         .followSslRedirects(true)
         .build()
 
+    /** `releases/latest` 的 302 要自己读 Location，所以不跟随重定向 */
+    private val redirectClient = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .build()
+
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state.asStateFlow()
 
@@ -110,15 +118,29 @@ object AppUpdateManager {
 
     /** 拉取 GitHub 最新 Release：比当前版本新且带 APK 资产时返回信息，否则 null；网络/解析失败抛异常 */
     suspend fun fetchLatest(): UpdateInfo? = withContext(Dispatchers.IO) {
+        // 优先走 API（有正文和资产列表）；API 挂了或限流时退回网页跳转拿 tag。
+        // 2026-12 实测：批量删除 Release 后列表/最新接口都可能返回空，但
+        // releases/latest 的 302 跳转仍然可靠，按 tag 拼下载地址即可。
+        val json = runCatching { fetchLatestJson() }.getOrNull()
+        if (json != null) return@withContext parseUpdate(json)
+        val tag = latestTagViaRedirect() ?: throw IOException("无法获取最新版本")
+        if (!isNewerVersion(tag, BuildConfig.VERSION_NAME)) return@withContext null
+        UpdateInfo(version = tag, body = "", apkUrl = apkUrlForTag(tag))
+    }
+
+    private fun fetchLatestJson(): String {
         val request = Request.Builder()
             .url(RELEASE_API)
             .header("Accept", "application/vnd.github+json")
             .header("User-Agent", "hanphone-blog-android/${BuildConfig.VERSION_NAME}")
             .build()
-        val json = client.newCall(request).execute().use { response ->
+        return client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
             response.body?.string() ?: throw IOException("空响应")
         }
+    }
+
+    private fun parseUpdate(json: String): UpdateInfo? {
         val obj = JSONObject(json)
         val tag = obj.optString("tag_name", "")
         val body = obj.optString("body", "")
@@ -133,10 +155,25 @@ object AppUpdateManager {
                 }
             }
         }
-        if (tag.isBlank() || apkUrl.isBlank() || !isNewerVersion(tag, BuildConfig.VERSION_NAME)) {
+        return if (tag.isBlank() || apkUrl.isBlank() || !isNewerVersion(tag, BuildConfig.VERSION_NAME)) {
             null
         } else {
             UpdateInfo(version = tag, body = body, apkUrl = apkUrl)
+        }
+    }
+
+    /** 读 `github.com/.../releases/latest` 的 302 Location，不消耗 API 配额 */
+    private fun latestTagViaRedirect(): String? {
+        val request = Request.Builder()
+            .url(LATEST_PAGE)
+            .header("User-Agent", "hanphone-blog-android/${BuildConfig.VERSION_NAME}")
+            .build()
+        return redirectClient.newCall(request).execute().use { response ->
+            val location = response.header("Location") ?: return null
+            val segments = Uri.parse(location).pathSegments
+            val index = segments.indexOf("tag")
+            if (index < 0 || index + 1 >= segments.size) return null
+            segments[index + 1]
         }
     }
 
@@ -273,8 +310,21 @@ object AppUpdateManager {
     }
 }
 
+/** GitHub 发布仓库 */
+private const val REPO = "HanphoneJan/hanphone-blog"
+
 /** GitHub 最新 Release（取自发布仓库） */
-private const val RELEASE_API = "https://api.github.com/repos/HanphoneJan/hanphone-blog/releases/latest"
+private const val RELEASE_API = "https://api.github.com/repos/$REPO/releases/latest"
+
+/** 网页版 latest 的 302 跳转；API 限流或索引异常时的兜底 */
+private const val LATEST_PAGE = "https://github.com/$REPO/releases/latest"
+
+/** 原生 APK 的固定命名：hanphone-<版本>-android.apk */
+internal fun nativeApkName(tag: String): String =
+    "hanphone-${tag.trim().removePrefix("v")}-android.apk"
+
+private fun apkUrlForTag(tag: String): String =
+    "https://github.com/$REPO/releases/download/$tag/${nativeApkName(tag)}"
 
 /** 语义化版本比较：latest 是否比 current 新（支持 v 前缀与可不齐的段） */
 internal fun isNewerVersion(latest: String, current: String): Boolean {

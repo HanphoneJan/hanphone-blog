@@ -2,7 +2,7 @@
 ;
 ; 由 CI 调用：
 ;   ISCC.exe /DAppVersion=1.1.2 tool\windows_installer.iss
-; 产物：build\package\hanphone-blog_<版本>_windows-x64_setup.exe
+; 产物：build\package\hanphone-blog_<版本>_windows-amd64-setup.exe
 
 #ifndef AppVersion
   #define AppVersion "1.1.2"
@@ -27,7 +27,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\build\package
-OutputBaseFilename=hanphone-blog_{#AppVersion}_windows-x64_setup
+OutputBaseFilename=hanphone-blog_{#AppVersion}_windows-amd64-setup
 SetupIconFile=..\windows\runner\resources\app_icon.ico
 UninstallDisplayIcon={app}\{#AppExeName}
 Compression=lzma2

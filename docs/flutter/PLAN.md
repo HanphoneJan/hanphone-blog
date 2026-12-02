@@ -573,14 +573,17 @@ dart run tool/make_avatar_icon.dart
 
 ### 9.2 版本与 Release 规则（重要）
 
-原生 App 的「检查更新」读 `releases/latest` 并找 `.apk` 资产。若 Flutter 发布被标成 latest，原生用户会拿到「没有 APK」的 release。
+原生 App 的「检查更新」读 `releases/latest`，只认 `vX.Y.Z` 原生 Release。Flutter 发布如果被标成 Latest，原生用户就会拿到「没有 APK」的版本。
 
-因此：
+规则：
 
-1. Flutter tag 用 `app-vX.Y.Z`，原生继续用 `vX.Y.Z`。
-2. Flutter release **一律发布为 pre-release**，直到移动端也由 Flutter 接管。
-3. 原生 `AppUpdateManager` 的版本比较增加 tag 前缀过滤（后续小改，不改也能靠 pre-release 规避）。
-4. 版本号从 `0.1.0` 起，语义化；构建号由 CI 注入。
+1. Flutter tag 用 `app-vX.Y.Z`，原生继续用 `vX.Y.Z`；两者不共用 commit。
+2. Flutter Release **不设为 Latest**，Latest 始终留给原生 APK。也**不要标 pre-release**：客户端检查更新时会跳过 draft/prerelease，标了就等于这个版本永远收不到。
+3. 资产命名是唯一规则：`hanphone-blog_<版本>_<os>-<arch>[-<form>].<ext>`。客户端按平台 + ABI 推导资产名，**不依赖资产列表顺序**；有架构标记但都不匹配时宁可打开 Release 页面，也不下错架构的包。
+4. 每个 Release 附 `manifest.json` + `SHA256SUMS-<版本>.txt`（`dart run tool/release_manifest.dart` 生成）。
+5. 更新检查先走 Release 列表 API，失败/为空回退 `releases.atom`；拿到 tag 后按规范名拼下载地址。GitHub 批量删 Release 导致索引失步时，检查更新仍可用。
+6. 桌面 arm64（`arm_linux` / `arm_windows`）必须用 `channel: master` 装 SDK：stable 不发布桌面 arm64 归档。
+7. 发布后用 `gh api repos/HanphoneJan/hanphone-blog/releases --jq '.[].tag_name'` 确认索引收录；缺失时在网页 Edit release → 原样 Update release。
 
 ---
 

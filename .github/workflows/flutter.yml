@@ -143,7 +143,11 @@ jobs:
 
       - name: Package zip
         shell: pwsh
-        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath hanphone-blog-windows-x64.zip
+        run: |
+          $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([^+]+)').Matches[0].Groups[1].Value
+          New-Item -ItemType Directory -Force build/package | Out-Null
+          Compress-Archive -Path build/windows/x64/runner/Release/* `
+            -DestinationPath "build/package/hanphone-blog_${version}_windows-amd64-portable.zip"
 
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
@@ -159,11 +163,54 @@ jobs:
         with:
           name: hanphone-blog-windows-x64
           path: |
-            flutter/hanphone-blog-windows-x64.zip
-            flutter/build/package/*.exe
+            flutter/build/package/*_windows-amd64-portable.zip
+            flutter/build/package/*_windows-amd64-setup.exe
           if-no-files-found: error
 
-  # Linux arm64：需要 arm64 runner，不与 x64 共用一个 bundle
+  # 发布清单：汇总各平台产物，生成 manifest.json + SHA256SUMS。
+  # 客户端按规范资产名（hanphone-blog_<版本>_<os>-<arch>[-<form>].<ext>）取包，
+  # 不依赖 GitHub Release 列表接口是否正常。
+  manifest:
+    name: Release manifest
+    needs: [linux, windows, linux-arm64, windows-arm64]
+    # arm 任务是手动且可能跳过：只要 x64 两个平台成功就出清单，
+    # 手动跑了 arm 任务时它们的产物也会被一起汇总。
+    if: always() && needs.linux.result == 'success' && needs.windows.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: dist
+          pattern: hanphone-blog-*
+          merge-multiple: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Generate manifest
+        run: dart run tool/release_manifest.dart --input ../dist --output ../dist
+
+      - name: Upload manifest
+        uses: actions/upload-artifact@v6
+        with:
+          name: hanphone-blog-release-manifest
+          path: |
+            dist/manifest.json
+            dist/SHA256SUMS-*.txt
+          if-no-files-found: error
+
+  # Linux arm64：需要 arm64 runner，不与 x64 共用一个 bundle。
+  # stable 渠道不发布 Linux arm64 SDK 归档；master 渠道会让 action 按 tag
+  # clone SDK 源码并抓宿主架构的 Dart SDK（与 FlClash 同样的做法）。
   linux-arm64:
     name: Linux arm64 (manual)
     if: github.event_name == 'workflow_dispatch' && inputs.arm_linux
@@ -174,7 +221,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.1'
-          channel: stable
+          channel: master
           cache: true
       - name: Install Linux desktop toolchain
         working-directory: .
@@ -199,7 +246,8 @@ jobs:
             flutter/build/package/*.rpm
           if-no-files-found: error
 
-  # Windows arm64：Flutter 3.50 支持，但插件需要 arm64 DLL；先手动验证
+  # Windows arm64：插件需要 arm64 DLL，先手动验证。
+  # 与 Linux arm64 同理，stable 没有 arm64 SDK 归档，改用 master 渠道。
   windows-arm64:
     name: Windows arm64 (manual)
     if: github.event_name == 'workflow_dispatch' && inputs.arm_windows
@@ -210,7 +258,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.1'
-          channel: stable
+          channel: master
           cache: true
       - name: Resolve dependencies
         run: flutter pub get
@@ -219,16 +267,19 @@ jobs:
       - name: Package arm64 zip
         shell: pwsh
         run: |
+          $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([^+]+)').Matches[0].Groups[1].Value
           $release = Get-ChildItem build/windows -Directory |
             Where-Object { Test-Path (Join-Path $_.FullName 'runner\Release\hanphone_blog.exe') } |
             Select-Object -First 1
           if (-not $release) { throw '找不到 Windows arm64 Release 目录' }
-          Compress-Archive -Path "$($release.FullName)\runner\Release\*" -DestinationPath hanphone-blog-windows-arm64.zip
+          New-Item -ItemType Directory -Force build/package | Out-Null
+          Compress-Archive -Path "$($release.FullName)\runner\Release\*" `
+            -DestinationPath "build/package/hanphone-blog_${version}_windows-arm64-portable.zip"
       - name: Upload Windows arm64 zip
         uses: actions/upload-artifact@v6
         with:
           name: hanphone-blog-windows-arm64
-          path: flutter/hanphone-blog-windows-arm64.zip
+          path: flutter/build/package/*_windows-arm64-portable.zip
           if-no-files-found: error
 
   # Windows MSI：WiX 3 实验性任务，默认不跑

@@ -1,6 +1,7 @@
 package com.hanphone.blog
 
 import com.hanphone.blog.data.update.isNewerVersion
+import com.hanphone.blog.data.update.nativeApkName
 import com.hanphone.blog.util.emailError
 import com.hanphone.blog.util.isValidEmail
 import com.hanphone.blog.util.nicknameError
@@ -23,6 +24,12 @@ class BasicsTest {
         assertTrue(isNewerVersion("1.3", "1.2.9"))
         assertFalse(isNewerVersion("v1.3.0", "1.3.0"))
         assertFalse(isNewerVersion("1.2.9", "1.3"))
+    }
+
+    @Test
+    fun nativeApkNameFollowsReleaseNaming() {
+        assertEquals("hanphone-1.4.5-android.apk", nativeApkName("v1.4.5"))
+        assertEquals("hanphone-1.4.5-android.apk", nativeApkName("1.4.5"))
     }
 
     @Test

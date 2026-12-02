@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# 构建 Linux 可分发安装包：deb（默认）+ AppImage（有 linuxdeploy 时）。
+# 构建 Linux 可分发安装包：deb（默认）+ rpm（有 fpm 时）+ AppImage（有 linuxdeploy 时）。
+#
+# 产物命名与客户端更新规则一致：hanphone-blog_<版本>_linux-<arch>.<ext>
+# 例如 hanphone-blog_1.1.3_linux-amd64.deb。
 #
 # 用法：
 #   ./tool/package_linux.sh               # 先 flutter build linux --release
@@ -17,8 +20,8 @@ fi
 VERSION="$(grep '^version:' pubspec.yaml | sed 's/^version:[[:space:]]*//' | cut -d+ -f1)"
 ARCH="$(dpkg --print-architecture)"
 case "$(uname -m)" in
-  x86_64|amd64) FLUTTER_ARCH="x64"; RPM_ARCH="x86_64" ;;
-  aarch64|arm64) FLUTTER_ARCH="arm64"; RPM_ARCH="aarch64" ;;
+  x86_64|amd64) FLUTTER_ARCH="x64"; RPM_ARCH="x86_64"; PKG_ARCH="amd64" ;;
+  aarch64|arm64) FLUTTER_ARCH="arm64"; RPM_ARCH="aarch64"; PKG_ARCH="arm64" ;;
   *) echo "不支持的架构: $(uname -m)" >&2; exit 1 ;;
 esac
 BUNDLE="$ROOT/build/linux/$FLUTTER_ARCH/release/bundle"
@@ -82,13 +85,13 @@ Description: 云林有风博客多端客户端
 CONTROL
 
 mkdir -p "$OUT_DIR"
-DEB="$OUT_DIR/hanphone-blog_${VERSION}_${ARCH}.deb"
+DEB="$OUT_DIR/hanphone-blog_${VERSION}_linux-${PKG_ARCH}.deb"
 dpkg-deb --root-owner-group --build "$PKG" "$DEB"
 echo "deb: $DEB"
 
 # RPM 可选：需要 fpm + rpm 命令（CI 安装）。依赖名按 Fedora/RHEL 命名。
 if command -v fpm >/dev/null 2>&1 && command -v rpm >/dev/null 2>&1; then
-  RPM="$OUT_DIR/hanphone-blog_${VERSION}_${RPM_ARCH}.rpm"
+  RPM="$OUT_DIR/hanphone-blog_${VERSION}_linux-${PKG_ARCH}.rpm"
   fpm -s dir -t rpm \
     -n hanphone-blog -v "$VERSION" -a "$RPM_ARCH" \
     --rpm-summary "云林有风博客多端客户端" \
@@ -127,8 +130,8 @@ DESKTOP
       --output appimage )
   APPIMAGE="$(ls -t "$OUT_DIR"/*.AppImage 2>/dev/null | head -1 || true)"
   if [[ -n "$APPIMAGE" ]]; then
-    mv "$APPIMAGE" "$OUT_DIR/hanphone-blog_${VERSION}_${ARCH}.AppImage"
-    echo "AppImage: $OUT_DIR/hanphone-blog_${VERSION}_${ARCH}.AppImage"
+    mv "$APPIMAGE" "$OUT_DIR/hanphone-blog_${VERSION}_linux-${PKG_ARCH}.AppImage"
+    echo "AppImage: $OUT_DIR/hanphone-blog_${VERSION}_linux-${PKG_ARCH}.AppImage"
   fi
 else
   echo "提示：未找到 linuxdeploy，跳过 AppImage；只产出 deb。"

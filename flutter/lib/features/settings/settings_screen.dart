@@ -101,18 +101,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         );
         return;
       }
-      final platform = PlatformCapabilities.forCurrent().platform;
-      final suffix = switch (platform) {
-        HostPlatform.android => '.apk',
-        HostPlatform.linux => '.deb',
-        HostPlatform.windows => '.zip',
-        HostPlatform.macOS => '.dmg',
-        _ => null,
-      };
-      final url = suffix == null
-          ? release.htmlUrl
-          : (release.assetUrlFor(suffix: suffix, arch: currentAbiName()) ??
-                release.htmlUrl);
+      final target = updateTargetFor(
+        PlatformCapabilities.forCurrent().platform,
+        currentAbiName(),
+      );
+      final url =
+          (target == null ? null : release.urlFor(target)) ?? release.htmlUrl;
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
