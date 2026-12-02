@@ -6,6 +6,8 @@ import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:window_manager/window_manager.dart'
+    show WindowCaption, DragToResizeArea, kWindowCaptionHeight;
 
 import '../core/config.dart';
 import '../core/settings/app_settings.dart';
@@ -103,6 +105,25 @@ class HanphoneBlogApp extends ConsumerWidget {
             ),
           );
           final theme = Theme.of(context);
+          // Windows 使用自绘标题栏：不再显示 16px 小图标，只保留标题和窗口按钮。
+          // 标题栏图标在这个尺寸必然模糊，按“模糊就不展示”的约定直接去掉。
+          if (Platform.isWindows) {
+            content = DragToResizeArea(
+              child: Column(
+                children: <Widget>[
+                  SizedBox(
+                    height: kWindowCaptionHeight,
+                    child: WindowCaption(
+                      brightness: theme.brightness,
+                      backgroundColor: theme.colorScheme.surfaceContainerLowest,
+                      title: Text(L10n.tr(AppConfig.appName)),
+                    ),
+                  ),
+                  Expanded(child: content),
+                ],
+              ),
+            );
+          }
           final backgroundFile = background;
           // 没有背景（或文件已被清理）时保持原样，不动任何页面的底色。
           if (backgroundFile == null || !backgroundFile.existsSync()) {

@@ -1,5 +1,7 @@
 #include "flutter_window.h"
 
+#include "resource.h"
+
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -12,6 +14,24 @@ FlutterWindow::~FlutterWindow() {}
 bool FlutterWindow::OnCreate() {
   if (!Win32Window::OnCreate()) {
     return false;
+  }
+
+  // Windows 标题栏已由 Flutter 自绘（不显示小图标）；任务栏仍用 256px 头像。
+  const HINSTANCE instance = GetModuleHandle(nullptr);
+  big_icon_ = static_cast<HICON>(LoadImage(
+      instance, MAKEINTRESOURCE(IDI_APP_ICON), IMAGE_ICON, 256, 256,
+      LR_DEFAULTCOLOR));
+  if (big_icon_ != nullptr) {
+    SendMessage(GetHandle(), WM_SETICON, ICON_BIG,
+                reinterpret_cast<LPARAM>(big_icon_));
+  }
+  small_icon_ = static_cast<HICON>(LoadImage(
+      instance, MAKEINTRESOURCE(IDI_APP_ICON), IMAGE_ICON,
+      GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON),
+      LR_DEFAULTCOLOR));
+  if (small_icon_ != nullptr) {
+    SendMessage(GetHandle(), WM_SETICON, ICON_SMALL,
+                reinterpret_cast<LPARAM>(small_icon_));
   }
 
   RECT frame = GetClientArea();
@@ -42,6 +62,14 @@ bool FlutterWindow::OnCreate() {
 void FlutterWindow::OnDestroy() {
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
+  }
+  if (big_icon_ != nullptr) {
+    DestroyIcon(big_icon_);
+    big_icon_ = nullptr;
+  }
+  if (small_icon_ != nullptr) {
+    DestroyIcon(small_icon_);
+    small_icon_ = nullptr;
   }
 
   Win32Window::OnDestroy();

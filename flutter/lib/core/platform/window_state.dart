@@ -29,7 +29,10 @@ Future<void> initDesktopWindow() async {
     minimumSize: const Size(900, 600),
     center: saved == null,
     title: AppConfig.appName,
-    titleBarStyle: TitleBarStyle.normal,
+    // Windows 使用自绘标题栏：标题栏不再显示 16px 头像，避免小尺寸模糊。
+    titleBarStyle: Platform.isWindows
+        ? TitleBarStyle.hidden
+        : TitleBarStyle.normal,
   );
 
   unawaited(
@@ -46,10 +49,7 @@ Future<void> initDesktopWindow() async {
 }
 
 class _WindowState {
-  const _WindowState({
-    required this.rect,
-    required this.maximized,
-  });
+  const _WindowState({required this.rect, required this.maximized});
 
   final Rect rect;
   final bool maximized;

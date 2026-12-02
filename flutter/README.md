@@ -137,7 +137,7 @@ gh run download <run-id> -n hanphone-blog-windows-x64 -D /tmp/win
   - `hanphone-blog_1.1.0_windows-x64_setup.exe`：Inno Setup 安装包（当前用户目录，免管理员）
   - `hanphone-blog_1.1.0_windows-x64.msi`：WiX 实验性产物，手动触发 `msi=true`
 - 内容：`hanphone_blog.exe`、`libmpv-2.dll`、`flutter_windows.dll`、全部插件 DLL 与 `data/`
-- 标题栏/任务栏图标来自 `windows/runner/resources/app_icon.ico`：已改为 16/20/24/32/40/48/64/128/256 多尺寸；16/20px 使用简化「风」标记，避免人物插画缩糊。重新生成：`dart run tool/make_windows_icon.dart assets/icon.png windows/runner/resources/app_icon.ico`
+- Windows 使用**自绘标题栏**（`TitleBarStyle.hidden` + `WindowCaption`），标题栏不显示 16px 图标；任务栏使用 material 仓库的 1024 头像原图，**不裁切**，只去掉最外层白底，生成单个 256px ICO（Windows shell 上限）。重新生成：`dart run tool/make_avatar_icon.dart`
 - 未签名，Windows SmartScreen 会提示；Windows 真机由用户验证
 - arm64：`workflow_dispatch` 勾选 `arm_windows=true`，在 `windows-11-arm` 上构建 zip（插件需 arm64 产物，先手动验证）
 

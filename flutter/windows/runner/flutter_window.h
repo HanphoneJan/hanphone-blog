@@ -28,6 +28,10 @@ class FlutterWindow : public Win32Window {
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+
+  // 任务栏使用 256px 原图；标题栏图标由 Flutter 自绘标题栏隐藏。
+  HICON big_icon_ = nullptr;
+  HICON small_icon_ = nullptr;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_
