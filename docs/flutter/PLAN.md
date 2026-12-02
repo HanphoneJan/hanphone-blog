@@ -551,7 +551,7 @@ flutter config --enable-linux-desktop
 | 平台 | 产物 | 备注 |
 | --- | --- | --- |
 | Linux x64/arm64 | `.deb`、`.rpm`、`.AppImage` | deb 声明 `libgtk-3-0/libsecret-1-0/libmpv2`；rpm 声明 `gtk3/libsecret/mpv-libs` |
-| Windows x64 | `zip` + `setup.exe`（Inno Setup） | 免管理员安装到 `%LOCALAPPDATA%\Programs`；zip 为绿色版 |
+| Windows x64 | `zip` + `setup.exe`（Inno Setup） | 免管理员安装到 `%LOCALAPPDATA%\Programs\HanphoneBlog`（ASCII 路径）；zip 为绿色版 |
 | Windows x64（实验） | `.msi`（WiX，手动 `msi=true`） | 未签名；需 Windows 真机验证 |
 | Windows arm64 | zip（手动 `arm_windows=true`） | Flutter 3.50 支持 windows-arm64；第三方插件需 arm64 DLL |
 | macOS | `hanphone-blog-macos.dmg` | 未签名会被 Gatekeeper 拦截 |

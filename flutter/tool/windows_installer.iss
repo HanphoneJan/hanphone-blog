@@ -19,7 +19,8 @@ AppVersion={#AppVersion}
 AppPublisher={#AppPublisher}
 AppPublisherURL=https://hanphone.cn
 AppSupportURL=https://hanphone.cn
-DefaultDirName={localappdata}\Programs\云林有风
+; 安装目录用 ASCII，避免脚本/备份工具在中文路径下出问题；显示名仍用中文。
+DefaultDirName={localappdata}\Programs\HanphoneBlog
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest

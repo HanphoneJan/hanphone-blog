@@ -138,6 +138,7 @@ gh run download <run-id> -n hanphone-blog-windows-x64 -D /tmp/win
   - `hanphone-blog_1.1.1_windows-x64.msi`：WiX 实验性产物，手动触发 `msi=true`
 - 内容：`hanphone_blog.exe`、`libmpv-2.dll`、`flutter_windows.dll`、全部插件 DLL 与 `data/`
 - Windows / Linux / macOS 桌面端统一使用**自绘标题栏**（`TitleBarStyle.hidden` + `WindowCaption`），原生标题栏不显示 16px 图标；Linux runner 默认 `GDK_BACKEND=x11`，Wayland 原生会话可能不出窗口。Windows 任务栏使用 material 仓库的 1024 头像原图，**不裁切**，只去掉最外层白底，生成单个 256px ICO（Windows shell 上限）。重新生成：`dart run tool/make_avatar_icon.dart`
+- 安装目录：`%LOCALAPPDATA%\Programs\HanphoneBlog`（ASCII，避免中文路径在脚本/备份工具里出问题）
 - 未签名，Windows SmartScreen 会提示；Windows 真机由用户验证
 - arm64：`workflow_dispatch` 勾选 `arm_windows=true`，在 `windows-11-arm` 上构建 zip（插件需 arm64 产物，先手动验证）
 
