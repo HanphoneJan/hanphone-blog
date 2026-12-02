@@ -148,7 +148,7 @@ gh run download <run-id> -n hanphone-blog-windows-x64 -D /tmp/win
 - Windows / Linux / macOS 桌面端统一使用**自绘标题栏**（`TitleBarStyle.hidden` + `WindowCaption`），原生标题栏不显示 16px 图标；Linux runner 默认 `GDK_BACKEND=x11`，Wayland 原生会话可能不出窗口。Windows 任务栏使用 material 仓库的 1024 头像原图，**不裁切**，只去掉最外层白底，生成单个 256px ICO（Windows shell 上限）。重新生成：`dart run tool/make_avatar_icon.dart`
 - 安装目录：`%LOCALAPPDATA%\Programs\HanphoneBlog`（ASCII，避免中文路径在脚本/备份工具里出问题）
 - 未签名，Windows SmartScreen 会提示；Windows 真机由用户验证
-- arm64：`workflow_dispatch` 勾选 `arm_windows=true`，在 `windows-11-arm` 上构建 zip（插件需 arm64 产物，先手动验证）
+- 架构：x64 出 `windows-x64.zip` + `setup.exe`；arm64 用 `workflow_dispatch` 勾选 `arm_windows=true`，在 `windows-11-arm` 上产出 `hanphone-blog_<version>_windows-arm64.zip`（arm64 暂不生成 setup.exe）
 
 ### Linux
 
@@ -163,6 +163,9 @@ sudo dnf install ./build/package/hanphone-blog_1.1.1_x86_64.rpm
 - deb 自带 desktop、512 图标与 `hanphone://` MimeType；安装后自动注册 scheme
 - rpm 依赖 `gtk3` / `libsecret` / `mpv-libs`，CI 安装 `fpm` 后自动产出
 - AppImage 不安装 desktop 文件，需要时用其自带的 desktop 手动关联 scheme
+- 架构：x64 产物名带 `amd64`；arm64 用 `workflow_dispatch` 勾选 `arm_linux=true`，在 `ubuntu-24.04-arm` 上产出 `..._arm64.deb` / `.rpm`（AppImage 目前只出 x64）
+
+> 桌面端更新检查会按 `Abi.current()` 选择 `amd64` / `arm64` / `x64` 资产；找不到对应架构时回退 `universal` 或第一个匹配项。macOS 暂无可用构建（无 Apple 账号）。
 - 音乐播放依赖系统 `libmpv2`（deb 已声明依赖）
 - arm64：`workflow_dispatch` 勾选 `arm_linux=true`，在 `ubuntu-24.04-arm` 上构建 deb/rpm
 - 已在 Debian trixie 容器 `apt install` 验证，并用 Xvfb 截图（`docs/flutter/assets/`）
