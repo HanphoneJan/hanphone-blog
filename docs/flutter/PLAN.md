@@ -14,7 +14,7 @@
 | 端 | 位置 | 技术 | 规模 |
 | --- | --- | --- | --- |
 | 网站 | `web/` | Next.js 15 + React 18 | 公开页 + 后台 |
-| Android | `android/` | Kotlin + Compose (M3) | 144 个文件、约 3 万行、v1.4.4 |
+| Android | `android/` | Kotlin + Compose (M3) | 144 个文件、约 3 万行、v1.4.5 |
 | 聊天 | `chat-server/` | Express + socket.io | 独立服务，`/chat-api` |
 | 评测 / 文件 / 照片墙 | `judge-server/`、`admin-file/`、`photo-wall-server/` | Node | — |
 
@@ -741,8 +741,21 @@ dart run tool/make_avatar_icon.dart
 ### Flutter 1.0.0（2026-12-02）
 
 - 多平台首发 1.0：Linux deb/AppImage、Android release APK、Windows zip（CI），macOS/iOS 仍需 Apple 账号。
-- 版本：`pubspec.yaml` 1.0.0+10，运行期 `AppConfig.version` 1.0.0；更新检查只认 `app-v*` Release，与原生 `v*` 分开。1.0.0 旧版本已删除，当前版本见 Flutter 1.1.1。
+- 版本：`pubspec.yaml` 1.0.0+10，运行期 `AppConfig.version` 1.0.0；更新检查只认 `app-v*` Release，与原生 `v*` 分开。1.0.0 旧版本已删除，当前版本见 Flutter 1.1.2 / Android 1.4.5。
 - 本次内容：桌面 SSO（复用网页登录态）、详情/随笔 70% 自适应宽度与浮动返回、骨架屏与真实内容同构、全页面 Android 对齐。
+
+### Flutter 1.1.2（2026-12-02）
+
+- 版本：`pubspec.yaml` 1.1.2+13，运行期 `AppConfig.version` 1.1.2；Release 仍不设为 Latest。
+- 首页筛选改为覆盖层：不推动主内容，未覆盖区域加遮罩；Flutter 与原生 Android 的筛选面板背景统一为 `surfaceContainerLowest`。
+- 分发按 CPU 架构拆分：Android arm64 / armv7 / amd64；Linux amd64 / arm64；Windows x64 / arm64（arm 任务需手动 CI）；更新检查用 `Abi.current()` 选择资产。
+- 产物：Android 三架构 APK、Linux amd64 deb/AppImage + arm64 deb/rpm、Windows x64/arm64 zip + x64 setup。发布：https://github.com/HanphoneJan/hanphone-blog/releases/tag/app-v1.1.2
+
+### Android 1.4.5（2026-12-02）
+
+- versionCode 39 / versionName 1.4.5。
+- 首页筛选面板颜色与主区域背景统一为 `surfaceContainerLowest`。
+- APK：`hanphone-1.4.5-android.apk`；发布：https://github.com/HanphoneJan/hanphone-blog/releases/tag/v1.4.5
 
 ### Flutter 1.1.1（2026-12-02）
 

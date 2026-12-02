@@ -1,11 +1,11 @@
 ; 云林有风 Windows 安装包（Inno Setup 6）
 ;
 ; 由 CI 调用：
-;   ISCC.exe /DAppVersion=1.1.1 tool\windows_installer.iss
+;   ISCC.exe /DAppVersion=1.1.2 tool\windows_installer.iss
 ; 产物：build\package\hanphone-blog_<版本>_windows-x64_setup.exe
 
 #ifndef AppVersion
-  #define AppVersion "1.1.1"
+  #define AppVersion "1.1.2"
 #endif
 
 #define AppName "云林有风"
