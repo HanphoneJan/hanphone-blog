@@ -560,9 +560,9 @@ flutter config --enable-linux-desktop
 
 ### 9.1.1 Windows 图标
 
-Windows 标题栏和任务栏只接受固定小尺寸，1024px 原图无法原分辨率显示。现在的约定：
+Windows / Linux / macOS 桌面端统一使用自绘标题栏；标题栏和任务栏只接受固定小尺寸，1024px 原图无法原分辨率显示。现在的约定：
 
-- 标题栏使用自绘 `WindowCaption`，**不显示图标**；只保留标题和系统窗口按钮。
+- 桌面端标题栏使用自绘 `WindowCaption`，**不显示图标**；只保留标题和系统窗口按钮。Linux runner 默认 `GDK_BACKEND=x11`（Wayland 原生会话可能不出窗口）。
 - 任务栏使用 material 仓库的 1024 头像原图（`tool/icon/zhuxun-1024.png`），**不裁切**，只去掉最外层白底；ICO 只嵌入 256px（Windows shell 上限），由系统缩放到任务栏尺寸。
 - 不再生成 16/20px 简化标记。修改源图后执行：
 

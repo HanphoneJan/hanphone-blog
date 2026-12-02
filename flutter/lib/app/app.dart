@@ -105,9 +105,9 @@ class HanphoneBlogApp extends ConsumerWidget {
             ),
           );
           final theme = Theme.of(context);
-          // Windows 使用自绘标题栏：不再显示 16px 小图标，只保留标题和窗口按钮。
-          // 标题栏图标在这个尺寸必然模糊，按“模糊就不展示”的约定直接去掉。
-          if (Platform.isWindows) {
+          // 桌面端统一使用自绘标题栏：不再显示 16px 小图标，只保留标题和窗口按钮。
+          // 原生标题栏图标在这个尺寸必然模糊，按“模糊就不展示”的约定直接去掉。
+          if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
             content = DragToResizeArea(
               child: Column(
                 children: <Widget>[

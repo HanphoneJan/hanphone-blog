@@ -29,10 +29,8 @@ Future<void> initDesktopWindow() async {
     minimumSize: const Size(900, 600),
     center: saved == null,
     title: AppConfig.appName,
-    // Windows 使用自绘标题栏：标题栏不再显示 16px 头像，避免小尺寸模糊。
-    titleBarStyle: Platform.isWindows
-        ? TitleBarStyle.hidden
-        : TitleBarStyle.normal,
+    // 桌面端统一使用应用自绘标题栏；原生标题栏不再显示 16px 图标。
+    titleBarStyle: TitleBarStyle.hidden,
   );
 
   unawaited(
