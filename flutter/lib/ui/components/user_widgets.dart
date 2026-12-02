@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n/l10n.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/image_url.dart';
 import '../../data/model/user.dart';
@@ -27,7 +28,7 @@ class Avatar extends StatelessWidget {
     final radiusValue = BorderRadius.circular(radius);
     Widget placeholder() {
       final display = name?.trim() ?? '';
-      final initial = display.isEmpty ? '匿' : display.substring(0, 1);
+      final initial = display.isEmpty ? L10n.tr('匿') : display.substring(0, 1);
       return Container(
         width: size,
         height: size,
@@ -67,20 +68,20 @@ class UserLine extends StatelessWidget {
   const UserLine({
     super.key,
     required this.user,
-    this.fallbackName = '匿名',
+    this.fallbackName,
     this.subtitle,
     this.trailing,
   });
 
   final User? user;
-  final String fallbackName;
+  final String? fallbackName;
   final String? subtitle;
   final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final displayName = user?.displayName ?? fallbackName;
+    final displayName = user?.displayName ?? fallbackName ?? context.tr('匿名');
     return Row(
       children: <Widget>[
         Avatar(url: user?.avatar, name: displayName, size: 38),

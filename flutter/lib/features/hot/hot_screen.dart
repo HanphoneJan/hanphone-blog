@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/config.dart';
+import '../../core/i18n/l10n.dart';
 import '../../core/platform/link_opener.dart';
 import '../../core/utils/format.dart';
 import '../../data/model/hot.dart';
@@ -48,7 +49,7 @@ class _HotScreenState extends ConsumerState<HotScreen> {
     final normalized = ref.watch(normalizedProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('热点')),
+      appBar: AppBar(title: Text(context.tr('热点'))),
       body: Column(
         children: <Widget>[
           _Width(
@@ -58,19 +59,19 @@ class _HotScreenState extends ConsumerState<HotScreen> {
               child: Row(
                 children: <Widget>[
                   _ViewChip(
-                    label: '热点',
+                    label: context.tr('热点'),
                     icon: Icons.local_fire_department,
                     selected: _view == 0,
                     onTap: () => _selectView(0),
                   ),
                   _ViewChip(
-                    label: '榜单',
+                    label: context.tr('榜单'),
                     icon: Icons.emoji_events,
                     selected: _view == 1,
                     onTap: () => _selectView(1),
                   ),
                   _ViewChip(
-                    label: '对比',
+                    label: context.tr('对比'),
                     icon: Icons.layers,
                     selected: _view == 2,
                     onTap: () => _selectView(2),
@@ -80,7 +81,7 @@ class _HotScreenState extends ConsumerState<HotScreen> {
                       normalized ? Icons.check : Icons.close,
                       size: 16,
                     ),
-                    label: const Text('名称归一'),
+                    label: Text(context.tr('名称归一')),
                     selected: normalized,
                     onSelected: (selected) =>
                         ref.read(normalizedProvider.notifier).set(selected),
@@ -187,15 +188,17 @@ class _HotFeedTabState extends ConsumerState<_HotFeedTab> {
             child: Row(
               children: <Widget>[
                 _FeedChip(
-                  label: '全部($totalItems)',
+                  label: context.tr('全部({count})', {'count': totalItems}),
                   icon: Icons.layers,
                   selected: _category.isEmpty,
                   onTap: () => setState(() => _category = ''),
                 ),
                 for (final category in hotFeedCategories)
                   _FeedChip(
-                    label:
-                        '${_feedLabel(category, overview.value)}(${data[category]?.length ?? 0})',
+                    label: context.tr('{label}({count})', {
+                      'label': _feedLabel(category, overview.value),
+                      'count': data[category]?.length ?? 0,
+                    }),
                     icon: _categoryIcon(category),
                     selected: _category == category,
                     onTap: () => setState(() => _category = category),
@@ -241,8 +244,10 @@ class _HotFeedTabState extends ConsumerState<_HotFeedTab> {
       ];
     }
     if (totalItems == 0) {
-      return const <Widget>[
-        SliverToBoxAdapter(child: AppEmptyView(message: '暂时没有采集到数据')),
+      return <Widget>[
+        SliverToBoxAdapter(
+          child: AppEmptyView(message: context.tr('暂时没有采集到数据')),
+        ),
       ];
     }
 
@@ -329,21 +334,22 @@ class _OverviewLine extends StatelessWidget {
     final unhealthy =
         overview.sourceTotal > 0 &&
         overview.sourceHealthy < overview.sourceTotal;
-    final text = StringBuffer()
-      ..write('最后更新：')
-      ..write(updated.isEmpty ? '暂无数据' : updated)
-      ..write(' · 收录 ')
-      ..write(overview.itemTotal)
-      ..write(' · 信源 ')
-      ..write(overview.sourceHealthy)
-      ..write('/')
-      ..write(overview.sourceTotal);
-    if (unhealthy) text.write(' · 部分信源暂不可用');
+    final text = context.tr(
+      unhealthy
+          ? '最后更新：{time} · 收录 {count} · 信源 {healthy}/{total} · 部分信源暂不可用'
+          : '最后更新：{time} · 收录 {count} · 信源 {healthy}/{total}',
+      {
+        'time': updated.isEmpty ? context.tr('暂无数据') : updated,
+        'count': overview.itemTotal,
+        'healthy': overview.sourceHealthy,
+        'total': overview.sourceTotal,
+      },
+    );
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
       child: Text(
-        text.toString(),
+        text,
         style: theme.textTheme.labelSmall?.copyWith(
           height: 14 / 11,
           color: unhealthy ? scheme.error : scheme.onSurfaceVariant,
@@ -383,7 +389,7 @@ class _FeedGroupHeader extends StatelessWidget {
         ),
         const SizedBox(width: 6),
         Text(
-          '($count)',
+          context.tr('({count})', {'count': count}),
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -693,8 +699,8 @@ class _LeaderboardTabState extends ConsumerState<_LeaderboardTab> {
       ];
     }
     if (board == null || board.rows.isEmpty) {
-      return const <Widget>[
-        SliverToBoxAdapter(child: AppEmptyView(message: '暂无榜单数据')),
+      return <Widget>[
+        SliverToBoxAdapter(child: AppEmptyView(message: context.tr('暂无榜单数据'))),
       ];
     }
 
@@ -736,8 +742,11 @@ class _LeaderboardTabState extends ConsumerState<_LeaderboardTab> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
             child: Text(
-              '榜单口径不同（Elo / 百分比 / 归一化指数）不可直接横向比较，'
-              '同名榜单内排名才有意义。共 $benchmarkCount 个榜单口径。',
+              context.tr(
+                '榜单口径不同（Elo / 百分比 / 归一化指数）不可直接横向比较，'
+                '同名榜单内排名才有意义。共 {count} 个榜单口径。',
+                {'count': benchmarkCount},
+              ),
               style: theme.textTheme.labelSmall?.copyWith(
                 color: theme.colorScheme.outline,
               ),
@@ -778,8 +787,11 @@ class _LeaderboardRow extends ConsumerWidget {
         .toList(growable: false);
     final meta = <String>[
       if (model.vendor != null && model.vendor!.isNotEmpty) model.vendor!,
-      '价 ${_formatPrice(model.inputPrice)}/${_formatPrice(model.outputPrice)}',
-      '上下文 ${_formatContext(model.contextWindow)}',
+      context.tr('价 {input}/{output}', {
+        'input': _formatPrice(model.inputPrice),
+        'output': _formatPrice(model.outputPrice),
+      }),
+      context.tr('上下文 {value}', {'value': _formatContext(model.contextWindow)}),
     ].join(' · ');
 
     void openLink() {
@@ -833,7 +845,7 @@ class _LeaderboardRow extends ConsumerWidget {
                     ),
                     if (model.openWeights == true) ...<Widget>[
                       const SizedBox(width: 6),
-                      const TypeBadge(label: '开源'),
+                      TypeBadge(label: context.tr('开源')),
                     ],
                     if (hasLink) ...<Widget>[
                       const SizedBox(width: 4),
@@ -922,7 +934,7 @@ class _TrendSection extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  '近 30 天分数趋势（主榜前 5）',
+                  context.tr('近 30 天分数趋势（主榜前 5）'),
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -1005,7 +1017,7 @@ class _TrendSection extends StatelessWidget {
 
   Widget _trendEmpty(ThemeData theme) {
     return Text(
-      '暂无历史趋势数据（榜单快照需连续采集后逐步积累）',
+      L10n.tr('暂无历史趋势数据（榜单快照需连续采集后逐步积累）'),
       style: theme.textTheme.labelSmall?.copyWith(
         color: theme.colorScheme.outline,
       ),
@@ -1234,7 +1246,7 @@ class _CompareTabState extends ConsumerState<_CompareTab> {
                 OutlinedButton.icon(
                   onPressed: _pickModels,
                   icon: const Icon(Icons.add, size: 16),
-                  label: const Text('添加模型'),
+                  label: Text(context.tr('添加模型')),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
@@ -1258,7 +1270,7 @@ class _CompareTabState extends ConsumerState<_CompareTab> {
                   TextButton.icon(
                     onPressed: () => _shareCompare(selection),
                     icon: const Icon(Icons.share, size: 16),
-                    label: const Text('分享'),
+                    label: Text(context.tr('分享')),
                   ),
               ],
             ),
@@ -1303,7 +1315,7 @@ class _CompareTabState extends ConsumerState<_CompareTab> {
     await Clipboard.setData(ClipboardData(text: url));
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('对比链接已复制')));
+        .showSnackBar(SnackBar(content: Text(context.tr('对比链接已复制'))));
   }
 }
 
@@ -1379,14 +1391,16 @@ class _CompareEmpty extends StatelessWidget {
             Icon(Icons.layers, size: 40, color: theme.colorScheme.outline),
             const SizedBox(height: 10),
             Text(
-              '选择 2–${CompareSelection.maxCount} 个模型开始对比',
+              context.tr('选择 2–{max} 个模型开始对比', {
+                'max': CompareSelection.maxCount,
+              }),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 2),
             Text(
-              '可按榜单、按公司或搜索添加',
+              context.tr('可按榜单、按公司或搜索添加'),
               style: theme.textTheme.labelSmall?.copyWith(
                 color: theme.colorScheme.outline,
               ),
@@ -1395,7 +1409,7 @@ class _CompareEmpty extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: onAdd,
               icon: const Icon(Icons.add, size: 16),
-              label: const Text('添加模型'),
+              label: Text(context.tr('添加模型')),
             ),
           ],
         ),
@@ -1430,7 +1444,7 @@ class _CompareResult extends ConsumerWidget {
       ),
       data: (data) {
         if (data.models.isEmpty) {
-          return const AppEmptyView(message: '暂时没有对比数据');
+          return AppEmptyView(message: context.tr('暂时没有对比数据'));
         }
         final sourceNames = (sources.value ?? const <HotSourceStatus>[])
             .map((source) => source.displayName.ifEmpty(source.sourceKey))
@@ -1442,8 +1456,10 @@ class _CompareResult extends ConsumerWidget {
             _CompareTable(data: data),
             const SizedBox(height: 10),
             Text(
-              '提示：不同榜单口径（Elo / 百分比 / 归一化指数）不可直接比较；'
-              '表中高亮为该指标下的最优值。',
+              context.tr(
+                '提示：不同榜单口径（Elo / 百分比 / 归一化指数）不可直接比较；'
+                '表中高亮为该指标下的最优值。',
+              ),
               style: theme.textTheme.labelSmall?.copyWith(
                 color: theme.colorScheme.outline,
               ),
@@ -1451,7 +1467,9 @@ class _CompareResult extends ConsumerWidget {
             if (sourceNames.isNotEmpty) ...<Widget>[
               const SizedBox(height: 4),
               Text(
-                '数据来源：${sourceNames.join(' · ')}',
+                context.tr('数据来源：{sources}', {
+                  'sources': sourceNames.join(' · '),
+                }),
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: theme.colorScheme.outline,
                 ),
@@ -1499,7 +1517,11 @@ class _CompareTable extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                const _TableCell(text: '指标', width: _labelWidth, header: true),
+                _TableCell(
+                  text: context.tr('指标'),
+                  width: _labelWidth,
+                  header: true,
+                ),
                 for (var index = 0; index < models.length; index++)
                   _TableCell(
                     text: models[index].displayName,
@@ -1541,8 +1563,8 @@ class _CompareTable extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                const _TableCell(
-                  text: '输入价/输出价',
+                _TableCell(
+                  text: context.tr('输入价/输出价'),
                   width: _labelWidth,
                   muted: true,
                 ),
@@ -1559,8 +1581,8 @@ class _CompareTable extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                const _TableCell(
-                  text: '上下文窗口',
+                _TableCell(
+                  text: context.tr('上下文窗口'),
                   width: _labelWidth,
                   muted: true,
                 ),
@@ -1575,12 +1597,18 @@ class _CompareTable extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                const _TableCell(text: '权重开放', width: _labelWidth, muted: true),
+                _TableCell(
+                  text: context.tr('权重开放'),
+                  width: _labelWidth,
+                  muted: true,
+                ),
                 for (final model in models)
                   _TableCell(
                     text: model.openWeights == null
                         ? '—'
-                        : (model.openWeights! ? '开源' : '闭源'),
+                        : (model.openWeights!
+                              ? context.tr('开源')
+                              : context.tr('闭源')),
                     width: _colWidth,
                   ),
               ],
@@ -1589,7 +1617,11 @@ class _CompareTable extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                const _TableCell(text: '发布时间', width: _labelWidth, muted: true),
+                _TableCell(
+                  text: context.tr('发布时间'),
+                  width: _labelWidth,
+                  muted: true,
+                ),
                 for (final model in models)
                   _TableCell(
                     text: formatDate(model.releaseDate).ifEmpty('—'),
@@ -1703,14 +1735,17 @@ class _ModelPickerSheetState extends ConsumerState<_ModelPickerSheet> {
                 children: <Widget>[
                   Expanded(
                     child: Text(
-                      '添加模型',
+                      context.tr('添加模型'),
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
                   Text(
-                    '已选 ${selection.length}/${CompareSelection.maxCount}',
+                    context.tr('已选 {selected}/{max}', {
+                      'selected': selection.length,
+                      'max': CompareSelection.maxCount,
+                    }),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.outline,
                     ),
@@ -1720,10 +1755,10 @@ class _ModelPickerSheetState extends ConsumerState<_ModelPickerSheet> {
             ),
             TabBar(
               onTap: _selectTab,
-              tabs: const <Widget>[
-                Tab(text: '按榜单'),
-                Tab(text: '按公司'),
-                Tab(text: '搜索'),
+              tabs: <Widget>[
+                Tab(text: context.tr('按榜单')),
+                Tab(text: context.tr('按公司')),
+                Tab(text: context.tr('搜索')),
               ],
             ),
             Expanded(
@@ -1781,7 +1816,9 @@ class _LeaderboardPickerState extends ConsumerState<_LeaderboardPicker> {
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: FilterChip(
-                    label: Text(hotModalityLabels[modality] ?? modality),
+                    label: Text(
+                      context.tr(hotModalityLabels[modality] ?? modality),
+                    ),
                     selected: _modality == modality,
                     onSelected: (_) => setState(() => _modality = modality),
                     visualDensity: VisualDensity.compact,
@@ -1800,7 +1837,7 @@ class _LeaderboardPickerState extends ConsumerState<_LeaderboardPicker> {
                 )
               : boards.isLoading
               ? const _PickerSkeleton()
-              : const _PickerHint(message: '暂无该榜单模型'),
+              : _PickerHint(message: context.tr('暂无该榜单模型')),
         ),
       ],
     );
@@ -1856,14 +1893,14 @@ class _VendorPickerState extends ConsumerState<_VendorPicker> {
           child: SearchField(
             controller: _filter,
             onChanged: (value) => setState(() => _filterText = value),
-            placeholder: '筛选公司…',
+            placeholder: context.tr('筛选公司…'),
           ),
         ),
         _SortChips(sort: widget.sort, onSort: widget.onSort),
         if (vendorsAsync.isLoading && allVendors.isEmpty)
           const Expanded(child: _PickerSkeleton())
         else if (vendors.isEmpty)
-          const Expanded(child: _PickerHint(message: '未找到相关公司'))
+          Expanded(child: _PickerHint(message: context.tr('未找到相关公司')))
         else ...<Widget>[
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -1889,13 +1926,13 @@ class _VendorPickerState extends ConsumerState<_VendorPicker> {
           ),
           Expanded(
             child: models == null
-                ? const _PickerHint(message: '选择公司后查看模型')
+                ? _PickerHint(message: context.tr('选择公司后查看模型'))
                 : models.when(
                     loading: () => const _PickerSkeleton(),
                     error: (error, stackTrace) =>
                         _PickerHint(message: error.toString()),
                     data: (list) => list.isEmpty
-                        ? const _PickerHint(message: '该公司暂无模型')
+                        ? _PickerHint(message: context.tr('该公司暂无模型'))
                         : ListView.builder(
                             itemCount: list.length,
                             itemBuilder: (context, index) =>
@@ -1959,7 +1996,7 @@ class _SearchPickerState extends ConsumerState<_SearchPicker> {
                 child: SearchField(
                   controller: _controller,
                   onChanged: _onChanged,
-                  placeholder: '搜索模型名称或厂商…',
+                  placeholder: context.tr('搜索模型名称或厂商…'),
                 ),
               ),
               if (async != null && async.isLoading)
@@ -1977,13 +2014,13 @@ class _SearchPickerState extends ConsumerState<_SearchPicker> {
         _SortChips(sort: widget.sort, onSort: widget.onSort),
         Expanded(
           child: async == null
-              ? const _PickerHint(message: '输入名称或厂商搜索任意模型')
+              ? _PickerHint(message: context.tr('输入名称或厂商搜索任意模型'))
               : async.when(
                   loading: () => const _PickerSkeleton(),
                   error: (error, stackTrace) =>
                       _PickerHint(message: error.toString()),
                   data: (models) => models.isEmpty
-                      ? const _PickerHint(message: '未找到相关模型')
+                      ? _PickerHint(message: context.tr('未找到相关模型'))
                       : ListView.builder(
                           itemCount: models.length,
                           itemBuilder: (context, index) =>
@@ -2018,7 +2055,7 @@ class _SortChips extends StatelessWidget {
       child: Row(
         children: <Widget>[
           Text(
-            '排序',
+            context.tr('排序'),
             style: theme.textTheme.labelSmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -2028,7 +2065,7 @@ class _SortChips extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: FilterChip(
-                label: Text(option.$2),
+                label: Text(context.tr(option.$2)),
                 selected: sort == option.$1,
                 onSelected: (_) => onSort(option.$1),
                 visualDensity: VisualDensity.compact,
@@ -2087,7 +2124,7 @@ class _PickerModelRow extends ConsumerWidget {
                   selected ? Icons.check : Icons.add,
                   size: 20,
                   color: selected ? scheme.primary : scheme.onSurfaceVariant,
-                  semanticLabel: selected ? '已选' : '添加',
+                  semanticLabel: selected ? context.tr('已选') : context.tr('添加'),
                 ),
               ],
             ),
@@ -2168,16 +2205,20 @@ class _Width extends StatelessWidget {
 String _feedLabel(String category, HotOverview? overview) {
   if (overview != null) {
     for (final item in overview.categories) {
-      if (item.key == category && item.label.isNotEmpty) return item.label;
+      if (item.key == category && item.label.isNotEmpty) {
+        return L10n.tr(item.label);
+      }
     }
   }
-  return hotFeedLabels[category] ?? category;
+  return L10n.tr(hotFeedLabels[category] ?? category);
 }
 
 String _modalityLabel(String modality, ModelLeaderboard? board) {
-  final label = hotModalityLabels[modality] ?? modality;
+  final label = L10n.tr(hotModalityLabels[modality] ?? modality);
   final count = board?.rows.length ?? 0;
-  return count > 0 ? '$label($count)' : label;
+  return count > 0
+      ? L10n.tr('{label}({count})', {'label': label, 'count': count})
+      : label;
 }
 
 IconData _categoryIcon(String category) => switch (category) {
@@ -2192,10 +2233,12 @@ String _relativeTime(DateTime? date) {
   if (date == null) return '';
   final diff = DateTime.now().difference(date);
   if (diff.isNegative) return formatDate(date);
-  if (diff.inSeconds < 60) return '刚刚';
-  if (diff.inMinutes < 60) return '${diff.inMinutes} 分钟前';
-  if (diff.inHours < 24) return '${diff.inHours} 小时前';
-  if (diff.inDays < 30) return '${diff.inDays} 天前';
+  if (diff.inSeconds < 60) return L10n.tr('刚刚');
+  if (diff.inMinutes < 60) {
+    return L10n.tr('{n} 分钟前', {'n': diff.inMinutes});
+  }
+  if (diff.inHours < 24) return L10n.tr('{n} 小时前', {'n': diff.inHours});
+  if (diff.inDays < 30) return L10n.tr('{n} 天前', {'n': diff.inDays});
   return formatDate(date);
 }
 
@@ -2219,7 +2262,7 @@ String _formatBenchmarkValue(double? value, String unit) {
 
 String _formatPrice(double? value) {
   if (value == null) return '—';
-  if (value == 0) return '免费';
+  if (value == 0) return L10n.tr('免费');
   if (value < 0.1) return '\$${value.toStringAsFixed(3)}';
   return '\$${value.toStringAsFixed(2)}';
 }

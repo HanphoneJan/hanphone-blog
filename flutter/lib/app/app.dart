@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,9 +11,11 @@ import '../core/config.dart';
 import '../core/settings/app_settings.dart';
 import '../core/theme/app_theme.dart';
 import '../core/auth/auth_controller.dart';
+import '../core/i18n/l10n.dart';
 import '../core/auth/oauth_service.dart';
 import '../core/platform/tray_service.dart';
 import '../data/chat/chat_socket.dart';
+import '../ui/components/liquid_glass.dart';
 import 'router.dart';
 import 'startup_update_checker.dart';
 
@@ -21,6 +26,8 @@ class HanphoneBlogApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(routerProvider);
     final settings = ref.watch(appSettingsProvider);
+    final themePrefs = settings.theme;
+    L10n.configure(settings.locale);
     // 自定义背景：App 私有目录里的本地文件（主题 / 背景设置见 AppearanceScreen）。
     final backgroundPath = settings.backgroundPath;
     final background = backgroundPath == null || backgroundPath.isEmpty
@@ -30,6 +37,12 @@ class HanphoneBlogApp extends ConsumerWidget {
     // 冷启动时也要接住 OAuth 回跳。
     ref.watch(oauthServiceProvider);
     ref.watch(trayServiceProvider);
+    ref.listen(appSettingsProvider.select((value) => value.locale), (
+      previous,
+      next,
+    ) {
+      unawaited(ref.read(trayServiceProvider).refreshMenu());
+    });
     void syncChat(String? token) {
       final socket = ref.read(chatSocketProvider);
       if (token != null && token.isNotEmpty) {
@@ -49,15 +62,43 @@ class HanphoneBlogApp extends ConsumerWidget {
       child: MaterialApp.router(
         title: AppConfig.appName,
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.light(),
-        darkTheme: AppTheme.dark(),
-        themeMode: settings.themeMode,
+        theme: AppTheme.resolve(themePrefs, Brightness.light),
+        darkTheme: AppTheme.resolve(themePrefs, Brightness.dark),
+        themeMode: themePrefs.themeMode,
+        themeAnimationDuration: const Duration(milliseconds: 250),
+        themeAnimationCurve: Curves.easeOutCubic,
+        locale: settings.locale == null ? null : Locale(settings.locale!),
+        supportedLocales: const <Locale>[Locale('zh'), Locale('en')],
+        localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+        ],
         builder: (context, child) {
+          final effectiveLocale =
+              settings.locale ??
+              Localizations.maybeLocaleOf(context)?.languageCode;
+          L10n.configure(effectiveLocale);
           // gpt_markdown / 其他仍依赖 package:flutter/material.dart 的包需要旧版
           // Theme 与 MaterialLocalizations；material_ui 提供官方桥接。
           // ignore: deprecated_member_use
-          final content = MaterialUiCompatibilityBridge(
+          Widget content = MaterialUiCompatibilityBridge(
             child: child ?? const SizedBox.shrink(),
+          );
+          var media = MediaQuery.of(context);
+          if (themePrefs.textScaleEnabled) {
+            media = media.copyWith(
+              textScaler: TextScaler.linear(themePrefs.textScale),
+            );
+          }
+          if (themePrefs.reduceMotion) {
+            media = media.copyWith(disableAnimations: true);
+          }
+          content = MediaQuery(
+            data: media,
+            child: LiquidGlassScope(
+              mode: themePrefs.liquidGlass,
+              child: content,
+            ),
           );
           final theme = Theme.of(context);
           final backgroundFile = background;

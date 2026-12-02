@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_controller.dart';
+import '../../core/i18n/l10n.dart';
 import '../../data/model/user.dart';
 import '../../data/repo/account_repository.dart';
 import 'profile_edit_dialog.dart';
@@ -23,7 +24,7 @@ class ProfileEditScreen extends ConsumerWidget {
     final userId = user?.id;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('编辑资料')),
+      appBar: AppBar(title: Text(context.tr('编辑资料'))),
       body: user == null || userId == null
           ? _loginPrompt(context)
           : ref
@@ -40,7 +41,9 @@ class ProfileEditScreen extends ConsumerWidget {
                     child: TextButton(
                       onPressed: () =>
                           ref.invalidate(currentUserProvider(userId)),
-                      child: Text('加载失败，点击重试：$error'),
+                      child: Text(
+                        context.tr('加载失败，点击重试：{error}', {'error': error}),
+                      ),
                     ),
                   ),
                   data: (profile) => SingleChildScrollView(
@@ -55,7 +58,7 @@ class ProfileEditScreen extends ConsumerWidget {
                             final messenger = ScaffoldMessenger.of(context);
                             _close(context);
                             messenger.showSnackBar(
-                              const SnackBar(content: Text('资料已更新')),
+                              SnackBar(content: Text(L10n.tr('资料已更新'))),
                             );
                           },
                           onCancel: () => _close(context),
@@ -81,11 +84,11 @@ class ProfileEditScreen extends ConsumerWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          const Text('请先登录'),
+          Text(context.tr('请先登录')),
           const SizedBox(height: 10),
           FilledButton(
             onPressed: () => context.push('/login'),
-            child: const Text('去登录'),
+            child: Text(context.tr('去登录')),
           ),
         ],
       ),

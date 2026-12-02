@@ -1,6 +1,9 @@
 import '../../core/utils/json.dart';
 
 /// 全局搜索结果。`contentType`：BLOG / ESSAY / DOC / PROJECT。
+
+import '../../core/i18n/l10n.dart';
+
 class SearchResultItem {
   const SearchResultItem({
     this.id = 0,
@@ -27,12 +30,12 @@ class SearchResultItem {
   final String? snippet;
 
   String get typeLabel => switch (contentType.toUpperCase()) {
-        'BLOG' => '博客',
-        'ESSAY' => '随笔',
-        'PROJECT' => '项目',
-        'DOC' => '文档',
-        _ => contentType,
-      };
+    'BLOG' => L10n.tr('博客'),
+    'ESSAY' => L10n.tr('随笔'),
+    'PROJECT' => L10n.tr('项目'),
+    'DOC' => L10n.tr('文档'),
+    _ => contentType,
+  };
 
   factory SearchResultItem.fromJson(Map<String, dynamic> json) {
     return SearchResultItem(

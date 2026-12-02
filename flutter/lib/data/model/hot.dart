@@ -1,5 +1,7 @@
 import '../../core/utils/json.dart';
 
+import '../../core/i18n/l10n.dart';
+
 class HotFeedItem {
   const HotFeedItem({
     this.sourceKey = '',
@@ -158,7 +160,7 @@ class ModelBenchmarkRow {
   final double? outputPrice;
   final int? contextWindow;
 
-  String get vendorLabel => vendor ?? '未知厂商';
+  String get vendorLabel => vendor ?? L10n.tr('未知厂商');
 
   factory ModelBenchmarkRow.fromJson(Map<String, dynamic> json) {
     final rawScores = asMap(json['scores']);

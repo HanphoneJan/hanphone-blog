@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/l10n.dart';
 import '../../../core/utils/format.dart';
 import '../../../data/model/mcp_key.dart';
 import '../../../data/model/person_info.dart';
@@ -52,7 +53,7 @@ class AdminPersonalScreen extends ConsumerWidget {
         state.tab == PersonalTab.keys ||
         (state.tab.category != null && state.tab.category!.isNotEmpty);
     return AdminScaffold(
-      title: '个人中心',
+      title: context.tr('个人中心'),
       actions: <Widget>[
         if (canAdd)
           TextButton(
@@ -61,7 +62,7 @@ class AdminPersonalScreen extends ConsumerWidget {
                 : () => state.tab == PersonalTab.keys
                       ? _createKey(context, controller)
                       : _editItem(context, controller, state, null),
-            child: const Text('新增'),
+            child: Text(context.tr('新增')),
           ),
       ],
       child: state.loading
@@ -78,7 +79,7 @@ class AdminPersonalScreen extends ConsumerWidget {
                         Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: FilterChip(
-                            label: Text(tab.label),
+                            label: Text(context.tr(tab.label)),
                             selected: state.tab == tab,
                             onSelected: (_) => controller.chooseTab(tab),
                           ),
@@ -141,13 +142,13 @@ class AdminPersonalScreen extends ConsumerWidget {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Text('密钥已生成'),
+        title: Text(context.tr('密钥已生成')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              '完整密钥只显示这一次，请立即复制保存。关闭后列表里只能看到前缀。',
+              context.tr('完整密钥只显示这一次，请立即复制保存。关闭后列表里只能看到前缀。'),
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
             const SizedBox(height: 10),
@@ -163,15 +164,15 @@ class AdminPersonalScreen extends ConsumerWidget {
               await Clipboard.setData(ClipboardData(text: created.key ?? ''));
               if (context.mounted) {
                 (ScaffoldMessenger.of(context)..hideCurrentSnackBar())
-                    .showSnackBar(const SnackBar(content: Text('已复制')));
+                    .showSnackBar(SnackBar(content: Text(context.tr('已复制'))));
                 Navigator.of(context).pop();
               }
             },
-            child: const Text('复制并关闭'),
+            child: Text(context.tr('复制并关闭')),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('关闭'),
+            child: Text(context.tr('取消')),
           ),
         ],
       ),
@@ -197,13 +198,15 @@ class _InfoTab extends StatelessWidget {
           Center(
             child: Avatar(
               url: state.avatar.isEmpty ? null : state.avatar,
-              name: state.nickname.isEmpty ? '寒' : state.nickname,
+              name: state.nickname.isEmpty ? context.tr('寒') : state.nickname,
               size: 76,
             ),
           ),
           const SizedBox(height: 6),
           Text(
-            state.uploading ? '头像上传中…' : '点击下方图片字段可更换头像',
+            state.uploading
+                ? context.tr('头像上传中…')
+                : context.tr('点击下方图片字段可更换头像'),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.labelSmall
                 ?.copyWith(color: Theme.of(context).colorScheme.outline),
@@ -212,8 +215,8 @@ class _InfoTab extends StatelessWidget {
           TextFormField(
             initialValue: state.nickname,
             onChanged: controller.onNickname,
-            decoration: const InputDecoration(
-              labelText: '昵称',
+            decoration: InputDecoration(
+              labelText: context.tr('昵称'),
               border: OutlineInputBorder(),
               isDense: true,
             ),
@@ -223,15 +226,18 @@ class _InfoTab extends StatelessWidget {
             initialValue: state.email,
             onChanged: controller.onEmail,
             keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(
-              labelText: '邮箱',
+            decoration: InputDecoration(
+              labelText: context.tr('邮箱'),
               border: OutlineInputBorder(),
               isDense: true,
             ),
           ),
           const SizedBox(height: 6),
           Text(
-            '用户名 ${user?.username ?? '—'} · 用户类型 ${user?.type == '1' ? '管理员' : '普通用户'}',
+            context.tr('用户名 {username} · 用户类型 {type}', {
+              'username': user?.username ?? '—',
+              'type': context.tr(user?.type == '1' ? '管理员' : '普通用户'),
+            }),
             style: Theme.of(context).textTheme.labelSmall
                 ?.copyWith(color: Theme.of(context).colorScheme.outline),
           ),
@@ -239,7 +245,7 @@ class _InfoTab extends StatelessWidget {
           ImageInputField(
             value: state.avatar,
             onChanged: controller.onAvatar,
-            label: '头像 URL',
+            label: context.tr('头像 URL'),
             uploading: state.uploading,
             round: true,
             onPick: () async {
@@ -250,7 +256,7 @@ class _InfoTab extends StatelessWidget {
           const SizedBox(height: 12),
           FilledButton(
             onPressed: state.busy ? null : controller.saveProfile,
-            child: Text(state.busy ? '保存中…' : '保存修改'),
+            child: Text(state.busy ? context.tr('保存中…') : context.tr('保存修改')),
           ),
           const SizedBox(height: 8),
           OutlinedButton(
@@ -263,11 +269,11 @@ class _InfoTab extends StatelessWidget {
                       busy: state.busy,
                     ),
                   ),
-            child: const Text('修改密码'),
+            child: Text(context.tr('修改密码')),
           ),
           const SizedBox(height: 6),
           Text(
-            '修改密码后所有设备（含当前设备）都需要重新登录。',
+            context.tr('修改密码后所有设备（含当前设备）都需要重新登录。'),
             style: Theme.of(context).textTheme.labelSmall
                 ?.copyWith(color: Theme.of(context).colorScheme.outline),
           ),
@@ -289,7 +295,9 @@ class _ItemsTab extends StatelessWidget {
     if (items.isEmpty) {
       return Center(
         child: Text(
-          '还没有${state.tab.label}条目，点右上角「新增」',
+          context.tr('还没有{tab}条目，点右上角「新增」', {
+            'tab': context.tr(state.tab.label),
+          }),
           style: Theme.of(context).textTheme.bodyMedium
               ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
@@ -337,7 +345,7 @@ class _ItemsTab extends StatelessWidget {
               ),
               AdminRowMenu(<AdminMenuAction>[
                 AdminMenuAction(
-                  '编辑',
+                  context.tr('编辑'),
                   onTap: () => showDialog<void>(
                     context: context,
                     builder: (context) => _PersonItemDialog(
@@ -350,14 +358,16 @@ class _ItemsTab extends StatelessWidget {
                   ),
                 ),
                 AdminMenuAction(
-                  '删除',
+                  context.tr('删除'),
                   destructive: true,
                   onTap: () async {
                     final ok = await confirmAdmin(
                       context,
-                      title: '删除条目',
-                      message: '确定删除「${item.name ?? ''}」？此操作不可撤销。',
-                      confirmText: '删除',
+                      title: context.tr('删除条目'),
+                      message: context.tr('确定删除「{name}」？此操作不可撤销。', {
+                        'name': item.name ?? '',
+                      }),
+                      confirmText: context.tr('删除'),
                       destructive: true,
                     );
                     if (ok) await controller.deleteItem(item);
@@ -383,7 +393,7 @@ class _KeysTab extends StatelessWidget {
     if (state.keys.isEmpty) {
       return Center(
         child: Text(
-          '还没有 MCP 密钥，点右上角「新增」创建一把',
+          context.tr('还没有 MCP 密钥，点右上角「新增」创建一把'),
           style: Theme.of(context).textTheme.bodyMedium
               ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
@@ -414,7 +424,7 @@ class _KeysTab extends StatelessWidget {
                         ),
                         const SizedBox(width: 6),
                         AdminBadge(
-                          key.active ? '启用中' : '已停用',
+                          key.active ? context.tr('启用中') : context.tr('已停用'),
                           color: key.active
                               ? Theme.of(context).colorScheme.primary
                               : Theme.of(context).colorScheme.outline,
@@ -430,8 +440,10 @@ class _KeysTab extends StatelessWidget {
                     ),
                     Text(
                       key.lastUsedAt == null
-                          ? '尚未使用'
-                          : '最近使用 ${formatDateTime(key.lastUsedAt)}',
+                          ? context.tr('尚未使用')
+                          : context.tr('最近使用 {time}', {
+                              'time': formatDateTime(key.lastUsedAt),
+                            }),
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: Theme.of(context).colorScheme.outline,
                       ),
@@ -441,30 +453,32 @@ class _KeysTab extends StatelessWidget {
               ),
               AdminRowMenu(<AdminMenuAction>[
                 AdminMenuAction(
-                  '轮转密钥',
+                  context.tr('轮转密钥'),
                   onTap: () async {
                     final ok = await confirmAdmin(
                       context,
-                      title: '轮转密钥',
-                      message: '轮转后旧密钥立即失效，使用它的 Agent 需要换成新密钥。继续？',
-                      confirmText: '轮转',
+                      title: context.tr('轮转密钥'),
+                      message: context.tr('轮转后旧密钥立即失效，使用它的 Agent 需要换成新密钥。继续？'),
+                      confirmText: context.tr('轮转'),
                     );
                     if (ok) await controller.regenerateKey(key);
                   },
                 ),
                 AdminMenuAction(
-                  key.active ? '停用' : '启用',
+                  key.active ? context.tr('停用') : context.tr('启用'),
                   onTap: () => controller.toggleKey(key),
                 ),
                 AdminMenuAction(
-                  '删除',
+                  context.tr('删除'),
                   destructive: true,
                   onTap: () async {
                     final ok = await confirmAdmin(
                       context,
-                      title: '删除密钥',
-                      message: '确定删除「${key.name}」？使用它的 Agent 将立即无法访问。',
-                      confirmText: '删除',
+                      title: context.tr('删除密钥'),
+                      message: context.tr('确定删除「{name}」？使用它的 Agent 将立即无法访问。', {
+                        'name': key.name,
+                      }),
+                      confirmText: context.tr('删除'),
                       destructive: true,
                     );
                     if (ok) await controller.deleteKey(key);
@@ -540,7 +554,7 @@ class _PersonItemDialogState extends State<_PersonItemDialog> {
       final url = await widget.uploadImage(file);
       if (!mounted) return;
       if (url == null) {
-        setState(() => _error = '配图上传失败');
+        setState(() => _error = context.tr('配图上传失败'));
       } else {
         setState(() => _picUrl = url);
       }
@@ -554,7 +568,7 @@ class _PersonItemDialogState extends State<_PersonItemDialog> {
   Future<void> _save() async {
     if (_busy) return;
     if (_name.text.trim().isEmpty) {
-      setState(() => _error = '名称不能为空');
+      setState(() => _error = context.tr('名称不能为空'));
       return;
     }
     setState(() {
@@ -594,8 +608,12 @@ class _PersonItemDialogState extends State<_PersonItemDialog> {
             children: <Widget>[
               Text(
                 widget.initial.id == null
-                    ? '新增${widget.tab.label}'
-                    : '编辑${widget.tab.label}',
+                    ? context.tr('新增{tab}', {
+                        'tab': context.tr(widget.tab.label),
+                      })
+                    : context.tr('编辑{tab}', {
+                        'tab': context.tr(widget.tab.label),
+                      }),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 12),
@@ -603,32 +621,32 @@ class _PersonItemDialogState extends State<_PersonItemDialog> {
                 child: SingleChildScrollView(
                   child: Column(
                     children: <Widget>[
-                      AdminField(controller: _name, label: '名称'),
+                      AdminField(controller: _name, label: context.tr('名称')),
                       const SizedBox(height: 10),
                       AdminField(
                         controller: _description,
-                        label: '描述',
+                        label: context.tr('描述'),
                         maxLines: 3,
                         minLines: 3,
                       ),
                       const SizedBox(height: 10),
                       AdminField(
                         controller: _url,
-                        label: '链接',
-                        hint: 'https://，可留空',
+                        label: context.tr('链接'),
+                        hint: context.tr('https://，可留空'),
                       ),
                       const SizedBox(height: 10),
                       AdminField(
                         controller: _icon,
-                        label: '图标类型',
-                        hint: '如 music / video / sport / code，可留空',
+                        label: context.tr('图标类型'),
+                        hint: context.tr('如 music / video / sport / code，可留空'),
                       ),
                       if (_showPic) ...<Widget>[
                         const SizedBox(height: 10),
                         ImageInputField(
                           value: _picUrl,
                           onChanged: (value) => setState(() => _picUrl = value),
-                          label: '配图',
+                          label: context.tr('配图'),
                           uploading: _uploading,
                           onPick: _pick,
                         ),
@@ -636,7 +654,7 @@ class _PersonItemDialogState extends State<_PersonItemDialog> {
                       const SizedBox(height: 10),
                       AdminField(
                         controller: _rank,
-                        label: '排序（越小越靠前）',
+                        label: context.tr('排序（越小越靠前）'),
                         keyboardType: TextInputType.number,
                       ),
                       if (_error != null)
@@ -659,12 +677,12 @@ class _PersonItemDialogState extends State<_PersonItemDialog> {
                 children: <Widget>[
                   TextButton(
                     onPressed: _busy ? null : () => Navigator.of(context).pop(),
-                    child: const Text('取消'),
+                    child: Text(context.tr('取消')),
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
                     onPressed: _busy ? null : _save,
-                    child: Text(_busy ? '保存中…' : '保存'),
+                    child: Text(_busy ? context.tr('保存中…') : context.tr('保存')),
                   ),
                 ],
               ),
@@ -698,7 +716,7 @@ class _CreateKeyDialogState extends State<_CreateKeyDialog> {
 
   Future<void> _create() async {
     if (_name.text.trim().isEmpty) {
-      setState(() => _error = '请填写密钥名称');
+      setState(() => _error = context.tr('请填写密钥名称'));
       return;
     }
     setState(() {
@@ -718,18 +736,18 @@ class _CreateKeyDialogState extends State<_CreateKeyDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('新建 MCP 密钥'),
+      title: Text(context.tr('新建 MCP 密钥')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           AdminField(
             controller: _name,
-            label: '名称',
-            hint: '如：Claude Desktop / 我的脚本',
+            label: context.tr('名称'),
+            hint: context.tr('如：Claude Desktop / 我的脚本'),
           ),
           const SizedBox(height: 6),
           Text(
-            '创建后会立即显示一次完整密钥，请复制保存；列表里只保留前缀。',
+            context.tr('创建后会立即显示一次完整密钥，请复制保存；列表里只保留前缀。'),
             style: Theme.of(context).textTheme.labelSmall,
           ),
           if (_error != null)
@@ -745,11 +763,11 @@ class _CreateKeyDialogState extends State<_CreateKeyDialog> {
       actions: <Widget>[
         TextButton(
           onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          child: const Text('取消'),
+          child: Text(context.tr('取消')),
         ),
         FilledButton(
           onPressed: _busy ? null : _create,
-          child: Text(_busy ? '创建中…' : '创建'),
+          child: Text(_busy ? context.tr('创建中…') : context.tr('创建')),
         ),
       ],
     );
@@ -781,11 +799,11 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
 
   Future<void> _submit() async {
     if (_password.text.length < 6) {
-      setState(() => _error = '密码至少 6 位');
+      setState(() => _error = context.tr('密码至少 6 位'));
       return;
     }
     if (_password.text != _confirm.text) {
-      setState(() => _error = '两次输入的密码不一致');
+      setState(() => _error = context.tr('两次输入的密码不一致'));
       return;
     }
     setState(() {
@@ -805,16 +823,24 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('修改密码'),
+      title: Text(context.tr('修改密码')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          AdminField(controller: _password, label: '新密码', obscure: true),
+          AdminField(
+            controller: _password,
+            label: context.tr('新密码'),
+            obscure: true,
+          ),
           const SizedBox(height: 10),
-          AdminField(controller: _confirm, label: '确认新密码', obscure: true),
+          AdminField(
+            controller: _confirm,
+            label: context.tr('确认新密码'),
+            obscure: true,
+          ),
           const SizedBox(height: 6),
           Text(
-            '修改后所有设备（含当前设备）都会退出登录。',
+            context.tr('修改后所有设备（含当前设备）都会退出登录。'),
             style: Theme.of(context).textTheme.labelSmall
                 ?.copyWith(color: Theme.of(context).colorScheme.error),
           ),
@@ -831,11 +857,11 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
       actions: <Widget>[
         TextButton(
           onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          child: const Text('取消'),
+          child: Text(context.tr('取消')),
         ),
         FilledButton(
           onPressed: _busy ? null : _submit,
-          child: Text(_busy ? '修改中…' : '修改'),
+          child: Text(_busy ? context.tr('修改中…') : context.tr('修改')),
         ),
       ],
     );

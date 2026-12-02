@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_controller.dart';
+import '../../core/i18n/l10n.dart';
 
 /// 管理中心权限闸门：未登录 / 非管理员不创建子页面的 provider，也不发请求。
 class AdminGate extends ConsumerWidget {
@@ -16,17 +17,17 @@ class AdminGate extends ConsumerWidget {
     final user = session?.user;
     if (user == null) {
       return _DeniedView(
-        title: '请先登录',
-        message: '登录管理员账号后才能进入管理中心。',
-        actionLabel: '去登录',
+        title: context.tr('请先登录'),
+        message: context.tr('登录管理员账号后才能进入管理中心。'),
+        actionLabel: context.tr('去登录'),
         onAction: () => context.push('/login'),
       );
     }
     if (!user.isAdmin) {
       return _DeniedView(
-        title: '仅管理员可用',
-        message: '当前账号没有管理中心权限。',
-        actionLabel: '返回',
+        title: context.tr('仅管理员可用'),
+        message: context.tr('当前账号没有管理中心权限。'),
+        actionLabel: context.tr('返回'),
         onAction: () => context.pop(),
       );
     }
@@ -51,7 +52,7 @@ class _DeniedView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('管理中心')),
+      appBar: AppBar(title: Text(context.tr('管理中心'))),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(32),

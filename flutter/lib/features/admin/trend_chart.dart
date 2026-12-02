@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n/l10n.dart';
 import '../../data/model/admin_stats.dart';
 
 /// 月度趋势折线图（不引入图表依赖）。
@@ -144,7 +145,7 @@ class _TrendPainter extends CustomPainter {
       final month = text.length >= 7 ? text.substring(5) : text;
       textPainter
         ..text = TextSpan(
-          text: '${int.tryParse(month) ?? month}月',
+          text: L10n.tr('{month}月', {'month': int.tryParse(month) ?? month}),
           style: TextStyle(color: label, fontSize: 9),
         )
         ..layout();

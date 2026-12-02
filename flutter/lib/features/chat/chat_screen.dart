@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_controller.dart';
+import '../../core/i18n/l10n.dart';
 import '../../core/utils/format.dart';
 import '../../data/chat/chat_socket.dart';
 import '../../data/model/chat.dart';
@@ -13,7 +14,9 @@ import '../../ui/components/user_widgets.dart';
 
 /// 与博主（管理员）单聊时对端的固定 id。
 const int _adminUserId = 1000;
-const String _adminPeerName = '寒枫（博主）';
+
+/// 博主昵称（展示文案，跟随语言）。
+String get _adminPeerName => L10n.tr('寒枫（博主）');
 
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key});
@@ -51,12 +54,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     return showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('公告', style: TextStyle(fontWeight: FontWeight.w600)),
-        content: const Text('📢 欢迎来到云林有风聊天室：在聊天室 @寒枫 可召唤 AI 回复；私信可直接给博主留言。'),
+        title: Text(
+          dialogContext.tr('公告'),
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        content: Text(
+          dialogContext.tr('📢 欢迎来到云林有风聊天室：在聊天室 @寒枫 可召唤 AI 回复；私信可直接给博主留言。'),
+        ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('知道了'),
+            child: Text(dialogContext.tr('知道了')),
           ),
         ],
       ),
@@ -95,9 +103,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               controller: _tabs,
               dividerHeight: 0,
               indicatorWeight: 3,
-              tabs: const <Widget>[
-                Tab(height: 34, text: '聊天室'),
-                Tab(height: 34, text: '私信'),
+              tabs: <Widget>[
+                Tab(height: 34, text: context.tr('聊天室')),
+                Tab(height: 34, text: context.tr('私信')),
               ],
             ),
           ),
@@ -112,7 +120,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                 else if (user.isAdmin)
                   const _AdminInbox()
                 else
-                  const _PrivateConversationView(
+                  _PrivateConversationView(
                     peer: _adminUserId,
                     peerName: _adminPeerName,
                     addBottomSafe: false,
@@ -143,7 +151,7 @@ class _LoginGate extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Text(
-              message,
+              context.tr(message),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyLarge?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -152,7 +160,7 @@ class _LoginGate extends StatelessWidget {
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => context.push('/login'),
-              child: const Text('去登录'),
+              child: Text(context.tr('去登录')),
             ),
           ],
         ),
@@ -253,7 +261,7 @@ class _PublicChatViewState extends ConsumerState<_PublicChatView> {
         ),
         _ChatComposer(
           controller: _controller,
-          hint: '说点什么…（@寒枫 召唤 AI）',
+          hint: context.tr('说点什么…（@寒枫 召唤 AI）'),
           onSend: _send,
           bottomSafe: false,
         ),
@@ -364,7 +372,9 @@ class _PrivateConversationViewState
                 : _findChatUser(users, widget.peer);
             final peerName = widget.peer == _adminUserId
                 ? _adminPeerName
-                : (peerUser?.displayName ?? widget.peerName ?? '私信');
+                : (peerUser?.displayName ??
+                      widget.peerName ??
+                      context.tr('私信'));
             // 对端头像：博主取 adminProfile，其余用户取 socket 用户表 / 路由参数。
             final peerAvatar = widget.peer == _adminUserId
                 ? admin?.avatar
@@ -418,8 +428,8 @@ class _PrivateConversationViewState
                 _ChatComposer(
                   controller: _controller,
                   hint: widget.peer == _adminUserId
-                      ? '给博主留言…'
-                      : '回复 $peerName…',
+                      ? context.tr('给博主留言…')
+                      : context.tr('回复 {name}…', {'name': peerName}),
                   onSend: _send,
                   bottomSafe: widget.addBottomSafe,
                 ),
@@ -444,7 +454,7 @@ ChatMsgLike _privateMsgLike(
     content: message.content,
     senderId: message.senderId,
     fromAi: message.fromAi,
-    nickname: message.fromAi ? 'AI' : (mine ? '我' : peerName),
+    nickname: message.fromAi ? 'AI' : (mine ? L10n.tr('我') : peerName),
     avatar: (message.fromAi || mine) ? null : peerAvatar,
     timestamp: message.timestamp,
     mine: mine,
@@ -469,7 +479,7 @@ class _PrivateHeader extends StatelessWidget {
           if (onBack != null)
             IconButton(
               onPressed: onBack,
-              tooltip: '返回',
+              tooltip: context.tr('返回'),
               icon: const Icon(Icons.arrow_back),
             ),
           Avatar(url: peerAvatar, name: peerName, size: 34),
@@ -620,10 +630,12 @@ class _InboxTile extends StatelessWidget {
                   ),
                   Text(
                     user.isOnline
-                        ? '在线'
+                        ? context.tr('在线')
                         : (user.lastSeenAt != null && user.lastSeenAt! > 0
-                              ? '最后在线 ${_lastSeen(user.lastSeenAt!)}'
-                              : '离线'),
+                              ? context.tr('最后在线 {time}', {
+                                  'time': _lastSeen(user.lastSeenAt!),
+                                })
+                              : context.tr('离线')),
                     style: theme.textTheme.labelSmall?.copyWith(
                       height: 17 / 11,
                       color: user.isOnline ? scheme.primary : scheme.outline,
@@ -658,11 +670,13 @@ class _InboxTile extends StatelessWidget {
   String _lastSeen(int epochMs) {
     final date = DateTime.fromMillisecondsSinceEpoch(epochMs);
     final diff = DateTime.now().difference(date);
-    if (diff.inMinutes < 1) return '刚刚';
-    if (diff.inMinutes < 60) return '${diff.inMinutes}分钟前';
-    if (diff.inHours < 24) return '${diff.inHours}小时前';
-    if (diff.inDays < 7) return '${diff.inDays}天前';
-    return '${date.month}月${date.day}日';
+    if (diff.inMinutes < 1) return L10n.tr('刚刚');
+    if (diff.inMinutes < 60) {
+      return L10n.tr('{n}分钟前', {'n': diff.inMinutes});
+    }
+    if (diff.inHours < 24) return L10n.tr('{n}小时前', {'n': diff.inHours});
+    if (diff.inDays < 7) return L10n.tr('{n}天前', {'n': diff.inDays});
+    return L10n.tr('{m}月{d}日', {'m': date.month, 'd': date.day});
   }
 }
 
@@ -794,7 +808,7 @@ class _ChatComposer extends StatelessWidget {
               final enabled = value.text.trim().isNotEmpty;
               return IconButton(
                 onPressed: enabled ? onSend : null,
-                tooltip: '发送',
+                tooltip: context.tr('发送'),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints.tightFor(
                   width: 40,
@@ -843,17 +857,17 @@ class _ChatStatusBar extends StatelessWidget {
     final Color color;
     var canReconnect = false;
     if (!loggedIn) {
-      label = '未登录';
+      label = context.tr('未登录');
       color = scheme.outline;
     } else if (connected) {
-      label = '聊天室在线 $onlineCount';
+      label = context.tr('聊天室在线 {count}', {'count': onlineCount});
       color = scheme.primary;
     } else if (connecting) {
-      label = '连接中…';
+      label = context.tr('连接中…');
       color = scheme.outline;
     } else {
       // 原生：DISCONNECTED / ERROR 都显示同一句，点击文字重连。
-      label = '网络异常，点击重连';
+      label = context.tr('网络异常，点击重连');
       color = scheme.error;
       canReconnect = true;
     }
@@ -868,7 +882,7 @@ class _ChatStatusBar extends StatelessWidget {
             height: 30,
             child: IconButton(
               onPressed: onShowNotice,
-              tooltip: '公告',
+              tooltip: context.tr('公告'),
               padding: EdgeInsets.zero,
               iconSize: 16,
               style: IconButton.styleFrom(
@@ -911,14 +925,14 @@ class _ChatEmpty extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Text(
-              message,
+              context.tr(message),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: isError ? scheme.error : scheme.outline,
               ),
             ),
             if (onRetry != null)
-              TextButton(onPressed: onRetry, child: const Text('重试')),
+              TextButton(onPressed: onRetry, child: Text(context.tr('重试'))),
           ],
         ),
       ),
@@ -1282,7 +1296,7 @@ class _MessageBubble extends StatelessWidget {
                       children: <Widget>[
                         if (showRead) ...<Widget>[
                           Text(
-                            '已读',
+                            context.tr('已读'),
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: scheme.primary,
                             ),
@@ -1304,7 +1318,7 @@ class _MessageBubble extends StatelessWidget {
           ),
           if (mine) ...<Widget>[
             const SizedBox(width: 8),
-            Avatar(url: myAvatar, name: '我', size: 32),
+            Avatar(url: myAvatar, name: context.tr('我'), size: 32),
           ],
         ],
       ),
@@ -1342,8 +1356,14 @@ String _dateLabel(DateTime time) {
     now.month,
     now.day,
   ).difference(DateTime.utc(time.year, time.month, time.day)).inDays;
-  if (days == 0) return '今天';
-  if (days == 1) return '昨天';
-  if (time.year == now.year) return '${time.month}月${time.day}日';
-  return '${time.year}年${time.month}月${time.day}日';
+  if (days == 0) return L10n.tr('今天');
+  if (days == 1) return L10n.tr('昨天');
+  if (time.year == now.year) {
+    return L10n.tr('{m}月{d}日', {'m': time.month, 'd': time.day});
+  }
+  return L10n.tr('{y}年{m}月{d}日', {
+    'y': time.year,
+    'm': time.month,
+    'd': time.day,
+  });
 }

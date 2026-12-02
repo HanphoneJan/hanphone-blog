@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/l10n.dart';
 import '../../../core/platform/link_opener.dart';
 import '../../../core/utils/format.dart';
 import '../../../data/model/admin_insight.dart';
@@ -60,10 +61,10 @@ class _AdminInsightScreenState extends ConsumerState<AdminInsightScreen> {
     final summary = state.summary;
 
     return AdminScaffold(
-      title: '聚合数据',
+      title: context.tr('聚合数据'),
       actions: <Widget>[
         IconButton(
-          tooltip: '刷新',
+          tooltip: context.tr('刷新'),
           onPressed: state.loading ? null : controller.loadAll,
           icon: const Icon(Icons.refresh),
         ),
@@ -79,16 +80,21 @@ class _AdminInsightScreenState extends ConsumerState<AdminInsightScreen> {
               const SizedBox(height: 8),
               Row(
                 children: <Widget>[
-                  Text('采集状态：', style: Theme.of(context).textTheme.bodyLarge),
+                  Text(
+                    context.tr('采集状态：'),
+                    style: Theme.of(context).textTheme.bodyLarge,
+                  ),
                   AdminBadge(
-                    state.running || state.collecting ? '进行中' : '空闲',
+                    state.running || state.collecting
+                        ? context.tr('进行中')
+                        : context.tr('空闲'),
                     color: state.running || state.collecting
                         ? Theme.of(context).colorScheme.secondary
                         : Theme.of(context).colorScheme.primary,
                   ),
                   if (state.sources.isNotEmpty)
                     Text(
-                      ' · ${state.healthyCount}/${state.sources.length} 信源正常',
+                      ' · ${context.tr('{ok}/{total} 信源正常', {'ok': state.healthyCount, 'total': state.sources.length})}',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
@@ -97,7 +103,9 @@ class _AdminInsightScreenState extends ConsumerState<AdminInsightScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                '触发后服务端后台采集 GitHub / Hugging Face / AI 要闻与模型榜单，完成后给订阅设备推送热点更新；定时任务每日 03:30 自动执行。',
+                context.tr(
+                  '触发后服务端后台采集 GitHub / Hugging Face / AI 要闻与模型榜单，完成后给订阅设备推送热点更新；定时任务每日 03:30 自动执行。',
+                ),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
@@ -109,11 +117,17 @@ class _AdminInsightScreenState extends ConsumerState<AdminInsightScreen> {
                     onPressed: state.collecting || state.running
                         ? null
                         : controller.collect,
-                    child: Text(state.collecting ? '采集中…' : '手动采集'),
+                    child: Text(
+                      state.collecting
+                          ? context.tr('采集中…')
+                          : context.tr('手动采集'),
+                    ),
                   ),
                   const SizedBox(width: 10),
                   Text(
-                    state.collecting ? '后台执行，完成后自动刷新' : '异步执行，可离开本页',
+                    state.collecting
+                        ? context.tr('后台执行，完成后自动刷新')
+                        : context.tr('异步执行，可离开本页'),
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: Theme.of(context).colorScheme.outline,
                     ),
@@ -121,26 +135,31 @@ class _AdminInsightScreenState extends ConsumerState<AdminInsightScreen> {
                 ],
               ),
               AdminSectionTitle(
-                '信源状态',
-                trailing: '共 ${state.sources.length} 个',
+                context.tr('信源状态'),
+                trailing: context.tr('共 {count} 个', {
+                  'count': state.sources.length,
+                }),
               ),
               if (state.loading && state.sources.isEmpty)
                 const AdminLoading()
               else if (state.sources.isEmpty)
-                const AdminEmpty('暂无信源，先触发一次采集')
+                AdminEmpty(context.tr('暂无信源，先触发一次采集'))
               else
                 for (final source in state.sources) _SourceRow(source: source),
-              AdminSectionTitle('AI 摘要配置', trailing: 'OpenAI 兼容接口'),
+              AdminSectionTitle(
+                context.tr('AI 摘要配置'),
+                trailing: context.tr('OpenAI 兼容接口'),
+              ),
               Row(
                 children: <Widget>[
                   AdminBadge(
                     summary == null
-                        ? '读取中'
+                        ? context.tr('读取中')
                         : !summary.toggleEnabled
-                        ? '已暂停'
+                        ? context.tr('已暂停')
                         : summary.configured
-                        ? '已启用'
-                        : '未配置',
+                        ? context.tr('已启用')
+                        : context.tr('未配置'),
                     color: summary == null
                         ? Theme.of(context).colorScheme.outline
                         : !summary.toggleEnabled
@@ -153,8 +172,8 @@ class _AdminInsightScreenState extends ConsumerState<AdminInsightScreen> {
                   Expanded(
                     child: Text(
                       summary?.toggleEnabled != false
-                          ? '采集时为英文热点生成中文摘要'
-                          : '暂停期间采集不调用 AI',
+                          ? context.tr('采集时为英文热点生成中文摘要')
+                          : context.tr('暂停期间采集不调用 AI'),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
@@ -164,33 +183,39 @@ class _AdminInsightScreenState extends ConsumerState<AdminInsightScreen> {
                     onPressed: summary == null || state.togglingSummary
                         ? null
                         : controller.toggleSummary,
-                    child: Text(summary?.toggleEnabled != false ? '暂停' : '启用'),
+                    child: Text(
+                      summary?.toggleEnabled != false
+                          ? context.tr('暂停')
+                          : context.tr('启用'),
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 4),
               AdminField(
                 controller: _baseUrl,
-                label: '接口地址（Base URL）',
+                label: context.tr('接口地址（Base URL）'),
                 hint: 'https://api.deepseek.com/v1',
               ),
               const SizedBox(height: 8),
               AdminField(
                 controller: _model,
-                label: '模型',
+                label: context.tr('模型'),
                 hint: 'deepseek-chat',
               ),
               const SizedBox(height: 8),
               AdminField(
                 controller: _apiKey,
                 label: 'API Key',
-                hint: summary?.hasApiKey == true ? '已配置，留空则不修改' : 'sk-...',
+                hint: summary?.hasApiKey == true
+                    ? context.tr('已配置，留空则不修改')
+                    : 'sk-...',
                 obscure: true,
               ),
               const SizedBox(height: 8),
               AdminField(
                 controller: _headers,
-                label: '自定义请求头（每行 Key: Value，可留空）',
+                label: context.tr('自定义请求头（每行 Key: Value，可留空）'),
                 hint: 'x-opencode-session: your-session-token',
                 maxLines: 3,
                 minLines: 3,
@@ -210,14 +235,22 @@ class _AdminInsightScreenState extends ConsumerState<AdminInsightScreen> {
                               _apiKey.clear();
                             });
                           },
-                    child: Text(state.savingSummary ? '保存中…' : '保存'),
+                    child: Text(
+                      state.savingSummary
+                          ? context.tr('保存中…')
+                          : context.tr('保存'),
+                    ),
                   ),
                   const SizedBox(width: 8),
                   OutlinedButton(
                     onPressed: state.testingSummary
                         ? null
                         : controller.testSummary,
-                    child: Text(state.testingSummary ? '测试中…' : '测试'),
+                    child: Text(
+                      state.testingSummary
+                          ? context.tr('测试中…')
+                          : context.tr('测试'),
+                    ),
                   ),
                 ],
               ),
@@ -227,64 +260,69 @@ class _AdminInsightScreenState extends ConsumerState<AdminInsightScreen> {
                   child: Text(
                     state.testResult!,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: state.testResult!.startsWith('成功')
-                          ? Theme.of(context).colorScheme.primary
-                          : Theme.of(context).colorScheme.error,
+                      color: state.testResult!.startsWith(context.tr('失败'))
+                          ? Theme.of(context).colorScheme.error
+                          : Theme.of(context).colorScheme.primary,
                     ),
                   ),
                 ),
-              AdminSectionTitle('采集记录', trailing: '共 ${state.runTotal} 条'),
+              AdminSectionTitle(
+                context.tr('采集记录'),
+                trailing: context.tr('共 {count} 条', {'count': state.runTotal}),
+              ),
               Wrap(
                 spacing: 8,
                 runSpacing: 6,
                 children: <Widget>[
                   AdminChip(
-                    '全部方式',
+                    context.tr('全部方式'),
                     selected: state.filterTrigger.isEmpty,
                     onTap: () => controller.setTrigger(''),
                   ),
                   AdminChip(
-                    '手动',
+                    context.tr('手动'),
                     selected: state.filterTrigger == 'MANUAL',
                     onTap: () => controller.setTrigger('MANUAL'),
                   ),
                   AdminChip(
-                    '定时',
+                    context.tr('定时'),
                     selected: state.filterTrigger == 'SCHEDULED',
                     onTap: () => controller.setTrigger('SCHEDULED'),
                   ),
                   AdminChip(
-                    '全部结果',
+                    context.tr('全部结果'),
                     selected: state.filterResult.isEmpty,
                     onTap: () => controller.setResult(''),
                   ),
                   AdminChip(
-                    '成功',
+                    context.tr('成功'),
                     selected: state.filterResult == 'success',
                     onTap: () => controller.setResult('success'),
                   ),
                   AdminChip(
-                    '部分失败',
+                    context.tr('部分失败'),
                     selected: state.filterResult == 'partial',
                     onTap: () => controller.setResult('partial'),
                   ),
                   AdminChip(
-                    '失败',
+                    context.tr('失败'),
                     selected: state.filterResult == 'failed',
                     onTap: () => controller.setResult('failed'),
                   ),
                   AdminChip(
-                    '近 7 天',
+                    context.tr('近 7 天'),
                     selected: state.filterRange == '7',
                     onTap: () => controller.setRange('7'),
                   ),
                   AdminChip(
-                    '近 30 天',
+                    context.tr('近 30 天'),
                     selected: state.filterRange == '30',
                     onTap: () => controller.setRange('30'),
                   ),
                   AdminChip(
-                    state.order == 'newest' ? '时间倒序 ↓' : '时间正序 ↑',
+                    state.order == 'newest'
+                        ? context.tr('时间倒序 ↓')
+                        : context.tr('时间正序 ↑'),
                     selected: true,
                     onTap: () => controller.updateOrder(
                       state.order == 'newest' ? 'oldest' : 'newest',
@@ -292,7 +330,7 @@ class _AdminInsightScreenState extends ConsumerState<AdminInsightScreen> {
                   ),
                   TextButton(
                     onPressed: controller.resetRunFilters,
-                    child: const Text('重置'),
+                    child: Text(context.tr('重置')),
                   ),
                 ],
               ),
@@ -300,13 +338,13 @@ class _AdminInsightScreenState extends ConsumerState<AdminInsightScreen> {
               SearchField(
                 controller: _runSearch,
                 onChanged: controller.searchRuns,
-                placeholder: '搜索采集明细…',
+                placeholder: context.tr('搜索采集明细…'),
               ),
               const SizedBox(height: 6),
               if (state.runsLoading && state.runs.isEmpty)
                 const AdminLoading()
               else if (state.runs.isEmpty)
-                const AdminEmpty('没有匹配的采集记录')
+                AdminEmpty(context.tr('没有匹配的采集记录'))
               else ...<Widget>[
                 for (final run in state.runs) _RunRow(run: run),
                 Row(
@@ -316,10 +354,13 @@ class _AdminInsightScreenState extends ConsumerState<AdminInsightScreen> {
                       onPressed: state.runPage > 0
                           ? () => controller.goRunPage(state.runPage - 1)
                           : null,
-                      child: const Text('上一页'),
+                      child: Text(context.tr('上一页')),
                     ),
                     Text(
-                      '第 ${state.runPage + 1} / ${state.runPages} 页',
+                      context.tr('第 {page} / {total} 页', {
+                        'page': state.runPage + 1,
+                        'total': state.runPages,
+                      }),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
@@ -328,14 +369,16 @@ class _AdminInsightScreenState extends ConsumerState<AdminInsightScreen> {
                       onPressed: state.runPage < state.runPages - 1
                           ? () => controller.goRunPage(state.runPage + 1)
                           : null,
-                      child: const Text('下一页'),
+                      child: Text(context.tr('下一页')),
                     ),
                   ],
                 ),
               ],
-              AdminSectionTitle('模型归一重建'),
+              AdminSectionTitle(context.tr('模型归一重建')),
               Text(
-                '按当前归一规则重算 canonical_key，合并历史重复模型实体。建议先预演查看影响；执行会重指榜单 / 别名 / 价格并删除多余实体。',
+                context.tr(
+                  '按当前归一规则重算 canonical_key，合并历史重复模型实体。建议先预演查看影响；执行会重指榜单 / 别名 / 价格并删除多余实体。',
+                ),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
@@ -347,7 +390,9 @@ class _AdminInsightScreenState extends ConsumerState<AdminInsightScreen> {
                     onPressed: state.rebuildBusy
                         ? null
                         : () => controller.rebuild(true),
-                    child: Text(state.rebuildBusy ? '处理中…' : '预演'),
+                    child: Text(
+                      state.rebuildBusy ? context.tr('处理中…') : context.tr('预演'),
+                    ),
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
@@ -356,14 +401,16 @@ class _AdminInsightScreenState extends ConsumerState<AdminInsightScreen> {
                         : () async {
                             final ok = await confirmAdmin(
                               context,
-                              title: '执行模型归一重建',
-                              message: '将按当前归一规则合并重复模型实体，并重指榜单 / 别名 / 价格数据。该操作会修改数据库，建议先用「预演」确认影响。',
-                              confirmText: '执行',
+                              title: context.tr('执行模型归一重建'),
+                              message: context.tr(
+                                '将按当前归一规则合并重复模型实体，并重指榜单 / 别名 / 价格数据。该操作会修改数据库，建议先用「预演」确认影响。',
+                              ),
+                              confirmText: context.tr('执行'),
                               destructive: true,
                             );
                             if (ok) await controller.rebuild(false);
                           },
-                    child: const Text('执行重建'),
+                    child: Text(context.tr('执行重建')),
                   ),
                 ],
               ),
@@ -411,9 +458,13 @@ class _SourceRow extends ConsumerWidget {
                       Text(
                         <String>[
                           source.sourceKey,
-                          '${source.itemCount ?? 0} 条',
+                          context.tr('{count} 条', {
+                            'count': source.itemCount ?? 0,
+                          }),
                           if (source.lastSuccessAt != null)
-                            '最后成功 ${formatDateTime(source.lastSuccessAt)}',
+                            context.tr('最后成功 {time}', {
+                              'time': formatDateTime(source.lastSuccessAt),
+                            }),
                         ].join(' · '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -425,9 +476,9 @@ class _SourceRow extends ConsumerWidget {
                 ),
                 AdminBadge(
                   switch (source.lastStatus) {
-                    'SUCCESS' => '正常',
-                    'FAILED' => '失败',
-                    _ => '未运行',
+                    'SUCCESS' => context.tr('正常'),
+                    'FAILED' => context.tr('失败'),
+                    _ => context.tr('未运行'),
                   },
                   color: switch (source.lastStatus) {
                     'SUCCESS' => scheme.primary,
@@ -479,7 +530,9 @@ class _RunRow extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               AdminBadge(
-                run.triggerType == 'MANUAL' ? '手动' : '定时',
+                run.triggerType == 'MANUAL'
+                    ? context.tr('手动')
+                    : context.tr('定时'),
                 color: scheme.secondary,
               ),
               const SizedBox(width: 8),
@@ -493,7 +546,7 @@ class _RunRow extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(left: 6),
                   child: Text(
-                    '失败 ${run.failedCount}',
+                    context.tr('失败 {count}', {'count': run.failedCount}),
                     style: Theme.of(context).textTheme.labelSmall
                         ?.copyWith(color: scheme.error),
                   ),
@@ -532,7 +585,18 @@ class _RebuildSummaryBlock extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            '${summary.dryRun ? '预演结果' : '已执行'} · 实体 ${summary.totalEntities} · 合并组 ${summary.groupsMerged} · 删除实体 ${summary.entitiesRemoved} · 变更 key ${summary.keysChanged}',
+            context.tr(
+              '{status} · 实体 {entities} · 合并组 {groups} · 删除实体 {removed} · 变更 key {keys}',
+              {
+                'status': summary.dryRun
+                    ? context.tr('预演结果')
+                    : context.tr('已执行'),
+                'entities': summary.totalEntities,
+                'groups': summary.groupsMerged,
+                'removed': summary.entitiesRemoved,
+                'keys': summary.keysChanged,
+              },
+            ),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: summary.dryRun ? scheme.tertiary : scheme.primary,
             ),
@@ -550,7 +614,9 @@ class _RebuildSummaryBlock extends StatelessWidget {
                   ),
                   if (change.removed.isNotEmpty)
                     Text(
-                      '并入：${change.removed.join('、')}',
+                      context.tr('并入：{list}', {
+                        'list': change.removed.join('、'),
+                      }),
                       style: Theme.of(context).textTheme.labelSmall
                           ?.copyWith(color: scheme.onSurfaceVariant),
                     ),
@@ -559,7 +625,9 @@ class _RebuildSummaryBlock extends StatelessWidget {
             ),
           if (summary.changes.length > 10)
             Text(
-              '还有 ${summary.changes.length - 10} 组变更未显示',
+              context.tr('还有 {count} 组变更未显示', {
+                'count': summary.changes.length - 10,
+              }),
               style: Theme.of(context).textTheme.labelSmall
                   ?.copyWith(color: scheme.outline),
             ),

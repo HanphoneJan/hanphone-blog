@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_guard.dart';
+import '../../core/i18n/l10n.dart';
 import '../../core/platform/link_opener.dart';
 import '../../data/model/doc.dart';
 import '../../data/repo/explore_repository.dart';
@@ -150,11 +151,12 @@ class _DocsScreenState extends ConsumerState<DocsScreen> {
     // HTML / PDF / DOCX 一律交给系统浏览器（不使用 WebView）。
     final uri = Uri.tryParse(doc.fileUrl);
     if (uri == null) {
-      _toast('文件链接无效');
+      _toast(context.tr('文件链接无效'));
       return;
     }
+    final openFailed = context.tr('无法打开文件');
     final opened = await ref.read(linkOpenerProvider).open(uri);
-    if (!opened) _toast('无法打开文件');
+    if (!opened && mounted) _toast(openFailed);
   }
 
   void _toast(String message) {
@@ -180,7 +182,7 @@ class _DocsScreenState extends ConsumerState<DocsScreen> {
     final entries = _entries(docs);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('文库')),
+      appBar: AppBar(title: Text(context.tr('文库'))),
       body: RefreshIndicator(
         onRefresh: _refresh,
         child: CustomScrollView(
@@ -200,16 +202,18 @@ class _DocsScreenState extends ConsumerState<DocsScreen> {
                 ),
               )
             else if (docs.isEmpty)
-              const SliverFillRemaining(
+              SliverFillRemaining(
                 hasScrollBody: false,
-                child: Center(child: AppEmptyView(message: '暂无文件')),
+                child: Center(child: AppEmptyView(message: context.tr('暂无文件'))),
               )
             else if (entries.isEmpty)
               SliverFillRemaining(
                 hasScrollBody: false,
                 child: Center(
                   child: AppEmptyView(
-                    message: _isSearching ? '未找到匹配的文件' : '暂无文件',
+                    message: _isSearching
+                        ? context.tr('未找到匹配的文件')
+                        : context.tr('暂无文件'),
                   ),
                 ),
               )
@@ -232,7 +236,7 @@ class _DocsScreenState extends ConsumerState<DocsScreen> {
           SearchField(
             controller: _searchController,
             onChanged: (value) => setState(() => _query = value),
-            placeholder: '搜索文件…',
+            placeholder: context.tr('搜索文件…'),
           ),
           const SizedBox(height: 8),
           SingleChildScrollView(
@@ -243,7 +247,7 @@ class _DocsScreenState extends ConsumerState<DocsScreen> {
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: FilterChip(
-                      label: Text('${option.$2} ${option.$3}'),
+                      label: Text('${context.tr(option.$2)} ${option.$3}'),
                       selected: _ext == option.$1,
                       onSelected: (_) => setState(() => _ext = option.$1),
                     ),
@@ -368,7 +372,7 @@ class _Breadcrumb extends StatelessWidget {
           InkWell(
             onTap: onRoot,
             child: Text(
-              '全部文档',
+              context.tr('全部文档'),
               style: theme.textTheme.labelMedium?.copyWith(
                 color: scheme.primary,
               ),
@@ -441,7 +445,7 @@ class _FolderRow extends StatelessWidget {
               ),
             ),
             Text(
-              '$count 篇',
+              context.tr('{count} 篇', {'count': count}),
               style: theme.textTheme.labelSmall?.copyWith(
                 color: scheme.outline,
               ),
@@ -550,14 +554,18 @@ class _FileRow extends ConsumerWidget {
               ),
             ),
             IconButton(
-              tooltip: bookmarked ? '取消收藏' : '收藏',
+              tooltip: bookmarked ? context.tr('取消收藏') : context.tr('收藏'),
               style: IconButton.styleFrom(
                 minimumSize: const Size(40, 40),
                 padding: EdgeInsets.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               onPressed: () async {
-                if (!ensureSignedIn(context, ref, message: '登录后才能收藏')) {
+                if (!ensureSignedIn(
+                  context,
+                  ref,
+                  message: context.tr('登录后才能收藏'),
+                )) {
                   return;
                 }
                 try {

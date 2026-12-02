@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/l10n.dart';
 import '../../../core/utils/format.dart';
 import '../../../data/model/blog.dart';
 import '../../../ui/components/list_footer.dart';
@@ -31,14 +32,14 @@ class _AdminBlogsScreenState extends ConsumerState<AdminBlogsScreen> {
     final state = ref.watch(adminBlogsProvider);
     final controller = ref.read(adminBlogsProvider.notifier);
     return AdminScaffold(
-      title: '博客管理',
+      title: context.tr('博客管理'),
       fab: FloatingActionButton.extended(
         onPressed: () async {
           final changed = await context.push<bool>('/admin/blogs/new');
           if (changed == true) await controller.refresh();
         },
         icon: const Icon(Icons.add),
-        label: const Text('新建'),
+        label: Text(context.tr('新建')),
       ),
       child: Column(
         children: <Widget>[
@@ -47,7 +48,7 @@ class _AdminBlogsScreenState extends ConsumerState<AdminBlogsScreen> {
             child: SearchField(
               controller: _search,
               onChanged: controller.search,
-              placeholder: '按标题搜索',
+              placeholder: context.tr('按标题搜索'),
             ),
           ),
           Expanded(
@@ -66,7 +67,7 @@ class _AdminBlogsScreenState extends ConsumerState<AdminBlogsScreen> {
                       return AdminEmpty(state.error!);
                     }
                     if (state.items.isEmpty) {
-                      return const AdminEmpty('没有匹配的博客');
+                      return AdminEmpty(context.tr('没有匹配的博客'));
                     }
                     if (state.hasMore) {
                       return Center(
@@ -74,7 +75,11 @@ class _AdminBlogsScreenState extends ConsumerState<AdminBlogsScreen> {
                           onPressed: state.loadingMore
                               ? null
                               : controller.loadMore,
-                          child: Text(state.loadingMore ? '加载中…' : '加载更多'),
+                          child: Text(
+                            state.loadingMore
+                                ? context.tr('加载中…')
+                                : context.tr('加载更多'),
+                          ),
                         ),
                       );
                     }
@@ -97,10 +102,12 @@ class _AdminBlogsScreenState extends ConsumerState<AdminBlogsScreen> {
                         onDelete: () async {
                           final ok = await confirmAdmin(
                             context,
-                            title: '删除博客',
-                            message:
-                                '「${blog.title}」删除后不可恢复（封面图会一并从服务器删除），确定继续？',
-                            confirmText: '删除',
+                            title: context.tr('删除博客'),
+                            message: context.tr(
+                              '「{title}」删除后不可恢复（封面图会一并从服务器删除），确定继续？',
+                              {'title': blog.title},
+                            ),
+                            confirmText: context.tr('删除'),
                             destructive: true,
                           );
                           if (ok) await controller.delete(blog);
@@ -149,7 +156,7 @@ class _BlogRow extends StatelessWidget {
                   children: <Widget>[
                     Flexible(
                       child: Text(
-                        blog.title.isEmpty ? '（无标题）' : blog.title,
+                        blog.title.isEmpty ? context.tr('（无标题）') : blog.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodyLarge
@@ -169,13 +176,13 @@ class _BlogRow extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: <Widget>[
                     AdminBadge(
-                      blog.published ? '已发布' : '草稿',
+                      blog.published ? context.tr('已发布') : context.tr('草稿'),
                       color: blog.published ? scheme.primary : scheme.outline,
                     ),
                     if ((blog.type?.name ?? '').isNotEmpty)
                       AdminBadge(blog.type!.name, color: scheme.secondary),
                     Text(
-                      '${formatDate(blog.createTime)} · ${blog.views} 阅读',
+                      '${formatDate(blog.createTime)} · ${context.tr('{count} 阅读', {'count': blog.views})}',
                       style: Theme.of(context).textTheme.bodySmall
                           ?.copyWith(color: scheme.onSurfaceVariant),
                     ),
@@ -185,10 +192,20 @@ class _BlogRow extends StatelessWidget {
             ),
           ),
           AdminRowMenu(<AdminMenuAction>[
-            AdminMenuAction('编辑', onTap: onEdit),
-            AdminMenuAction(blog.published ? '取消发布' : '发布', onTap: onPublish),
-            AdminMenuAction(blog.recommend ? '取消推荐' : '推荐', onTap: onRecommend),
-            AdminMenuAction('删除', onTap: onDelete, destructive: true),
+            AdminMenuAction(context.tr('编辑'), onTap: onEdit),
+            AdminMenuAction(
+              blog.published ? context.tr('取消发布') : context.tr('发布'),
+              onTap: onPublish,
+            ),
+            AdminMenuAction(
+              blog.recommend ? context.tr('取消推荐') : context.tr('推荐'),
+              onTap: onRecommend,
+            ),
+            AdminMenuAction(
+              context.tr('删除'),
+              onTap: onDelete,
+              destructive: true,
+            ),
           ]),
         ],
       ),

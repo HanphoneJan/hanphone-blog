@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/l10n.dart';
 import '../../../data/model/admin_stats.dart';
 import '../admin_scaffold.dart';
 import '../widgets.dart';
@@ -14,11 +15,11 @@ class AdminTagsScreen extends ConsumerWidget {
     final state = ref.watch(adminTagsProvider);
     final controller = ref.read(adminTagsProvider.notifier);
     return AdminScaffold(
-      title: '标签管理',
+      title: context.tr('标签管理'),
       actions: <Widget>[
         TextButton(
           onPressed: () => _edit(context, controller, null),
-          child: const Text('新增'),
+          child: Text(context.tr('新增')),
         ),
       ],
       child: RefreshIndicator(
@@ -32,29 +33,34 @@ class AdminTagsScreen extends ConsumerWidget {
             else if (state.error != null && state.items.isEmpty)
               AdminEmpty(state.error!)
             else if (state.items.isEmpty)
-              const AdminEmpty('还没有标签')
+              AdminEmpty(context.tr('还没有标签'))
             else
               for (final tag in state.items) ...<Widget>[
                 ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                   title: Text(tag.name),
-                  subtitle: Text('${tag.blogsNumber} 篇文章'),
+                  subtitle: Text(
+                    context.tr('{count} 篇文章', {'count': tag.blogsNumber}),
+                  ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       IconButton(
-                        tooltip: '编辑',
+                        tooltip: context.tr('编辑'),
                         onPressed: () => _edit(context, controller, tag),
                         icon: const Icon(Icons.edit_outlined, size: 18),
                       ),
                       IconButton(
-                        tooltip: '删除',
+                        tooltip: context.tr('删除'),
                         onPressed: () async {
                           final ok = await confirmAdmin(
                             context,
-                            title: '删除标签',
-                            message: '确定删除「${tag.name}」？仍有关联文章时后端会拒绝删除。',
-                            confirmText: '删除',
+                            title: context.tr('删除标签'),
+                            message: context.tr(
+                              '确定删除「{name}」？仍有关联文章时后端会拒绝删除。',
+                              {'name': tag.name},
+                            ),
+                            confirmText: context.tr('删除'),
                             destructive: true,
                           );
                           if (!ok) return;
@@ -119,7 +125,7 @@ class _TagDialogState extends State<_TagDialog> {
   Future<void> _save() async {
     if (_saving) return;
     if (_name.text.trim().isEmpty) {
-      setState(() => _error = '标签名不能为空');
+      setState(() => _error = context.tr('标签名不能为空'));
       return;
     }
     setState(() {
@@ -139,11 +145,17 @@ class _TagDialogState extends State<_TagDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(widget.tag == null ? '新增标签' : '重命名标签'),
+      title: Text(
+        widget.tag == null ? context.tr('新增标签') : context.tr('重命名标签'),
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          AdminField(controller: _name, label: '标签名', hint: '例如：Kotlin'),
+          AdminField(
+            controller: _name,
+            label: context.tr('标签名'),
+            hint: context.tr('例如：Kotlin'),
+          ),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -157,11 +169,11 @@ class _TagDialogState extends State<_TagDialog> {
       actions: <Widget>[
         TextButton(
           onPressed: _saving ? null : () => Navigator.of(context).pop(),
-          child: const Text('取消'),
+          child: Text(context.tr('取消')),
         ),
         FilledButton(
           onPressed: _saving ? null : _save,
-          child: Text(_saving ? '保存中…' : '保存'),
+          child: Text(_saving ? context.tr('保存中…') : context.tr('保存')),
         ),
       ],
     );

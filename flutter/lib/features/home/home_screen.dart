@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/breakpoints.dart';
+import '../../core/i18n/l10n.dart';
 import '../../core/utils/format.dart';
 import '../../data/model/blog.dart';
 import '../../data/model/essay.dart';
@@ -108,9 +109,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        const Padding(
-                          padding: EdgeInsets.only(top: 6),
-                          child: SectionHeader(title: '最近随笔'),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: SectionHeader(title: context.tr('最近随笔')),
                         ),
                         const SizedBox(height: 8),
                         SizedBox(
@@ -135,9 +136,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 SliverToBoxAdapter(
                   child: ContentWidth(
                     maxWidth: maxWidth,
-                    child: const Padding(
-                      padding: EdgeInsets.only(top: 8, bottom: 10),
-                      child: SectionHeader(title: '最新文章'),
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 8, bottom: 10),
+                      child: SectionHeader(title: context.tr('最新文章')),
                     ),
                   ),
                 ),
@@ -152,9 +153,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 SliverToBoxAdapter(
                   child: ContentWidth(
                     maxWidth: maxWidth,
-                    child: const Padding(
-                      padding: EdgeInsets.only(top: 8),
-                      child: SectionHeader(title: '最新文章'),
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: SectionHeader(title: context.tr('最新文章')),
                     ),
                   ),
                 ),
@@ -214,7 +215,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: SectionHeader(
-                    title: '最近随笔',
+                    title: context.tr('最近随笔'),
                     trailing: _SeeAllLink(onTap: () => context.go('/essays')),
                   ),
                 ),
@@ -237,9 +238,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         SliverToBoxAdapter(
           child: ContentWidth(
             maxWidth: maxWidth,
-            child: const Padding(
-              padding: EdgeInsets.only(top: 6),
-              child: SectionHeader(title: '最新文章'),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: SectionHeader(title: context.tr('最新文章')),
             ),
           ),
         ),
@@ -247,7 +248,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         SliverToBoxAdapter(
           child: ContentWidth(
             maxWidth: maxWidth,
-            child: const AppEmptyView(message: '暂无文章'),
+            child: AppEmptyView(message: context.tr('暂无文章')),
           ),
         )
       else
@@ -282,7 +283,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         SliverToBoxAdapter(
           child: ContentWidth(
             maxWidth: maxWidth,
-            child: const AppEmptyView(message: '还没有内容'),
+            child: AppEmptyView(message: context.tr('还没有内容')),
           ),
         ),
       ];
@@ -304,7 +305,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    '（${yearBlogs[year]?.length ?? 0} 篇）',
+                    context.tr('（{count} 篇）', {
+                      'count': yearBlogs[year]?.length ?? 0,
+                    }),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: scheme.outline,
                     ),
@@ -334,7 +337,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         children: <Widget>[
                           Expanded(
                             child: Text(
-                              blog.title.isEmpty ? '无标题' : blog.title,
+                              blog.title.isEmpty
+                                  ? context.tr('无标题')
+                                  : blog.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodyLarge,
@@ -411,7 +416,7 @@ class _SearchEntry extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '搜索博客、随笔、文档…',
+                  context.tr('搜索博客、随笔、文档…'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(
@@ -429,7 +434,7 @@ class _SearchEntry extends StatelessWidget {
                     children: <Widget>[
                       IconButton(
                         onPressed: onFilter,
-                        tooltip: '筛选',
+                        tooltip: context.tr('筛选'),
                         padding: EdgeInsets.zero,
                         iconSize: 20,
                         splashRadius: 18,
@@ -482,7 +487,7 @@ class _SeeAllLink extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Text(
-              '全部',
+              context.tr('全部'),
               style: theme.textTheme.labelMedium?.copyWith(
                 color: theme.colorScheme.primary,
               ),
@@ -545,13 +550,13 @@ class _FilterPanel extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          label('视图'),
+          label(context.tr('视图')),
           const SizedBox(height: 6),
           Wrap(
             spacing: 8,
             children: <Widget>[
               FilterChip(
-                label: const Text('最新'),
+                label: Text(context.tr('最新')),
                 selected: filter.mode == 'latest',
                 onSelected: (_) => _update(
                   ref,
@@ -564,7 +569,7 @@ class _FilterPanel extends ConsumerWidget {
                 ),
               ),
               FilterChip(
-                label: const Text('归档'),
+                label: Text(context.tr('归档')),
                 selected: filter.mode == 'archive',
                 onSelected: (_) => _update(
                   ref,
@@ -579,7 +584,7 @@ class _FilterPanel extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 8),
-          label('排序'),
+          label(context.tr('排序')),
           const SizedBox(height: 6),
           horizontalChips(<Widget>[
             for (final option in <(String, String)>[
@@ -590,7 +595,7 @@ class _FilterPanel extends ConsumerWidget {
               ('leastViewed', '最少阅读'),
             ])
               FilterChip(
-                label: Text(option.$2),
+                label: Text(context.tr(option.$2)),
                 selected: filter.sort == option.$1,
                 onSelected: (_) => _update(
                   ref,
@@ -605,11 +610,11 @@ class _FilterPanel extends ConsumerWidget {
               ),
           ]),
           const SizedBox(height: 8),
-          label('分类'),
+          label(context.tr('分类')),
           const SizedBox(height: 6),
           horizontalChips(<Widget>[
             FilterChip(
-              label: const Text('全部'),
+              label: Text(context.tr('全部')),
               selected: filter.typeId == null,
               onSelected: (_) => _update(
                 ref,
@@ -653,11 +658,11 @@ class _FilterPanel extends ConsumerWidget {
               ),
           ]),
           const SizedBox(height: 8),
-          label('标签'),
+          label(context.tr('标签')),
           const SizedBox(height: 6),
           horizontalChips(<Widget>[
             FilterChip(
-              label: const Text('全部标签'),
+              label: Text(context.tr('全部标签')),
               selected: filter.tagId == null,
               onSelected: (_) => _update(
                 ref,
@@ -686,11 +691,11 @@ class _FilterPanel extends ConsumerWidget {
           ]),
           if (filter.isArchive && years.isNotEmpty) ...<Widget>[
             const SizedBox(height: 8),
-            label('年份'),
+            label(context.tr('年份')),
             const SizedBox(height: 6),
             horizontalChips(<Widget>[
               FilterChip(
-                label: const Text('全部年份'),
+                label: Text(context.tr('全部年份')),
                 selected: filter.year == null,
                 onSelected: (_) => _update(
                   ref,
@@ -726,7 +731,7 @@ class _FilterPanel extends ConsumerWidget {
               child: TextButton.icon(
                 onPressed: () => ref.read(homeFilterProvider.notifier).clear(),
                 icon: const Icon(Icons.close, size: 16),
-                label: const Text('重置筛选'),
+                label: Text(context.tr('重置筛选')),
               ),
             ),
           ],
@@ -754,14 +759,14 @@ class _ActiveFilters extends ConsumerWidget {
     for (final type in data.types) {
       if (type.id == filter.typeId) return type.name;
     }
-    return '分类';
+    return L10n.tr('分类');
   }
 
   String _tagName() {
     for (final tag in data.tags) {
       if (tag.id == filter.tagId) return tag.name;
     }
-    return '标签';
+    return L10n.tr('标签');
   }
 
   @override
@@ -775,20 +780,23 @@ class _ActiveFilters extends ConsumerWidget {
         children: <Widget>[
           if (filter.typeId != null)
             _FilterChip(
-              label: '分类: ${_typeName()}',
+              label: context.tr('分类: {name}', {'name': _typeName()}),
               onDeleted: controller.clearType,
             ),
           if (filter.tagId != null)
             _FilterChip(
-              label: '标签: ${_tagName()}',
+              label: context.tr('标签: {name}', {'name': _tagName()}),
               onDeleted: controller.clearTag,
             ),
           if (filter.year != null && filter.isArchive)
             _FilterChip(
-              label: '${filter.year} 年',
+              label: context.tr('{year} 年', {'year': filter.year}),
               onDeleted: controller.clearYear,
             ),
-          ActionChip(label: const Text('清除'), onPressed: controller.clear),
+          ActionChip(
+            label: Text(context.tr('清除')),
+            onPressed: controller.clear,
+          ),
         ],
       ),
     );
@@ -823,7 +831,9 @@ class _RecentEssayCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     final image = essay.images.isEmpty ? null : essay.images.first.displayUrl;
     final text = essay.content.trim().isEmpty
-        ? (essay.title.trim().isEmpty ? '分享了一组图片' : essay.title.trim())
+        ? (essay.title.trim().isEmpty
+              ? context.tr('分享了一组图片')
+              : essay.title.trim())
         : essay.content.trim();
     return SizedBox(
       width: 220,

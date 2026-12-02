@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_controller.dart';
+import '../../core/i18n/l10n.dart';
 import '../../core/utils/validation.dart';
 import '../../data/model/user.dart';
 import '../../data/repo/account_repository.dart';
@@ -19,7 +20,7 @@ Future<void> showProfileEditDialog(BuildContext context, User profile) {
   return showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('编辑资料'),
+      title: Text(dialogContext.tr('编辑资料')),
       contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
       content: SizedBox(
         width: 340,
@@ -32,7 +33,9 @@ Future<void> showProfileEditDialog(BuildContext context, User profile) {
               profile: profile,
               onSaved: (user) {
                 Navigator.of(dialogContext).pop();
-                messenger.showSnackBar(const SnackBar(content: Text('资料已更新')));
+                messenger.showSnackBar(
+                  SnackBar(content: Text(L10n.tr('资料已更新'))),
+                );
               },
               onCancel: () => Navigator.of(dialogContext).pop(),
             ),
@@ -161,7 +164,7 @@ class _ProfileEditFormState extends ConsumerState<ProfileEditForm> {
   Future<void> _sendCaptcha() async {
     final email = _email.text.trim();
     if (!isValidEmail(email)) {
-      setState(() => _error = '请先填写正确的新邮箱');
+      setState(() => _error = context.tr('请先填写正确的新邮箱'));
       return;
     }
     if (_countdown > 0 || _sendingCaptcha) return;
@@ -198,19 +201,19 @@ class _ProfileEditFormState extends ConsumerState<ProfileEditForm> {
     final email = _email.text.trim();
     final password = _password.text;
     if (nickname.isEmpty) {
-      setState(() => _error = '昵称不能为空');
+      setState(() => _error = context.tr('昵称不能为空'));
       return;
     }
     if (!isValidEmail(email)) {
-      setState(() => _error = '请输入有效邮箱');
+      setState(() => _error = context.tr('请输入有效邮箱'));
       return;
     }
     if (_needCaptcha && _captcha.text.trim().isEmpty) {
-      setState(() => _error = '修改邮箱需要填写验证码');
+      setState(() => _error = context.tr('修改邮箱需要填写验证码'));
       return;
     }
     if (password.isNotEmpty && !isValidPassword(password)) {
-      setState(() => _error = '新密码至少 6 位，且包含字母和数字');
+      setState(() => _error = context.tr('新密码至少 6 位，且包含字母和数字'));
       return;
     }
     setState(() {
@@ -275,7 +278,7 @@ class _ProfileEditFormState extends ConsumerState<ProfileEditForm> {
         ),
         const SizedBox(height: 6),
         Text(
-          '点击头像从相册更换，或直接填头像地址',
+          context.tr('点击头像从相册更换，或直接填头像地址'),
           textAlign: TextAlign.center,
           style: hintStyle,
         ),
@@ -284,9 +287,9 @@ class _ProfileEditFormState extends ConsumerState<ProfileEditForm> {
           controller: _nickname,
           textInputAction: TextInputAction.next,
           onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(
-            labelText: '昵称',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: context.tr('昵称'),
+            border: const OutlineInputBorder(),
           ),
         ),
         const SizedBox(height: 10),
@@ -296,11 +299,13 @@ class _ProfileEditFormState extends ConsumerState<ProfileEditForm> {
           onChanged: _onAvatarInputChanged,
           keyboardType: TextInputType.url,
           decoration: InputDecoration(
-            labelText: '头像地址',
+            labelText: context.tr('头像地址'),
             hintText: 'https://example.com/avatar.jpg',
             border: const OutlineInputBorder(),
             isDense: true,
-            errorText: _avatarInvalid ? '需为 http:// 或 https:// 开头的完整地址' : null,
+            errorText: _avatarInvalid
+                ? context.tr('需为 http:// 或 https:// 开头的完整地址')
+                : null,
           ),
         ),
         const SizedBox(height: 10),
@@ -317,9 +322,9 @@ class _ProfileEditFormState extends ConsumerState<ProfileEditForm> {
                     _captcha.clear();
                   }
                 }),
-                decoration: const InputDecoration(
-                  labelText: '邮箱',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: context.tr('邮箱'),
+                  border: const OutlineInputBorder(),
                   isDense: true,
                 ),
               ),
@@ -331,8 +336,10 @@ class _ProfileEditFormState extends ConsumerState<ProfileEditForm> {
                 onPressed: _emailChanged && !busy ? _sendCaptcha : null,
                 child: Text(
                   _countdown > 0
-                      ? '重新发送(${_countdown}s)'
-                      : (_emailChanged ? '获取验证码' : '未修改'),
+                      ? context.tr('重新发送({seconds}s)', {'seconds': _countdown})
+                      : (_emailChanged
+                            ? context.tr('获取验证码')
+                            : context.tr('未修改')),
                 ),
               ),
             ),
@@ -343,30 +350,30 @@ class _ProfileEditFormState extends ConsumerState<ProfileEditForm> {
           controller: _captcha,
           keyboardType: TextInputType.number,
           textInputAction: TextInputAction.next,
-          decoration: const InputDecoration(
-            labelText: '邮箱验证码',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: context.tr('邮箱验证码'),
+            border: const OutlineInputBorder(),
             isDense: true,
           ),
         ),
         if (!_needCaptcha && !widget.profile.isAdmin)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text('修改邮箱时需向新邮箱发送验证码', style: hintStyle),
+            child: Text(context.tr('修改邮箱时需向新邮箱发送验证码'), style: hintStyle),
           ),
         const SizedBox(height: 10),
         TextField(
           controller: _password,
           obscureText: true,
           textInputAction: TextInputAction.done,
-          decoration: const InputDecoration(
-            labelText: '新密码（可选）',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: context.tr('新密码（可选）'),
+            border: const OutlineInputBorder(),
             isDense: true,
           ),
         ),
         const SizedBox(height: 4),
-        Text('密码留空则不改；至少 6 位且含字母和数字', style: hintStyle),
+        Text(context.tr('密码留空则不改；至少 6 位且含字母和数字'), style: hintStyle),
         if (_error != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -381,11 +388,11 @@ class _ProfileEditFormState extends ConsumerState<ProfileEditForm> {
           children: <Widget>[
             TextButton(
               onPressed: busy ? null : widget.onCancel,
-              child: const Text('取消'),
+              child: Text(context.tr('取消')),
             ),
             TextButton(
               onPressed: busy ? null : _save,
-              child: Text(_saving ? '保存中…' : '保存'),
+              child: Text(_saving ? context.tr('保存中…') : context.tr('保存')),
             ),
           ],
         ),

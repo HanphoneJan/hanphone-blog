@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/l10n.dart';
 import '../../../data/model/project.dart';
 import '../../../data/repo/file_repository.dart';
 import '../../../ui/components/image_input_field.dart';
@@ -16,11 +17,11 @@ class AdminProjectsScreen extends ConsumerWidget {
     final state = ref.watch(adminProjectsProvider);
     final controller = ref.read(adminProjectsProvider.notifier);
     return AdminScaffold(
-      title: '项目管理',
+      title: context.tr('项目管理'),
       actions: <Widget>[
         TextButton(
           onPressed: () => _edit(context, controller, null),
-          child: const Text('新增'),
+          child: Text(context.tr('新增')),
         ),
       ],
       child: RefreshIndicator(
@@ -34,7 +35,7 @@ class AdminProjectsScreen extends ConsumerWidget {
             else if (state.error != null && state.items.isEmpty)
               AdminEmpty(state.error!)
             else if (state.items.isEmpty)
-              const AdminEmpty('还没有项目')
+              AdminEmpty(context.tr('还没有项目'))
             else
               for (final project in state.items) ...<Widget>[
                 _ProjectRow(
@@ -45,9 +46,11 @@ class AdminProjectsScreen extends ConsumerWidget {
                   onDelete: () async {
                     final ok = await confirmAdmin(
                       context,
-                      title: '删除项目',
-                      message: '确定删除「${project.title}」？',
-                      confirmText: '删除',
+                      title: context.tr('删除项目'),
+                      message: context.tr('确定删除「{title}」？', {
+                        'title': project.title,
+                      }),
+                      confirmText: context.tr('删除'),
                       destructive: true,
                     );
                     if (ok) await controller.delete(project);
@@ -122,7 +125,9 @@ class _ProjectRow extends StatelessWidget {
                   children: <Widget>[
                     AdminBadge(project.typeLabel, color: scheme.secondary),
                     AdminBadge(
-                      project.published == true ? '已发布' : '草稿',
+                      project.published == true
+                          ? context.tr('已发布')
+                          : context.tr('草稿'),
                       color: project.published == true
                           ? scheme.primary
                           : scheme.outline,
@@ -134,15 +139,19 @@ class _ProjectRow extends StatelessWidget {
           ),
           AdminRowMenu(<AdminMenuAction>[
             AdminMenuAction(
-              project.published == true ? '下线' : '发布',
+              project.published == true ? context.tr('取消发布') : context.tr('发布'),
               onTap: onPublish,
             ),
             AdminMenuAction(
-              project.recommend ? '取消推荐' : '设为推荐',
+              project.recommend ? context.tr('取消推荐') : context.tr('设为推荐'),
               onTap: onRecommend,
             ),
-            AdminMenuAction('编辑', onTap: onEdit),
-            AdminMenuAction('删除', onTap: onDelete, destructive: true),
+            AdminMenuAction(context.tr('编辑'), onTap: onEdit),
+            AdminMenuAction(
+              context.tr('删除'),
+              onTap: onDelete,
+              destructive: true,
+            ),
           ]),
         ],
       ),
@@ -198,7 +207,7 @@ class _ProjectDialogState extends State<_ProjectDialog> {
       final url = await widget.controller.uploadImage(file);
       if (!mounted) return;
       if (url == null) {
-        setState(() => _error = '封面上传失败');
+        setState(() => _error = context.tr('封面上传失败'));
       } else {
         setState(() => _picUrl = url);
       }
@@ -212,7 +221,7 @@ class _ProjectDialogState extends State<_ProjectDialog> {
   Future<void> _save() async {
     if (_saving) return;
     if (_title.text.trim().isEmpty) {
-      setState(() => _error = '标题不能为空');
+      setState(() => _error = context.tr('标题不能为空'));
       return;
     }
     setState(() {
@@ -252,7 +261,9 @@ class _ProjectDialogState extends State<_ProjectDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Text(
-                widget.initial == null ? '新增项目' : '编辑项目',
+                widget.initial == null
+                    ? context.tr('新增项目')
+                    : context.tr('编辑项目'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 12),
@@ -260,31 +271,31 @@ class _ProjectDialogState extends State<_ProjectDialog> {
                 child: SingleChildScrollView(
                   child: Column(
                     children: <Widget>[
-                      AdminField(controller: _title, label: '标题'),
+                      AdminField(controller: _title, label: context.tr('标题')),
                       const SizedBox(height: 10),
                       AdminField(
                         controller: _content,
-                        label: '简介',
+                        label: context.tr('简介'),
                         maxLines: 3,
                         minLines: 3,
                       ),
                       const SizedBox(height: 10),
                       AdminField(
                         controller: _url,
-                        label: '链接',
+                        label: context.tr('链接'),
                         hint: 'https://',
                       ),
                       const SizedBox(height: 10),
                       AdminField(
                         controller: _techs,
-                        label: '技术栈',
-                        hint: '逗号分隔，如：Vue3, Vite',
+                        label: context.tr('技术栈'),
+                        hint: context.tr('逗号分隔，如：Vue3, Vite'),
                       ),
                       const SizedBox(height: 10),
                       ImageInputField(
                         value: _picUrl,
                         onChanged: (value) => setState(() => _picUrl = value),
-                        label: '项目封面',
+                        label: context.tr('项目封面'),
                         uploading: _uploading,
                         onPick: _pick,
                       ),
@@ -292,11 +303,11 @@ class _ProjectDialogState extends State<_ProjectDialog> {
                       Wrap(
                         spacing: 8,
                         children: <Widget>[
-                          for (final entry in const <int, String>{
-                            1: '完整项目',
-                            2: '工具箱',
-                            3: '小游戏',
-                            4: '小练习',
+                          for (final entry in <int, String>{
+                            1: context.tr('完整项目'),
+                            2: context.tr('工具箱'),
+                            3: context.tr('小游戏'),
+                            4: context.tr('小练习'),
                           }.entries)
                             AdminChip(
                               entry.value,
@@ -307,13 +318,13 @@ class _ProjectDialogState extends State<_ProjectDialog> {
                       ),
                       const SizedBox(height: 8),
                       AdminSwitchRow(
-                        '发布',
+                        context.tr('发布'),
                         value: _published,
                         onChanged: (value) =>
                             setState(() => _published = value),
                       ),
                       AdminSwitchRow(
-                        '推荐',
+                        context.tr('推荐'),
                         value: _recommend,
                         onChanged: (value) =>
                             setState(() => _recommend = value),
@@ -340,12 +351,14 @@ class _ProjectDialogState extends State<_ProjectDialog> {
                     onPressed: _saving
                         ? null
                         : () => Navigator.of(context).pop(),
-                    child: const Text('取消'),
+                    child: Text(context.tr('取消')),
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
                     onPressed: _saving ? null : _save,
-                    child: Text(_saving ? '保存中…' : '保存'),
+                    child: Text(
+                      _saving ? context.tr('保存中…') : context.tr('保存'),
+                    ),
                   ),
                 ],
               ),

@@ -3,7 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/config.dart';
+import '../core/i18n/l10n.dart';
+import '../core/settings/app_settings.dart';
+import '../core/settings/theme_preferences.dart';
 import '../data/chat/chat_socket.dart';
+import '../ui/components/liquid_glass.dart';
 import 'breakpoints.dart';
 
 class AppShell extends ConsumerWidget {
@@ -12,11 +16,27 @@ class AppShell extends ConsumerWidget {
   final StatefulNavigationShell shell;
 
   /// 与原生 `MainTab` 一致：图标用 filled，文案 4 个，选中只换主色不加胶囊底。
-  static const List<_NavItem> _items = <_NavItem>[
-    _NavItem(label: '首页', icon: Icons.home, selectedIcon: Icons.home),
-    _NavItem(label: '随笔', icon: Icons.edit, selectedIcon: Icons.edit),
-    _NavItem(label: '消息', icon: Icons.email, selectedIcon: Icons.email),
-    _NavItem(label: '我的', icon: Icons.person, selectedIcon: Icons.person),
+  static List<_NavItem> _items(BuildContext context) => <_NavItem>[
+    _NavItem(
+      label: context.tr('首页'),
+      icon: Icons.home,
+      selectedIcon: Icons.home,
+    ),
+    _NavItem(
+      label: context.tr('随笔'),
+      icon: Icons.edit,
+      selectedIcon: Icons.edit,
+    ),
+    _NavItem(
+      label: context.tr('消息'),
+      icon: Icons.email,
+      selectedIcon: Icons.email,
+    ),
+    _NavItem(
+      label: context.tr('我的'),
+      icon: Icons.person,
+      selectedIcon: Icons.person,
+    ),
   ];
 
   void _goBranch(int index) {
@@ -28,13 +48,21 @@ class AppShell extends ConsumerWidget {
     final breakpoint = breakpointOf(MediaQuery.sizeOf(context).width);
     final chatSocket = ref.watch(chatSocketProvider);
     final imeVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final motion = ref.watch(
+      appSettingsProvider.select((settings) => settings.theme.tabTransition),
+    );
+    final body = _BranchTransition(
+      index: shell.currentIndex,
+      transition: motion,
+      child: shell,
+    );
 
     return ValueListenableBuilder<int>(
       valueListenable: chatSocket.unreadTotal,
       builder: (context, chatUnread, child) {
         if (breakpoint == AppBreakpoint.compact) {
           return Scaffold(
-            body: shell,
+            body: body,
             bottomNavigationBar: imeVisible
                 ? null
                 : _CompactBottomBar(
@@ -55,25 +83,29 @@ class AppShell extends ConsumerWidget {
                     onDestinationSelected: _goBranch,
                     labelType: NavigationRailLabelType.all,
                     destinations: <NavigationRailDestination>[
-                      for (var index = 0; index < _items.length; index++)
+                      for (
+                        var index = 0;
+                        index < _items(context).length;
+                        index++
+                      )
                         NavigationRailDestination(
                           icon: _RailIcon(
-                            item: _items[index],
+                            item: _items(context)[index],
                             selected: false,
                             hasUnread: index == 2 && chatUnread > 0,
                           ),
                           selectedIcon: _RailIcon(
-                            item: _items[index],
+                            item: _items(context)[index],
                             selected: true,
                             hasUnread: index == 2 && chatUnread > 0,
                           ),
-                          label: Text(_items[index].label),
+                          label: Text(_items(context)[index].label),
                         ),
                     ],
                   ),
                 ),
                 const VerticalDivider(width: 1),
-                Expanded(child: shell),
+                Expanded(child: body),
               ],
             ),
           );
@@ -88,7 +120,7 @@ class AppShell extends ConsumerWidget {
                 onSelected: _goBranch,
               ),
               const VerticalDivider(width: 1),
-              Expanded(child: shell),
+              Expanded(child: body),
             ],
           ),
         );
@@ -112,43 +144,51 @@ class _CompactBottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Material(
-      color: scheme.surface,
-      elevation: 8,
-      shadowColor: scheme.shadow.withValues(alpha: 0.12),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 54,
-          child: Row(
-            children: <Widget>[
-              for (var index = 0; index < AppShell._items.length; index++)
-                Expanded(
-                  child: InkWell(
-                    onTap: () => onSelected(index),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: <Widget>[
-                        _BottomIcon(
-                          item: AppShell._items[index],
-                          selected: index == selectedIndex,
-                          hasUnread: index == 2 && chatUnread > 0,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          AppShell._items[index].label,
-                          maxLines: 1,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: index == selectedIndex
-                                ? scheme.primary
-                                : scheme.onSurfaceVariant,
+    return LiquidGlassSurface(
+      fallbackColor: scheme.surface,
+      borderRadius: BorderRadius.zero,
+      child: Material(
+        color: Colors.transparent,
+        elevation: 8,
+        shadowColor: scheme.shadow.withValues(alpha: 0.12),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 54,
+            child: Row(
+              children: <Widget>[
+                for (
+                  var index = 0;
+                  index < AppShell._items(context).length;
+                  index++
+                )
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => onSelected(index),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          _BottomIcon(
+                            item: AppShell._items(context)[index],
+                            selected: index == selectedIndex,
+                            hasUnread: index == 2 && chatUnread > 0,
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 2),
+                          Text(
+                            AppShell._items(context)[index].label,
+                            maxLines: 1,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: index == selectedIndex
+                                  ? scheme.primary
+                                  : scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -220,6 +260,67 @@ class _RailIcon extends StatelessWidget {
   }
 }
 
+class _BranchTransition extends StatefulWidget {
+  const _BranchTransition({
+    required this.index,
+    required this.transition,
+    required this.child,
+  });
+
+  final int index;
+  final AppTabTransition transition;
+  final Widget child;
+
+  @override
+  State<_BranchTransition> createState() => _BranchTransitionState();
+}
+
+class _BranchTransitionState extends State<_BranchTransition>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+    value: 1,
+  );
+  late final Animation<double> _curve = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeOutCubic,
+  );
+
+  @override
+  void didUpdateWidget(covariant _BranchTransition oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index != widget.index &&
+        widget.transition != AppTabTransition.none) {
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (widget.transition == AppTabTransition.none || reduce) {
+      return widget.child;
+    }
+    if (widget.transition == AppTabTransition.fade) {
+      return FadeTransition(opacity: _curve, child: widget.child);
+    }
+    return SlideTransition(
+      position: Tween<Offset>(
+        begin: const Offset(0.035, 0),
+        end: Offset.zero,
+      ).animate(_curve),
+      child: FadeTransition(opacity: _curve, child: widget.child),
+    );
+  }
+}
+
 class _NavItem {
   const _NavItem({
     required this.label,
@@ -246,55 +347,65 @@ class _SideBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return SizedBox(
-      width: 232,
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 20, 14, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Row(
-                  children: <Widget>[
-                    ClipOval(
-                      child: Image.asset(
-                        'assets/tray_icon.png',
-                        width: 34,
-                        height: 34,
-                        fit: BoxFit.cover,
+    return LiquidGlassSurface(
+      fallbackColor: Colors.transparent,
+      borderRadius: BorderRadius.zero,
+      child: SizedBox(
+        width: 232,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 20, 14, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Row(
+                    children: <Widget>[
+                      ClipOval(
+                        child: Image.asset(
+                          'assets/tray_icon.png',
+                          width: 34,
+                          height: 34,
+                          fit: BoxFit.cover,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      AppConfig.appName,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                      const SizedBox(width: 10),
+                      Text(
+                        context.tr(AppConfig.appName),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-              for (var index = 0; index < AppShell._items.length; index++)
-                _SideBarItem(
-                  item: AppShell._items[index],
-                  selected: index == selectedIndex,
-                  hasUnread: index == 2 && chatUnread > 0,
-                  onTap: () => onSelected(index),
-                ),
-              const Spacer(),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Text(
-                  'v${AppConfig.version} · 多端预览',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                    ],
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 24),
+                for (
+                  var index = 0;
+                  index < AppShell._items(context).length;
+                  index++
+                )
+                  _SideBarItem(
+                    item: AppShell._items(context)[index],
+                    selected: index == selectedIndex,
+                    hasUnread: index == 2 && chatUnread > 0,
+                    onTap: () => onSelected(index),
+                  ),
+                const Spacer(),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Text(
+                    context.tr('v{version} · 多端预览', {
+                      'version': AppConfig.version,
+                    }),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

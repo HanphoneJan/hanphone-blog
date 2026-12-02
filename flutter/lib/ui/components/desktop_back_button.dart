@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n/l10n.dart';
+
 /// 桌面端浮动返回按钮：不再让只有返回键的 AppBar 独占一整行。
 ///
 /// 手机/平板仍使用原生 44dp `AppBackBar`；桌面（宽度 >= 640）页面隐藏 AppBar，
@@ -28,7 +30,7 @@ class DesktopBackButton extends StatelessWidget {
             Icons.arrow_back,
             size: 20,
             color: scheme.onSurface,
-            semanticLabel: '返回',
+            semanticLabel: context.tr('返回'),
           ),
         ),
       ),

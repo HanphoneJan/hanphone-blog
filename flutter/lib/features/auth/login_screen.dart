@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/auth/auth_controller.dart';
 import '../../core/config.dart';
 import '../../core/auth/oauth_service.dart';
+import '../../core/i18n/l10n.dart';
 import '../../core/platform/link_opener.dart';
 import '../../core/platform/platform_capabilities.dart';
 import '../../app/breakpoints.dart';
@@ -40,7 +41,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final username = _username.text.trim();
     final password = _password.text;
     if (username.isEmpty || password.isEmpty) {
-      setState(() => _error = '请输入用户名和密码');
+      setState(() => _error = context.tr('请输入用户名和密码'));
       return;
     }
     setState(() {
@@ -74,7 +75,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (!mounted) return;
     setState(() {
       _awaitingWebLogin = ok;
-      _error = ok ? null : '无法打开浏览器，请检查系统默认浏览器';
+      _error = ok ? null : context.tr('无法打开浏览器，请检查系统默认浏览器');
     });
   }
 
@@ -121,7 +122,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      Text('登录云林有风', style: theme.textTheme.titleLarge),
+                      Text(
+                        context.tr('登录云林有风'),
+                        style: theme.textTheme.titleLarge,
+                      ),
                     ],
                   ),
                 ),
@@ -134,9 +138,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       TextField(
                         controller: _username,
                         textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: '用户名',
-                          border: OutlineInputBorder(),
+                        decoration: InputDecoration(
+                          labelText: context.tr('用户名'),
+                          border: const OutlineInputBorder(),
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -147,9 +151,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         onSubmitted: (_) {
                           if (!_submitting) _submit();
                         },
-                        decoration: const InputDecoration(
-                          labelText: '密码',
-                          border: OutlineInputBorder(),
+                        decoration: InputDecoration(
+                          labelText: context.tr('密码'),
+                          border: const OutlineInputBorder(),
                         ),
                       ),
                       // 忘记密码入口：右对齐紧跟密码框，不把登录按钮顶开。
@@ -168,7 +172,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
                           child: Text(
-                            '忘记密码？',
+                            context.tr('忘记密码？'),
                             style: theme.textTheme.bodySmall,
                           ),
                         ),
@@ -187,7 +191,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         height: 44,
                         child: FilledButton(
                           onPressed: _submitting ? null : _submit,
-                          child: Text(_submitting ? '登录中…' : '登录'),
+                          child: Text(
+                            _submitting ? context.tr('登录中…') : context.tr('登录'),
+                          ),
                         ),
                       ),
                     ],
@@ -210,7 +216,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             child: Text(
-                              '或',
+                              context.tr('或'),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: scheme.onSurfaceVariant,
                               ),
@@ -231,7 +237,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               onPressed: _submitting
                                   ? null
                                   : () => _oauth('github'),
-                              child: const Text('GitHub 登录'),
+                              child: Text(context.tr('GitHub 登录')),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -240,7 +246,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               onPressed: _submitting
                                   ? null
                                   : () => _oauth('google'),
-                              child: const Text('Google 登录'),
+                              child: Text(context.tr('Google 登录')),
                             ),
                           ),
                         ],
@@ -273,11 +279,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         TextButton.icon(
                           onPressed: _submitting ? null : _webLogin,
                           icon: const Icon(Icons.language, size: 16),
-                          label: const Text('使用网页登录状态'),
+                          label: Text(context.tr('使用网页登录状态')),
                         ),
                         if (_awaitingWebLogin)
                           Text(
-                            '已在浏览器打开授权页，完成后会自动回到本窗口',
+                            context.tr('已在浏览器打开授权页，完成后会自动回到本窗口'),
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,
@@ -291,7 +297,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 capped(
                   TextButton(
                     onPressed: () => context.push('/register'),
-                    child: const Text('没有账号？立即注册'),
+                    child: Text(context.tr('没有账号？立即注册')),
                   ),
                 ),
               ],

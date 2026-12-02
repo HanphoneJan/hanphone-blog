@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_controller.dart';
+import '../../core/i18n/l10n.dart';
 import '../../core/utils/format.dart';
 import '../../data/model/message.dart';
 import '../../data/repo/community_repository.dart';
@@ -62,7 +63,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     final user = ref.read(authControllerProvider)?.user;
     if (user == null) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('请先登录')));
+          .showSnackBar(SnackBar(content: Text(context.tr('请先登录'))));
       return;
     }
     final replyTo = _replyTo;
@@ -96,7 +97,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     final replyTo = _replyTo;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('留言板')),
+      appBar: AppBar(title: Text(context.tr('留言板'))),
       body: Column(
         children: <Widget>[
           Expanded(
@@ -109,8 +110,8 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
             controller: _controller,
             onSend: _send,
             placeholder: replyTo == null
-                ? '想对博主说点什么…'
-                : '回复 @${replyTo.nickname}…',
+                ? context.tr('想对博主说点什么…')
+                : context.tr('回复 @{name}…', {'name': replyTo.nickname}),
             replyName: replyTo?.nickname,
             onCancelReply: () => setState(() => _replyTo = null),
             bottomSafe: true,
@@ -136,7 +137,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         children: <Widget>[
           AppErrorView(
-            message: async.error?.toString() ?? '加载失败',
+            message: async.error?.toString() ?? context.tr('加载失败'),
             onRetry: () => ref.invalidate(messagesProvider),
           ),
         ],
@@ -150,7 +151,9 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
           children: <Widget>[
             SizedBox(
               height: constraints.maxHeight,
-              child: const Center(child: AppEmptyView(message: '还没有留言，来踩一脚吧～')),
+              child: Center(
+                child: AppEmptyView(message: context.tr('还没有留言，来踩一脚吧～')),
+              ),
             ),
           ],
         ),
@@ -215,7 +218,7 @@ class _MessageTile extends StatelessWidget {
                     if (parent != null) ...<Widget>[
                       const SizedBox(width: 8),
                       Text(
-                        '回复 @${parent.nickname}',
+                        context.tr('回复 @{name}', {'name': parent.nickname}),
                         maxLines: 1,
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: scheme.primary,
@@ -267,7 +270,7 @@ class _AdminBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(4),
       ),
       child: Text(
-        '站长',
+        context.tr('站长'),
         style: theme.textTheme.labelSmall?.copyWith(
           color: theme.colorScheme.onPrimaryContainer,
         ),

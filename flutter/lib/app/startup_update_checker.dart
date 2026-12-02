@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/config.dart';
+import '../core/i18n/l10n.dart';
 import '../core/platform/link_opener.dart';
 import '../core/platform/platform_capabilities.dart';
 import '../core/settings/app_settings.dart';
@@ -66,12 +67,12 @@ class _StartupUpdateCheckerState extends ConsumerState<StartupUpdateChecker> {
     final open = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('发现新版本 v${release!.version}'),
+        title: Text(L10n.tr('发现新版本 v{version}', {'version': release!.version})),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxHeight: 360),
           child: SingleChildScrollView(
             child: Text(
-              body.isEmpty ? '暂无更新说明' : body,
+              body.isEmpty ? L10n.tr('暂无更新说明') : body,
               style: Theme.of(dialogContext).textTheme.bodySmall,
             ),
           ),
@@ -79,11 +80,11 @@ class _StartupUpdateCheckerState extends ConsumerState<StartupUpdateChecker> {
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('稍后'),
+            child: Text(L10n.tr('稍后')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('前往下载'),
+            child: Text(L10n.tr('前往下载')),
           ),
         ],
       ),

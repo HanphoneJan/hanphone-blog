@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/i18n/l10n.dart';
+
 import '../features/article/article_screen.dart';
 import '../features/auth/forgot_password_screen.dart';
 import '../features/admin/admin_home_screen.dart';
@@ -46,6 +48,8 @@ import '../features/project/projects_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/settings/appearance_screen.dart';
 import '../features/settings/data_management_screen.dart';
+import '../features/settings/font_picker_screen.dart';
+import '../features/settings/language_screen.dart';
 import '../features/settings/sessions_screen.dart';
 import '../features/settings/settings_screen.dart';
 import 'app_shell.dart';
@@ -229,7 +233,7 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) {
           final id = int.tryParse(state.pathParameters['userId'] ?? '');
           if (id == null) {
-            return const PlaceholderScreen(title: '会话不存在');
+            return PlaceholderScreen(title: context.tr('会话不存在'));
           }
           return ChatConversationScreen(userId: id);
         },
@@ -259,7 +263,7 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) {
           final id = int.tryParse(state.pathParameters['id'] ?? '');
           if (id == null) {
-            return const PlaceholderScreen(title: '文章不存在');
+            return PlaceholderScreen(title: context.tr('文章不存在'));
           }
           return ArticleScreen(id: id);
         },
@@ -269,7 +273,7 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) {
           final id = int.tryParse(state.pathParameters['id'] ?? '');
           if (id == null) {
-            return const PlaceholderScreen(title: '随笔不存在');
+            return PlaceholderScreen(title: context.tr('随笔不存在'));
           }
           return EssayDetailScreen(id: id);
         },
@@ -299,7 +303,7 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
           final query = state.uri.queryParameters;
           return DocPreviewScreen(
             url: query['url'] ?? '',
-            title: query['title'] ?? '文库',
+            title: query['title'] ?? context.tr('文库'),
             docId: query['docId'],
           );
         },
@@ -313,12 +317,22 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const AppearanceScreen(),
       ),
       GoRoute(
+        path: '/settings/language',
+        builder: (context, state) => const LanguageScreen(),
+      ),
+      GoRoute(
+        path: '/settings/font',
+        builder: (context, state) => const FontPickerScreen(),
+      ),
+      GoRoute(
         path: '/settings/data',
         builder: (context, state) => const DataManagementScreen(),
       ),
     ],
-    errorBuilder: (context, state) =>
-        PlaceholderScreen(title: '页面不存在', note: state.uri.toString()),
+    errorBuilder: (context, state) => PlaceholderScreen(
+      title: context.tr('页面不存在'),
+      note: state.uri.toString(),
+    ),
   );
   ref.onDispose(router.dispose);
   return router;

@@ -2,6 +2,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/auth_controller.dart';
+import '../../../core/i18n/l10n.dart';
 import '../../../data/model/mcp_key.dart';
 import '../../../data/model/person_info.dart';
 import '../../../data/model/user.dart';
@@ -133,7 +134,7 @@ class AdminPersonalController extends Notifier<AdminPersonalState> {
     state = state.copyWith(loading: true, clearMessage: true);
     final userId = ref.read(authControllerProvider)?.user?.id;
     if (userId == null) {
-      state = state.copyWith(loading: false, message: '登录状态无效，请重新登录');
+      state = state.copyWith(loading: false, message: L10n.tr('登录状态无效，请重新登录'));
       return;
     }
     final repo = ref.read(adminRepositoryProvider);
@@ -170,7 +171,7 @@ class AdminPersonalController extends Notifier<AdminPersonalState> {
     try {
       final url = await ref.read(fileRepositoryProvider).uploadAvatar(file);
       if (!ref.mounted) return;
-      state = state.copyWith(avatar: url, message: '头像已上传，保存后生效');
+      state = state.copyWith(avatar: url, message: L10n.tr('头像已上传，保存后生效'));
     } catch (error) {
       if (ref.mounted) state = state.copyWith(message: error.toString());
     } finally {
@@ -188,7 +189,7 @@ class AdminPersonalController extends Notifier<AdminPersonalState> {
       if (!ref.mounted) return null;
       if (!result.ok) {
         state = state.copyWith(
-          message: result.message.isEmpty ? '配图上传失败' : result.message,
+          message: result.message.isEmpty ? L10n.tr('配图上传失败') : result.message,
         );
         return null;
       }
@@ -222,7 +223,7 @@ class AdminPersonalController extends Notifier<AdminPersonalState> {
       }
       await ref.read(authControllerProvider.notifier).updateUser(updated);
       if (!ref.mounted) return false;
-      state = state.copyWith(user: updated, message: '已保存');
+      state = state.copyWith(user: updated, message: L10n.tr('已保存'));
       return true;
     } catch (error) {
       if (ref.mounted) state = state.copyWith(message: error.toString());
@@ -276,7 +277,7 @@ class AdminPersonalController extends Notifier<AdminPersonalState> {
         items: state.items
             .where((each) => each.id != id)
             .toList(growable: false),
-        message: '已删除',
+        message: L10n.tr('已删除'),
       );
     } catch (error) {
       if (ref.mounted) state = state.copyWith(message: error.toString());
@@ -337,7 +338,7 @@ class AdminPersonalController extends Notifier<AdminPersonalState> {
         keys: state.keys
             .where((item) => item.id != key.id)
             .toList(growable: false),
-        message: '已删除',
+        message: L10n.tr('已删除'),
       );
     } catch (error) {
       if (ref.mounted) state = state.copyWith(message: error.toString());

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:media_kit/media_kit.dart';
 
+import '../../core/i18n/l10n.dart';
 import '../../core/utils/lrc.dart';
 import '../../data/model/music.dart';
 import '../../data/repo/music_repository.dart';
@@ -14,9 +15,9 @@ enum PlayMode { list, single, shuffle }
 
 extension PlayModeLabel on PlayMode {
   String get label => switch (this) {
-    PlayMode.list => '列表循环',
-    PlayMode.single => '单曲循环',
-    PlayMode.shuffle => '随机播放',
+    PlayMode.list => L10n.tr('列表循环'),
+    PlayMode.single => L10n.tr('单曲循环'),
+    PlayMode.shuffle => L10n.tr('随机播放'),
   };
 
   PlayMode get next => switch (this) {
@@ -186,7 +187,7 @@ class MusicController extends Notifier<MusicState> {
         }),
       );
     } catch (error) {
-      return MusicState(error: '播放器初始化失败：$error');
+      return MusicState(error: L10n.tr('播放器初始化失败：{error}', {'error': error}));
     }
 
     final handler = musicAudioHandler;
@@ -222,7 +223,7 @@ class MusicController extends Notifier<MusicState> {
     try {
       final tracks = await ref.read(musicRepositoryProvider).playlist();
       if (tracks.isEmpty) {
-        state = state.copyWith(loading: false, error: '歌单加载失败，请稍后重试');
+        state = state.copyWith(loading: false, error: L10n.tr('歌单加载失败，请稍后重试'));
         return;
       }
       state = state.copyWith(
@@ -244,7 +245,7 @@ class MusicController extends Notifier<MusicState> {
     if (index < 0 || index >= state.tracks.length) return;
     final player = _player;
     if (player == null) {
-      state = state.copyWith(error: '播放器不可用（Linux 需要安装 libmpv）');
+      state = state.copyWith(error: L10n.tr('播放器不可用（Linux 需要安装 libmpv）'));
       return;
     }
     final track = state.tracks[index];
@@ -268,7 +269,7 @@ class MusicController extends Notifier<MusicState> {
           preparing: false,
           playing: false,
           lyricsLoading: false,
-          error: '该歌曲暂不可播放（可能需要会员）',
+          error: L10n.tr('该歌曲暂不可播放（可能需要会员）'),
         );
         return;
       }

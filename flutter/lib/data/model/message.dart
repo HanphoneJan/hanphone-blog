@@ -1,5 +1,7 @@
 import '../../core/utils/json.dart';
 
+import '../../core/i18n/l10n.dart';
+
 class Message {
   const Message({
     required this.id,
@@ -23,13 +25,14 @@ class Message {
     final rawParent = json['parentMessage'];
     return Message(
       id: asInt(json['id']),
-      nickname: asString(json['nickname']) ?? '匿名',
+      nickname: asString(json['nickname']) ?? L10n.tr('匿名'),
       avatar: asString(json['avatar']),
       content: asString(json['content']) ?? '',
       createTime: parseApiDate(json['createTime']),
       adminMessage: asBool(json['adminMessage']),
-      parentMessage:
-          rawParent is Map ? Message.fromJson(asMap(rawParent)) : null,
+      parentMessage: rawParent is Map
+          ? Message.fromJson(asMap(rawParent))
+          : null,
     );
   }
 }

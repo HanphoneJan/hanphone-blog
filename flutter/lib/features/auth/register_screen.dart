@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_controller.dart';
+import '../../core/i18n/l10n.dart';
 import '../../core/utils/validation.dart';
 import '../../data/repo/account_repository.dart';
 
@@ -46,11 +47,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   Future<void> _sendCaptcha() async {
     final email = _email.text.trim();
     if (email.isEmpty) {
-      setState(() => _error = '请先填写邮箱');
+      setState(() => _error = context.tr('请先填写邮箱'));
       return;
     }
     if (!isValidEmail(email)) {
-      setState(() => _error = '请输入有效邮箱');
+      setState(() => _error = context.tr('请输入有效邮箱'));
       return;
     }
     if (_countdown > 0 || _sendingCaptcha) return;
@@ -93,15 +94,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         email.isEmpty ||
         password.isEmpty ||
         captcha.isEmpty) {
-      setState(() => _error = '请填写完整信息');
+      setState(() => _error = context.tr('请填写完整信息'));
       return;
     }
     if (!isValidEmail(email)) {
-      setState(() => _error = '请输入有效邮箱');
+      setState(() => _error = context.tr('请输入有效邮箱'));
       return;
     }
     if (!isValidPassword(password)) {
-      setState(() => _error = '密码至少 6 位，且包含字母和数字');
+      setState(() => _error = context.tr('密码至少 6 位，且包含字母和数字'));
       return;
     }
     setState(() {
@@ -162,7 +163,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    '注册云林有风',
+                    context.tr('注册云林有风'),
                     textAlign: TextAlign.center,
                     style: theme.textTheme.titleLarge,
                   ),
@@ -170,18 +171,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   TextField(
                     controller: _username,
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: '用户名',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: context.tr('用户名'),
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _nickname,
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: '昵称（可选）',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: context.tr('昵称（可选）'),
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -193,9 +194,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           controller: _email,
                           keyboardType: TextInputType.emailAddress,
                           textInputAction: TextInputAction.next,
-                          decoration: const InputDecoration(
-                            labelText: '邮箱',
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: context.tr('邮箱'),
+                            border: const OutlineInputBorder(),
                           ),
                         ),
                       ),
@@ -209,7 +210,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           child: Text(
                             _countdown > 0
                                 ? '${_countdown}s'
-                                : (_sendingCaptcha ? '发送中' : '获取验证码'),
+                                : (_sendingCaptcha
+                                      ? context.tr('发送中')
+                                      : context.tr('获取验证码')),
                           ),
                         ),
                       ),
@@ -220,9 +223,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     controller: _password,
                     obscureText: true,
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: '密码',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: context.tr('密码'),
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -232,9 +235,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     onSubmitted: (_) {
                       if (!_submitting) _submit();
                     },
-                    decoration: const InputDecoration(
-                      labelText: '邮箱验证码',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: context.tr('邮箱验证码'),
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                   if (_error != null)
@@ -252,14 +255,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     height: 44,
                     child: FilledButton(
                       onPressed: _submitting ? null : _submit,
-                      child: Text(_submitting ? '注册中…' : '注册并登录'),
+                      child: Text(
+                        _submitting ? context.tr('注册中…') : context.tr('注册并登录'),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 4),
                   Center(
                     child: TextButton(
                       onPressed: _submitting ? null : () => context.pop(),
-                      child: const Text('已有账号？去登录'),
+                      child: Text(context.tr('已有账号？去登录')),
                     ),
                   ),
                 ],

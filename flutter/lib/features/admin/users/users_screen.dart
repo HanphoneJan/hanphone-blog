@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/l10n.dart';
 import '../../../data/model/user.dart';
 import '../../../data/repo/file_repository.dart';
 import '../../../ui/components/image_input_field.dart';
@@ -43,7 +44,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
               .toList(growable: false);
 
     return AdminScaffold(
-      title: '用户管理',
+      title: context.tr('用户管理'),
       child: Column(
         children: <Widget>[
           Padding(
@@ -51,13 +52,13 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             child: SearchField(
               controller: _search,
               onChanged: controller.search,
-              placeholder: '搜索昵称 / 登录名 / 邮箱',
+              placeholder: context.tr('搜索昵称 / 登录名 / 邮箱'),
             ),
           ),
           Align(
             alignment: Alignment.centerLeft,
             child: Text(
-              '共 ${filtered.length} 位用户',
+              context.tr('共 {count} 位用户', {'count': filtered.length}),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -75,7 +76,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                   else if (state.error != null && state.items.isEmpty)
                     AdminEmpty(state.error!)
                   else if (filtered.isEmpty)
-                    const AdminEmpty('没有匹配的用户')
+                    AdminEmpty(context.tr('没有匹配的用户'))
                   else
                     for (final user in filtered) ...<Widget>[
                       _UserRow(
@@ -89,10 +90,11 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                         onDelete: () async {
                           final ok = await confirmAdmin(
                             context,
-                            title: '删除用户',
-                            message:
-                                '确定删除「${user.nickname ?? user.username ?? ''}」？此操作不可撤销。',
-                            confirmText: '删除',
+                            title: context.tr('删除用户'),
+                            message: context.tr('确定删除「{name}」？此操作不可撤销。', {
+                              'name': user.nickname ?? user.username ?? '',
+                            }),
+                            confirmText: context.tr('删除'),
                             destructive: true,
                           );
                           if (ok) await controller.delete(user);
@@ -161,7 +163,7 @@ class _UserRow extends StatelessWidget {
         children: <Widget>[
           Avatar(
             url: user.avatar,
-            name: user.nickname ?? user.username ?? '匿',
+            name: user.nickname ?? user.username ?? context.tr('匿'),
             size: 34,
           ),
           const SizedBox(width: 10),
@@ -173,7 +175,7 @@ class _UserRow extends StatelessWidget {
                   children: <Widget>[
                     Flexible(
                       child: Text(
-                        user.nickname ?? '（未设置昵称）',
+                        user.nickname ?? context.tr('（未设置昵称）'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodyLarge,
@@ -181,11 +183,11 @@ class _UserRow extends StatelessWidget {
                     ),
                     if (user.type == '1') ...<Widget>[
                       const SizedBox(width: 6),
-                      const AdminBadge('管理员'),
+                      AdminBadge(context.tr('管理员')),
                     ],
                     if (isSelf) ...<Widget>[
                       const SizedBox(width: 6),
-                      AdminBadge('我', color: scheme.secondary),
+                      AdminBadge(context.tr('我'), color: scheme.secondary),
                     ],
                   ],
                 ),
@@ -203,15 +205,15 @@ class _UserRow extends StatelessWidget {
             ),
           ),
           AdminRowMenu(<AdminMenuAction>[
-            AdminMenuAction('编辑资料', onTap: onEdit),
+            AdminMenuAction(context.tr('编辑资料'), onTap: onEdit),
             AdminMenuAction(
-              user.type == '1' ? '取消管理员' : '设为管理员',
+              user.type == '1' ? context.tr('取消管理员') : context.tr('设为管理员'),
               onTap: onToggleAdmin,
               enabled: !protected,
             ),
-            AdminMenuAction('重置密码', onTap: onReset),
+            AdminMenuAction(context.tr('重置密码'), onTap: onReset),
             AdminMenuAction(
-              '删除',
+              context.tr('删除'),
               onTap: onDelete,
               enabled: !protected,
               destructive: true,
@@ -270,15 +272,17 @@ class _UserEditDialogState extends State<_UserEditDialog> {
   Future<void> _save() async {
     if (_saving) return;
     if (_nickname.text.trim().isEmpty) {
-      setState(() => _error = '昵称不能为空');
+      setState(() => _error = context.tr('昵称不能为空'));
       return;
     }
     if (_email.text.trim() != (widget.user.email ?? '').trim()) {
       final ok = await confirmAdmin(
         context,
-        title: '确认修改邮箱',
-        message: '改完后该用户下次登录需使用新邮箱：${_email.text.trim()}',
-        confirmText: '确认修改',
+        title: context.tr('确认修改邮箱'),
+        message: context.tr('改完后该用户下次登录需使用新邮箱：{email}', {
+          'email': _email.text.trim(),
+        }),
+        confirmText: context.tr('确认修改'),
       );
       if (!ok) return;
     }
@@ -313,14 +317,16 @@ class _UserEditDialogState extends State<_UserEditDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const Text('编辑用户'),
+              Text(context.tr('编辑用户')),
               const SizedBox(height: 10),
               Flexible(
                 child: SingleChildScrollView(
                   child: Column(
                     children: <Widget>[
                       Text(
-                        '用户名 ${widget.user.username ?? '—'}（不可修改）',
+                        context.tr('用户名 {username}（不可修改）', {
+                          'username': widget.user.username ?? '—',
+                        }),
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           color: Theme.of(context).colorScheme.outline,
                         ),
@@ -329,17 +335,20 @@ class _UserEditDialogState extends State<_UserEditDialog> {
                       ImageInputField(
                         value: _avatar,
                         onChanged: (value) => setState(() => _avatar = value),
-                        label: '头像',
+                        label: context.tr('头像'),
                         uploading: _uploading,
                         round: true,
                         onPick: _pick,
                       ),
                       const SizedBox(height: 10),
-                      AdminField(controller: _nickname, label: '昵称'),
+                      AdminField(
+                        controller: _nickname,
+                        label: context.tr('昵称'),
+                      ),
                       const SizedBox(height: 10),
                       AdminField(
                         controller: _email,
-                        label: '邮箱',
+                        label: context.tr('邮箱'),
                         keyboardType: TextInputType.emailAddress,
                       ),
                       if (_error != null)
@@ -364,12 +373,14 @@ class _UserEditDialogState extends State<_UserEditDialog> {
                     onPressed: _saving
                         ? null
                         : () => Navigator.of(context).pop(),
-                    child: const Text('取消'),
+                    child: Text(context.tr('取消')),
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
                     onPressed: _saving ? null : _save,
-                    child: Text(_saving ? '保存中…' : '保存'),
+                    child: Text(
+                      _saving ? context.tr('保存中…') : context.tr('保存'),
+                    ),
                   ),
                 ],
               ),
@@ -406,11 +417,11 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
 
   Future<void> _submit() async {
     if (_password.text.length < 6) {
-      setState(() => _error = '密码至少 6 位');
+      setState(() => _error = context.tr('密码至少 6 位'));
       return;
     }
     if (_password.text != _confirm.text) {
-      setState(() => _error = '两次输入的密码不一致');
+      setState(() => _error = context.tr('两次输入的密码不一致'));
       return;
     }
     setState(() {
@@ -430,18 +441,28 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('重置密码'),
+      title: Text(context.tr('重置密码')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Text(
-            '为「${widget.user.nickname ?? widget.user.username ?? ''}」设置新密码，重置后该用户所有设备需重新登录。',
+            context.tr('为「{name}」设置新密码，重置后该用户所有设备需重新登录。', {
+              'name': widget.user.nickname ?? widget.user.username ?? '',
+            }),
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 10),
-          AdminField(controller: _password, label: '新密码', obscure: true),
+          AdminField(
+            controller: _password,
+            label: context.tr('新密码'),
+            obscure: true,
+          ),
           const SizedBox(height: 10),
-          AdminField(controller: _confirm, label: '确认新密码', obscure: true),
+          AdminField(
+            controller: _confirm,
+            label: context.tr('确认新密码'),
+            obscure: true,
+          ),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -455,11 +476,11 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
       actions: <Widget>[
         TextButton(
           onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          child: const Text('取消'),
+          child: Text(context.tr('取消')),
         ),
         FilledButton(
           onPressed: _busy ? null : _submit,
-          child: Text(_busy ? '重置中…' : '重置'),
+          child: Text(_busy ? context.tr('重置中…') : context.tr('重置')),
         ),
       ],
     );

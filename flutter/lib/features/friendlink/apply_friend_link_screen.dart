@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/i18n/l10n.dart';
 import '../../core/net/api_client_provider.dart';
 import '../../core/net/api_exception.dart';
 import '../../core/net/api_result.dart';
@@ -75,7 +76,7 @@ class _ApplyFriendLinkScreenState extends ConsumerState<ApplyFriendLinkScreen> {
         final message = asString(map['message']) ?? asString(map['error']);
         if (message != null && message.isNotEmpty) return message;
       }
-      return '网络异常，请稍后重试';
+      return L10n.tr('网络异常，请稍后重试');
     }
     return error.toString();
   }
@@ -94,7 +95,7 @@ class _ApplyFriendLinkScreenState extends ConsumerState<ApplyFriendLinkScreen> {
     final json = asMap(response.data);
     final url = asString(json['url']);
     if (asInt(json['code']) != 200 || url == null || url.isEmpty) {
-      throw const ApiException('图片上传失败，请稍后重试');
+      throw ApiException(L10n.tr('图片上传失败，请稍后重试'));
     }
     return url;
   }
@@ -119,19 +120,22 @@ class _ApplyFriendLinkScreenState extends ConsumerState<ApplyFriendLinkScreen> {
     try {
       final size = await file.length();
       if (size > 10 * 1024 * 1024) {
-        throw const ApiException('图片不能超过 10MB');
+        throw ApiException(L10n.tr('图片不能超过 10MB'));
       }
       final url = await _uploadPublicImage(file.path, file.name);
       if (!mounted) return;
       target.text = url;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(avatar ? '头像已上传' : '截图已上传')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(avatar ? context.tr('头像已上传') : context.tr('截图已上传')),
+        ),
+      );
     } catch (error) {
       if (!mounted) return;
       setState(
         () => _error = avatar
-            ? '头像上传失败：${_errorText(error)}'
-            : '截图上传失败：${_errorText(error)}',
+            ? context.tr('头像上传失败：{error}', {'error': _errorText(error)})
+            : context.tr('截图上传失败：{error}', {'error': _errorText(error)}),
       );
     } finally {
       if (mounted) {
@@ -154,14 +158,14 @@ class _ApplyFriendLinkScreenState extends ConsumerState<ApplyFriendLinkScreen> {
     final applyText = _applyText.text.trim();
 
     if (_mode == _ApplyMode.form) {
-      if (name.isEmpty) return _fail('请填写网站名称');
-      if (url.isEmpty) return _fail('请填写网站地址');
+      if (name.isEmpty) return _fail(context.tr('请填写网站名称'));
+      if (url.isEmpty) return _fail(context.tr('请填写网站地址'));
       if (!url.startsWith('http://') && !url.startsWith('https://')) {
-        return _fail('网站地址需以 http:// 或 https:// 开头');
+        return _fail(context.tr('网站地址需以 http:// 或 https:// 开头'));
       }
-      if (description.isEmpty) return _fail('请填写网站描述');
+      if (description.isEmpty) return _fail(context.tr('请填写网站描述'));
     } else if (applyText.isEmpty) {
-      return _fail('请粘贴站点信息');
+      return _fail(context.tr('请粘贴站点信息'));
     }
 
     setState(() {
@@ -196,14 +200,14 @@ class _ApplyFriendLinkScreenState extends ConsumerState<ApplyFriendLinkScreen> {
       unwrapResult<FriendLink>(
         response,
         (data) => FriendLink.fromJson(asMap(data)),
-        fallbackMessage: '申请失败，请稍后重试',
+        fallbackMessage: L10n.tr('申请失败，请稍后重试'),
       );
       if (!mounted) return;
       _requestId = const Uuid().v4();
       final messenger = ScaffoldMessenger.of(context);
       ref.invalidate(friendLinksProvider);
       context.pop();
-      messenger.showSnackBar(const SnackBar(content: Text('申请已提交，等待审核')));
+      messenger.showSnackBar(SnackBar(content: Text(context.tr('申请已提交，等待审核'))));
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = _errorText(error));
@@ -217,7 +221,7 @@ class _ApplyFriendLinkScreenState extends ConsumerState<ApplyFriendLinkScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('申请友链')),
+      appBar: AppBar(title: Text(context.tr('申请友链'))),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
@@ -229,7 +233,7 @@ class _ApplyFriendLinkScreenState extends ConsumerState<ApplyFriendLinkScreen> {
                 Row(
                   children: <Widget>[
                     FilterChip(
-                      label: const Text('表单填写'),
+                      label: Text(context.tr('表单填写')),
                       selected: _mode == _ApplyMode.form,
                       onSelected: (_) =>
                           setState(() => _mode = _ApplyMode.form),
@@ -237,7 +241,7 @@ class _ApplyFriendLinkScreenState extends ConsumerState<ApplyFriendLinkScreen> {
                     ),
                     const SizedBox(width: 8),
                     FilterChip(
-                      label: const Text('文本粘贴'),
+                      label: Text(context.tr('文本粘贴')),
                       selected: _mode == _ApplyMode.text,
                       onSelected: (_) =>
                           setState(() => _mode = _ApplyMode.text),
@@ -325,14 +329,16 @@ class _ApplyFriendLinkScreenState extends ConsumerState<ApplyFriendLinkScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          '粘贴 JSON / YAML / 中文键值对均可，例如：',
+                          context.tr('粘贴 JSON / YAML / 中文键值对均可，例如：'),
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '名称: 云林有风\n链接: https://example.com\n描述: 一句话介绍\n头像 / 截图 / RSS / 昵称 / 颜色（可选）',
+                          context.tr(
+                            '名称: 云林有风\n链接: https://example.com\n描述: 一句话介绍\n头像 / 截图 / RSS / 昵称 / 颜色（可选）',
+                          ),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                             height: 1.5,
@@ -373,12 +379,12 @@ class _ApplyFriendLinkScreenState extends ConsumerState<ApplyFriendLinkScreen> {
                             height: 18,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Text('提交申请'),
+                        : Text(context.tr('提交申请')),
                   ),
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  '提交后需人工审核，通过后会出现在友链页。',
+                  context.tr('提交后需人工审核，通过后会出现在友链页。'),
                   textAlign: TextAlign.center,
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: scheme.outline,
@@ -409,8 +415,8 @@ class _ApplyFriendLinkScreenState extends ConsumerState<ApplyFriendLinkScreen> {
       maxLines: maxLines,
       style: Theme.of(context).textTheme.bodyMedium,
       decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
+        labelText: context.tr(label),
+        hintText: hint == null ? null : context.tr(hint),
         border: const OutlineInputBorder(),
         isDense: true,
       ),
@@ -445,7 +451,7 @@ class _ImageUploadRow extends StatelessWidget {
         ],
         TextButton(
           onPressed: uploading ? null : onPick,
-          child: Text(uploading ? '上传中…' : '从相册选择'),
+          child: Text(uploading ? context.tr('上传中…') : context.tr('从相册选择')),
         ),
         if (uploading) ...<Widget>[
           const SizedBox(width: 10),
@@ -458,7 +464,7 @@ class _ImageUploadRow extends StatelessWidget {
           const SizedBox(width: 10),
           Flexible(
             child: Text(
-              hint,
+              context.tr(hint),
               style: theme.textTheme.labelSmall?.copyWith(
                 color: theme.colorScheme.outline,
               ),

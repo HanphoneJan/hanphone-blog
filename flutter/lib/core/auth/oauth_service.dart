@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config.dart';
+import '../i18n/l10n.dart';
 import '../deeplink.dart';
 import '../platform/link_opener.dart';
 import '../utils/log.dart';
@@ -46,7 +47,9 @@ class OAuthService {
       '${AppConfig.apiBase}oauth/$provider/authorize?state=app',
     );
     final ok = await _ref.read(linkOpenerProvider).open(url);
-    if (!ok) lastError.value = '无法打开浏览器，请检查系统默认浏览器';
+    if (!ok) {
+      lastError.value = L10n.tr('无法打开浏览器，请检查系统默认浏览器');
+    }
   }
 
   Future<void> _handle(Uri uri) async {
@@ -79,7 +82,7 @@ class OAuthService {
 
     final error = link.error;
     if (error != null && error.isNotEmpty) {
-      lastError.value = '授权失败：$error';
+      lastError.value = L10n.tr('授权失败：{error}', {'error': error});
       return;
     }
     if (link.code.isEmpty) return;
@@ -101,11 +104,11 @@ class OAuthService {
   }
 }
 
-final Provider<OAuthService> oauthServiceProvider = Provider<OAuthService>(
-  (ref) {
-    final service = OAuthService(ref);
-    unawaited(service.start());
-    ref.onDispose(service.dispose);
-    return service;
-  },
-);
+final Provider<OAuthService> oauthServiceProvider = Provider<OAuthService>((
+  ref,
+) {
+  final service = OAuthService(ref);
+  unawaited(service.start());
+  ref.onDispose(service.dispose);
+  return service;
+});

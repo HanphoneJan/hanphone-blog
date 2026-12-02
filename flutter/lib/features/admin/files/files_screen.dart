@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/config.dart';
+import '../../../core/i18n/l10n.dart';
 import '../../../core/platform/link_opener.dart';
 import '../../../core/utils/format.dart';
 import '../../../data/model/file_entry.dart';
@@ -39,7 +40,7 @@ class _AdminFilesScreenState extends ConsumerState<AdminFilesScreen> {
         if (!didPop) await controller.up();
       },
       child: AdminScaffold(
-        title: '文件管理',
+        title: context.tr('文件管理'),
         actions: <Widget>[
           TextButton.icon(
             onPressed: state.uploading || atRoot
@@ -55,13 +56,15 @@ class _AdminFilesScreenState extends ConsumerState<AdminFilesScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.upload_file, size: 18),
-            label: Text(state.uploading ? '上传中…' : '上传'),
+            label: Text(
+              state.uploading ? context.tr('上传中…') : context.tr('上传'),
+            ),
           ),
           TextButton(
             onPressed: state.creating
                 ? null
                 : () => _createDirectory(controller),
-            child: const Text('新建文件夹'),
+            child: Text(context.tr('新建文件夹')),
           ),
         ],
         child: Column(
@@ -72,7 +75,7 @@ class _AdminFilesScreenState extends ConsumerState<AdminFilesScreen> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Text(
-                  '根目录只展示命名空间；请先进入一个命名空间再上传文件。',
+                  context.tr('根目录只展示命名空间；请先进入一个命名空间再上传文件。'),
                   style: Theme.of(context).textTheme.labelSmall
                       ?.copyWith(color: Theme.of(context).colorScheme.outline),
                 ),
@@ -82,7 +85,7 @@ class _AdminFilesScreenState extends ConsumerState<AdminFilesScreen> {
             else if (state.loading && state.items.isEmpty)
               const AdminLoading()
             else if (state.items.isEmpty)
-              const AdminEmpty('这个目录还是空的')
+              AdminEmpty(context.tr('这个目录还是空的'))
             else
               Expanded(
                 child: RefreshIndicator(
@@ -113,13 +116,23 @@ class _AdminFilesScreenState extends ConsumerState<AdminFilesScreen> {
                         onDelete: () async {
                           final ok = await confirmAdmin(
                             context,
-                            title: entry.isDirectory ? '删除文件夹' : '删除文件',
+                            title: entry.isDirectory
+                                ? context.tr('删除文件夹')
+                                : context.tr('删除文件'),
                             message: entry.isDirectory
                                 ? (atRoot
-                                      ? '「${entry.name}」是一个根级命名空间，删除会清空其中全部内容（所有附件/文档），且不可恢复。确定继续？'
-                                      : '将删除「${entry.name}」及其中全部内容，且不可恢复。确定继续？')
-                                : '确定删除「${entry.name}」？删除后不可恢复。',
-                            confirmText: '删除',
+                                      ? context.tr(
+                                          '「{name}」是一个根级命名空间，删除会清空其中全部内容（所有附件/文档），且不可恢复。确定继续？',
+                                          {'name': entry.name},
+                                        )
+                                      : context.tr(
+                                          '将删除「{name}」及其中全部内容，且不可恢复。确定继续？',
+                                          {'name': entry.name},
+                                        ))
+                                : context.tr('确定删除「{name}」？删除后不可恢复。', {
+                                    'name': entry.name,
+                                  }),
+                            confirmText: context.tr('删除'),
                             destructive: true,
                           );
                           if (ok) await controller.delete(entry);
@@ -140,16 +153,22 @@ class _AdminFilesScreenState extends ConsumerState<AdminFilesScreen> {
     final created = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('新建文件夹'),
+        title: Text(context.tr('新建文件夹')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            AdminField(controller: text, label: '文件夹名称', hint: '例如：essay-2026'),
+            AdminField(
+              controller: text,
+              label: context.tr('文件夹名称'),
+              hint: context.tr('例如：essay-2026'),
+            ),
             const SizedBox(height: 6),
             Text(
               ref.read(adminFilesProvider).path == null
-                  ? '将创建在根目录下'
-                  : '将创建在 ${ref.read(adminFilesProvider).path} 下',
+                  ? context.tr('将创建在根目录下')
+                  : context.tr('将创建在 {path} 下', {
+                      'path': ref.read(adminFilesProvider).path,
+                    }),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
@@ -157,14 +176,14 @@ class _AdminFilesScreenState extends ConsumerState<AdminFilesScreen> {
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
+            child: Text(context.tr('取消')),
           ),
           FilledButton(
             onPressed: () async {
               final ok = await controller.createDirectory(text.text);
               if (context.mounted) Navigator.of(context).pop(ok);
             },
-            child: const Text('创建'),
+            child: Text(context.tr('创建')),
           ),
         ],
       ),
@@ -196,7 +215,7 @@ class _Breadcrumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final crumbs = <(String?, String)>[(null, '根目录')];
+    final crumbs = <(String?, String)>[(null, context.tr('根目录'))];
     if (path != null && path!.isNotEmpty) {
       var acc = '';
       for (final segment in path!.split('/').where((part) => part.isNotEmpty)) {
@@ -277,7 +296,7 @@ class _FileRow extends StatelessWidget {
                   ),
                   Text(
                     entry.isDirectory
-                        ? '文件夹'
+                        ? context.tr('文件夹')
                         : '${_size(entry.size)}${formatDateTime(entry.mtime).isEmpty ? '' : ' · ${formatDateTime(entry.mtime)}'}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -288,8 +307,12 @@ class _FileRow extends StatelessWidget {
               ),
             ),
             AdminRowMenu(<AdminMenuAction>[
-              AdminMenuAction('打开', onTap: onOpen),
-              AdminMenuAction('删除', onTap: onDelete, destructive: true),
+              AdminMenuAction(context.tr('打开'), onTap: onOpen),
+              AdminMenuAction(
+                context.tr('删除'),
+                onTap: onDelete,
+                destructive: true,
+              ),
             ]),
           ],
         ),

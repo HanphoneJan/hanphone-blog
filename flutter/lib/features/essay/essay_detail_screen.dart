@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/auth/auth_controller.dart';
 import '../../core/auth/auth_guard.dart';
 import '../../core/config.dart';
+import '../../core/i18n/l10n.dart';
 import '../../core/utils/format.dart';
 import '../../data/model/comment.dart';
 import '../../data/model/essay.dart';
@@ -57,13 +58,15 @@ class _EssayDetailScreenState extends ConsumerState<EssayDetailScreen> {
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('随笔链接已复制')));
+        .showSnackBar(SnackBar(content: Text(context.tr('随笔链接已复制'))));
   }
 
   Future<void> _toggleLike() async {
     final data = ref.read(essayDetailProvider(widget.id)).value;
     if (data == null) return;
-    if (!ensureSignedIn(context, ref, message: '登录后才能点赞')) return;
+    if (!ensureSignedIn(context, ref, message: context.tr('登录后才能点赞'))) {
+      return;
+    }
     final userId = ref.read(authControllerProvider)?.user?.id;
     if (userId == null) return;
 
@@ -93,14 +96,19 @@ class _EssayDetailScreenState extends ConsumerState<EssayDetailScreen> {
   }
 
   Future<void> _toggleBookmark(bool bookmarked) async {
-    if (!ensureSignedIn(context, ref, message: '登录后才能收藏')) return;
+    if (!ensureSignedIn(context, ref, message: context.tr('登录后才能收藏'))) {
+      return;
+    }
     try {
       await ref
           .read(bookmarkStoreProvider.notifier)
           .toggle('ESSAY', '${widget.id}');
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(bookmarked ? '已取消收藏' : '已收藏')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(bookmarked ? context.tr('已取消收藏') : context.tr('已收藏')),
+        ),
+      );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -109,7 +117,7 @@ class _EssayDetailScreenState extends ConsumerState<EssayDetailScreen> {
   }
 
   Future<void> _openComment(EssayComment? replyTo) async {
-    if (!ensureSignedIn(context, ref, message: '请先登录')) return;
+    if (!ensureSignedIn(context, ref, message: context.tr('请先登录'))) return;
     final posted = await showDialog<EssayComment>(
       context: context,
       builder: (dialogContext) =>
@@ -197,7 +205,7 @@ class _EssayDetailScreenState extends ConsumerState<EssayDetailScreen> {
                     children: <Widget>[
                       Avatar(
                         url: essay.user?.avatar,
-                        name: essay.user?.displayName ?? '友',
+                        name: essay.user?.displayName ?? context.tr('友'),
                         size: 42,
                         radius: 8,
                       ),
@@ -207,7 +215,7 @@ class _EssayDetailScreenState extends ConsumerState<EssayDetailScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(
-                              essay.user?.displayName ?? '友',
+                              essay.user?.displayName ?? context.tr('友'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodyLarge?.copyWith(
@@ -265,7 +273,7 @@ class _EssayDetailScreenState extends ConsumerState<EssayDetailScreen> {
                     vertical: 4,
                   ),
                   child: Text(
-                    '评论（${comments.length}）',
+                    context.tr('评论（{count}）', {'count': comments.length}),
                     style: theme.textTheme.titleMedium,
                   ),
                 ),
@@ -311,18 +319,18 @@ class _EssayDetailScreenState extends ConsumerState<EssayDetailScreen> {
                   children: <Widget>[
                     BottomActionItem(
                       icon: liked ? Icons.favorite : Icons.favorite_border,
-                      label: '点赞 $likes',
+                      label: context.tr('点赞 {count}', {'count': likes}),
                       tint: liked ? scheme.primary : scheme.onSurfaceVariant,
                       onTap: _toggleLike,
                     ),
                     BottomActionItem(
                       icon: Icons.email,
-                      label: '评论',
+                      label: context.tr('评论'),
                       onTap: () => _openComment(null),
                     ),
                     BottomActionItem(
                       icon: bookmarked ? Icons.bookmark : Icons.bookmark_border,
-                      label: '收藏',
+                      label: context.tr('收藏'),
                       tint: bookmarked
                           ? scheme.primary
                           : scheme.onSurfaceVariant,
@@ -330,7 +338,7 @@ class _EssayDetailScreenState extends ConsumerState<EssayDetailScreen> {
                     ),
                     BottomActionItem(
                       icon: Icons.share,
-                      label: '分享',
+                      label: context.tr('分享'),
                       onTap: _share,
                     ),
                   ],
@@ -379,7 +387,7 @@ class _EssayCommentTile extends StatelessWidget {
           children: <Widget>[
             Avatar(
               url: comment.user?.avatar,
-              name: comment.user?.displayName ?? '友',
+              name: comment.user?.displayName ?? context.tr('友'),
               size: 36,
             ),
             const SizedBox(width: 10),
@@ -391,7 +399,7 @@ class _EssayCommentTile extends StatelessWidget {
                     children: <Widget>[
                       Flexible(
                         child: Text(
-                          comment.user?.displayName ?? '友',
+                          comment.user?.displayName ?? context.tr('友'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodyMedium?.copyWith(
@@ -403,7 +411,7 @@ class _EssayCommentTile extends StatelessWidget {
                       if (comment.adminComment) ...<Widget>[
                         const SizedBox(width: 6),
                         Text(
-                          '【博主】',
+                          context.tr('【博主】'),
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: scheme.primary,
                           ),
@@ -481,24 +489,28 @@ class _EssayCommentDialogState extends ConsumerState<_EssayCommentDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final replyName = widget.replyTo?.user?.displayName ?? '匿名';
+    final replyName = widget.replyTo?.user?.displayName ?? context.tr('匿名');
     return AlertDialog(
-      title: Text(widget.replyTo == null ? '发表评论' : '回复 @$replyName'),
+      title: Text(
+        widget.replyTo == null
+            ? context.tr('发表评论')
+            : context.tr('回复 @{name}', {'name': replyName}),
+      ),
       content: TextField(
         controller: _controller,
         autofocus: true,
         minLines: 2,
         maxLines: 5,
         enabled: !_sending,
-        decoration: const InputDecoration(
-          labelText: '说点什么…',
-          border: OutlineInputBorder(),
+        decoration: InputDecoration(
+          labelText: context.tr('说点什么…'),
+          border: const OutlineInputBorder(),
         ),
       ),
       actions: <Widget>[
         TextButton(
           onPressed: _sending ? null : () => Navigator.of(context).pop(),
-          child: const Text('取消'),
+          child: Text(context.tr('取消')),
         ),
         ValueListenableBuilder<TextEditingValue>(
           valueListenable: _controller,
@@ -506,7 +518,7 @@ class _EssayCommentDialogState extends ConsumerState<_EssayCommentDialog> {
             final enabled = !_sending && value.text.trim().isNotEmpty;
             return TextButton(
               onPressed: enabled ? _submit : null,
-              child: Text(_sending ? '发送中…' : '发送'),
+              child: Text(_sending ? context.tr('发送中…') : context.tr('发送')),
             );
           },
         ),

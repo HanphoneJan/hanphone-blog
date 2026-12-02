@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/i18n/l10n.dart';
 import '../../../data/model/doc.dart';
 import '../../../data/repo/admin_repository.dart';
 import '../admin_scaffold.dart';
@@ -17,11 +18,11 @@ class AdminDocsScreen extends ConsumerWidget {
     final state = ref.watch(adminDocsProvider);
     final controller = ref.read(adminDocsProvider.notifier);
     return AdminScaffold(
-      title: '文库管理',
+      title: context.tr('文库管理'),
       actions: <Widget>[
         TextButton(
           onPressed: () => _edit(context, ref, controller, null),
-          child: const Text('新增'),
+          child: Text(context.tr('新增')),
         ),
       ],
       child: RefreshIndicator(
@@ -35,7 +36,7 @@ class AdminDocsScreen extends ConsumerWidget {
             else if (state.error != null && state.items.isEmpty)
               AdminEmpty(state.error!)
             else if (state.items.isEmpty)
-              const AdminEmpty('还没有文库文件')
+              AdminEmpty(context.tr('还没有文库文件'))
             else
               for (final doc in state.items) ...<Widget>[
                 _DocRow(
@@ -46,9 +47,12 @@ class AdminDocsScreen extends ConsumerWidget {
                   onDelete: () async {
                     final ok = await confirmAdmin(
                       context,
-                      title: '删除文件记录',
-                      message: '「${doc.title}」的记录会被删除（物理文件需到文件管理清理），确定继续？',
-                      confirmText: '删除',
+                      title: context.tr('删除文件记录'),
+                      message: context.tr(
+                        '「{title}」的记录会被删除（物理文件需到文件管理清理），确定继续？',
+                        {'title': doc.title},
+                      ),
+                      confirmText: context.tr('删除'),
                       destructive: true,
                     );
                     if (ok) await controller.delete(doc);
@@ -132,13 +136,15 @@ class _DocRow extends StatelessWidget {
                       color: scheme.secondary,
                     ),
                     AdminBadge(
-                      doc.published == true ? '已发布' : '草稿',
+                      doc.published == true
+                          ? context.tr('已发布')
+                          : context.tr('草稿'),
                       color: doc.published == true
                           ? scheme.primary
                           : scheme.outline,
                     ),
                     Text(
-                      '${doc.docNamespace} · ${doc.viewCount} 次',
+                      '${doc.docNamespace} · ${context.tr('{count} 次', {'count': doc.viewCount})}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall
@@ -151,12 +157,16 @@ class _DocRow extends StatelessWidget {
           ),
           AdminRowMenu(<AdminMenuAction>[
             AdminMenuAction(
-              doc.published == true ? '下线' : '发布',
+              doc.published == true ? context.tr('取消发布') : context.tr('发布'),
               onTap: onPublish,
             ),
-            AdminMenuAction('编辑', onTap: onEdit),
-            AdminMenuAction('推荐', onTap: onRecommend),
-            AdminMenuAction('删除', onTap: onDelete, destructive: true),
+            AdminMenuAction(context.tr('编辑'), onTap: onEdit),
+            AdminMenuAction(context.tr('推荐'), onTap: onRecommend),
+            AdminMenuAction(
+              context.tr('删除'),
+              onTap: onDelete,
+              destructive: true,
+            ),
           ]),
         ],
       ),
@@ -224,7 +234,9 @@ class _DocDialogState extends State<_DocDialog> {
       if (!mounted) return;
       if (!result.ok) {
         setState(
-          () => _error = result.message.isEmpty ? '上传失败' : result.message,
+          () => _error = result.message.isEmpty
+              ? context.tr('上传失败')
+              : result.message,
         );
         return;
       }
@@ -250,7 +262,7 @@ class _DocDialogState extends State<_DocDialog> {
   Future<void> _save() async {
     if (_saving) return;
     if (_filename.trim().isEmpty) {
-      setState(() => _error = '请先上传文件');
+      setState(() => _error = context.tr('请先上传文件'));
       return;
     }
     setState(() {
@@ -302,7 +314,9 @@ class _DocDialogState extends State<_DocDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Text(
-                widget.initial == null ? '新增文库文件' : '编辑文库文件',
+                widget.initial == null
+                    ? context.tr('新增文库文件')
+                    : context.tr('编辑文库文件'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 12),
@@ -310,18 +324,18 @@ class _DocDialogState extends State<_DocDialog> {
                 child: SingleChildScrollView(
                   child: Column(
                     children: <Widget>[
-                      AdminField(controller: _title, label: '标题'),
+                      AdminField(controller: _title, label: context.tr('标题')),
                       const SizedBox(height: 10),
                       AdminField(
                         controller: _description,
-                        label: '简介',
+                        label: context.tr('简介'),
                         maxLines: 2,
                         minLines: 2,
                       ),
                       const SizedBox(height: 10),
                       AdminField(
                         controller: _namespace,
-                        label: '命名空间',
+                        label: context.tr('命名空间'),
                         hint: 'blog/docs',
                       ),
                       const SizedBox(height: 10),
@@ -330,7 +344,11 @@ class _DocDialogState extends State<_DocDialog> {
                           OutlinedButton.icon(
                             onPressed: _uploading ? null : _pickFile,
                             icon: const Icon(Icons.upload_file),
-                            label: Text(_uploading ? '上传中…' : '选择并上传文件'),
+                            label: Text(
+                              _uploading
+                                  ? context.tr('上传中…')
+                                  : context.tr('选择并上传文件'),
+                            ),
                           ),
                         ],
                       ),
@@ -339,7 +357,7 @@ class _DocDialogState extends State<_DocDialog> {
                         alignment: Alignment.centerLeft,
                         child: Text(
                           _filename.isEmpty
-                              ? '尚未选择文件'
+                              ? context.tr('尚未选择文件')
                               : '$_filename（${_fileType.isEmpty ? '?' : _fileType}）',
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
@@ -351,13 +369,13 @@ class _DocDialogState extends State<_DocDialog> {
                       ),
                       const SizedBox(height: 8),
                       AdminSwitchRow(
-                        '发布',
+                        context.tr('发布'),
                         value: _published,
                         onChanged: (value) =>
                             setState(() => _published = value),
                       ),
                       AdminSwitchRow(
-                        '推荐',
+                        context.tr('推荐'),
                         value: _recommend,
                         onChanged: (value) =>
                             setState(() => _recommend = value),
@@ -384,12 +402,14 @@ class _DocDialogState extends State<_DocDialog> {
                     onPressed: _saving
                         ? null
                         : () => Navigator.of(context).pop(),
-                    child: const Text('取消'),
+                    child: Text(context.tr('取消')),
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
                     onPressed: _saving || _uploading ? null : _save,
-                    child: Text(_saving ? '保存中…' : '保存'),
+                    child: Text(
+                      _saving ? context.tr('保存中…') : context.tr('保存'),
+                    ),
                   ),
                 ],
               ),

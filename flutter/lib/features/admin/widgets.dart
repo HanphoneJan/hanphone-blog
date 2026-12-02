@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n/l10n.dart';
+
 class AdminBadge extends StatelessWidget {
   const AdminBadge(this.text, {super.key, this.color});
 
@@ -100,7 +102,7 @@ class AdminRowMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return PopupMenuButton<int>(
-      tooltip: '更多操作',
+      tooltip: context.tr('更多操作'),
       icon: Icon(Icons.more_vert, color: scheme.onSurfaceVariant),
       onSelected: (index) async {
         if (index < 0 || index >= actions.length) return;
@@ -331,7 +333,7 @@ class AdminDropdown<T> extends StatelessWidget {
         child: DropdownButton<T>(
           isExpanded: true,
           value: selected,
-          hint: const Text('未选择'),
+          hint: Text(context.tr('未选择')),
           items: options
               .map(
                 (option) => DropdownMenuItem<T>(
@@ -355,13 +357,13 @@ Future<void> showAdminFormDialog(
   required String title,
   required List<Widget> children,
   required Future<bool> Function() onSave,
-  String saveText = '保存',
+  String? saveText,
 }) {
   return showDialog<void>(
     context: context,
     builder: (context) => _AdminFormDialog(
       title: title,
-      saveText: saveText,
+      saveText: saveText ?? context.tr('保存'),
       onSave: onSave,
       children: children,
     ),
@@ -459,7 +461,7 @@ class _AdminFormDialogState extends State<_AdminFormDialog> {
                     onPressed: _saving
                         ? null
                         : () => Navigator.of(context).pop(),
-                    child: const Text('取消'),
+                    child: Text(context.tr('取消')),
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
@@ -501,7 +503,7 @@ Future<bool> confirmAdmin(
   BuildContext context, {
   required String title,
   required String message,
-  String confirmText = '确定',
+  String? confirmText,
   bool destructive = false,
 }) async {
   final result = await showDialog<bool>(
@@ -512,12 +514,12 @@ Future<bool> confirmAdmin(
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('取消'),
+          child: Text(context.tr('取消')),
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(true),
           child: Text(
-            confirmText,
+            confirmText ?? context.tr('确定'),
             style: destructive
                 ? TextStyle(color: Theme.of(context).colorScheme.error)
                 : null,

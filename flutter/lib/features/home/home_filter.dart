@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/i18n/l10n.dart';
 import '../../data/model/blog.dart';
 
 /// 首页筛选条件。`mode`：latest / archive；`sort` 与 Web / Android 对齐。
@@ -38,11 +39,11 @@ class HomeFilter {
       year != null;
 
   String get sortLabel => switch (sort) {
-    'oldest' => '最早',
-    'recommend' => '推荐',
-    'mostViewed' => '最多阅读',
-    'leastViewed' => '最少阅读',
-    _ => '最新',
+    'oldest' => L10n.tr('最早'),
+    'recommend' => L10n.tr('推荐'),
+    'mostViewed' => L10n.tr('最多阅读'),
+    'leastViewed' => L10n.tr('最少阅读'),
+    _ => L10n.tr('最新'),
   };
 
   @override

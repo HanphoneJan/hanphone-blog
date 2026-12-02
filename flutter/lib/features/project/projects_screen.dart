@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n/l10n.dart';
 import '../../core/platform/link_opener.dart';
 import '../../core/utils/url.dart';
 import '../../data/model/project.dart';
@@ -85,16 +86,17 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
   Future<void> _open(Project project) async {
     final raw = project.url?.trim() ?? '';
     if (raw.isEmpty) {
-      _toast('该项目暂未提供链接');
+      _toast(context.tr('该项目暂未提供链接'));
       return;
     }
     final uri = Uri.tryParse(normalizeHttpUrl(raw));
     if (uri == null) {
-      _toast('项目链接无效');
+      _toast(context.tr('项目链接无效'));
       return;
     }
+    final openFailed = context.tr('无法打开项目链接');
     final opened = await ref.read(linkOpenerProvider).open(uri);
-    if (!opened) _toast('无法打开项目链接');
+    if (!opened) _toast(openFailed);
   }
 
   void _toast(String message) {
@@ -111,7 +113,7 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
     final filtered = _filtered(projects);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('项目')),
+      appBar: AppBar(title: Text(context.tr('项目'))),
       body: RefreshIndicator(
         onRefresh: _refresh,
         child: CustomScrollView(
@@ -124,7 +126,7 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                 child: SearchField(
                   controller: _searchController,
                   onChanged: (value) => setState(() => _query = value),
-                  placeholder: '搜索项目标题、内容或技术栈…',
+                  placeholder: context.tr('搜索项目标题、内容或技术栈…'),
                 ),
               ),
             ),
@@ -145,7 +147,9 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                 hasScrollBody: false,
                 child: Center(
                   child: AppEmptyView(
-                    message: _query.trim().isEmpty ? '暂无项目' : '未找到相关项目',
+                    message: _query.trim().isEmpty
+                        ? context.tr('暂无项目')
+                        : context.tr('未找到相关项目'),
                   ),
                 ),
               )
@@ -171,7 +175,9 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
           child: ContentWidth(
             maxWidth: 980,
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: SectionHeader(title: _projectTypeNames[type] ?? '项目'),
+            child: SectionHeader(
+              title: context.tr(_projectTypeNames[type] ?? '项目'),
+            ),
           ),
         ),
       );
@@ -408,7 +414,7 @@ class _RecommendBadge extends StatelessWidget {
           const RecommendStar(size: 11),
           const SizedBox(width: 3),
           Text(
-            '推荐',
+            context.tr('推荐'),
             style: theme.textTheme.labelSmall?.copyWith(color: Colors.white),
           ),
         ],

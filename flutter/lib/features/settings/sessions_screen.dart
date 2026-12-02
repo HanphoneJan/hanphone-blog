@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_controller.dart';
+import '../../core/i18n/l10n.dart';
 import '../../core/utils/format.dart';
 import '../../data/model/login_session.dart';
 import '../../data/repo/account_repository.dart';
@@ -44,7 +45,7 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
       await ref
           .read(authControllerProvider.notifier)
           .signOut(revokeRemote: false);
-      messenger.showSnackBar(const SnackBar(content: Text('已退出登录')));
+      messenger.showSnackBar(SnackBar(content: Text(L10n.tr('已退出登录'))));
       if (!mounted) return;
       context.go('/me');
     } catch (error) {
@@ -60,19 +61,23 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('下线该设备？'),
-        content: Text('「${_deviceTitle(session)}」将立即退出登录，需要重新登录才能继续使用。'),
+        title: Text(dialogContext.tr('下线该设备？')),
+        content: Text(
+          dialogContext.tr('「{device}」将立即退出登录，需要重新登录才能继续使用。', {
+            'device': _deviceTitle(session),
+          }),
+        ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
+            child: Text(dialogContext.tr('取消')),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: TextButton.styleFrom(
               foregroundColor: Theme.of(dialogContext).colorScheme.error,
             ),
-            child: const Text('下线'),
+            child: Text(dialogContext.tr('下线')),
           ),
         ],
       ),
@@ -99,7 +104,7 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
 
     Widget body;
     if (!loggedIn) {
-      body = const Center(child: AppEmptyView(message: '请先登录'));
+      body = Center(child: AppEmptyView(message: L10n.tr('请先登录')));
     } else {
       body = ref
           .watch(sessionsProvider)
@@ -120,7 +125,7 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
             ),
             data: (sessions) {
               if (sessions.isEmpty) {
-                return const Center(child: AppEmptyView(message: '暂无登录设备'));
+                return Center(child: AppEmptyView(message: L10n.tr('暂无登录设备')));
               }
               return ListView.separated(
                 padding: const EdgeInsets.symmetric(vertical: 4),
@@ -157,7 +162,7 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('登录设备')),
+      appBar: AppBar(title: Text(context.tr('登录设备'))),
       body: body,
     );
   }
@@ -205,19 +210,19 @@ class _SessionRow extends StatelessWidget {
                   ),
                   if (session.current)
                     _SessionBadge(
-                      label: '本机',
+                      label: context.tr('本机'),
                       background: scheme.primary.withValues(alpha: 0.14),
                       foreground: scheme.primary,
                     ),
                   if (!session.active)
                     _SessionBadge(
-                      label: '已失效',
+                      label: context.tr('已失效'),
                       background: scheme.error.withValues(alpha: 0.12),
                       foreground: scheme.error,
                     )
                   else if (!session.current)
                     _SessionBadge(
-                      label: '活跃',
+                      label: context.tr('活跃'),
                       background: scheme.surfaceContainerHighest,
                       foreground: scheme.onSurfaceVariant,
                     ),
@@ -253,13 +258,13 @@ class _SessionRow extends StatelessWidget {
         if (session.current && !session.active)
           TextButton(
             onPressed: busy ? null : onExit,
-            child: Text('退出登录', style: theme.textTheme.labelMedium),
+            child: Text(context.tr('退出登录'), style: theme.textTheme.labelMedium),
           )
         else if (!session.current && session.active)
           TextButton(
             onPressed: busy ? null : onRevoke,
             style: TextButton.styleFrom(foregroundColor: scheme.error),
-            child: Text('下线', style: theme.textTheme.labelMedium),
+            child: Text(context.tr('下线'), style: theme.textTheme.labelMedium),
           ),
       ],
     );
@@ -296,7 +301,7 @@ class _SessionBadge extends StatelessWidget {
 
 String _ipOf(LoginSession session) {
   final ip = session.ip?.trim() ?? '';
-  return ip.isEmpty ? '未知' : ip;
+  return ip.isEmpty ? L10n.tr('未知') : ip;
 }
 
 String _clip(String value, int max) =>
@@ -308,7 +313,7 @@ String _deviceTitle(LoginSession session) {
   if (name.isNotEmpty) return _clip(name, 40);
 
   final ua = session.userAgent?.trim() ?? '';
-  if (ua.isEmpty) return '未知设备';
+  if (ua.isEmpty) return L10n.tr('未知设备');
 
   // Mozilla/5.0 (Linux; Android 14; RMX6699 Build/...) … → RMX6699
   final open = ua.indexOf('(');
@@ -330,7 +335,7 @@ String _deviceTitle(LoginSession session) {
 
   final fallback = ua.contains(' ') ? ua.split(' ').first : ua;
   final title = _clip(segment ?? fallback, 32);
-  return title.isEmpty ? '未知设备' : title;
+  return title.isEmpty ? L10n.tr('未知设备') : title;
 }
 
 /// 第三行：最近使用 / 登录时间 / 到期（缺失用「—」占位，保持三段时间一致）。
@@ -340,9 +345,11 @@ String _metaLine(LoginSession session) {
     return text.isEmpty ? '—' : text;
   }
 
-  return '最近使用 ${value(session.lastUsedAt)}'
-      ' / 登录时间 ${value(session.createdAt)}'
-      ' / 到期 ${value(session.expiresAt)}';
+  return L10n.tr('最近使用 {lastUsed} / 登录时间 {createdAt} / 到期 {expiresAt}', {
+    'lastUsed': value(session.lastUsedAt),
+    'createdAt': value(session.createdAt),
+    'expiresAt': value(session.expiresAt),
+  });
 }
 
 /// 吊销原因文案（服务端取值：logout / password_changed / refresh_reused / user_revoked）。
@@ -350,10 +357,10 @@ String? _revokedLabel(String? reason) {
   final value = reason?.trim().toLowerCase() ?? '';
   if (value.isEmpty) return null;
   return switch (value) {
-    'logout' => '已退出登录',
-    'password_changed' || 'password' => '修改密码后失效',
-    'refresh_reused' || 'reuse' => '登录凭证被重复使用，已强制下线',
-    'user_revoked' => '已被下线',
-    _ => '已失效（$reason）',
+    'logout' => L10n.tr('已退出登录'),
+    'password_changed' || 'password' => L10n.tr('修改密码后失效'),
+    'refresh_reused' || 'reuse' => L10n.tr('登录凭证被重复使用，已强制下线'),
+    'user_revoked' => L10n.tr('已被下线'),
+    _ => L10n.tr('已失效（{reason}）', {'reason': reason}),
   };
 }

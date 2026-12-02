@@ -2,6 +2,9 @@ import '../../core/utils/json.dart';
 
 /// 站内通知。`type`：BLOG_COMMENT / ESSAY_COMMENT；
 /// `targetType`：BLOG / ESSAY；JSON 字段名就是 `read`。
+
+import '../../core/i18n/l10n.dart';
+
 class NotificationItem {
   const NotificationItem({
     required this.id,
@@ -32,10 +35,10 @@ class NotificationItem {
   final DateTime? createTime;
 
   String get title => switch (type) {
-        'BLOG_COMMENT' => '评论了你的文章',
-        'ESSAY_COMMENT' => '评论了你的随笔',
-        _ => '新通知',
-      };
+    'BLOG_COMMENT' => L10n.tr('评论了你的文章'),
+    'ESSAY_COMMENT' => L10n.tr('评论了你的随笔'),
+    _ => L10n.tr('新通知'),
+  };
 
   NotificationItem copyWith({bool? read}) {
     return NotificationItem(

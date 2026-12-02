@@ -10,6 +10,8 @@ dependencies:
   flutter:
     sdk: flutter
   material_ui: ^1.1.0
+  flutter_localizations:
+    sdk: flutter
   flutter_riverpod: ^3.5.0
   go_router: ^18.1.4
   dio: ^5.11.1

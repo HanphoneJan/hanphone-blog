@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../utils/log.dart';
+import 'theme_preferences.dart';
 
 /// 本地设置：主题 / 启动检查更新 / 自定义背景（本地文件 + 模糊）。
 ///
@@ -14,7 +15,8 @@ import '../utils/log.dart';
 @immutable
 class AppSettings {
   const AppSettings({
-    this.themeMode = ThemeMode.system,
+    this.theme = const ThemePreferences(),
+    this.locale,
     this.autoCheckUpdate = true,
     this.backgroundPath,
     this.backgroundBlur = defaultBackgroundBlur,
@@ -23,13 +25,19 @@ class AppSettings {
   static const int defaultBackgroundBlur = 10;
   static const int maxBackgroundBlur = 25;
 
-  final ThemeMode themeMode;
+  /// 主题/动效/排版偏好；默认值保持原品牌色板。
+  final ThemePreferences theme;
+
+  /// null = 跟随系统；zh / en。
+  final String? locale;
   final bool autoCheckUpdate;
   final String? backgroundPath;
   final int backgroundBlur;
 
   /// 与原生 Settings.kt 的字符串取值保持一致（system / light / dark）。
-  String get themeModeValue => switch (themeMode) {
+  ThemeMode get themeMode => theme.themeMode;
+
+  String get themeModeValue => switch (theme.themeMode) {
     ThemeMode.light => 'light',
     ThemeMode.dark => 'dark',
     ThemeMode.system => 'system',
@@ -39,14 +47,20 @@ class AppSettings {
       backgroundPath != null && backgroundPath!.trim().isNotEmpty;
 
   AppSettings copyWith({
+    ThemePreferences? theme,
     ThemeMode? themeMode,
+    String? locale,
+    bool clearLocale = false,
     bool? autoCheckUpdate,
     String? backgroundPath,
     bool clearBackground = false,
     int? backgroundBlur,
   }) {
     return AppSettings(
-      themeMode: themeMode ?? this.themeMode,
+      theme: themeMode == null
+          ? (theme ?? this.theme)
+          : this.theme.copyWith(themeMode: themeMode),
+      locale: clearLocale ? null : (locale ?? this.locale),
       autoCheckUpdate: autoCheckUpdate ?? this.autoCheckUpdate,
       backgroundPath: clearBackground
           ? null
@@ -59,11 +73,21 @@ class AppSettings {
     final mode = json['themeMode'];
     final blur = json['backgroundBlur'];
     final path = json['backgroundPath'];
+    final themeJson = json['theme'];
+    final theme = themeJson is Map
+        ? ThemePreferences.fromJson(Map<String, Object?>.from(themeJson))
+        : ThemePreferences(
+            themeMode: switch (mode) {
+              'light' => ThemeMode.light,
+              'dark' => ThemeMode.dark,
+              _ => ThemeMode.system,
+            },
+          );
     return AppSettings(
-      themeMode: switch (mode) {
-        'light' => ThemeMode.light,
-        'dark' => ThemeMode.dark,
-        _ => ThemeMode.system,
+      theme: theme,
+      locale: switch (json['locale']) {
+        final String value when value.trim().isNotEmpty => value.trim(),
+        _ => null,
       },
       autoCheckUpdate: json['autoCheckUpdate'] is bool
           ? json['autoCheckUpdate']! as bool
@@ -76,7 +100,10 @@ class AppSettings {
   }
 
   Map<String, Object?> toJson() => <String, Object?>{
+    // 保留旧字段，方便回退旧版本；新字段以 theme 为准。
     'themeMode': themeModeValue,
+    'theme': theme.toJson(),
+    'locale': locale,
     'autoCheckUpdate': autoCheckUpdate,
     'backgroundPath': backgroundPath,
     'backgroundBlur': backgroundBlur,
@@ -139,6 +166,22 @@ class AppSettingsController extends Notifier<AppSettings> {
     if (state.themeMode == mode) return;
     state = state.copyWith(themeMode: mode);
     await _persist();
+  }
+
+  Future<void> setLocale(String? locale) async {
+    if (state.locale == locale) return;
+    state = state.copyWith(locale: locale, clearLocale: locale == null);
+    await _persist();
+  }
+
+  Future<void> setTheme(ThemePreferences theme) async {
+    if (state.theme == theme) return;
+    state = state.copyWith(theme: theme);
+    await _persist();
+  }
+
+  Future<void> updateTheme(ThemePreferences Function(ThemePreferences) update) {
+    return setTheme(update(state.theme));
   }
 
   Future<void> setAutoCheckUpdate(bool value) async {

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n/l10n.dart';
 import '../../data/repo/blog_repository.dart';
 import '../../ui/components/content_width.dart';
 
@@ -45,35 +46,35 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
     _imageCache.clear();
     _imageCache.clearLiveImages();
     await _refresh();
-    if (mounted) _toast('图片缓存已清除');
+    if (mounted) _toast(context.tr('图片缓存已清除'));
   }
 
   Future<void> _clearMemoryCache() async {
     ref.read(memoryCacheProvider).clear();
     await _refresh();
-    if (mounted) _toast('内存缓存已清除');
+    if (mounted) _toast(context.tr('内存缓存已清除'));
   }
 
   Future<void> _clearDiskCache() async {
     await ref.read(diskCacheProvider).clear();
     await _refresh();
-    if (mounted) _toast('磁盘缓存已清除');
+    if (mounted) _toast(context.tr('磁盘缓存已清除'));
   }
 
   Future<void> _confirmClearAll() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('清除全部数据'),
-        content: const Text('确定清除本机全部缓存数据吗？仅影响本机，不会删除服务器上的数据。'),
+        title: Text(dialogContext.tr('清除全部数据')),
+        content: Text(dialogContext.tr('确定清除本机全部缓存数据吗？仅影响本机，不会删除服务器上的数据。')),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
+            child: Text(dialogContext.tr('取消')),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('清除'),
+            child: Text(dialogContext.tr('清除')),
           ),
         ],
       ),
@@ -85,7 +86,7 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
     _imageCache.clear();
     _imageCache.clearLiveImages();
     await _refresh();
-    if (mounted) _toast('已清除全部缓存');
+    if (mounted) _toast(context.tr('已清除全部缓存'));
   }
 
   void _toast(String message) {
@@ -99,7 +100,7 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
     final scheme = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('数据管理')),
+      appBar: AppBar(title: Text(context.tr('数据管理'))),
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 16),
         children: <Widget>[
@@ -112,20 +113,26 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
                 child: Column(
                   children: <Widget>[
                     _CacheRow(
-                      label: '图片缓存（内存）',
-                      sizeLabel: _loading ? '统计中…' : _formatBytes(_imageBytes),
+                      label: context.tr('图片缓存（内存）'),
+                      sizeLabel: _loading
+                          ? context.tr('统计中…')
+                          : _formatBytes(_imageBytes),
                       onClear: _clearImageCache,
                     ),
                     _CardDivider(),
                     _CacheRow(
-                      label: '内存缓存（页面数据）',
-                      sizeLabel: '$_memoryCount 项',
+                      label: context.tr('内存缓存（页面数据）'),
+                      sizeLabel: context.tr('{count} 项', {
+                        'count': _memoryCount,
+                      }),
                       onClear: _clearMemoryCache,
                     ),
                     _CardDivider(),
                     _CacheRow(
-                      label: '磁盘缓存',
-                      sizeLabel: _loading ? '统计中…' : _formatBytes(_diskBytes),
+                      label: context.tr('磁盘缓存'),
+                      sizeLabel: _loading
+                          ? context.tr('统计中…')
+                          : _formatBytes(_diskBytes),
                       onClear: _clearDiskCache,
                     ),
                     _CardDivider(),
@@ -141,13 +148,13 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
                                 Text(
-                                  '清除全部',
+                                  context.tr('清除全部'),
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
                                 Text(
-                                  '清空本机全部缓存数据',
+                                  context.tr('清空本机全部缓存数据'),
                                   style: theme.textTheme.labelSmall?.copyWith(
                                     color: scheme.onSurfaceVariant,
                                   ),
@@ -157,7 +164,7 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
                           ),
                           TextButton(
                             onPressed: _confirmClearAll,
-                            child: const Text('全部清除'),
+                            child: Text(context.tr('全部清除')),
                           ),
                         ],
                       ),
@@ -211,7 +218,7 @@ class _CacheRow extends StatelessWidget {
             sizeLabel,
             style: theme.textTheme.labelSmall?.copyWith(color: scheme.outline),
           ),
-          TextButton(onPressed: onClear, child: const Text('清除')),
+          TextButton(onPressed: onClear, child: Text(context.tr('清除'))),
         ],
       ),
     );
@@ -220,7 +227,7 @@ class _CacheRow extends StatelessWidget {
 
 /// 与原生一致的占用文案：未缓存 / KB / MB。
 String _formatBytes(int bytes) {
-  if (bytes <= 0) return '未缓存';
+  if (bytes <= 0) return L10n.tr('未缓存');
   if (bytes >= 1024 * 1024) {
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }

@@ -11,6 +11,7 @@ import 'package:tray_manager/legacy.dart';
 import 'package:window_manager/legacy.dart';
 
 import '../../features/music/music_controller.dart';
+import '../i18n/l10n.dart';
 import '../utils/log.dart';
 import 'platform_capabilities.dart';
 
@@ -42,24 +43,34 @@ class TrayService {
         await icon.writeAsBytes(data.buffer.asUint8List(), flush: true);
       }
       await trayManager.setIcon(icon.path);
-      await trayManager.setToolTip('云林有风');
-      await trayManager.setContextMenu(
-        Menu(
-          items: <MenuItem>[
-            MenuItem(key: 'show', label: '显示主窗口'),
-            MenuItem.separator(),
-            MenuItem(key: 'toggle', label: '播放 / 暂停'),
-            MenuItem(key: 'prev', label: '上一首'),
-            MenuItem(key: 'next', label: '下一首'),
-            MenuItem.separator(),
-            MenuItem(key: 'exit', label: '退出'),
-          ],
-        ),
-      );
+      await refreshMenu();
       _listener = _TrayListener(_ref);
       trayManager.addListener(_listener!);
     } catch (error, stackTrace) {
       AppLog.w('tray init failed', error, stackTrace);
+    }
+  }
+
+  /// 语言切换后重建托盘菜单。
+  Future<void> refreshMenu() async {
+    if (!_initialized) return;
+    try {
+      await trayManager.setToolTip(L10n.tr('云林有风'));
+      await trayManager.setContextMenu(
+        Menu(
+          items: <MenuItem>[
+            MenuItem(key: 'show', label: L10n.tr('显示主窗口')),
+            MenuItem.separator(),
+            MenuItem(key: 'toggle', label: L10n.tr('播放 / 暂停')),
+            MenuItem(key: 'prev', label: L10n.tr('上一首')),
+            MenuItem(key: 'next', label: L10n.tr('下一首')),
+            MenuItem.separator(),
+            MenuItem(key: 'exit', label: L10n.tr('退出')),
+          ],
+        ),
+      );
+    } catch (error, stackTrace) {
+      AppLog.w('tray menu refresh failed', error, stackTrace);
     }
   }
 

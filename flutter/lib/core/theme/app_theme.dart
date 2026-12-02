@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../settings/theme_preferences.dart';
+
 /// 与 Android / Web 对齐的设计 token。
 ///
 /// 色值直接照搬 `android/.../ui/theme/Color.kt`（该文件又对齐 `web/.../globals.css`），
@@ -21,8 +23,66 @@ abstract final class AppTones {
 }
 
 abstract final class AppTheme {
+  static final Map<String, ThemeData> _cache = <String, ThemeData>{};
+
   static ThemeData light() => _build(_lightScheme);
+
   static ThemeData dark() => _build(_darkScheme);
+
+  /// 按用户偏好生成主题；默认偏好仍返回原来的固定色板。
+  static ThemeData resolve(ThemePreferences prefs, Brightness brightness) {
+    final key =
+        '${brightness.name}|${prefs.accent}|${prefs.colorStyle.value}|${prefs.pureBlack}|${prefs.fontFamily}|${prefs.pageTransition.value}|${prefs.reduceMotion}';
+    final cached = _cache[key];
+    if (cached != null) return cached;
+    final useBrandScheme =
+        prefs.colorStyle == AppColorStyle.vivid &&
+        (prefs.accent == null ||
+            prefs.accent == ThemePreferences.defaultAccent);
+    final scheme = useBrandScheme
+        ? (brightness == Brightness.dark ? _darkScheme : _lightScheme)
+        : _seededScheme(prefs, brightness);
+    final theme = _build(
+      prefs.pureBlack && brightness == Brightness.dark
+          ? _pureBlack(scheme)
+          : scheme,
+      fontFamily: prefs.fontFamily,
+      pageTransition: prefs.pageTransition,
+      reduceMotion: prefs.reduceMotion,
+    );
+    _cache[key] = theme;
+    return theme;
+  }
+
+  static ColorScheme _seededScheme(
+    ThemePreferences prefs,
+    Brightness brightness,
+  ) {
+    final variant = switch (prefs.colorStyle) {
+      AppColorStyle.vivid => DynamicSchemeVariant.vibrant,
+      AppColorStyle.tinted => DynamicSchemeVariant.fidelity,
+      AppColorStyle.soft => DynamicSchemeVariant.neutral,
+      AppColorStyle.monochrome => DynamicSchemeVariant.monochrome,
+    };
+    return ColorScheme.fromSeed(
+      seedColor: prefs.seedColor,
+      brightness: brightness,
+      dynamicSchemeVariant: variant,
+    );
+  }
+
+  static ColorScheme _pureBlack(ColorScheme scheme) {
+    if (scheme.brightness != Brightness.dark) return scheme;
+    return scheme.copyWith(
+      surface: Colors.black,
+      surfaceDim: Colors.black,
+      surfaceContainerLowest: Colors.black,
+      surfaceContainerLow: const Color(0xFF050505),
+      surfaceContainer: const Color(0xFF0A0A0A),
+      surfaceContainerHigh: const Color(0xFF141414),
+      surfaceContainerHighest: const Color(0xFF1E1E1E),
+    );
+  }
 
   // ---- 白日（对齐 web :root）----
   static const ColorScheme _lightScheme = ColorScheme(
@@ -102,9 +162,15 @@ abstract final class AppTheme {
     surfaceTint: Colors.transparent,
   );
 
-  static ThemeData _build(ColorScheme scheme) {
+  static ThemeData _build(
+    ColorScheme scheme, {
+    String? fontFamily,
+    AppPageTransition pageTransition = AppPageTransition.system,
+    bool reduceMotion = false,
+  }) {
     final base = ThemeData(
       colorScheme: scheme,
+      fontFamily: fontFamily,
       fontFamilyFallback: AppTones.fontFallback,
     );
     final textTheme = base.textTheme.copyWith(
@@ -180,6 +246,71 @@ abstract final class AppTheme {
         backgroundColor: scheme.inverseSurface,
         contentTextStyle: TextStyle(color: scheme.onInverseSurface),
       ),
+      // 自定义页面转场只影响 MaterialPageRoute；GoRouter 默认使用 MaterialPage。
+      pageTransitionsTheme: _pageTransitions(
+        reduceMotion ? AppPageTransition.system : pageTransition,
+      ),
+    );
+  }
+
+  static PageTransitionsTheme _pageTransitions(AppPageTransition transition) {
+    if (transition == AppPageTransition.system) {
+      return const PageTransitionsTheme();
+    }
+    final builder = transition == AppPageTransition.fade
+        ? const _FadePageTransitionsBuilder()
+        : const _SlidePageTransitionsBuilder();
+    return PageTransitionsTheme(
+      builders: <TargetPlatform, PageTransitionsBuilder>{
+        for (final platform in TargetPlatform.values) platform: builder,
+      },
+    );
+  }
+}
+
+class _FadePageTransitionsBuilder extends PageTransitionsBuilder {
+  const _FadePageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (reduce) return child;
+    return FadeTransition(
+      opacity: CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+      child: child,
+    );
+  }
+}
+
+class _SlidePageTransitionsBuilder extends PageTransitionsBuilder {
+  const _SlidePageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (reduce) return child;
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+    );
+    return SlideTransition(
+      position: Tween<Offset>(
+        begin: const Offset(0.06, 0),
+        end: Offset.zero,
+      ).animate(curved),
+      child: FadeTransition(opacity: curved, child: child),
     );
   }
 }

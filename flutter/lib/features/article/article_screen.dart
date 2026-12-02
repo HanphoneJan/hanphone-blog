@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/auth/auth_controller.dart';
 import '../../core/auth/auth_guard.dart';
 import '../../core/config.dart';
+import '../../core/i18n/l10n.dart';
 import '../../core/utils/format.dart';
 import '../../data/model/blog.dart';
 import '../../data/model/comment.dart';
@@ -88,13 +89,15 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('文章链接已复制')));
+        .showSnackBar(SnackBar(content: Text(context.tr('文章链接已复制'))));
   }
 
   Future<void> _toggleLike() async {
     final data = ref.read(articleProvider(widget.id)).value;
     if (data == null) return;
-    if (!ensureSignedIn(context, ref, message: '登录后才能点赞')) return;
+    if (!ensureSignedIn(context, ref, message: context.tr('登录后才能点赞'))) {
+      return;
+    }
     final userId = ref.read(authControllerProvider)?.user?.id;
     if (userId == null) return;
 
@@ -124,14 +127,19 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
   }
 
   Future<void> _toggleBookmark(bool bookmarked) async {
-    if (!ensureSignedIn(context, ref, message: '登录后才能收藏')) return;
+    if (!ensureSignedIn(context, ref, message: context.tr('登录后才能收藏'))) {
+      return;
+    }
     try {
       await ref
           .read(bookmarkStoreProvider.notifier)
           .toggle('BLOG', '${widget.id}');
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(bookmarked ? '已取消收藏' : '已收藏')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(bookmarked ? context.tr('已取消收藏') : context.tr('已收藏')),
+        ),
+      );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -142,7 +150,7 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
   Future<void> _submitComment() async {
     final content = _commentController.text.trim();
     if (content.isEmpty || _sending) return;
-    if (!ensureSignedIn(context, ref, message: '请先登录')) return;
+    if (!ensureSignedIn(context, ref, message: context.tr('请先登录'))) return;
     final userId = ref.read(authControllerProvider)?.user?.id;
     if (userId == null) return;
 
@@ -222,7 +230,7 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
                     bottom: 16,
                     child: FloatingActionButton.small(
                       heroTag: null,
-                      tooltip: '目录',
+                      tooltip: context.tr('目录'),
                       backgroundColor: Theme.of(context).colorScheme.surface,
                       foregroundColor: Theme.of(context).colorScheme.primary,
                       onPressed: () =>
@@ -304,7 +312,7 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                 child: Text(
-                  '目录',
+                  context.tr('目录'),
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -415,7 +423,7 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
                 ? Padding(
                     padding: const EdgeInsets.symmetric(vertical: 24),
                     child: Text(
-                      '暂无正文',
+                      context.tr('暂无正文'),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -446,7 +454,7 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
                     vertical: 4,
                   ),
                   child: Text(
-                    '评论（${comments.length}）',
+                    context.tr('评论（{count}）', {'count': comments.length}),
                     style: theme.textTheme.titleMedium,
                   ),
                 ),
@@ -457,7 +465,7 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
                       vertical: 12,
                     ),
                     child: Text(
-                      '还没有评论，来做第一个吧～',
+                      context.tr('还没有评论，来做第一个吧～'),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -486,7 +494,7 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
                       vertical: 4,
                     ),
                     child: Text(
-                      '相关推荐',
+                      context.tr('相关推荐'),
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
@@ -529,7 +537,9 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
       child: CommentInputBar(
         controller: _commentController,
         onSend: _submitComment,
-        placeholder: _replyTo != null ? '回复 @${_replyTo!.nickname}…' : '说点什么…',
+        placeholder: _replyTo != null
+            ? context.tr('回复 @{name}…', {'name': _replyTo!.nickname})
+            : context.tr('说点什么…'),
         replyName: _replyTo?.nickname,
         onCancelReply: () => setState(() => _replyTo = null),
         bottomSafe: true,
@@ -572,7 +582,7 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
                   Icon(Icons.share, size: 20, color: scheme.onSurfaceVariant),
                   const SizedBox(width: 3),
                   Text(
-                    '分享',
+                    context.tr('分享'),
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -663,7 +673,7 @@ class _ArticleMetaRow extends StatelessWidget {
         ),
         const Spacer(),
         Text(
-          '${blog.views} 次阅读',
+          context.tr('{count} 次阅读', {'count': blog.views}),
           style: theme.textTheme.labelSmall?.copyWith(
             color: scheme.onSurfaceVariant,
           ),
@@ -719,7 +729,7 @@ class _CommentTile extends StatelessWidget {
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
-                          '博主',
+                          context.tr('博主'),
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: scheme.onPrimaryContainer,
                           ),
@@ -767,7 +777,7 @@ class _RelatedTile extends StatelessWidget {
     final meta = <String>[
       if (blog.type != null && blog.type!.name.isNotEmpty) blog.type!.name,
       if (formatDate(blog.createTime).isNotEmpty) formatDate(blog.createTime),
-      if (blog.views > 0) '${blog.views} 阅读',
+      if (blog.views > 0) context.tr('{count} 阅读', {'count': blog.views}),
     ].join(' · ');
     final cover = blog.firstPicture?.trim();
 

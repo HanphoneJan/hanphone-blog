@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/config.dart';
+import '../../../core/i18n/l10n.dart';
 import '../../../core/platform/link_opener.dart';
 
 /// 首页宫格入口：与原生 `HomeEntryGrid` 一致（图标圆形底、3 列、卡片承载）。
@@ -70,13 +71,15 @@ class HomeEntryGrid extends ConsumerWidget {
           .open(Uri.parse('${AppConfig.siteBase}/atlas/'));
       if (!ok && context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('无法打开浏览器')));
+            .showSnackBar(SnackBar(content: Text(context.tr('无法打开浏览器'))));
       }
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('「${entry.label}」将在后续里程碑上线'),
+        content: Text(
+          context.tr('「{label}」将在后续里程碑上线', {'label': context.tr(entry.label)}),
+        ),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -129,7 +132,7 @@ class _EntryTile extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              entry.label,
+              context.tr(entry.label),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelMedium,

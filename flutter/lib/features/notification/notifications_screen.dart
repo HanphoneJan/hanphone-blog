@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_controller.dart';
+import '../../core/i18n/l10n.dart';
 import '../../core/platform/link_opener.dart';
 import '../../core/utils/url.dart';
 import '../../core/utils/format.dart';
@@ -71,14 +72,14 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('通知'),
+        title: Text(context.tr('通知')),
         actions: <Widget>[
           // 对齐原生：登录且有未读才给「全部已读」。
           if (loggedIn && (feed?.unread ?? 0) > 0)
             TextButton(
               onPressed: () =>
                   ref.read(notificationsProvider.notifier).markAllRead(),
-              child: const Text('全部已读'),
+              child: Text(context.tr('全部已读')),
             ),
         ],
       ),
@@ -110,7 +111,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         children: <Widget>[
           AppErrorView(
-            message: async.error?.toString() ?? '加载失败',
+            message: async.error?.toString() ?? L10n.tr('加载失败'),
             onRetry: () => ref.invalidate(notificationsProvider),
           ),
         ],
@@ -119,7 +120,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     if (items.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        children: const <Widget>[AppEmptyView(message: '暂无通知')],
+        children: <Widget>[AppEmptyView(message: L10n.tr('暂无通知'))],
       );
     }
     return ListView.builder(
@@ -173,7 +174,7 @@ class _NotificationTile extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final rawName = item.actorName?.trim() ?? '';
-    final actorName = rawName.isEmpty ? '有人' : rawName;
+    final actorName = rawName.isEmpty ? context.tr('有人') : rawName;
     final excerpt = item.excerpt?.trim() ?? '';
     return InkWell(
       onTap: onTap,
@@ -258,9 +259,9 @@ class _NotificationTile extends StatelessWidget {
 }
 
 String _typeLabel(String type) => switch (type.toUpperCase()) {
-  'BLOG_COMMENT' => '博客评论',
-  'ESSAY_COMMENT' => '随笔评论',
-  _ => '通知',
+  'BLOG_COMMENT' => L10n.tr('博客评论'),
+  'ESSAY_COMMENT' => L10n.tr('随笔评论'),
+  _ => L10n.tr('通知'),
 };
 
 class _LoginPrompt extends StatelessWidget {
@@ -277,17 +278,17 @@ class _LoginPrompt extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Text('请先登录', style: theme.textTheme.titleMedium),
+            Text(context.tr('请先登录'), style: theme.textTheme.titleMedium),
             const SizedBox(height: 6),
             Text(
-              '登录后可查看评论与回复提醒',
+              context.tr('登录后可查看评论与回复提醒'),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 16),
-            FilledButton(onPressed: onLogin, child: const Text('去登录')),
+            FilledButton(onPressed: onLogin, child: Text(context.tr('去登录'))),
           ],
         ),
       ),

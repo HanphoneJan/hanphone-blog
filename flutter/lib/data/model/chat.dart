@@ -1,5 +1,7 @@
 import '../../core/utils/json.dart';
 
+import '../../core/i18n/l10n.dart';
+
 enum ChatConnectionState { disconnected, connecting, connected, error }
 
 /// 公共聊天室消息：字段是 **snake_case**（user_id / from_ai）。
@@ -50,7 +52,7 @@ class PublicChatMessage {
     return PublicChatMessage(
       id: asInt(json['id']),
       userId: json['user_id'] == null ? null : asInt(json['user_id']),
-      nickname: asString(json['nickname']) ?? '匿名',
+      nickname: asString(json['nickname']) ?? L10n.tr('匿名'),
       avatar: asString(json['avatar']),
       content: asString(json['content']) ?? '',
       fromAi: asBool(json['from_ai']),
@@ -60,15 +62,15 @@ class PublicChatMessage {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'user_id': userId,
-        'nickname': nickname,
-        'avatar': avatar,
-        'content': content,
-        'from_ai': fromAi,
-        'timestamp': timestamp,
-        'tempId': tempId,
-      };
+    'id': id,
+    'user_id': userId,
+    'nickname': nickname,
+    'avatar': avatar,
+    'content': content,
+    'from_ai': fromAi,
+    'timestamp': timestamp,
+    'tempId': tempId,
+  };
 }
 
 /// 私信：字段是 **camelCase**（senderId / isRead）。
@@ -95,8 +97,7 @@ class PrivateChatMessage {
 
   DateTime? get time => DateTime.tryParse(timestamp)?.toLocal();
 
-  bool isMine(int? myUserId) =>
-      myUserId != null && senderId == myUserId;
+  bool isMine(int? myUserId) => myUserId != null && senderId == myUserId;
 
   PrivateChatMessage copyWith({bool? isRead}) {
     return PrivateChatMessage(
@@ -125,15 +126,15 @@ class PrivateChatMessage {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'senderId': senderId,
-        'receiverId': receiverId,
-        'content': content,
-        'timestamp': timestamp,
-        'isRead': isRead,
-        'toAi': toAi,
-        'fromAi': fromAi,
-      };
+    'id': id,
+    'senderId': senderId,
+    'receiverId': receiverId,
+    'content': content,
+    'timestamp': timestamp,
+    'isRead': isRead,
+    'toAi': toAi,
+    'fromAi': fromAi,
+  };
 }
 
 class ChatUser {
@@ -153,8 +154,9 @@ class ChatUser {
   final bool isOnline;
   final int? lastSeenAt;
 
-  String get displayName =>
-      nickname.isNotEmpty ? nickname : (username.isNotEmpty ? username : '#$id');
+  String get displayName => nickname.isNotEmpty
+      ? nickname
+      : (username.isNotEmpty ? username : '#$id');
 
   ChatUser copyWith({bool? isOnline}) {
     return ChatUser(
@@ -174,20 +176,18 @@ class ChatUser {
       nickname: asString(json['nickname']) ?? '',
       avatar: asString(json['avatar']),
       isOnline: asBool(json['isOnline'] ?? json['is_online']),
-      lastSeenAt: json['lastSeenAt'] == null
-          ? null
-          : asInt(json['lastSeenAt']),
+      lastSeenAt: json['lastSeenAt'] == null ? null : asInt(json['lastSeenAt']),
     );
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'username': username,
-        'nickname': nickname,
-        'avatar': avatar,
-        'isOnline': isOnline,
-        'lastSeenAt': lastSeenAt,
-      };
+    'id': id,
+    'username': username,
+    'nickname': nickname,
+    'avatar': avatar,
+    'isOnline': isOnline,
+    'lastSeenAt': lastSeenAt,
+  };
 }
 
 /// 私信历史 REST 的返回。
@@ -235,10 +235,7 @@ class ChatUnreadResponse {
         map[asInt(entry['userId'])] = asInt(entry['count']);
       }
     }
-    return ChatUnreadResponse(
-      success: asBool(json['success']),
-      unread: map,
-    );
+    return ChatUnreadResponse(success: asBool(json['success']), unread: map);
   }
 }
 

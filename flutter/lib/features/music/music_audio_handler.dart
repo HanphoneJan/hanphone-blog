@@ -1,6 +1,7 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 
+import '../../core/i18n/l10n.dart';
 import '../../core/platform/platform_capabilities.dart';
 import '../../core/utils/log.dart';
 
@@ -41,9 +42,9 @@ Future<void> initMusicAudioService() async {
     await session.configure(AudioSessionConfiguration.music());
     musicAudioHandler = await AudioService.init(
       builder: MusicAudioHandler.new,
-      config: const AudioServiceConfig(
+      config: AudioServiceConfig(
         androidNotificationChannelId: 'cn.hanphone.blog.app.music',
-        androidNotificationChannelName: '音乐播放',
+        androidNotificationChannelName: L10n.tr('音乐播放'),
         androidNotificationOngoing: true,
         androidStopForegroundOnPause: true,
         androidNotificationIcon: 'mipmap/ic_launcher',

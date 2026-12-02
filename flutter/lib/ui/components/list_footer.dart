@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n/l10n.dart';
+
 /// 列表底部状态：对齐原生 `ListFooter`（加载中转圈 / 到底文案）。
 class ListFooter extends StatelessWidget {
   const ListFooter({
@@ -26,13 +28,13 @@ class ListFooter extends StatelessWidget {
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
             : showText && !hasMore
-                ? Text(
-                    '— 已到底啦 —',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.outline,
-                    ),
-                  )
-                : const SizedBox.shrink(),
+            ? Text(
+                context.tr('— 已到底啦 —'),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.outline,
+                ),
+              )
+            : const SizedBox.shrink(),
       ),
     );
   }

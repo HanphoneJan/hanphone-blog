@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n/l10n.dart';
+
 /// 底部评论输入条：对齐原生 `CommentInputBar`。
 ///
 /// 细分割线 + 背景色；左侧 leading（如点赞）、胶囊输入框、40dp 发送按钮、右侧 trailing
@@ -32,8 +34,7 @@ class CommentInputBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final bottomInset =
-        bottomSafe ? MediaQuery.paddingOf(context).bottom : 0.0;
+    final bottomInset = bottomSafe ? MediaQuery.paddingOf(context).bottom : 0.0;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
@@ -51,7 +52,7 @@ class CommentInputBar extends StatelessWidget {
                     child: Row(
                       children: <Widget>[
                         Text(
-                          '回复 @$replyName',
+                          context.tr('回复 @{name}', {'name': replyName}),
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: scheme.primary,
                           ),
@@ -59,17 +60,14 @@ class CommentInputBar extends StatelessWidget {
                         const Spacer(),
                         IconButton(
                           onPressed: onCancelReply,
-                          tooltip: '取消回复',
+                          tooltip: context.tr('取消回复'),
                           iconSize: 16,
                           constraints: const BoxConstraints.tightFor(
                             width: 28,
                             height: 28,
                           ),
                           padding: EdgeInsets.zero,
-                          icon: Icon(
-                            Icons.close,
-                            color: scheme.outline,
-                          ),
+                          icon: Icon(Icons.close, color: scheme.outline),
                         ),
                       ],
                     ),
@@ -128,7 +126,7 @@ class CommentInputBar extends StatelessWidget {
                           final enabled = value.text.trim().isNotEmpty;
                           return IconButton(
                             onPressed: enabled ? onSend : null,
-                            tooltip: '发送',
+                            tooltip: context.tr('发送'),
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints.tightFor(
                               width: 40,
@@ -188,9 +186,8 @@ class BottomActionItem extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: color,
-                  ),
+              style: Theme.of(context).textTheme.labelMedium
+                  ?.copyWith(color: color),
             ),
           ],
         ),

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_controller.dart';
 import '../../core/auth/auth_guard.dart';
+import '../../core/i18n/l10n.dart';
 import '../../core/utils/format.dart';
 import '../../data/model/essay.dart';
 import '../../data/repo/essay_repository.dart';
@@ -74,7 +75,7 @@ class _EssaysScreenState extends ConsumerState<EssaysScreen> {
                       maxWidth: readableContentWidth(
                         MediaQuery.sizeOf(context).width,
                       ),
-                      child: const AppEmptyView(message: '还没有随笔动态'),
+                      child: AppEmptyView(message: context.tr('还没有随笔动态')),
                     ),
                   )
                 else
@@ -141,7 +142,9 @@ class _EssayTileState extends ConsumerState<EssayTile> {
 
   Future<void> _toggleLike() async {
     final essay = widget.essay;
-    if (!ensureSignedIn(context, ref, message: '登录后才能点赞')) return;
+    if (!ensureSignedIn(context, ref, message: context.tr('登录后才能点赞'))) {
+      return;
+    }
     final userId = ref.read(authControllerProvider)?.user?.id;
     if (userId == null) return;
     try {
@@ -181,7 +184,7 @@ class _EssayTileState extends ConsumerState<EssayTile> {
               GestureDetector(
                 onTap: () => context.push('/essays/${essay.id}'),
                 child: Text(
-                  essay.user?.displayName ?? '友',
+                  essay.user?.displayName ?? context.tr('友'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyLarge?.copyWith(
@@ -204,7 +207,7 @@ class _EssayTileState extends ConsumerState<EssayTile> {
                     child: Padding(
                       padding: const EdgeInsets.only(top: 2),
                       child: Text(
-                        '全文',
+                        context.tr('全文'),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: scheme.primary,
                         ),
@@ -232,7 +235,7 @@ class _EssayTileState extends ConsumerState<EssayTile> {
                   const Spacer(),
                   IconButton(
                     onPressed: _toggleLike,
-                    tooltip: '点赞',
+                    tooltip: context.tr('点赞'),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints.tightFor(
                       width: 36,
@@ -248,7 +251,7 @@ class _EssayTileState extends ConsumerState<EssayTile> {
                   ),
                   IconButton(
                     onPressed: () => context.push('/essays/${essay.id}'),
-                    tooltip: '写评论',
+                    tooltip: context.tr('写评论'),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints.tightFor(
                       width: 36,
@@ -259,7 +262,7 @@ class _EssayTileState extends ConsumerState<EssayTile> {
                   ),
                   IconButton(
                     onPressed: () => context.push('/essays/${essay.id}'),
-                    tooltip: '评论',
+                    tooltip: context.tr('评论'),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints.tightFor(
                       width: 36,
@@ -327,7 +330,7 @@ class _InlineComments extends ConsumerWidget {
                       Padding(
                         padding: const EdgeInsets.only(right: 6),
                         child: Text(
-                          comment.user?.displayName ?? '友',
+                          comment.user?.displayName ?? context.tr('友'),
                           style: theme.textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.w600,
                             color: scheme.primary,
@@ -352,7 +355,11 @@ class _InlineComments extends ConsumerWidget {
                 child: Padding(
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(
-                    expanded ? '收起多余评论' : '展开全部评论（${comments.length} 条）',
+                    expanded
+                        ? context.tr('收起多余评论')
+                        : context.tr('展开全部评论（{count} 条）', {
+                            'count': comments.length,
+                          }),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: scheme.primary,
                     ),

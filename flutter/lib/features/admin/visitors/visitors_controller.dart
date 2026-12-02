@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/l10n.dart';
 import '../../../data/model/admin_visitor.dart';
 import '../../../data/repo/admin_repository.dart';
 
@@ -122,7 +123,7 @@ class AdminVisitorsController extends Notifier<AdminVisitorsState> {
     try {
       await ref.read(adminRepositoryProvider).clearVisitors();
       if (!ref.mounted) return;
-      state = state.copyWith(message: '访客数据已清理');
+      state = state.copyWith(message: L10n.tr('访客数据已清理'));
       await refresh();
     } catch (error) {
       if (!ref.mounted) return;

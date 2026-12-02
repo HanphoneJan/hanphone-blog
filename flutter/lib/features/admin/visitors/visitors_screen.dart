@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/l10n.dart';
 import '../../../core/utils/country_zh.dart';
 import '../../../core/utils/format.dart';
 import '../../../data/model/admin_visitor.dart';
@@ -42,20 +43,20 @@ class _AdminVisitorsScreenState extends ConsumerState<AdminVisitorsScreen> {
     );
 
     return AdminScaffold(
-      title: '访客明细',
+      title: context.tr('访客明细'),
       actions: <Widget>[
         TextButton(
           onPressed: () async {
             final ok = await confirmAdmin(
               context,
-              title: '清理访客数据',
-              message: '将删除全部访客 IP 记录（UV/PV 与区域分布都会归零），此操作不可撤销。',
-              confirmText: '确认清理',
+              title: context.tr('清理访客数据'),
+              message: context.tr('将删除全部访客 IP 记录（UV/PV 与区域分布都会归零），此操作不可撤销。'),
+              confirmText: context.tr('确认清理'),
               destructive: true,
             );
             if (ok) await controller.clearAll();
           },
-          child: const Text('清理'),
+          child: Text(context.tr('清理')),
         ),
       ],
       child: RefreshIndicator(
@@ -66,15 +67,21 @@ class _AdminVisitorsScreenState extends ConsumerState<AdminVisitorsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const AdminSectionTitle('访客概览'),
+              AdminSectionTitle(context.tr('访客概览')),
               Row(
                 children: <Widget>[
-                  _VisitorStat(label: '访客 IP（UV）', value: state.overview.uv),
-                  const SizedBox(width: 10),
-                  _VisitorStat(label: '访问次数（PV）', value: state.overview.pv),
+                  _VisitorStat(
+                    label: context.tr('访客 IP（UV）'),
+                    value: state.overview.uv,
+                  ),
                   const SizedBox(width: 10),
                   _VisitorStat(
-                    label: '未知区域',
+                    label: context.tr('访问次数（PV）'),
+                    value: state.overview.pv,
+                  ),
+                  const SizedBox(width: 10),
+                  _VisitorStat(
+                    label: context.tr('未知区域'),
                     value: state.overview.unknownRegion,
                     trailing: '${state.overview.unknownRegionPercent}%',
                   ),
@@ -83,17 +90,20 @@ class _AdminVisitorsScreenState extends ConsumerState<AdminVisitorsScreen> {
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
-                  '按 IP 归并统计；区域来自 IP 归属地库，内网/保留地址会归为未知区域。',
+                  context.tr('按 IP 归并统计；区域来自 IP 归属地库，内网/保留地址会归为未知区域。'),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),
-              AdminSectionTitle('IP 明细', trailing: '共 ${state.total} 条'),
+              AdminSectionTitle(
+                context.tr('IP 明细'),
+                trailing: context.tr('共 {count} 条', {'count': state.total}),
+              ),
               SearchField(
                 controller: _search,
                 onChanged: controller.search,
-                placeholder: '搜索 IP / 国家 / 省份 / 城市',
+                placeholder: context.tr('搜索 IP / 国家 / 省份 / 城市'),
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -101,25 +111,29 @@ class _AdminVisitorsScreenState extends ConsumerState<AdminVisitorsScreen> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
                   AdminChip(
-                    '最近访问',
+                    context.tr('最近访问'),
                     selected: state.sortBy == 'lastVisitTime',
                     onTap: () => controller.setSort('lastVisitTime'),
                   ),
                   AdminChip(
-                    '访问次数',
+                    context.tr('访问次数'),
                     selected: state.sortBy == 'visitCount',
                     onTap: () => controller.setSort('visitCount'),
                   ),
                   TextButton(
                     onPressed: controller.toggleOrder,
-                    child: Text(state.order == 'desc' ? '降序 ↓' : '升序 ↑'),
+                    child: Text(
+                      state.order == 'desc'
+                          ? context.tr('降序 ↓')
+                          : context.tr('升序 ↑'),
+                    ),
                   ),
                 ],
               ),
               if (state.loading && state.items.isEmpty)
                 const AdminLoading()
               else if (state.items.isEmpty)
-                const AdminEmpty('暂无访客 IP 数据')
+                AdminEmpty(context.tr('暂无访客 IP 数据'))
               else ...<Widget>[
                 for (final item in state.items) _VisitorRow(item: item),
                 const SizedBox(height: 6),
@@ -130,10 +144,13 @@ class _AdminVisitorsScreenState extends ConsumerState<AdminVisitorsScreen> {
                       onPressed: state.page > 1
                           ? () => controller.goPage(state.page - 1)
                           : null,
-                      child: const Text('上一页'),
+                      child: Text(context.tr('上一页')),
                     ),
                     Text(
-                      '第 ${state.page} / ${state.totalPages} 页',
+                      context.tr('第 {page} / {total} 页', {
+                        'page': state.page,
+                        'total': state.totalPages,
+                      }),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
@@ -142,7 +159,7 @@ class _AdminVisitorsScreenState extends ConsumerState<AdminVisitorsScreen> {
                       onPressed: state.page < state.totalPages
                           ? () => controller.goPage(state.page + 1)
                           : null,
-                      child: const Text('下一页'),
+                      child: Text(context.tr('下一页')),
                     ),
                   ],
                 ),
@@ -241,7 +258,7 @@ class _VisitorRow extends StatelessWidget {
                           ?.copyWith(fontFamily: 'monospace'),
                     ),
                     Text(
-                      location.isEmpty ? '未知区域' : location,
+                      location.isEmpty ? context.tr('未知区域') : location,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall
@@ -254,7 +271,7 @@ class _VisitorRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: <Widget>[
                   Text(
-                    '${item.visitCount} 次',
+                    context.tr('{count} 次', {'count': item.visitCount}),
                     style: Theme.of(context).textTheme.labelMedium
                         ?.copyWith(color: scheme.primary),
                   ),

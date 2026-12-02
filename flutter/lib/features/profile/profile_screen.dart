@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/breakpoints.dart';
 import '../../core/auth/auth_controller.dart';
+import '../../core/i18n/l10n.dart';
 import '../../data/model/site_stats.dart';
 import '../../data/model/user.dart';
 import '../../data/repo/blog_repository.dart';
@@ -72,33 +73,35 @@ class ProfileScreen extends ConsumerWidget {
                     if (user?.isAdmin == true)
                       _EntryTile(
                         icon: Icons.admin_panel_settings_outlined,
-                        label: '管理中心',
-                        description: '内容 · 站点 · 文件',
+                        label: context.tr('管理中心'),
+                        description: context.tr('内容 · 站点 · 文件'),
                         onTap: () => context.push('/admin'),
                       ),
                     _EntryTile(
                       icon: Icons.notifications,
-                      label: '通知',
-                      description: unread > 0 ? '$unread 条未读' : '评论与回复提醒',
+                      label: context.tr('通知'),
+                      description: unread > 0
+                          ? context.tr('{count} 条未读', {'count': unread})
+                          : context.tr('评论与回复提醒'),
                       descriptionHighlighted: unread > 0,
                       onTap: () => context.push('/notifications'),
                     ),
                     _EntryTile(
                       icon: Icons.bookmark,
-                      label: '我的收藏',
-                      description: '博客 · 随笔 · 文档',
+                      label: context.tr('我的收藏'),
+                      description: context.tr('博客 · 随笔 · 文档'),
                       onTap: () => context.push('/bookmarks'),
                     ),
                     _EntryTile(
                       icon: Icons.share,
-                      label: '友链',
-                      description: '小伙伴的博客',
+                      label: context.tr('友链'),
+                      description: context.tr('小伙伴的博客'),
                       onTap: () => context.push('/friendlinks'),
                     ),
                     _EntryTile(
                       icon: Icons.settings,
-                      label: '设置',
-                      description: '账号 · 外观 · 缓存 · 更新',
+                      label: context.tr('设置'),
+                      description: context.tr('账号 · 外观 · 缓存 · 更新'),
                       onTap: () => context.push('/settings'),
                     ),
                   ],
@@ -132,10 +135,10 @@ class _GuestIdentity extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        Text('云林有风', style: theme.textTheme.titleLarge),
+        Text(context.tr('云林有风'), style: theme.textTheme.titleLarge),
         const SizedBox(height: 2),
         Text(
-          'Hanphone 的个人博客 · 记录与分享',
+          context.tr('Hanphone 的个人博客 · 记录与分享'),
           textAlign: TextAlign.center,
           style: theme.textTheme.bodySmall?.copyWith(
             color: scheme.onSurfaceVariant,
@@ -143,13 +146,13 @@ class _GuestIdentity extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          '登录后可聊天、点赞、评论',
+          context.tr('登录后可聊天、点赞、评论'),
           style: theme.textTheme.labelSmall?.copyWith(
             color: scheme.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: 14),
-        FilledButton(onPressed: onLogin, child: const Text('登录')),
+        FilledButton(onPressed: onLogin, child: Text(context.tr('登录'))),
       ],
     );
   }
@@ -238,11 +241,11 @@ class _StatsCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final items = <(String, int)>[
-      ('博客', stats?.blogCount ?? 0),
-      ('随笔', stats?.essayCount ?? 0),
-      ('项目', stats?.projectCount ?? 0),
-      ('留言', stats?.messageCount ?? 0),
-      ('文档', stats?.docCount ?? 0),
+      (context.tr('博客'), stats?.blogCount ?? 0),
+      (context.tr('随笔'), stats?.essayCount ?? 0),
+      (context.tr('项目'), stats?.projectCount ?? 0),
+      (context.tr('留言'), stats?.messageCount ?? 0),
+      (context.tr('文档'), stats?.docCount ?? 0),
     ];
     return Card(
       child: Padding(
@@ -278,7 +281,7 @@ class _StatsCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: <Widget>[
                 Text(
-                  '累计访问量',
+                  context.tr('累计访问量'),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),

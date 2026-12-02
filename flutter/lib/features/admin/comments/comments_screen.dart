@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/l10n.dart';
 import '../../../core/utils/format.dart';
 import '../../../data/model/comment.dart';
 import '../../../ui/components/search_field.dart';
@@ -42,7 +43,7 @@ class _AdminCommentsScreenState extends ConsumerState<AdminCommentsScreen> {
               .toList(growable: false);
 
     return AdminScaffold(
-      title: '评论管理',
+      title: context.tr('评论管理'),
       child: RefreshIndicator(
         onRefresh: controller.refresh,
         child: ListView(
@@ -54,11 +55,11 @@ class _AdminCommentsScreenState extends ConsumerState<AdminCommentsScreen> {
               child: SearchField(
                 controller: _search,
                 onChanged: controller.search,
-                placeholder: '搜索评论 / 昵称 / 文章',
+                placeholder: context.tr('搜索评论 / 昵称 / 文章'),
               ),
             ),
             Text(
-              '共 ${filtered.length} 条',
+              context.tr('共 {count} 条', {'count': filtered.length}),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -75,7 +76,7 @@ class _AdminCommentsScreenState extends ConsumerState<AdminCommentsScreen> {
                 ),
               )
             else if (filtered.isEmpty)
-              const AdminEmpty('没有匹配的评论')
+              AdminEmpty(context.tr('没有匹配的评论'))
             else
               for (final comment in filtered)
                 _CommentRow(
@@ -83,10 +84,13 @@ class _AdminCommentsScreenState extends ConsumerState<AdminCommentsScreen> {
                   onDelete: () async {
                     final ok = await confirmAdmin(
                       context,
-                      title: '删除评论',
-                      message:
-                          '「${comment.content.length > 40 ? '${comment.content.substring(0, 40)}…' : comment.content}」删除后不可恢复，确定继续？',
-                      confirmText: '删除',
+                      title: context.tr('删除评论'),
+                      message: context.tr('「{preview}」删除后不可恢复，确定继续？', {
+                        'preview': comment.content.length > 40
+                            ? '${comment.content.substring(0, 40)}…'
+                            : comment.content,
+                      }),
+                      confirmText: context.tr('删除'),
                       destructive: true,
                     );
                     if (ok) {
@@ -129,7 +133,9 @@ class _CommentRow extends StatelessWidget {
                       children: <Widget>[
                         Flexible(
                           child: Text(
-                            comment.nickname.isEmpty ? '匿名' : comment.nickname,
+                            comment.nickname.isEmpty
+                                ? context.tr('匿名')
+                                : comment.nickname,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.bodyMedium
@@ -137,7 +143,11 @@ class _CommentRow extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        AdminBadge(comment.adminComment ? '博主' : '用户'),
+                        AdminBadge(
+                          comment.adminComment
+                              ? context.tr('博主')
+                              : context.tr('用户'),
+                        ),
                         const SizedBox(width: 6),
                         Text(
                           formatDateTime(comment.createTime),
@@ -162,7 +172,7 @@ class _CommentRow extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: '删除',
+                tooltip: context.tr('删除'),
                 onPressed: onDelete,
                 icon: Icon(Icons.delete_outline, color: scheme.error),
               ),

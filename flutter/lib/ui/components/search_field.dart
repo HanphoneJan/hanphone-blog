@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n/l10n.dart';
+
 /// 紧凑搜索条：对齐原生 `SearchField`（40dp 胶囊、左侧搜索图标、实时清除）。
 class SearchField extends StatelessWidget {
   const SearchField({
@@ -67,7 +69,7 @@ class SearchField extends StatelessWidget {
                     controller.clear();
                     onChanged('');
                   },
-                  tooltip: '清除搜索',
+                  tooltip: context.tr('清除搜索'),
                   padding: EdgeInsets.zero,
                   iconSize: 16,
                   icon: Icon(Icons.close, color: scheme.onSurfaceVariant),

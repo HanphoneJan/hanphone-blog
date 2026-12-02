@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/l10n.dart';
 import '../../../core/utils/image_url.dart';
 import '../../../data/model/blog.dart';
 import '../../../data/repo/file_repository.dart';
@@ -17,11 +18,11 @@ class AdminTypesScreen extends ConsumerWidget {
     final state = ref.watch(adminTypesProvider);
     final controller = ref.read(adminTypesProvider.notifier);
     return AdminScaffold(
-      title: '分类管理',
+      title: context.tr('分类管理'),
       actions: <Widget>[
         TextButton(
           onPressed: () => _edit(context, controller, null),
-          child: const Text('新增'),
+          child: Text(context.tr('新增')),
         ),
       ],
       child: RefreshIndicator(
@@ -35,7 +36,7 @@ class AdminTypesScreen extends ConsumerWidget {
             else if (state.error != null && state.items.isEmpty)
               AdminEmpty(state.error!)
             else if (state.items.isEmpty)
-              const AdminEmpty('还没有分类')
+              AdminEmpty(context.tr('还没有分类'))
             else
               for (final type in state.items) ...<Widget>[
                 ListTile(
@@ -54,23 +55,29 @@ class AdminTypesScreen extends ConsumerWidget {
                           ),
                         ),
                   title: Text(type.name),
-                  subtitle: Text((type.picUrl ?? '').isEmpty ? '无分类图' : '有分类图'),
+                  subtitle: Text(
+                    (type.picUrl ?? '').isEmpty
+                        ? context.tr('无分类图')
+                        : context.tr('有分类图'),
+                  ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       IconButton(
-                        tooltip: '编辑',
+                        tooltip: context.tr('编辑'),
                         onPressed: () => _edit(context, controller, type),
                         icon: const Icon(Icons.edit_outlined, size: 18),
                       ),
                       IconButton(
-                        tooltip: '删除',
+                        tooltip: context.tr('删除'),
                         onPressed: () async {
                           final ok = await confirmAdmin(
                             context,
-                            title: '删除分类',
-                            message: '确定删除「${type.name}」？分类图会一并从服务器删除。',
-                            confirmText: '删除',
+                            title: context.tr('删除分类'),
+                            message: context.tr('确定删除「{name}」？分类图会一并从服务器删除。', {
+                              'name': type.name,
+                            }),
+                            confirmText: context.tr('删除'),
                             destructive: true,
                           );
                           if (!ok) return;
@@ -142,7 +149,7 @@ class _TypeDialogState extends State<_TypeDialog> {
       final url = await widget.controller.uploadImage(file);
       if (!mounted) return;
       if (url == null || url.isEmpty) {
-        setState(() => _error = '分类图上传失败');
+        setState(() => _error = context.tr('分类图上传失败'));
       } else {
         setState(() => _picUrl = url);
       }
@@ -156,7 +163,7 @@ class _TypeDialogState extends State<_TypeDialog> {
   Future<void> _save() async {
     if (_saving) return;
     if (_name.text.trim().isEmpty) {
-      setState(() => _error = '分类名不能为空');
+      setState(() => _error = context.tr('分类名不能为空'));
       return;
     }
     setState(() {
@@ -187,16 +194,16 @@ class _TypeDialogState extends State<_TypeDialog> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 Text(
-                  widget.type == null ? '新增分类' : '编辑分类',
+                  widget.type == null ? context.tr('新增分类') : context.tr('编辑分类'),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 12),
-                AdminField(controller: _name, label: '分类名'),
+                AdminField(controller: _name, label: context.tr('分类名')),
                 const SizedBox(height: 10),
                 ImageInputField(
                   value: _picUrl,
                   onChanged: (value) => setState(() => _picUrl = value),
-                  label: '分类图',
+                  label: context.tr('分类图'),
                   uploading: _uploading,
                   onPick: _pick,
                 ),
@@ -218,12 +225,14 @@ class _TypeDialogState extends State<_TypeDialog> {
                       onPressed: _saving
                           ? null
                           : () => Navigator.of(context).pop(),
-                      child: const Text('取消'),
+                      child: Text(context.tr('取消')),
                     ),
                     const SizedBox(width: 8),
                     FilledButton(
                       onPressed: _saving ? null : _save,
-                      child: Text(_saving ? '保存中…' : '保存'),
+                      child: Text(
+                        _saving ? context.tr('保存中…') : context.tr('保存'),
+                      ),
                     ),
                   ],
                 ),

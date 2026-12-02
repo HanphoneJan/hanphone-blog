@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/auth/auth_controller.dart';
+import '../../../core/i18n/l10n.dart';
 import '../../../core/utils/media_kind.dart';
 import '../../../core/utils/url.dart';
 import '../../../data/model/essay.dart';
@@ -77,7 +78,7 @@ class _AdminEssayEditScreenState extends ConsumerState<AdminEssayEditScreen> {
         }
         if (page >= result.totalPages) break;
       }
-      if (mounted) setState(() => _error = '找不到这篇随笔，可能已被删除');
+      if (mounted) setState(() => _error = context.tr('找不到这篇随笔，可能已被删除'));
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
@@ -89,7 +90,7 @@ class _AdminEssayEditScreenState extends ConsumerState<AdminEssayEditScreen> {
     var name = _title.text.trim();
     name = name.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), '');
     name = name.replaceAll(RegExp(r'\.{2,}'), '');
-    if (name.isEmpty) name = '未命名';
+    if (name.isEmpty) name = context.tr('未命名');
     if (name.length > 60) name = name.substring(0, 60);
     return 'blog/essay/$name';
   }
@@ -101,12 +102,12 @@ class _AdminEssayEditScreenState extends ConsumerState<AdminEssayEditScreen> {
     final picked = files.take(20).toList(growable: false);
     setState(() {
       _uploading = true;
-      _uploadingLabel = '处理 ${picked.length} 个文件…';
+      _uploadingLabel = context.tr('处理 {count} 个文件…', {'count': picked.length});
       _error = null;
     });
     try {
       final repo = ref.read(adminRepositoryProvider);
-      setState(() => _uploadingLabel = '上传中…');
+      setState(() => _uploadingLabel = context.tr('上传中…'));
       final results = await repo.uploadBatch(picked, namespace: _namespace);
       if (!mounted) return;
       final added = <EssayFileUrl>[];
@@ -129,7 +130,9 @@ class _AdminEssayEditScreenState extends ConsumerState<AdminEssayEditScreen> {
       final failed = results.length - added.length;
       setState(() {
         _files = <EssayFileUrl>[..._files, ...added];
-        if (failed > 0) _error = '$failed 个文件上传失败';
+        if (failed > 0) {
+          _error = context.tr('{count} 个文件上传失败', {'count': failed});
+        }
       });
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
@@ -146,12 +149,12 @@ class _AdminEssayEditScreenState extends ConsumerState<AdminEssayEditScreen> {
   Future<void> _addUrl() async {
     final raw = _attachmentUrl.text.trim();
     if (!isHttpUrl(raw)) {
-      setState(() => _error = '请输入 http:// 或 https:// 开头的地址');
+      setState(() => _error = context.tr('请输入 http:// 或 https:// 开头的地址'));
       return;
     }
     final url = normalizeHttpUrl(raw);
     if (_files.any((file) => file.url == url)) {
-      setState(() => _error = '该地址已添加');
+      setState(() => _error = context.tr('该地址已添加'));
       return;
     }
     setState(() {
@@ -182,16 +185,16 @@ class _AdminEssayEditScreenState extends ConsumerState<AdminEssayEditScreen> {
   Future<void> _save() async {
     if (_saving) return;
     if (_title.text.trim().isEmpty) {
-      setState(() => _error = '标题不能为空');
+      setState(() => _error = context.tr('标题不能为空'));
       return;
     }
     if (_content.text.trim().isEmpty) {
-      setState(() => _error = '内容不能为空');
+      setState(() => _error = context.tr('内容不能为空'));
       return;
     }
     final userId = ref.read(authControllerProvider)?.user?.id;
     if (userId == null) {
-      setState(() => _error = '登录态已失效，请重新登录');
+      setState(() => _error = context.tr('登录态已失效，请重新登录'));
       return;
     }
     setState(() {
@@ -221,11 +224,11 @@ class _AdminEssayEditScreenState extends ConsumerState<AdminEssayEditScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return AdminScaffold(
-      title: _isNew ? '新建随笔' : '编辑随笔',
+      title: _isNew ? context.tr('新建随笔') : context.tr('编辑随笔'),
       actions: <Widget>[
         TextButton(
           onPressed: _saving ? null : _save,
-          child: _saving ? const Text('保存中…') : const Text('保存'),
+          child: _saving ? Text(context.tr('保存中…')) : Text(context.tr('保存')),
         ),
       ],
       child: _loading
@@ -235,16 +238,23 @@ class _AdminEssayEditScreenState extends ConsumerState<AdminEssayEditScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  AdminField(controller: _title, label: '标题', hint: '随笔标题'),
+                  AdminField(
+                    controller: _title,
+                    label: context.tr('标题'),
+                    hint: context.tr('随笔标题'),
+                  ),
                   const SizedBox(height: 10),
                   AdminField(
                     controller: _content,
-                    label: '内容',
-                    hint: '写点什么…',
+                    label: context.tr('内容'),
+                    hint: context.tr('写点什么…'),
                     maxLines: 10,
                     minLines: 8,
                   ),
-                  AdminSectionTitle('附件', trailing: '${_files.length} 个'),
+                  AdminSectionTitle(
+                    context.tr('附件'),
+                    trailing: context.tr('{count} 个', {'count': _files.length}),
+                  ),
                   if (_files.isNotEmpty)
                     Wrap(
                       spacing: 8,
@@ -264,7 +274,7 @@ class _AdminEssayEditScreenState extends ConsumerState<AdminEssayEditScreen> {
                       OutlinedButton.icon(
                         onPressed: _uploading ? null : _pickFiles,
                         icon: const Icon(Icons.add_photo_alternate_outlined),
-                        label: const Text('添加图片/视频/文件'),
+                        label: Text(context.tr('添加图片/视频/文件')),
                       ),
                     ],
                   ),
@@ -274,15 +284,15 @@ class _AdminEssayEditScreenState extends ConsumerState<AdminEssayEditScreen> {
                       Expanded(
                         child: AdminField(
                           controller: _attachmentUrl,
-                          label: '附件 URL',
-                          hint: 'https://…（外链图片 / 视频 / 文件）',
+                          label: context.tr('附件 URL'),
+                          hint: context.tr('https://…（外链图片 / 视频 / 文件）'),
                           keyboardType: TextInputType.url,
                         ),
                       ),
                       const SizedBox(width: 8),
                       FilledButton(
                         onPressed: _addUrl,
-                        child: const Text('添加 URL'),
+                        child: Text(context.tr('添加 URL')),
                       ),
                     ],
                   ),
@@ -305,7 +315,9 @@ class _AdminEssayEditScreenState extends ConsumerState<AdminEssayEditScreen> {
                     ),
                   const SizedBox(height: 8),
                   Text(
-                    '图片会自动压缩后上传；视频保留原片（服务端异步转 HLS）。外链附件没有缩略图，列表会直接加载原图。',
+                    context.tr(
+                      '图片会自动压缩后上传；视频保留原片（服务端异步转 HLS）。外链附件没有缩略图，列表会直接加载原图。',
+                    ),
                     style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
@@ -349,7 +361,7 @@ class _AttachmentThumb extends StatelessWidget {
                       children: <Widget>[
                         const Icon(Icons.insert_drive_file_outlined),
                         Text(
-                          file.isVideo ? '视频' : '文件',
+                          file.isVideo ? context.tr('视频') : context.tr('文件'),
                           style: Theme.of(context).textTheme.labelSmall,
                         ),
                       ],

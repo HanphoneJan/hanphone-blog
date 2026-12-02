@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n/l10n.dart';
 import '../../core/utils/format.dart';
 import '../../core/utils/lrc.dart';
 import '../../data/model/music.dart';
@@ -51,10 +52,10 @@ class _MusicScreenState extends ConsumerState<MusicScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('音乐库'),
+        title: Text(context.tr('音乐库')),
         actions: <Widget>[
           IconButton(
-            tooltip: '播放列表',
+            tooltip: context.tr('播放列表'),
             onPressed: _openPlaylist,
             icon: const Icon(Icons.queue_music),
           ),
@@ -170,7 +171,7 @@ class _PlayerColumn extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.only(top: 16),
           child: Text(
-            track?.displayTitle ?? '暂无歌曲',
+            track?.displayTitle ?? context.tr('暂无歌曲'),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
@@ -304,7 +305,7 @@ class _LyricsViewState extends State<_LyricsView> {
     if (widget.lines.isEmpty) {
       return Center(
         child: Text(
-          widget.loading ? '歌词加载中…' : '暂无歌词',
+          widget.loading ? context.tr('歌词加载中…') : context.tr('暂无歌词'),
           style: theme.textTheme.bodySmall?.copyWith(color: scheme.outline),
         ),
       );
@@ -441,7 +442,7 @@ class _Controls extends ConsumerWidget {
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: <Widget>[
         IconButton(
-          tooltip: state.mode.label,
+          tooltip: context.tr(state.mode.label),
           onPressed: controller.cycleMode,
           iconSize: 22,
           visualDensity: VisualDensity.compact,
@@ -457,7 +458,7 @@ class _Controls extends ConsumerWidget {
           ),
         ),
         IconButton(
-          tooltip: '上一首',
+          tooltip: context.tr('上一首'),
           onPressed: hasTrack ? controller.previous : null,
           iconSize: 32,
           style: IconButton.styleFrom(
@@ -468,7 +469,7 @@ class _Controls extends ConsumerWidget {
           icon: const Icon(Icons.skip_previous),
         ),
         IconButton.filled(
-          tooltip: state.playing ? '暂停' : '播放',
+          tooltip: state.playing ? context.tr('暂停') : context.tr('播放'),
           onPressed: hasTrack ? controller.toggle : null,
           iconSize: 36,
           style: IconButton.styleFrom(
@@ -492,7 +493,7 @@ class _Controls extends ConsumerWidget {
                 ),
         ),
         IconButton(
-          tooltip: '下一首',
+          tooltip: context.tr('下一首'),
           onPressed: hasTrack ? () => controller.next() : null,
           iconSize: 32,
           style: IconButton.styleFrom(
@@ -524,7 +525,9 @@ class _SpeedButton extends StatelessWidget {
         for (final value in _speedOptions)
           MenuItemButton(
             onPressed: () => onSelected(value),
-            child: Text(_formatSpeed(value) + (value == 1.0 ? '（默认）' : '')),
+            child: Text(
+              _formatSpeed(value) + (value == 1.0 ? context.tr('（默认）') : ''),
+            ),
           ),
       ],
       builder: (context, menu, child) => TextButton(
@@ -562,7 +565,7 @@ class _PlaylistSheet extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
             child: Text(
-              '播放列表（${state.tracks.length}）',
+              context.tr('播放列表（{count}）', {'count': state.tracks.length}),
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
@@ -598,7 +601,7 @@ class _PlaylistPane extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
           child: Text(
-            '播放列表（$count）',
+            context.tr('播放列表（{count}）', {'count': count}),
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w600,
             ),
@@ -677,7 +680,7 @@ class _PlaylistList extends ConsumerWidget {
                 ),
                 if (selected)
                   Text(
-                    '播放中',
+                    context.tr('播放中'),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: scheme.primary,
                     ),

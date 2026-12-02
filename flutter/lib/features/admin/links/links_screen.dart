@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/l10n.dart';
 import '../../../data/model/friend_link.dart';
 import '../../../data/repo/file_repository.dart';
 import '../../../ui/components/image_input_field.dart';
@@ -18,11 +19,11 @@ class AdminLinksScreen extends ConsumerWidget {
     final state = ref.watch(adminLinksProvider);
     final controller = ref.read(adminLinksProvider.notifier);
     return AdminScaffold(
-      title: '友链管理',
+      title: context.tr('友链管理'),
       actions: <Widget>[
         TextButton(
           onPressed: () => _edit(context, controller, null),
-          child: const Text('新增'),
+          child: Text(context.tr('新增')),
         ),
       ],
       child: RefreshIndicator(
@@ -36,7 +37,7 @@ class AdminLinksScreen extends ConsumerWidget {
             else if (state.error != null && state.items.isEmpty)
               AdminEmpty(state.error!)
             else if (state.items.isEmpty)
-              const AdminEmpty('还没有友链申请')
+              AdminEmpty(context.tr('还没有友链申请'))
             else
               for (final link in state.items) ...<Widget>[
                 _LinkRow(
@@ -47,9 +48,9 @@ class AdminLinksScreen extends ConsumerWidget {
                   onDelete: () async {
                     final ok = await confirmAdmin(
                       context,
-                      title: '删除友链',
-                      message: '确定删除「${link.name}」？',
-                      confirmText: '删除',
+                      title: context.tr('删除友链'),
+                      message: context.tr('确定删除「{name}」？', {'name': link.name}),
+                      confirmText: context.tr('删除'),
                       destructive: true,
                     );
                     if (ok) await controller.delete(link);
@@ -121,7 +122,9 @@ class _LinkRow extends StatelessWidget {
                   ],
                 ),
                 Text(
-                  link.url.isNotEmpty ? link.url : (link.linkUrl ?? '（未填写网址）'),
+                  link.url.isNotEmpty
+                      ? link.url
+                      : (link.linkUrl ?? context.tr('（未填写网址）')),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall
@@ -129,7 +132,11 @@ class _LinkRow extends StatelessWidget {
                 ),
                 if (apply.isNotEmpty)
                   Text(
-                    '申请原文：${apply.length > 40 ? '${apply.substring(0, 40)}…' : apply}',
+                    context.tr('申请原文：{text}', {
+                      'text': apply.length > 40
+                          ? '${apply.substring(0, 40)}…'
+                          : apply,
+                    }),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -139,7 +146,9 @@ class _LinkRow extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 3),
                   child: AdminBadge(
-                    link.published == true ? '已上线' : '待审核',
+                    link.published == true
+                        ? context.tr('已上线')
+                        : context.tr('待审核'),
                     color: link.published == true
                         ? scheme.primary
                         : scheme.outline,
@@ -150,15 +159,19 @@ class _LinkRow extends StatelessWidget {
           ),
           AdminRowMenu(<AdminMenuAction>[
             AdminMenuAction(
-              link.published == true ? '下线' : '上线',
+              link.published == true ? context.tr('取消发布') : context.tr('上线'),
               onTap: onPublish,
             ),
             AdminMenuAction(
-              link.recommend ? '取消推荐' : '设为推荐',
+              link.recommend ? context.tr('取消推荐') : context.tr('设为推荐'),
               onTap: onRecommend,
             ),
-            AdminMenuAction('编辑', onTap: onEdit),
-            AdminMenuAction('删除', onTap: onDelete, destructive: true),
+            AdminMenuAction(context.tr('编辑'), onTap: onEdit),
+            AdminMenuAction(
+              context.tr('删除'),
+              onTap: onDelete,
+              destructive: true,
+            ),
           ]),
         ],
       ),
@@ -227,7 +240,7 @@ class _LinkDialogState extends State<_LinkDialog> {
       final url = await widget.controller.uploadImage(file, avatar: true);
       if (!mounted) return;
       if (url == null) {
-        setState(() => _error = '头像上传失败');
+        setState(() => _error = context.tr('头像上传失败'));
       } else {
         setState(() => _avatar = url);
       }
@@ -246,7 +259,7 @@ class _LinkDialogState extends State<_LinkDialog> {
       final url = await widget.controller.uploadImage(file, avatar: false);
       if (!mounted) return;
       if (url == null) {
-        setState(() => _error = '截图上传失败');
+        setState(() => _error = context.tr('截图上传失败'));
       } else {
         setState(() => _siteshot = url);
       }
@@ -260,7 +273,7 @@ class _LinkDialogState extends State<_LinkDialog> {
   void _applyParsed() {
     final parsed = parseApplyText(widget.initial?.applyText ?? '');
     if (parsed.isEmpty) {
-      setState(() => _error = '未能从文本中解析出有效字段');
+      setState(() => _error = context.tr('未能从文本中解析出有效字段'));
       return;
     }
     setState(() {
@@ -280,7 +293,7 @@ class _LinkDialogState extends State<_LinkDialog> {
   Future<void> _save() async {
     if (_saving) return;
     if (_name.text.trim().isEmpty) {
-      setState(() => _error = '名称不能为空');
+      setState(() => _error = context.tr('名称不能为空'));
       return;
     }
     setState(() {
@@ -324,7 +337,9 @@ class _LinkDialogState extends State<_LinkDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Text(
-                widget.initial == null ? '新增友链' : '编辑友链',
+                widget.initial == null
+                    ? context.tr('新增友链')
+                    : context.tr('编辑友链'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 12),
@@ -346,7 +361,7 @@ class _LinkDialogState extends State<_LinkDialog> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
-                              const Text('申请原文'),
+                              Text(context.tr('申请原文')),
                               const SizedBox(height: 4),
                               Text(
                                 apply,
@@ -356,30 +371,30 @@ class _LinkDialogState extends State<_LinkDialog> {
                               ),
                               TextButton(
                                 onPressed: _applyParsed,
-                                child: const Text('解析文本填入表单'),
+                                child: Text(context.tr('解析文本填入表单')),
                               ),
                             ],
                           ),
                         ),
                         const SizedBox(height: 10),
                       ],
-                      AdminField(controller: _name, label: '名称'),
+                      AdminField(controller: _name, label: context.tr('名称')),
                       const SizedBox(height: 10),
                       AdminField(
                         controller: _url,
-                        label: '链接',
+                        label: context.tr('链接'),
                         hint: 'https://',
                       ),
                       const SizedBox(height: 10),
                       AdminField(
                         controller: _linkUrl,
-                        label: '回访链接',
-                        hint: '可留空',
+                        label: context.tr('回访链接'),
+                        hint: context.tr('可留空'),
                       ),
                       const SizedBox(height: 10),
                       AdminField(
                         controller: _description,
-                        label: '简介',
+                        label: context.tr('简介'),
                         maxLines: 2,
                         minLines: 2,
                       ),
@@ -387,7 +402,7 @@ class _LinkDialogState extends State<_LinkDialog> {
                       ImageInputField(
                         value: _avatar,
                         onChanged: (value) => setState(() => _avatar = value),
-                        label: '头像',
+                        label: context.tr('头像'),
                         uploading: _uploadingAvatar,
                         onPick: _pickAvatar,
                         round: true,
@@ -396,37 +411,37 @@ class _LinkDialogState extends State<_LinkDialog> {
                       ImageInputField(
                         value: _siteshot,
                         onChanged: (value) => setState(() => _siteshot = value),
-                        label: '站点截图',
+                        label: context.tr('站点截图'),
                         uploading: _uploadingSiteshot,
                         onPick: _pickSiteshot,
                       ),
                       const SizedBox(height: 10),
                       AdminField(
                         controller: _rss,
-                        label: 'RSS 地址',
-                        hint: '可留空',
+                        label: context.tr('RSS 地址'),
+                        hint: context.tr('可留空'),
                       ),
                       const SizedBox(height: 10),
                       AdminField(
                         controller: _nickname,
-                        label: '站长昵称',
-                        hint: '可留空',
+                        label: context.tr('站长昵称'),
+                        hint: context.tr('可留空'),
                       ),
                       const SizedBox(height: 10),
                       AdminField(
                         controller: _color,
-                        label: '主题颜色',
-                        hint: '可留空，如 #1890ff',
+                        label: context.tr('主题颜色'),
+                        hint: context.tr('可留空，如 #1890ff'),
                       ),
                       const SizedBox(height: 8),
                       AdminSwitchRow(
-                        '上线（审核通过）',
+                        context.tr('上线（审核通过）'),
                         value: _published,
                         onChanged: (value) =>
                             setState(() => _published = value),
                       ),
                       AdminSwitchRow(
-                        '推荐',
+                        context.tr('推荐'),
                         value: _recommend,
                         onChanged: (value) =>
                             setState(() => _recommend = value),
@@ -453,12 +468,14 @@ class _LinkDialogState extends State<_LinkDialog> {
                     onPressed: _saving
                         ? null
                         : () => Navigator.of(context).pop(),
-                    child: const Text('取消'),
+                    child: Text(context.tr('取消')),
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
                     onPressed: _saving ? null : _save,
-                    child: Text(_saving ? '保存中…' : '保存'),
+                    child: Text(
+                      _saving ? context.tr('保存中…') : context.tr('保存'),
+                    ),
                   ),
                 ],
               ),

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_controller.dart';
 import '../../core/config.dart';
+import '../../core/i18n/l10n.dart';
 import '../../core/platform/link_opener.dart';
 import '../../core/platform/platform_capabilities.dart';
 import '../../core/settings/app_settings.dart';
@@ -33,14 +34,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) {
           return AlertDialog(
-            title: const Text('退出登录？'),
-            content: const Text('退出后需要重新登录才能聊天、评论，并同步收藏与通知。'),
+            title: Text(context.tr('退出登录？')),
+            content: Text(context.tr('退出后需要重新登录才能聊天、评论，并同步收藏与通知。')),
             actions: <Widget>[
               TextButton(
                 onPressed: loggingOut
                     ? null
                     : () => Navigator.of(dialogContext).pop(false),
-                child: const Text('取消'),
+                child: Text(context.tr('取消')),
               ),
               TextButton(
                 onPressed: loggingOut
@@ -58,11 +59,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           if (!dialogContext.mounted) return;
                           setDialogState(() => loggingOut = false);
                           ScaffoldMessenger.of(dialogContext).showSnackBar(
-                            SnackBar(content: Text('退出登录失败：$error')),
+                            SnackBar(
+                              content: Text(
+                                L10n.tr('退出登录失败：{error}', {'error': error}),
+                              ),
+                            ),
                           );
                         }
                       },
-                child: Text(loggingOut ? '退出中…' : '退出登录'),
+                child: Text(
+                  loggingOut ? context.tr('退出中…') : context.tr('退出登录'),
+                ),
               ),
             ],
           );
@@ -71,7 +78,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
     if (confirmed != true || !mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('已退出登录')));
+        .showSnackBar(SnackBar(content: Text(L10n.tr('已退出登录'))));
     if (context.canPop()) context.pop();
   }
 
@@ -86,7 +93,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (!mounted) return;
       if (release == null) {
         messenger.showSnackBar(
-          SnackBar(content: Text('已是最新版本 v${AppConfig.version}')),
+          SnackBar(
+            content: Text(
+              context.tr('已是最新版本 v{version}', {'version': AppConfig.version}),
+            ),
+          ),
         );
         return;
       }
@@ -104,13 +115,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text('发现新版本 v${release.version}'),
+          title: Text(
+            context.tr('发现新版本 v{version}', {'version': release.version}),
+          ),
           content: ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 360),
             child: SingleChildScrollView(
               child: Text(
                 (release.body ?? '').trim().isEmpty
-                    ? '暂无更新说明'
+                    ? context.tr('暂无更新说明')
                     : release.body!.trim(),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -119,7 +132,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('稍后'),
+              child: Text(context.tr('稍后')),
             ),
             FilledButton(
               onPressed: () {
@@ -128,14 +141,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ref.read(linkOpenerProvider).open(Uri.parse(url));
                 }
               },
-              child: const Text('前往下载'),
+              child: Text(context.tr('前往下载')),
             ),
           ],
         ),
       );
     } catch (error) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text('检查更新失败：$error')));
+      messenger.showSnackBar(
+        SnackBar(content: Text(context.tr('检查更新失败：{error}', {'error': error}))),
+      );
     } finally {
       if (mounted) setState(() => _checking = false);
     }
@@ -144,8 +159,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _openLink(String url) async {
     final opened = await ref.read(linkOpenerProvider).open(Uri.parse(url));
     if (!opened && mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('无法打开链接：$url')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.tr('无法打开链接：{url}', {'url': url}))),
+      );
     }
   }
 
@@ -158,9 +174,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final autoCheck = ref.watch(
       appSettingsProvider.select((settings) => settings.autoCheckUpdate),
     );
+    final locale = ref.watch(
+      appSettingsProvider.select((settings) => settings.locale),
+    );
+    final languageLabel = switch (locale) {
+      'en' => 'English',
+      'zh' => '简体中文',
+      _ => context.tr('跟随系统'),
+    };
 
     return Scaffold(
-      appBar: AppBar(title: const Text('设置')),
+      appBar: AppBar(title: Text(context.tr('设置'))),
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 16),
         children: <Widget>[
@@ -176,37 +200,45 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   child: Column(
                     children: <Widget>[
                       _SettingsRow(
-                        title: '外观',
-                        description: '主题 · 背景 · 模糊',
+                        title: context.tr('外观'),
+                        description: context.tr('主题 · 颜色 · 字体 · 动画 · 背景'),
                         onTap: () => context.push('/settings/appearance'),
                       ),
                       _CardDivider(),
                       _SettingsRow(
-                        title: '数据管理',
-                        description: '各页缓存占用与清理',
+                        title: context.tr('语言'),
+                        description: languageLabel,
+                        onTap: () => context.push('/settings/language'),
+                      ),
+                      _CardDivider(),
+                      _SettingsRow(
+                        title: context.tr('数据管理'),
+                        description: context.tr('各页缓存占用与清理'),
                         onTap: () => context.push('/settings/data'),
                       ),
                       // 登录设备：未登录时不显示（连同分隔线一起省略）
                       if (loggedIn) ...<Widget>[
                         _CardDivider(),
                         _SettingsRow(
-                          title: '登录设备',
-                          description: '查看并下线其他设备',
+                          title: context.tr('登录设备'),
+                          description: context.tr('查看并下线其他设备'),
                           onTap: () => context.push('/sessions'),
                         ),
                       ],
                       _CardDivider(),
                       _SettingsRow(
-                        title: '检查更新',
+                        title: context.tr('检查更新'),
                         description: _checking
-                            ? '检查中…'
-                            : '当前 v${AppConfig.version}',
+                            ? context.tr('检查中…')
+                            : context.tr('当前 v{version}', {
+                                'version': AppConfig.version,
+                              }),
                         onTap: _checking ? null : _checkUpdate,
                       ),
                       _CardDivider(),
                       _SettingsSwitchRow(
-                        title: '启动时检查更新',
-                        description: '打开 App 时自动检查并提示新版本',
+                        title: context.tr('启动时检查更新'),
+                        description: context.tr('打开 App 时自动检查并提示新版本'),
                         value: autoCheck,
                         onChanged: (value) => ref
                             .read(appSettingsProvider.notifier)
@@ -218,7 +250,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
                 // ===== 关于 =====
                 Text(
-                  '关于',
+                  context.tr('关于'),
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -247,12 +279,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: <Widget>[
                                   Text(
-                                    '云林有风',
+                                    context.tr('云林有风'),
                                     style: theme.textTheme.titleMedium
                                         ?.copyWith(fontWeight: FontWeight.w600),
                                   ),
                                   Text(
-                                    'Flutter 多端客户端 · 记录与分享',
+                                    context.tr('Flutter 多端客户端 · 记录与分享'),
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: scheme.onSurfaceVariant,
                                     ),
@@ -265,30 +297,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                       _CardDivider(),
                       _AboutLinkRow(
-                        title: '访问博客网站',
+                        title: context.tr('访问博客网站'),
                         subtitle: 'hanphone.cn',
                         onTap: () => _openLink(AppConfig.siteBase),
                       ),
                       _CardDivider(),
                       _AboutLinkRow(
-                        title: '作者 GitHub',
+                        title: context.tr('作者 GitHub'),
                         subtitle: 'HanphoneJan',
                         onTap: () =>
                             _openLink('https://github.com/HanphoneJan'),
                       ),
                       _CardDivider(),
                       _AboutLinkRow(
-                        title: '隐私政策',
+                        title: context.tr('隐私政策'),
                         onTap: () => context.push('/legal/privacy'),
                       ),
                       _CardDivider(),
                       _AboutLinkRow(
-                        title: '服务条款',
+                        title: context.tr('服务条款'),
                         onTap: () => context.push('/legal/terms'),
                       ),
                       _CardDivider(),
                       _AboutLinkRow(
-                        title: '关于本站',
+                        title: context.tr('关于本站'),
                         onTap: () => _openLink('${AppConfig.siteBase}/about/'),
                       ),
                     ],
@@ -301,7 +333,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     child: OutlinedButton.icon(
                       onPressed: _confirmLogout,
                       icon: const Icon(Icons.logout_rounded, size: 18),
-                      label: const Text('退出登录'),
+                      label: Text(context.tr('退出登录')),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: scheme.onSurfaceVariant,
                         disabledForegroundColor: scheme.onSurfaceVariant

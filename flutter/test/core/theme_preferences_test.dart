@@ -1,0 +1,77 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hanphone_blog/core/i18n/l10n.dart';
+import 'package:hanphone_blog/core/settings/app_settings.dart';
+import 'package:hanphone_blog/core/settings/theme_preferences.dart';
+import 'package:hanphone_blog/core/theme/app_theme.dart';
+import 'package:material_ui/material_ui.dart';
+
+void main() {
+  test('默认主题仍使用品牌固定色板', () {
+    const prefs = ThemePreferences();
+    final light = AppTheme.resolve(prefs, Brightness.light);
+    final dark = AppTheme.resolve(prefs, Brightness.dark);
+    expect(light.colorScheme.primary, const Color(0xFF2563EB));
+    expect(dark.colorScheme.primary, const Color(0xFF3B82F6));
+    expect(light.scaffoldBackgroundColor, const Color(0xFFFFFFFF));
+  });
+
+  test('自定义主色与配色风格生效，纯黑压暗背景', () {
+    const prefs = ThemePreferences(
+      accent: 0xFF16A34A,
+      colorStyle: AppColorStyle.vivid,
+      pureBlack: true,
+    );
+    final light = AppTheme.resolve(prefs, Brightness.light);
+    final dark = AppTheme.resolve(prefs, Brightness.dark);
+    expect(light.colorScheme.primary, isNot(const Color(0xFF2563EB)));
+    expect(dark.colorScheme.surface, Colors.black);
+    expect(dark.scaffoldBackgroundColor, Colors.black);
+  });
+
+  test('纯黑模式只影响深色主题', () {
+    const prefs = ThemePreferences(pureBlack: true);
+    final light = AppTheme.resolve(prefs, Brightness.light);
+    expect(light.colorScheme.primary, const Color(0xFF2563EB));
+    expect(light.colorScheme.surface, const Color(0xFFFAFBFD));
+  });
+
+  test('主题偏好 JSON 往返与旧配置迁移', () {
+    const prefs = ThemePreferences(
+      themeMode: ThemeMode.dark,
+      accent: 0xFF7C3AED,
+      colorStyle: AppColorStyle.soft,
+      liquidGlass: AppLiquidGlass.ultra,
+      fontFamily: 'Noto Sans CJK SC',
+      textScaleEnabled: true,
+      textScale: 1.15,
+    );
+    final decoded = ThemePreferences.fromJson(prefs.toJson());
+    expect(decoded.themeMode, ThemeMode.dark);
+    expect(decoded.accent, 0xFF7C3AED);
+    expect(decoded.colorStyle, AppColorStyle.soft);
+    expect(decoded.liquidGlass, AppLiquidGlass.ultra);
+    expect(decoded.fontFamily, 'Noto Sans CJK SC');
+    expect(decoded.textScale, 1.15);
+
+    final legacy = AppSettings.fromJson(<String, Object?>{
+      'themeMode': 'light',
+      'backgroundBlur': 8,
+    });
+    expect(legacy.theme.themeMode, ThemeMode.light);
+    expect(legacy.backgroundBlur, 8);
+
+    final roundTrip = AppSettings.fromJson(
+      const AppSettings(theme: prefs, locale: 'en').toJson(),
+    );
+    expect(roundTrip.locale, 'en');
+    expect(roundTrip.theme, prefs);
+  });
+
+  test('运行时翻译缺失回退中文，英文命中', () {
+    L10n.configure('en');
+    expect(L10n.tr('首页'), 'Home');
+    expect(L10n.tr('不存在的中文'), '不存在的中文');
+    L10n.configure('zh');
+    expect(L10n.tr('首页'), '首页');
+  });
+}

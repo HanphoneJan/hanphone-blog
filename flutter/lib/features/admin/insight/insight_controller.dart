@@ -2,10 +2,11 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/l10n.dart';
 import '../../../data/model/admin_insight.dart';
 import '../../../data/model/hot.dart';
-import '../../../data/repo/admin_repository.dart';
 import '../../../data/repo/admin_payloads.dart';
+import '../../../data/repo/admin_repository.dart';
 
 final NotifierProvider<AdminInsightController, AdminInsightState>
 adminInsightProvider =
@@ -195,7 +196,9 @@ class AdminInsightController extends Notifier<AdminInsightState> {
       if (!ref.mounted) return;
       state = state.copyWith(
         running: true,
-        message: result['started'] == true ? '采集已开始' : '采集正在进行中',
+        message: result['started'] == true
+            ? L10n.tr('采集已开始')
+            : L10n.tr('采集正在进行中'),
       );
       var finished = false;
       for (var i = 0; i < 60; i++) {
@@ -219,7 +222,7 @@ class AdminInsightController extends Notifier<AdminInsightState> {
       if (!ref.mounted) return;
       state = state.copyWith(
         sources: sources,
-        message: finished ? '采集完成' : '采集仍在后台进行，可稍后刷新',
+        message: finished ? L10n.tr('采集完成') : L10n.tr('采集仍在后台进行，可稍后刷新'),
       );
       await loadRuns();
     } catch (error) {
@@ -348,7 +351,7 @@ class AdminInsightController extends Notifier<AdminInsightState> {
         summaryBaseUrl: settings.baseUrl ?? state.summaryBaseUrl,
         summaryModel: settings.model ?? state.summaryModel,
         summaryHeaders: settings.headers ?? state.summaryHeaders,
-        message: '摘要配置已保存',
+        message: L10n.tr('摘要配置已保存'),
       );
     } catch (error) {
       if (ref.mounted) state = state.copyWith(message: error.toString());
@@ -376,7 +379,7 @@ class AdminInsightController extends Notifier<AdminInsightState> {
       if (!ref.mounted) return;
       state = state.copyWith(
         summary: settings,
-        message: next ? 'AI 摘要已启用' : 'AI 摘要已暂停',
+        message: next ? L10n.tr('AI 摘要已启用') : L10n.tr('AI 摘要已暂停'),
       );
     } catch (error) {
       if (ref.mounted) state = state.copyWith(message: error.toString());
@@ -389,9 +392,17 @@ class AdminInsightController extends Notifier<AdminInsightState> {
     state = state.copyWith(testingSummary: true, clearTestResult: true);
     try {
       final result = await ref.read(adminRepositoryProvider).testSummary();
-      if (ref.mounted) state = state.copyWith(testResult: '成功：$result');
+      if (ref.mounted) {
+        state = state.copyWith(
+          testResult: L10n.tr('成功：{message}', {'message': result}),
+        );
+      }
     } catch (error) {
-      if (ref.mounted) state = state.copyWith(testResult: '失败：$error');
+      if (ref.mounted) {
+        state = state.copyWith(
+          testResult: L10n.tr('失败：{message}', {'message': error}),
+        );
+      }
     } finally {
       if (ref.mounted) state = state.copyWith(testingSummary: false);
     }
@@ -407,7 +418,7 @@ class AdminInsightController extends Notifier<AdminInsightState> {
       if (!ref.mounted) return;
       state = state.copyWith(
         rebuildSummary: summary,
-        message: dryRun ? '预演完成' : '模型归一重建完成',
+        message: dryRun ? L10n.tr('预演完成') : L10n.tr('模型归一重建完成'),
       );
       if (!dryRun) {
         final sources = await ref

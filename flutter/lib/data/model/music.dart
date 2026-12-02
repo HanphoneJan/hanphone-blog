@@ -1,5 +1,7 @@
 import '../../core/utils/json.dart';
 
+import '../../core/i18n/l10n.dart';
+
 class MusicTrack {
   const MusicTrack({
     this.id = '',
@@ -21,7 +23,7 @@ class MusicTrack {
   final String pic;
   final String lrc;
 
-  String get displayTitle => title.isEmpty ? '未知歌曲' : title;
+  String get displayTitle => title.isEmpty ? L10n.tr('未知歌曲') : title;
 
   factory MusicTrack.fromJson(Map<String, dynamic> json) {
     return MusicTrack(

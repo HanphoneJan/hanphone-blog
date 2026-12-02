@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n/l10n.dart';
 import '../../core/utils/image_url.dart';
 import '../../core/utils/url.dart';
 
@@ -17,7 +18,7 @@ class ImageInputField extends StatefulWidget {
     this.aspectRatio = 16 / 9,
     this.round = false,
     this.enabled = true,
-    this.hint = '可从本地选择，也可直接填 http(s) 图片地址。',
+    this.hint,
   });
 
   final String value;
@@ -28,7 +29,7 @@ class ImageInputField extends StatefulWidget {
   final double aspectRatio;
   final bool round;
   final bool enabled;
-  final String hint;
+  final String? hint;
 
   @override
   State<ImageInputField> createState() => _ImageInputFieldState();
@@ -78,7 +79,7 @@ class _ImageInputFieldState extends State<ImageInputField> {
       return;
     }
     if (!isHttpUrl(raw)) {
-      setState(() => _error = '请输入 http:// 或 https:// 开头的图片地址');
+      setState(() => _error = context.tr('请输入 http:// 或 https:// 开头的图片地址'));
     } else {
       setState(() => _error = null);
     }
@@ -133,7 +134,7 @@ class _ImageInputFieldState extends State<ImageInputField> {
             setState(() {});
           },
           decoration: InputDecoration(
-            labelText: '图片 URL',
+            labelText: context.tr('图片 URL'),
             hintText: 'https://…',
             errorText: _error,
             border: const OutlineInputBorder(),
@@ -141,7 +142,7 @@ class _ImageInputFieldState extends State<ImageInputField> {
             suffixIcon: _controller.text.isEmpty
                 ? null
                 : IconButton(
-                    tooltip: '清除',
+                    tooltip: context.tr('清除'),
                     icon: const Icon(Icons.close),
                     onPressed: () {
                       _controller.clear();
@@ -156,7 +157,7 @@ class _ImageInputFieldState extends State<ImageInputField> {
         ),
         const SizedBox(height: 4),
         Text(
-          _error ?? widget.hint,
+          _error ?? widget.hint ?? context.tr('可从本地选择，也可直接填 http(s) 图片地址。'),
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
             color: _error != null ? scheme.error : scheme.onSurfaceVariant,
           ),
@@ -179,7 +180,7 @@ class _ImageInputFieldState extends State<ImageInputField> {
             ),
             const SizedBox(height: 4),
             Text(
-              widget.uploading ? '上传中…' : '点击选择图片',
+              widget.uploading ? context.tr('上传中…') : context.tr('点击选择图片'),
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: scheme.onSurfaceVariant),
             ),
@@ -198,7 +199,7 @@ class _ImageInputFieldState extends State<ImageInputField> {
               color: scheme.surfaceContainerHighest,
               alignment: Alignment.center,
               child: Text(
-                '图片无法加载',
+                context.tr('图片无法加载'),
                 style: Theme.of(context).textTheme.bodySmall
                     ?.copyWith(color: scheme.onSurfaceVariant),
               ),

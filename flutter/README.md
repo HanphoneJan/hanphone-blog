@@ -2,13 +2,13 @@
 
 一套 Dart 代码覆盖 Linux / Windows / macOS / Android / iOS，与 [`android/`](../android) 原生客户端**并存**（不替代它）。计划、决策与里程碑见 [`docs/flutter/PLAN.md`](../docs/flutter/PLAN.md)。
 
-> 当前进度：**M0–M6 + M8 管理中心完成**，所有已实现页面已按原生 Android 逐页对齐；Linux / Android / Windows 已出包，Android 已装真机验证。macOS/iOS 因没有 Apple 开发者账号按用户要求跳过。
+> 当前进度：**M0–M6 + M8 管理中心 + M9 多语言与主题自定义完成**，所有已实现页面已按原生 Android 逐页对齐；Linux / Android / Windows 已出包，Android 已装真机验证。macOS/iOS 因没有 Apple 开发者账号按用户要求跳过。
 
 ## 已实现
 
 **M0 · 骨架**
 
-- Light / Dark 两套主题（色板逐项照搬原生 `Color.kt`：主色 `#2563EB`），三档响应式外壳（底部 Tab / 图标轨 / 侧栏）
+- Light / Dark 两套品牌主题（色板逐项照搬原生 `Color.kt`：主色 `#2563EB`），三档响应式外壳（底部 Tab / 图标轨 / 侧栏）；主题可在设置中扩展为自定义主色 / 风格 / 纯黑
 - `dio` 网络层：`Result<T>` 解码、服务端文案映射、`X-Request-Id`、debug 日志
 - 鉴权：`md5(明文)`、`Token` / `Bearer` 两套头、access 过期单飞刷新 + 401 重放一次、JWT `exp` 检查
 - 三层缓存：内存 LRU → 磁盘 JSON → 网络，首页冷启动秒显后静默刷新
@@ -61,6 +61,15 @@
 - 移动端后台播放：`audio_service` + `audio_session`（Android 前台服务 / 通知控制，iOS 后台音频）；API 35 模拟器已验证后台播放与媒体键
 - 桌面托盘：显示窗口 / 播放暂停 / 上一首 / 下一首 / 退出（GNOME 需 AppIndicator 扩展，KDE/Ubuntu 默认可用）
 - 启动图标：Android 自适应 / iOS / macOS / Windows 均由站点 PWA 图标生成（`flutter_launcher_icons.yaml`）
+
+**M9 · 多语言与主题自定义**
+
+- 主题模式（跟随系统 / 浅色 / 深色）、主题色（预设 + 自定义 HSV）、配色风格（鲜明 / 带色 / 柔和 / 单色）、纯黑模式
+- 动画：Tab 切换（无 / 淡入 / 滑动）、页面转场（跟随系统 / 淡入 / 滑动）、减少动画
+- 液态玻璃（关闭 / 标准 / 强化）：底部栏、侧栏、预览等玻璃表面；近似实现（BackdropFilter + 高光/边框），不铺列表行
+- 字体：系统字体目录（Linux/Windows/macOS 枚举）+ 手填字体名；文本缩放 0.8–1.4
+- 多语言：运行时中文 key 映射，当前支持简体中文 / English；新增页面用 `context.tr('中文')`，英文缺失自动回退中文。法律正文与服务端返回的错误文案仍为中文
+- 默认设置仍保持原有品牌 light/dark 色板与布局；设置持久化在 `settings/settings.json` 的 `theme` / `locale`
 
 **M8 · 管理中心（仅管理员）**
 
@@ -210,7 +219,7 @@ lib/
   features/     home / article / essay / search / project / docs / hot / chat / music
                 auth / profile / notification / bookmark / message / friendlink / settings
                 admin（概览/访客/内容/分类/文件/个人/用户/聚合）
-  ui/           共享组件（Markdown、骨架、空态、错误、图片、头像）
+  ui/           共享组件（Markdown、骨架、空态、错误、图片、头像、液态玻璃）
 test/           纯 Dart 单测 + widget 测试（108 个，另有 1 个手动播放冒烟）
 linux/ windows/ macos/ android/ ios/
 ```
@@ -228,6 +237,8 @@ linux/ windows/ macos/ android/ ios/
 - 图片列表只用缩略图（`thumbPath` / 服务端 WebP），原图单张可达十几 MB。
 - 文库文件 URL = `https://hanphone.top/{docNamespace}/{filename 最后一段}`，逐段 URI 编码；目录层级来自 `docNamespace`。
 - 收藏的 key：BLOG/ESSAY 是数值 id 字符串，DOC 是 docId。
+- 多语言用 `lib/core/i18n/l10n.dart` 的 `context.tr('中文')` / `L10n.tr('中文')`；英文词表按模块放在 `translations_en_*.dart`，缺失自动回退中文。新增 UI 不要再直接写裸中文。
+- 主题默认值必须保持 `AppTheme` 原品牌色板；只有非默认主题色/风格/纯黑才走 `ColorScheme.fromSeed`。字体选择不打包 CJK 字体，未安装时回退 `AppTones.fontFallback`。
 - 管理中心：`AppConfig.fileBase` 没有结尾斜杠，`ApiClient` 统一补 `/`；否则 Dio 拼出 `https://hanphone.topfiles`，真机文件管理/上传报「无法连接服务器」。
 - 管理中心：博客更新必须回传全部 boolean 与完整 tags；新建不带 id；清空封面/简介传空字符串。随笔保存不读 `published/recommend`，新建后要单独调发布接口；修改不改发布状态。友链同时回传 `url` / `linkUrl`，更新省略 `applyText`。PersonInfo 可选字段传空串。重置密码先 md5。admin-file 过期 Token 返回 403，上传 Dio 必须同时处理 401/403。
 

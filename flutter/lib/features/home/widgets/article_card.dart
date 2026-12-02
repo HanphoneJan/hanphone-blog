@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/l10n.dart';
 import '../../../core/utils/format.dart';
 import '../../../data/model/blog.dart';
 import '../../../ui/components/remote_image.dart';
@@ -37,7 +38,7 @@ class ArticleCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    blog.title.isEmpty ? '无标题' : blog.title,
+                    blog.title.isEmpty ? context.tr('无标题') : blog.title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleMedium,

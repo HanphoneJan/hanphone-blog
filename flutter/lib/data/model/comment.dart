@@ -2,6 +2,9 @@ import '../../core/utils/json.dart';
 import 'user.dart';
 
 /// 文章评论。`parentComment` 被后端忽略，回复关系由 `parentId` 请求参数决定。
+
+import '../../core/i18n/l10n.dart';
+
 class Comment {
   const Comment({
     required this.id,
@@ -30,7 +33,7 @@ class Comment {
     return Comment(
       id: asInt(json['id']),
       userId: json['userId'] == null ? null : asInt(json['userId']),
-      nickname: asString(json['nickname']) ?? '匿名',
+      nickname: asString(json['nickname']) ?? L10n.tr('匿名'),
       avatar: asString(json['avatar']),
       content: asString(json['content']) ?? '',
       createTime: parseApiDate(json['createTime']),

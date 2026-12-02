@@ -1,3 +1,5 @@
+import '../i18n/l10n.dart';
+
 /// 英文国家/地区名 → 中文（访客区域统计用）。
 /// 与 android/.../util/CountryZh.kt、web/src/lib/countryZh.ts 同一份词表。
 const Map<String, String> _countryZh = <String, String>{
@@ -186,5 +188,7 @@ const Map<String, String> _countryZh = <String, String>{
 String? countryZh(String? name) {
   final key = name?.trim();
   if (key == null || key.isEmpty) return null;
+  // 英文界面直接显示信源英文名，缺失的映射才回退原值。
+  if (L10n.isEnglish) return key;
   return _countryZh[key] ?? key;
 }

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/l10n.dart';
 import '../../../core/utils/country_zh.dart';
 import '../../../core/utils/format.dart';
 import '../../../data/model/admin_stats.dart';
@@ -23,10 +24,10 @@ class AdminDashboardScreen extends ConsumerWidget {
         : state.monthly;
 
     return AdminScaffold(
-      title: '站点概览',
+      title: context.tr('站点概览'),
       actions: <Widget>[
         IconButton(
-          tooltip: '刷新',
+          tooltip: context.tr('刷新'),
           onPressed: state.loading ? null : controller.refresh,
           icon: const Icon(Icons.refresh),
         ),
@@ -46,14 +47,14 @@ class AdminDashboardScreen extends ConsumerWidget {
                 Row(
                   children: <Widget>[
                     _StatCard(
-                      label: '文章',
+                      label: context.tr('文章'),
                       value: state.stats.blogCount,
                       selected: state.metric == 'blogs',
                       onTap: () => controller.selectMetric('blogs'),
                     ),
                     const SizedBox(width: 10),
                     _StatCard(
-                      label: '阅读',
+                      label: context.tr('阅读'),
                       value: state.stats.viewCount,
                       selected: state.metric == 'views',
                       onTap: () => controller.selectMetric('views'),
@@ -64,14 +65,14 @@ class AdminDashboardScreen extends ConsumerWidget {
                 Row(
                   children: <Widget>[
                     _StatCard(
-                      label: '评论',
+                      label: context.tr('评论'),
                       value: state.stats.commentCount,
                       selected: state.metric == 'comments',
                       onTap: () => controller.selectMetric('comments'),
                     ),
                     const SizedBox(width: 10),
                     _StatCard(
-                      label: '点赞',
+                      label: context.tr('点赞'),
                       value: state.stats.likeCount,
                       selected: state.metric == 'likes',
                       onTap: () => controller.selectMetric('likes'),
@@ -79,7 +80,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                   ],
                 ),
                 AdminSectionTitle(
-                  '月度趋势',
+                  context.tr('月度趋势'),
                   trailing: trend.isEmpty
                       ? null
                       : '${trend.first.label} ~ ${trend.last.label}',
@@ -91,7 +92,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                     for (final entry
                         in AdminDashboardController.metrics.entries)
                       AdminChip(
-                        entry.value,
+                        context.tr(entry.value),
                         selected: state.metric == entry.key,
                         onTap: () => controller.selectMetric(entry.key),
                       ),
@@ -99,31 +100,38 @@ class AdminDashboardScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 10),
                 if (trend.isEmpty)
-                  const AdminEmpty('暂无月度数据')
+                  AdminEmpty(context.tr('暂无月度数据'))
                 else ...<Widget>[
                   AdminTrendChart(points: trend),
                   if (state.monthly.length > 7)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
-                        '默认显示近 7 个月；图表数据已补齐缺失月份。',
+                        context.tr('默认显示近 7 个月；图表数据已补齐缺失月份。'),
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           color: Theme.of(context).colorScheme.outline,
                         ),
                       ),
                     ),
                 ],
-                AdminSectionTitle('标签分布', trailing: '共 ${state.tags.length} 个'),
+                AdminSectionTitle(
+                  context.tr('标签分布'),
+                  trailing: context.tr('共 {count} 个', {
+                    'count': state.tags.length,
+                  }),
+                ),
                 if (state.tags.isEmpty)
-                  const AdminEmpty('暂无标签数据')
+                  AdminEmpty(context.tr('暂无标签数据'))
                 else
                   ..._topTags(context, state.tags),
                 AdminSectionTitle(
-                  '分类分布',
-                  trailing: '共 ${state.types.length} 个',
+                  context.tr('分类分布'),
+                  trailing: context.tr('共 {count} 个', {
+                    'count': state.types.length,
+                  }),
                 ),
                 if (state.types.isEmpty)
-                  const AdminEmpty('暂无分类数据')
+                  AdminEmpty(context.tr('暂无分类数据'))
                 else
                   ..._distribution(
                     context,
@@ -131,19 +139,22 @@ class AdminDashboardScreen extends ConsumerWidget {
                         .take(8)
                         .map((type) => (type.name, type.blogCount))
                         .toList(growable: false),
-                    suffix: '篇',
+                    suffix: context.tr('篇'),
                   ),
-                AdminSectionTitle('访客区域', trailing: '按访客 IP 归属地'),
+                AdminSectionTitle(
+                  context.tr('访客区域'),
+                  trailing: context.tr('按访客 IP 归属地'),
+                ),
                 Wrap(
                   spacing: 8,
                   children: <Widget>[
                     AdminChip(
-                      '国家',
+                      context.tr('国家'),
                       selected: state.areaLevel == 'country',
                       onTap: () => controller.selectAreaLevel('country'),
                     ),
                     AdminChip(
-                      '省份',
+                      context.tr('省份'),
                       selected: state.areaLevel == 'province',
                       onTap: () => controller.selectAreaLevel('province'),
                     ),
@@ -155,7 +166,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                   alignment: Alignment.centerLeft,
                   child: TextButton(
                     onPressed: () => context.push('/admin/visitors'),
-                    child: const Text('查看访客明细（IP / 清理）›'),
+                    child: Text(context.tr('查看访客明细（IP / 清理）›')),
                   ),
                 ),
               ],
@@ -175,7 +186,7 @@ class AdminDashboardScreen extends ConsumerWidget {
           .take(8)
           .map((tag) => (tag.name, tag.blogsNumber))
           .toList(growable: false),
-      suffix: '篇',
+      suffix: context.tr('篇'),
     );
   }
 
@@ -186,7 +197,7 @@ class AdminDashboardScreen extends ConsumerWidget {
   ) {
     final filtered = areas.where((area) => area.level == level).toList()
       ..sort((a, b) => b.visitorCount.compareTo(a.visitorCount));
-    if (filtered.isEmpty) return const <Widget>[AdminEmpty('暂无访客区域数据')];
+    if (filtered.isEmpty) return <Widget>[AdminEmpty(context.tr('暂无访客区域数据'))];
     return _distribution(
       context,
       filtered
@@ -194,12 +205,12 @@ class AdminDashboardScreen extends ConsumerWidget {
           .map((area) {
             final name = level == 'country'
                 ? (countryZh(area.name) ??
-                      (area.name.isEmpty ? '未知' : area.name))
-                : (area.name.isEmpty ? '未知' : area.name);
+                      (area.name.isEmpty ? context.tr('未知') : area.name))
+                : (area.name.isEmpty ? context.tr('未知') : area.name);
             return (name, area.visitorCount);
           })
           .toList(growable: false),
-      suffix: '位访客',
+      suffix: context.tr('位访客'),
     );
   }
 
@@ -208,7 +219,7 @@ class AdminDashboardScreen extends ConsumerWidget {
     List<(String, int)> items, {
     required String suffix,
   }) {
-    if (items.isEmpty) return const <Widget>[AdminEmpty('暂无数据')];
+    if (items.isEmpty) return <Widget>[AdminEmpty(context.tr('暂无数据'))];
     final max = items
         .map((item) => item.$2)
         .fold<int>(1, (a, b) => a > b ? a : b);

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n/l10n.dart';
 import '../../core/utils/validation.dart';
 import '../../data/repo/account_repository.dart';
 
@@ -42,7 +43,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   Future<void> _sendCaptcha() async {
     final email = _email.text.trim();
     if (!isValidEmail(email)) {
-      setState(() => _error = '请先填写有效邮箱');
+      setState(() => _error = context.tr('请先填写有效邮箱'));
       return;
     }
     if (_countdown > 0 || _sendingCaptcha) return;
@@ -78,15 +79,15 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     final email = _email.text.trim();
     final password = _password.text;
     if (!isValidEmail(email)) {
-      setState(() => _error = '请输入有效邮箱');
+      setState(() => _error = context.tr('请输入有效邮箱'));
       return;
     }
     if (_captcha.text.trim().isEmpty) {
-      setState(() => _error = '请填写邮箱验证码');
+      setState(() => _error = context.tr('请填写邮箱验证码'));
       return;
     }
     if (!isValidPassword(password)) {
-      setState(() => _error = '新密码至少 6 位，且包含字母和数字');
+      setState(() => _error = context.tr('新密码至少 6 位，且包含字母和数字'));
       return;
     }
     setState(() {
@@ -104,7 +105,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
       context.pop();
-      messenger.showSnackBar(const SnackBar(content: Text('密码重置成功，请用新密码登录')));
+      messenger.showSnackBar(
+        SnackBar(content: Text(L10n.tr('密码重置成功，请用新密码登录'))),
+      );
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = error.toString());
@@ -141,13 +144,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    '找回密码',
+                    context.tr('找回密码'),
                     textAlign: TextAlign.center,
                     style: theme.textTheme.titleLarge,
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '向注册邮箱发送验证码，验证后设置新密码',
+                    context.tr('向注册邮箱发送验证码，验证后设置新密码'),
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
@@ -162,9 +165,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                           controller: _email,
                           keyboardType: TextInputType.emailAddress,
                           textInputAction: TextInputAction.next,
-                          decoration: const InputDecoration(
-                            labelText: '邮箱',
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: context.tr('邮箱'),
+                            border: const OutlineInputBorder(),
                           ),
                         ),
                       ),
@@ -178,7 +181,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                           child: Text(
                             _countdown > 0
                                 ? '${_countdown}s'
-                                : (_sendingCaptcha ? '发送中' : '获取验证码'),
+                                : (_sendingCaptcha
+                                      ? context.tr('发送中')
+                                      : context.tr('获取验证码')),
                           ),
                         ),
                       ),
@@ -189,9 +194,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                     controller: _captcha,
                     keyboardType: TextInputType.number,
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: '验证码',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: context.tr('验证码'),
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -202,9 +207,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                     onSubmitted: (_) {
                       if (!_submitting) _submit();
                     },
-                    decoration: const InputDecoration(
-                      labelText: '新密码',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: context.tr('新密码'),
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                   if (_error != null)
@@ -222,7 +227,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                     height: 44,
                     child: FilledButton(
                       onPressed: _submitting ? null : _submit,
-                      child: Text(_submitting ? '提交中…' : '重置密码'),
+                      child: Text(
+                        _submitting ? context.tr('提交中…') : context.tr('重置密码'),
+                      ),
                     ),
                   ),
                 ],

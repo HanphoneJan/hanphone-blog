@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n/l10n.dart';
+
 class AppErrorView extends StatelessWidget {
   const AppErrorView({super.key, required this.message, this.onRetry});
 
@@ -25,7 +27,7 @@ class AppErrorView extends StatelessWidget {
           ),
           if (onRetry != null) ...<Widget>[
             const SizedBox(height: 16),
-            FilledButton(onPressed: onRetry, child: const Text('重试')),
+            FilledButton(onPressed: onRetry, child: Text(context.tr('重试'))),
           ],
         ],
       ),

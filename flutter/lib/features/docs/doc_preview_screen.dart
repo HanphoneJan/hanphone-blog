@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n/l10n.dart';
 import '../../core/utils/markdown.dart';
 import '../../data/repo/explore_repository.dart';
 import '../../ui/components/app_skeleton.dart';
@@ -58,7 +59,7 @@ class _DocPreviewScreenState extends ConsumerState<DocPreviewScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          widget.title.isEmpty ? '文档' : widget.title,
+          widget.title.isEmpty ? context.tr('文档') : widget.title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -79,7 +80,7 @@ class _DocPreviewScreenState extends ConsumerState<DocPreviewScreen> {
                 ),
                 data: (text) => text.trim().isEmpty
                     ? Text(
-                        '暂无内容',
+                        context.tr('暂无内容'),
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: Theme.of(context).colorScheme.outline,
                         ),

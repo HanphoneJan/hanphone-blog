@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/l10n.dart';
 import '../../../core/net/error_mapper.dart';
 import '../../../data/model/file_entry.dart';
 import '../../../data/repo/admin_repository.dart';
@@ -114,7 +115,7 @@ class AdminFilesController extends Notifier<AdminFilesState> {
       if (!ref.mounted || seq != _seq) return;
       state = state.copyWith(
         loading: false,
-        error: _message(error, '获取文件列表失败'),
+        error: _message(error, L10n.tr('获取文件列表失败')),
       );
     }
   }
@@ -123,13 +124,13 @@ class AdminFilesController extends Notifier<AdminFilesState> {
     if (files.isEmpty || state.uploading) return;
     final path = state.path;
     if (path == null) {
-      state = state.copyWith(message: '请先进入一个命名空间再上传');
+      state = state.copyWith(message: L10n.tr('请先进入一个命名空间再上传'));
       return;
     }
     final picked = files.take(20).toList(growable: false);
     state = state.copyWith(uploading: true, clearMessage: true);
     if (files.length > 20) {
-      state = state.copyWith(message: '一次最多上传 20 个，本次只上传前 20 个');
+      state = state.copyWith(message: L10n.tr('一次最多上传 20 个，本次只上传前 20 个'));
     }
     try {
       final results = await ref
@@ -139,12 +140,17 @@ class AdminFilesController extends Notifier<AdminFilesState> {
       final failed = results.length - success;
       if (!ref.mounted) return;
       state = state.copyWith(
-        message: failed > 0 ? '成功 $success 个，失败 $failed 个' : '成功上传 $success 个',
+        message: failed > 0
+            ? L10n.tr('成功 {ok} 个，失败 {failed} 个', {
+                'ok': success,
+                'failed': failed,
+              })
+            : L10n.tr('成功上传 {count} 个', {'count': success}),
       );
       if (success > 0) await _load(path);
     } catch (error) {
       if (ref.mounted) {
-        state = state.copyWith(message: _message(error, '上传失败'));
+        state = state.copyWith(message: _message(error, L10n.tr('上传失败')));
       }
     } finally {
       if (ref.mounted) state = state.copyWith(uploading: false);
@@ -154,11 +160,11 @@ class AdminFilesController extends Notifier<AdminFilesState> {
   Future<bool> createDirectory(String name) async {
     final target = name.trim();
     if (target.isEmpty) {
-      state = state.copyWith(message: '文件夹名称不能为空');
+      state = state.copyWith(message: L10n.tr('文件夹名称不能为空'));
       return false;
     }
     if (target.contains('/') || target.contains(r'\')) {
-      state = state.copyWith(message: '名称不能包含 /');
+      state = state.copyWith(message: L10n.tr('名称不能包含 /'));
       return false;
     }
     state = state.copyWith(creating: true, clearMessage: true);
@@ -173,7 +179,7 @@ class AdminFilesController extends Notifier<AdminFilesState> {
       await _load(state.path);
       return true;
     } catch (error) {
-      state = state.copyWith(message: _message(error, '创建文件夹失败'));
+      state = state.copyWith(message: _message(error, L10n.tr('创建文件夹失败')));
       return false;
     } finally {
       if (ref.mounted) state = state.copyWith(creating: false);
@@ -201,7 +207,7 @@ class AdminFilesController extends Notifier<AdminFilesState> {
             .toList(growable: false),
       );
     } catch (error) {
-      state = state.copyWith(message: _message(error, '删除失败'));
+      state = state.copyWith(message: _message(error, L10n.tr('删除失败')));
     }
   }
 

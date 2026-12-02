@@ -1,6 +1,9 @@
 import '../../core/utils/json.dart';
 
 /// 项目。type：1 完整项目 / 2 工具箱 / 3 小游戏 / 4 小练习。
+
+import '../../core/i18n/l10n.dart';
+
 class Project {
   const Project({
     required this.id,
@@ -25,11 +28,11 @@ class Project {
   final bool? published;
 
   String get typeLabel => switch (type) {
-    1 => '完整项目',
-    2 => '工具箱',
-    3 => '小游戏',
-    4 => '小练习',
-    _ => '其他',
+    1 => L10n.tr('完整项目'),
+    2 => L10n.tr('工具箱'),
+    3 => L10n.tr('小游戏'),
+    4 => L10n.tr('小练习'),
+    _ => L10n.tr('其他'),
   };
 
   List<String> get techList => techs

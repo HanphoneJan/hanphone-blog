@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n/l10n.dart';
 import '../../core/platform/link_opener.dart';
 import '../../core/utils/url.dart';
 import '../../data/model/search_result.dart';
@@ -102,22 +103,22 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         ref.read(linkOpenerProvider).open(Uri.parse(normalized)).then((ok) {
           if (!ok && mounted) {
             ScaffoldMessenger.of(context)
-                .showSnackBar(const SnackBar(content: Text('无法打开该链接')));
+                .showSnackBar(SnackBar(content: Text(context.tr('无法打开该链接'))));
           }
         }),
       );
       return;
     }
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('暂不支持打开该结果')));
+        .showSnackBar(SnackBar(content: Text(context.tr('暂不支持打开该结果'))));
   }
 
-  String _emptyLabel(String type) => switch (type) {
-    'BLOG' => '没有找到相关博客',
-    'ESSAY' => '没有找到相关随笔',
-    'PROJECT' => '没有找到相关项目',
-    'DOC' => '没有找到相关文档',
-    _ => '没有找到相关内容',
+  String _emptyLabel(BuildContext context, String type) => switch (type) {
+    'BLOG' => context.tr('没有找到相关博客'),
+    'ESSAY' => context.tr('没有找到相关随笔'),
+    'PROJECT' => context.tr('没有找到相关项目'),
+    'DOC' => context.tr('没有找到相关文档'),
+    _ => context.tr('没有找到相关内容'),
   };
 
   @override
@@ -140,7 +141,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 controller: _controller,
                 onChanged: _onChanged,
                 onSubmitted: (_) => _submit(),
-                placeholder: '搜索博客 / 随笔 / 文档…',
+                placeholder: context.tr('搜索博客 / 随笔 / 文档…'),
               ),
             ),
           ),
@@ -158,7 +159,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               itemBuilder: (context, index) {
                 final type = _types[index];
                 return FilterChip(
-                  label: Text(type.$2),
+                  label: Text(context.tr(type.$2)),
                   selected: _type == type.$1,
                   onSelected: (_) => setState(() => _type = type.$1),
                 );
@@ -167,7 +168,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ),
           Expanded(
             child: async == null
-                ? const Center(child: AppEmptyView(message: '输入关键词，按回车搜索'))
+                ? Center(
+                    child: AppEmptyView(message: context.tr('输入关键词，按回车搜索')),
+                  )
                 : async.when(
                     loading: () => const _SearchSkeleton(),
                     error: (error, stackTrace) => RefreshIndicator(
@@ -198,7 +201,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           child: ListView(
                             physics: const AlwaysScrollableScrollPhysics(),
                             children: <Widget>[
-                              AppEmptyView(message: _emptyLabel(_type)),
+                              AppEmptyView(
+                                message: _emptyLabel(context, _type),
+                              ),
                             ],
                           ),
                         );
@@ -286,7 +291,7 @@ class _SearchResultTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    item.title.isEmpty ? '无标题' : item.title,
+                    item.title.isEmpty ? context.tr('无标题') : item.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyLarge,

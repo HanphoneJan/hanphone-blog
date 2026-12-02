@@ -1,6 +1,6 @@
 # 云林有风 Flutter 多端客户端 — 实施计划
 
-> 状态：M0–M6 已落地，所有已实现页面已按原生 Android 逐页对齐；Linux / Android / Windows 构建与验证完成；聊天连接与令牌续期已修复；M7 按用户要求跳过（无 Apple 账号）；M8 Flutter 管理中心已纳入计划 · 2026-12-02（Flutter 3.50.1 / Dart 3.14.0）
+> 状态：M0–M6 已落地，所有已实现页面已按原生 Android 逐页对齐；Linux / Android / Windows 构建与验证完成；聊天连接与令牌续期已修复；M7 按用户要求跳过（无 Apple 账号）；M8 Flutter 管理中心、M9 多语言与主题自定义已落地 · 2026-12-02（Flutter 3.50.1 / Dart 3.14.0）
 > 代码目录：`flutter/`（M0 已创建）
 > 关联文档：[android/HANDOVER.md](../../android/HANDOVER.md)（接口与踩坑蓝本）、[docs/auth/README.md](../auth/README.md)（长期登录 / OAuth）、[docs/chat/android-protocol.md](../chat/android-protocol.md)（聊天协议）、[web/TECHNICAL_DOCUMENT.md](../../web/TECHNICAL_DOCUMENT.md)（网页交互）
 > 唯一事实来源：接口以 `server/` 实现与 `android/.../data/api/` 为准，交互以 `web/` 为准。本文档只描述端侧方案，不改后端。
@@ -442,6 +442,37 @@ flutter/lib/
 每个里程碑本地提交；`flutter analyze` 0 issue、`flutter test` 全绿后再进下一个。版本保持 1.0.0，发版等用户明确要求。
 
 ---
+
+### M9 · 多语言与主题自定义（2026-12-02 起）
+
+目标：不破坏现有品牌默认视觉的前提下，提供主题模式、主题色、配色风格、纯黑、动画、液态玻璃、字体、文本缩放与中英文切换。参考 FlClash，但不依赖其 `prism_ui` / `rust_api` 子模块。
+
+#### M9.1 实现结构
+
+- 设置：`AppSettings` 增加 `locale`（null=跟随系统）与 `ThemePreferences` 子对象；旧 `settings.json` 的 `themeMode` 自动迁移。
+- 主题：`AppTheme.resolve(prefs, brightness)`；默认偏好仍返回原来的 `_lightScheme/_darkScheme`，非默认才 `ColorScheme.fromSeed`。
+- 配色风格：`vivid / tinted / soft / monochrome` 映射 `DynamicSchemeVariant` 的 vibrant / fidelity / neutral / monochrome。
+- 纯黑：仅深色下覆盖 surface 系列为黑。
+- 动画：Tab `none/fade/slide`（默认 none，保持原行为）；页面 `system/fade/slide`；遵循系统 reduce motion。
+- 液态玻璃：`LiquidGlassSurface`（BackdropFilter + 半透明 tint + 高光/边框），`none/standard/ultra`，只用于底部栏、侧栏、预览等玻璃表面，不铺列表行。
+- 字体：`FontCatalog` 桌面枚举（Linux fc-list / Windows 注册表 / macOS system_profiler）+ 候选列表 + 手填字体名；不打包 CJK 字体。
+- 文本：0.8–1.4 缩放，跟随系统或自定义；通过 `MediaQuery.textScaler` 应用。
+- 多语言：`L10n` 以中文原文为 key（缺失自动回退中文），英文词表按模块拆分在 `lib/core/i18n/translations_en_*.dart`；先支持 `zh` + `en`。选择 ARB 的方案会让 1580 处字面量一次性迁移不可控，改用可增量迁移的 key-map。
+- 页面：设置 → 语言（`/settings/language`）；设置 → 外观（重写，含实时预览）；字体选择（`/settings/font`）。
+
+#### M9.2 里程碑
+
+1. **M9.0 基础**：设置模型/迁移、L10n、MaterialApp locale/textScale/glass、默认视觉不变。
+2. **M9.1 外观**：主题模式/主题色/配色风格/纯黑 + 实时预览 + 持久化。
+3. **M9.2 动效与玻璃**：Tab/页面转场、减少动画、底部栏/侧栏玻璃。
+4. **M9.3 字体与文本**：字体目录/手填、文本缩放。
+5. **M9.4 英文核心页**：导航、设置、外观、账号、首页、文章、随笔、搜索、文库、项目、通知、收藏。
+6. **M9.5 英文其余页**：聊天、音乐、热点、留言、友链、后台管理；法律正文暂保留中文（英文界面会提示）。
+7. **M9.6 收尾**：Linux/Windows/Android 视觉回归、性能检查、文档更新。
+
+验收：`flutter analyze` 0 issue、测试全绿；默认设置下 light/dark 与当前像素级一致；语言切换立即生效且重启保留；英文界面无未包裹的 UI 文案（后台/法律除外）；低端 Android 开启玻璃不出现明显掉帧。
+
+> 2026-12-02 实现记录：设置模型迁移、L10n（zh/en，缺省回退中文）、外观页、语言页、字体页、Tab/页面转场、玻璃导航栏、文本缩放均已落地；英文词表按 core/reading/chat/music/social/admin 分文件维护。`flutter analyze` 0 issue、`flutter test` 113 例通过。法律正文与应用内部分服务端错误仍为中文，属于已声明的例外。
 
 ### 视觉验收（2026-12-01）
 

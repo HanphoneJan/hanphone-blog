@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '../i18n/l10n.dart';
 import '../utils/json.dart';
 import 'api_exception.dart';
 
@@ -18,7 +19,7 @@ ApiException mapDioException(DioException error) {
       return ApiException(
         message != null && message.isNotEmpty && !_isTokenMessage(message)
             ? message
-            : '登录状态已失效，请重新登录',
+            : L10n.tr('登录状态已失效，请重新登录'),
         code: status,
         isAuth: true,
       );
@@ -26,7 +27,10 @@ ApiException mapDioException(DioException error) {
     if (message != null && message.isNotEmpty) {
       return ApiException(message, code: status);
     }
-    return ApiException('服务暂时不可用（$status）', code: status);
+    return ApiException(
+      L10n.tr('服务暂时不可用（{status}）', {'status': status}),
+      code: status,
+    );
   }
 
   switch (error.type) {
@@ -34,16 +38,16 @@ ApiException mapDioException(DioException error) {
     case DioExceptionType.transformTimeout:
     case DioExceptionType.sendTimeout:
     case DioExceptionType.receiveTimeout:
-      return const ApiException('网络连接超时，请稍后重试', isNetwork: true);
+      return ApiException(L10n.tr('网络连接超时，请稍后重试'), isNetwork: true);
     case DioExceptionType.connectionError:
-      return const ApiException('无法连接服务器，请检查网络', isNetwork: true);
+      return ApiException(L10n.tr('无法连接服务器，请检查网络'), isNetwork: true);
     case DioExceptionType.cancel:
-      return const ApiException('请求已取消', isNetwork: true);
+      return ApiException(L10n.tr('请求已取消'), isNetwork: true);
     case DioExceptionType.badCertificate:
-      return const ApiException('服务器证书校验失败', isNetwork: true);
+      return ApiException(L10n.tr('服务器证书校验失败'), isNetwork: true);
     case DioExceptionType.badResponse:
     case DioExceptionType.unknown:
-      return const ApiException('网络请求失败，请稍后重试', isNetwork: true);
+      return ApiException(L10n.tr('网络请求失败，请稍后重试'), isNetwork: true);
   }
 }
 

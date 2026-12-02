@@ -5,6 +5,9 @@ import '../../core/utils/json.dart';
 ///
 /// 实际数据里子目录放在 `docNamespace`（如 `blog/docs/寒枫的作品集`），
 /// `filename` 只有文件名；URL = `{fileBase}/{namespace 各段}/{filename}`，逐段 URI 编码。
+
+import '../../core/i18n/l10n.dart';
+
 class Doc {
   const Doc({
     this.id = 0,
@@ -51,7 +54,7 @@ class Doc {
     '.html' || '.htm' => 'HTML',
     '.pdf' => 'PDF',
     '.docx' || '.doc' => 'Word',
-    _ => '文件',
+    _ => L10n.tr('文件'),
   };
 
   String get displayName {

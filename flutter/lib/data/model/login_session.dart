@@ -1,6 +1,9 @@
 import '../../core/utils/json.dart';
 
 /// 登录设备（GET /auth/sessions）。
+
+import '../../core/i18n/l10n.dart';
+
 class LoginSession {
   const LoginSession({
     required this.sid,
@@ -31,7 +34,7 @@ class LoginSession {
   String get title {
     final name = deviceName;
     if (name != null && name.isNotEmpty) return name;
-    return ip != null && ip!.isNotEmpty ? ip! : '未知设备';
+    return ip != null && ip!.isNotEmpty ? ip! : L10n.tr('未知设备');
   }
 
   factory LoginSession.fromJson(Map<String, dynamic> json) {

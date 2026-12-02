@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_controller.dart';
+import '../../core/i18n/l10n.dart';
 import '../../core/platform/link_opener.dart';
 import '../../core/utils/url.dart';
 import '../../data/model/bookmark.dart';
@@ -79,15 +80,15 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('我的收藏'),
+        title: Text(context.tr('我的收藏')),
         // 对齐原生：未登录不显示分类 Tab。
         bottom: loggedIn
             ? TabBar(
                 controller: _tabs,
-                tabs: const <Widget>[
-                  Tab(text: '博客'),
-                  Tab(text: '随笔'),
-                  Tab(text: '文档'),
+                tabs: <Widget>[
+                  Tab(text: context.tr('博客')),
+                  Tab(text: context.tr('随笔')),
+                  Tab(text: context.tr('文档')),
                 ],
               )
             : null,
@@ -108,7 +109,7 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen>
         physics: const AlwaysScrollableScrollPhysics(),
         children: <Widget>[
           AppErrorView(
-            message: async.error?.toString() ?? '加载失败',
+            message: async.error?.toString() ?? L10n.tr('加载失败'),
             onRetry: () => ref.invalidate(bookmarkListProvider),
           ),
         ],
@@ -158,7 +159,7 @@ class _BookmarkTab extends StatelessWidget {
           children: <Widget>[
             SizedBox(
               height: constraints.maxHeight,
-              child: const Center(child: AppEmptyView(message: '还没有收藏')),
+              child: Center(child: AppEmptyView(message: L10n.tr('还没有收藏'))),
             ),
           ],
         ),
@@ -226,7 +227,7 @@ class _BookmarkTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    title.isEmpty ? '（无标题）' : title,
+                    title.isEmpty ? context.tr('（无标题）') : title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyLarge?.copyWith(
@@ -249,7 +250,7 @@ class _BookmarkTile extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             IconButton(
-              tooltip: '取消收藏',
+              tooltip: context.tr('取消收藏'),
               onPressed: onRemove,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints.tightFor(width: 40, height: 40),
@@ -274,9 +275,9 @@ class _BookmarkTypeBadge extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final (String label, Color tone) = switch (type.toUpperCase()) {
-      'ESSAY' => ('随笔', scheme.tertiary),
-      'DOC' => ('文档', scheme.secondary),
-      _ => ('博客', scheme.primary),
+      'ESSAY' => (context.tr('随笔'), scheme.tertiary),
+      'DOC' => (context.tr('文档'), scheme.secondary),
+      _ => (context.tr('博客'), scheme.primary),
     };
     return Container(
       width: 34,
@@ -312,17 +313,17 @@ class _LoginPrompt extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Text('请先登录', style: theme.textTheme.titleMedium),
+            Text(context.tr('请先登录'), style: theme.textTheme.titleMedium),
             const SizedBox(height: 6),
             Text(
-              '登录后可收藏博客、随笔与文档',
+              context.tr('登录后可收藏博客、随笔与文档'),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 16),
-            FilledButton(onPressed: onLogin, child: const Text('去登录')),
+            FilledButton(onPressed: onLogin, child: Text(context.tr('去登录'))),
           ],
         ),
       ),

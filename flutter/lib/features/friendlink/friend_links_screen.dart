@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n/l10n.dart';
 import '../../core/platform/link_opener.dart';
 import '../../data/model/friend_link.dart';
 import '../../data/repo/community_repository.dart';
@@ -41,11 +42,11 @@ class _FriendLinksScreenState extends ConsumerState<FriendLinksScreen> {
     final async = ref.watch(friendLinksProvider);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('友链'),
+        title: Text(context.tr('友链')),
         actions: <Widget>[
           TextButton(
             onPressed: () => context.push('/friendlinks/apply'),
-            child: const Text('申请友链'),
+            child: Text(context.tr('申请友链')),
           ),
         ],
       ),
@@ -78,7 +79,9 @@ class _FriendLinksScreenState extends ConsumerState<FriendLinksScreen> {
                   if (groups.isEmpty) {
                     return ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
-                      children: const <Widget>[AppEmptyView(message: '暂无友链')],
+                      children: <Widget>[
+                        AppEmptyView(message: context.tr('暂无友链')),
+                      ],
                     );
                   }
                   final children = <Widget>[];
@@ -86,7 +89,10 @@ class _FriendLinksScreenState extends ConsumerState<FriendLinksScreen> {
                     final group = groups[type];
                     if (group == null || group.isEmpty) continue;
                     children.add(
-                      _GroupHeader(label: label, count: group.length),
+                      _GroupHeader(
+                        label: context.tr(label),
+                        count: group.length,
+                      ),
                     );
                     for (final link in group) {
                       children.add(_FriendLinkRow(link: link));
@@ -134,8 +140,8 @@ class _TypeFilterBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final options = <(String?, String)>[
-      (null, '全部'),
-      for (final (type, label) in _linkTypes) (type, label),
+      (null, context.tr('全部')),
+      for (final (type, label) in _linkTypes) (type, context.tr(label)),
     ];
     return SizedBox(
       height: 44,
@@ -180,7 +186,7 @@ class _GroupHeader extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Text(
-            '（$count）',
+            context.tr('（{count}）', {'count': count}),
             style: theme.textTheme.labelMedium?.copyWith(
               color: theme.colorScheme.outline,
             ),
@@ -244,7 +250,7 @@ class _FriendLinkRow extends ConsumerWidget {
                               const RecommendStar(size: 10),
                               const SizedBox(width: 2),
                               Text(
-                                '推荐',
+                                context.tr('推荐'),
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: scheme.onPrimary,
                                 ),
@@ -269,7 +275,7 @@ class _FriendLinkRow extends ConsumerWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              '前往',
+              context.tr('前往'),
               style: theme.textTheme.labelMedium?.copyWith(
                 color: scheme.primary,
               ),
