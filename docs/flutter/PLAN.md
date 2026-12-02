@@ -744,8 +744,18 @@ dart run tool/make_avatar_icon.dart
 ### Flutter 1.0.0（2026-12-02）
 
 - 多平台首发 1.0：Linux deb/AppImage、Android release APK、Windows zip（CI），macOS/iOS 仍需 Apple 账号。
-- 版本：`pubspec.yaml` 1.0.0+10，运行期 `AppConfig.version` 1.0.0；更新检查只认 `app-v*` Release，与原生 `v*` 分开。1.0.0 旧版本已删除，当前版本见 Flutter 1.1.2 / Android 1.4.5。
+- 版本：`pubspec.yaml` 1.0.0+10，运行期 `AppConfig.version` 1.0.0；更新检查只认 `app-v*` Release，与原生 `v*` 分开。1.0.0 旧版本已删除，当前版本见 Flutter 1.1.3 / Android 1.4.5。
 - 本次内容：桌面 SSO（复用网页登录态）、详情/随笔 70% 自适应宽度与浮动返回、骨架屏与真实内容同构、全页面 Android 对齐。
+
+### Flutter 1.1.3（2026-12-03）
+
+- 版本：`pubspec.yaml` 1.1.3+14，运行期 `AppConfig.version` 1.1.3；Release 不设为 Latest，也不标 pre-release。
+- 发布/更新链路按 FlClash 的做法重做：资产统一命名 `hanphone-blog_<版本>_<os>-<arch>[-<form>].<ext>`，客户端按平台 + ABI 推导下载地址，不再依赖资产列表顺序；有架构标记但都不匹配时拒绝下别的架构。
+- 每个 Release 附 `manifest.json` + `SHA256SUMS-<版本>.txt`（`tool/release_manifest.dart`），CI 的 `manifest` job 汇总各平台产物；新增 `tool/publish_release.sh`（生成清单 → 上传 → 校验索引）。
+- 更新检查新增兜底：列表 API 失败/为空时读 `releases.atom`，再按规范名拼下载地址；原生 Android 端在 `/releases/latest` 失败时读网页 302 的 tag。
+- 桌面 arm64 任务改用 `channel: master` 装 SDK（stable 不发布 Linux/Windows arm64 归档），本次尝试产出 Linux arm64 deb/rpm 与 Windows arm64 zip。
+- Windows 更新优先下 `setup.exe`，旧包仍回退 portable zip。
+- 产物：Android 三架构 APK、Linux amd64/arm64 deb+rpm、Windows amd64 zip+setup、manifest 与校验和。
 
 ### Flutter 1.1.2（2026-12-02）
 
