@@ -756,14 +756,15 @@ dart run tool/make_avatar_icon.dart
 - 桌面 arm64 任务改用 `channel: master` 装 SDK（stable 不发布 Linux/Windows arm64 归档），本次尝试产出 Linux arm64 deb/rpm 与 Windows arm64 zip。
 - Windows 更新优先下 `setup.exe`，旧包仍回退 portable zip。
 - Android 12+ 启动图改为 1152 画布、图形只占中间 2/3（768px）：系统会裁成居中 192dp 圆，之前 1024 满幅版本不糊但外圈被裁。
-- 产物：Android 三架构 APK、Linux amd64/arm64 deb+rpm、Windows amd64 zip+setup、manifest 与校验和。
+- 产物：Android 三架构 APK、Linux amd64 deb/rpm/AppImage、Linux arm64 deb/rpm、Windows amd64 zip+setup、Windows arm64 zip、manifest 与校验和。
+- 发布：https://github.com/HanphoneJan/hanphone-blog/releases/tag/app-v1.1.3（13 个资产，未设 Latest）
 
 ### Flutter 1.1.2（2026-12-02）
 
 - 版本：`pubspec.yaml` 1.1.2+13，运行期 `AppConfig.version` 1.1.2；Release 仍不设为 Latest。
 - 首页筛选改为覆盖层：不推动主内容，未覆盖区域加遮罩；Flutter 与原生 Android 的筛选面板背景统一为 `surfaceContainerLowest`。
 - 分发按 CPU 架构拆分：Android arm64 / armv7 / amd64；Linux / Windows 本轮只有 x64，arm64 任务已保留但 Flutter 3.50.1 官方 SDK 不提供对应架构；更新检查用 `Abi.current()` 选择资产。
-- 产物：Android 三架构 APK、Linux amd64 deb/AppImage/rpm、Windows x64 zip + setup。发布：https://github.com/HanphoneJan/hanphone-blog/releases/tag/app-v1.1.2
+- 产物：Android 三架构 APK、Linux amd64 deb/AppImage/rpm、Windows x64 zip + setup。1.1.3 发布后该版本已删除。
 - Release tag 指向独立的文档提交，不与 `v1.4.5` 共用 commit。GitHub 批量删除 Release 后可能索引失步；修复时在网页逐个 Edit release → 原样 Update release（API PATCH 无效），仍空再找 Support reindex。
 
 ### Android 1.4.5（2026-12-02）

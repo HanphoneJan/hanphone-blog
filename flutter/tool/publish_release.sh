@@ -86,7 +86,7 @@ fi
 # Flutter Release 不设 Latest，Latest 留给原生 v*
 LATEST="$(gh api "repos/$REPO/releases/latest" --jq '.tag_name' 2>/dev/null || true)"
 if [[ "$LATEST" == "$TAG" ]]; then
-  echo "⚠ $TAG 被设成了 Latest；改回：gh release edit $TAG --latest=false" >&2
+  echo "⚠ $TAG 被设成了 Latest；把原生版本设回 Latest：gh release edit <原生 tag> --latest=true" >&2
 fi
 
 echo "校验 Release 索引…"
