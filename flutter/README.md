@@ -123,23 +123,30 @@ gh run list --workflow=flutter.yml --limit 5
 gh run download <run-id> -n hanphone-blog-windows-x64 -D /tmp/win
 ```
 
-- 产物：`hanphone-blog_1.0.0_windows-x64.zip`（25MB），解压后运行 `hanphone_blog.exe`
+- 产物：
+  - `hanphone-blog_1.0.0_windows-x64.zip`：解压即用
+  - `hanphone-blog_1.0.0_windows-x64_setup.exe`：Inno Setup 安装包（当前用户目录，免管理员）
+  - `hanphone-blog_1.0.0_windows-x64.msi`：WiX 实验性产物，手动触发 `msi=true`
 - 内容：`hanphone_blog.exe`、`libmpv-2.dll`、`flutter_windows.dll`、全部插件 DLL 与 `data/`
-- 未签名，Windows SmartScreen 会提示；未在 Windows 真机运行过（编译由 CI 验证）
-- 最近成功 run：[46574750863](https://github.com/HanphoneJan/hanphone-blog/actions/runs/46574750863)（Windows 5m43s）
+- 标题栏/任务栏图标来自 `windows/runner/resources/app_icon.ico`：已改为 16/20/24/32/40/48/64/128/256 多尺寸；16/20px 使用简化「风」标记，避免人物插画缩糊。重新生成：`dart run tool/make_windows_icon.dart assets/icon.png windows/runner/resources/app_icon.ico`
+- 未签名，Windows SmartScreen 会提示；Windows 真机由用户验证
+- arm64：`workflow_dispatch` 勾选 `arm_windows=true`，在 `windows-11-arm` 上构建 zip（插件需 arm64 产物，先手动验证）
 
 ### Linux
 
 ```bash
 flutter build linux --release
-./tool/package_linux.sh --skip-build   # deb + AppImage（需要 linuxdeploy）
+./tool/package_linux.sh --skip-build   # deb + rpm（有 fpm/rpm 时）+ AppImage（有 linuxdeploy 时）
 APPIMAGE_EXTRACT_AND_RUN=1 ./build/package/hanphone-blog_1.0.0_amd64.AppImage  # 无 FUSE 时
 sudo apt install ./build/package/hanphone-blog_1.0.0_amd64.deb
+sudo dnf install ./build/package/hanphone-blog_1.0.0_x86_64.rpm
 ```
 
 - deb 自带 desktop、512 图标与 `hanphone://` MimeType；安装后自动注册 scheme
+- rpm 依赖 `gtk3` / `libsecret` / `mpv-libs`，CI 安装 `fpm` 后自动产出
 - AppImage 不安装 desktop 文件，需要时用其自带的 desktop 手动关联 scheme
 - 音乐播放依赖系统 `libmpv2`（deb 已声明依赖）
+- arm64：`workflow_dispatch` 勾选 `arm_linux=true`，在 `ubuntu-24.04-arm` 上构建 deb/rpm
 - 已在 Debian trixie 容器 `apt install` 验证，并用 Xvfb 截图（`docs/flutter/assets/`）
 
 ### macOS / iOS

@@ -17,6 +17,18 @@ on:
         description: '同时构建 macOS/iOS（无签名，需要 macOS runner）'
         type: boolean
         default: false
+      arm_linux:
+        description: '构建 Linux arm64（ubuntu-24.04-arm）'
+        type: boolean
+        default: false
+      arm_windows:
+        description: '构建 Windows arm64（windows-11-arm）'
+        type: boolean
+        default: false
+      msi:
+        description: '构建 Windows MSI（WiX，实验性）'
+        type: boolean
+        default: false
 
 concurrency:
   group: flutter-${{ github.ref }}
@@ -45,7 +57,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev
+            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev \
+            rpm ruby ruby-dev
+          gem install fpm --no-document
 
       - name: Resolve dependencies
         run: flutter pub get
@@ -83,6 +97,7 @@ jobs:
           name: hanphone-blog-linux-packages
           path: |
             flutter/build/package/*.deb
+            flutter/build/package/*.rpm
             flutter/build/package/*.AppImage
           if-no-files-found: error
 
@@ -116,15 +131,125 @@ jobs:
       - name: Build Windows
         run: flutter build windows --release
 
-      - name: Package
+      - name: Package zip
         shell: pwsh
         run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath hanphone-blog-windows-x64.zip
 
-      - name: Upload Windows zip
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build EXE installer
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([^+]+)').Matches[0].Groups[1].Value
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" "tool\windows_installer.iss"
+
+      - name: Upload Windows packages
         uses: actions/upload-artifact@v6
         with:
           name: hanphone-blog-windows-x64
-          path: flutter/hanphone-blog-windows-x64.zip
+          path: |
+            flutter/hanphone-blog-windows-x64.zip
+            flutter/build/package/*.exe
+          if-no-files-found: error
+
+  # Linux arm64：需要 arm64 runner，不与 x64 共用一个 bundle
+  linux-arm64:
+    name: Linux arm64 (manual)
+    if: github.event_name == 'workflow_dispatch' && inputs.arm_linux
+    runs-on: ubuntu-24.04-arm
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - name: Install Linux desktop toolchain
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev \
+            rpm ruby ruby-dev
+          gem install fpm --no-document
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Build Linux arm64 bundle
+        run: flutter build linux --release
+      - name: Package arm64 (deb + rpm)
+        run: bash tool/package_linux.sh --skip-build
+      - name: Upload Linux arm64 packages
+        uses: actions/upload-artifact@v6
+        with:
+          name: hanphone-blog-linux-arm64-packages
+          path: |
+            flutter/build/package/*.deb
+            flutter/build/package/*.rpm
+          if-no-files-found: error
+
+  # Windows arm64：Flutter 3.50 支持，但插件需要 arm64 DLL；先手动验证
+  windows-arm64:
+    name: Windows arm64 (manual)
+    if: github.event_name == 'workflow_dispatch' && inputs.arm_windows
+    runs-on: windows-11-arm
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Build Windows arm64
+        run: flutter build windows --release
+      - name: Package arm64 zip
+        shell: pwsh
+        run: |
+          $release = Get-ChildItem build/windows -Directory |
+            Where-Object { Test-Path (Join-Path $_.FullName 'runner\Release\hanphone_blog.exe') } |
+            Select-Object -First 1
+          if (-not $release) { throw '找不到 Windows arm64 Release 目录' }
+          Compress-Archive -Path "$($release.FullName)\runner\Release\*" -DestinationPath hanphone-blog-windows-arm64.zip
+      - name: Upload Windows arm64 zip
+        uses: actions/upload-artifact@v6
+        with:
+          name: hanphone-blog-windows-arm64
+          path: flutter/hanphone-blog-windows-arm64.zip
+          if-no-files-found: error
+
+  # Windows MSI：WiX 3 实验性任务，默认不跑
+  windows-msi:
+    name: Windows MSI (manual, WiX)
+    if: github.event_name == 'workflow_dispatch' && inputs.msi
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Build Windows
+        run: flutter build windows --release
+      - name: Install WiX Toolset
+        run: choco install wixtoolset --no-progress -y
+      - name: Build MSI
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([^+]+)').Matches[0].Groups[1].Value
+          powershell -File tool/windows_msi.ps1 -Version $version
+      - name: Upload MSI
+        uses: actions/upload-artifact@v6
+        with:
+          name: hanphone-blog-windows-msi
+          path: flutter/build/package/*.msi
           if-no-files-found: error
 
   # macOS / iOS 需要 Apple 账号与签名，先只做无签名的编译验证（手动触发）

@@ -492,8 +492,10 @@ flutter config --enable-linux-desktop
 
 | Job | Runner | 内容 |
 | --- | --- | --- |
-| `flutter-linux` | ubuntu-latest | `flutter analyze`、`flutter test`、`flutter build linux --release`、`flutter build apk --debug`（可选）+ 上传产物 |
-| `flutter-windows` | windows-latest | `flutter build windows --release` + 上传 zip |
+| `flutter-linux` | ubuntu-latest | analyze/test、Linux release、deb + rpm + AppImage、debug APK |
+| `flutter-windows` | windows-latest | Windows release、zip + Inno Setup `.exe`；`msi=true` 时另跑 WiX `.msi` |
+| `linux-arm64` | ubuntu-24.04-arm（手动） | arm64 release、deb + rpm；`arm_linux=true` |
+| `windows-arm64` | windows-11-arm（手动） | arm64 release + zip；`arm_windows=true`；插件需 arm64 DLL |
 | `flutter-macos` | macos-latest | 有 Apple 账号后开启：`build macos`、`build ios --no-codesign` |
 | `flutter-integration` | ubuntu-latest | `xvfb-run flutter test integration_test -d linux` |
 
@@ -517,11 +519,22 @@ flutter config --enable-linux-desktop
 
 | 平台 | 产物 | 备注 |
 | --- | --- | --- |
-| Linux | `hanphone-blog-linux-x86_64.AppImage`、`.deb` | deb 需声明 `libsecret-1-0`、`libmpv2` |
-| Windows | `hanphone-blog-windows-x64.zip`（MSIX 可选） | MSIX 才有通知 `cancel` / 协议激活 |
+| Linux x64/arm64 | `.deb`、`.rpm`、`.AppImage` | deb 声明 `libgtk-3-0/libsecret-1-0/libmpv2`；rpm 声明 `gtk3/libsecret/mpv-libs` |
+| Windows x64 | `zip` + `setup.exe`（Inno Setup） | 免管理员安装到 `%LOCALAPPDATA%\Programs`；zip 为绿色版 |
+| Windows x64（实验） | `.msi`（WiX，手动 `msi=true`） | 未签名；需 Windows 真机验证 |
+| Windows arm64 | zip（手动 `arm_windows=true`） | Flutter 3.50 支持 windows-arm64；第三方插件需 arm64 DLL |
 | macOS | `hanphone-blog-macos.dmg` | 未签名会被 Gatekeeper 拦截 |
 | Android | `hanphone-blog-app-arm64.apk` | 与原生 APK 资产名区分 |
 | iOS | TestFlight → App Store | 需 Apple 账号 + 备案 |
+
+### 9.1.1 Windows 图标
+
+Flutter 模板的 `app_icon.ico` 只有一张 256×256 PNG，Windows 标题栏缩到 16px 会糊。现用 `tool/make_windows_icon.dart` 生成 16/20/24/32/40/48/64/128/256 多尺寸 ICO；其中 16/20px 使用简化「风」标记（品牌蓝底 + 白线），24px 以上保留人物插画。修改图标源后执行：
+
+```bash
+cd flutter
+dart run tool/make_windows_icon.dart assets/icon.png windows/runner/resources/app_icon.ico
+```
 
 ### 9.2 版本与 Release 规则（重要）
 

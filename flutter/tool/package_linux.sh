@@ -16,7 +16,12 @@ fi
 
 VERSION="$(grep '^version:' pubspec.yaml | sed 's/^version:[[:space:]]*//' | cut -d+ -f1)"
 ARCH="$(dpkg --print-architecture)"
-BUNDLE="$ROOT/build/linux/x64/release/bundle"
+case "$(uname -m)" in
+  x86_64|amd64) FLUTTER_ARCH="x64"; RPM_ARCH="x86_64" ;;
+  aarch64|arm64) FLUTTER_ARCH="arm64"; RPM_ARCH="aarch64" ;;
+  *) echo "不支持的架构: $(uname -m)" >&2; exit 1 ;;
+esac
+BUNDLE="$ROOT/build/linux/$FLUTTER_ARCH/release/bundle"
 OUT_DIR="$ROOT/build/package"
 PKG="$OUT_DIR/linux-deb"
 
@@ -80,6 +85,21 @@ mkdir -p "$OUT_DIR"
 DEB="$OUT_DIR/hanphone-blog_${VERSION}_${ARCH}.deb"
 dpkg-deb --root-owner-group --build "$PKG" "$DEB"
 echo "deb: $DEB"
+
+# RPM 可选：需要 fpm + rpm 命令（CI 安装）。依赖名按 Fedora/RHEL 命名。
+if command -v fpm >/dev/null 2>&1 && command -v rpm >/dev/null 2>&1; then
+  RPM="$OUT_DIR/hanphone-blog_${VERSION}_${RPM_ARCH}.rpm"
+  fpm -s dir -t rpm \
+    -n hanphone-blog -v "$VERSION" -a "$RPM_ARCH" \
+    --rpm-summary "云林有风博客多端客户端" \
+    --description "云林有风博客多端客户端（Linux 桌面版）" \
+    --url "https://hanphone.cn" --license "MIT" --vendor "Hanphone" \
+    --depends gtk3 --depends libsecret --depends mpv-libs \
+    -C "$PKG" --prefix / -p "$RPM" usr
+  echo "rpm: $RPM"
+else
+  echo "提示：未找到 fpm/rpm，跳过 RPM；CI 会安装后产出 .rpm。"
+fi
 
 # AppImage 可选：需要 linuxdeploy 在 PATH 中。
 if command -v linuxdeploy >/dev/null 2>&1; then

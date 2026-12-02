@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*"
+           Name="云林有风"
+           Language="2052"
+           Version="$(var.ProductVersion)"
+           Manufacturer="Hanphone"
+           UpgradeCode="A1B2C3D4-E5F6-4A7B-8C9D-0E1F2A3B4C5D">
+    <Package InstallerVersion="500"
+             Compressed="yes"
+             InstallScope="perMachine" />
+    <MajorUpgrade DowngradeErrorMessage="已安装更高版本的云林有风。" />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="AppIcon" SourceFile="$(var.SourceDir)\hanphone_blog.exe" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLDIR" Name="云林有风" />
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="ProgramMenuDir" Name="云林有风" />
+      </Directory>
+      <Directory Id="DesktopFolder" />
+    </Directory>
+
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="Shortcuts" Guid="B2C3D4E5-F6A7-4B8C-9D0E-1F2A3B4C5D6E">
+        <RegistryValue Root="HKLM"
+                       Key="Software\Hanphone\hanphone-blog"
+                       Name="installed"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+        <Shortcut Id="StartMenuShortcut"
+                  Directory="ProgramMenuDir"
+                  Name="云林有风"
+                  Target="[INSTALLDIR]hanphone_blog.exe"
+                  WorkingDirectory="INSTALLDIR"
+                  Icon="AppIcon" />
+        <Shortcut Id="DesktopShortcut"
+                  Directory="DesktopFolder"
+                  Name="云林有风"
+                  Target="[INSTALLDIR]hanphone_blog.exe"
+                  WorkingDirectory="INSTALLDIR"
+                  Icon="AppIcon" />
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="MainFeature" Title="云林有风" Level="1">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="Shortcuts" />
+    </Feature>
+  </Product>
+</Wix>
