@@ -115,16 +115,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                         const SizedBox(height: 8),
                         SizedBox(
-                          height: 208,
+                          height: _recentEssayHeight(context),
                           child: ListView.separated(
                             scrollDirection: Axis.horizontal,
                             physics: const NeverScrollableScrollPhysics(),
                             itemCount: 4,
                             separatorBuilder: (context, index) =>
                                 const SizedBox(width: 12),
-                            itemBuilder: (context, index) => const SkeletonBox(
+                            itemBuilder: (context, index) => SkeletonBox(
                               width: 220,
-                              height: 208,
+                              height: _recentEssayHeight(context),
                               radius: 12,
                             ),
                           ),
@@ -220,7 +220,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 ),
                 SizedBox(
-                  height: 208,
+                  height: _recentEssayHeight(context),
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: data.recentEssays.length,
@@ -820,6 +820,12 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
+/// 最近随笔卡片高度随系统/自定义文本缩放增长，避免 140% 时正文被卡片裁掉。
+double _recentEssayHeight(BuildContext context) {
+  final scale = MediaQuery.textScalerOf(context).scale(1);
+  return 208 + (scale - 1).clamp(0.0, 1.2) * 80;
+}
+
 class _RecentEssayCard extends StatelessWidget {
   const _RecentEssayCard({required this.essay});
 
@@ -837,7 +843,7 @@ class _RecentEssayCard extends StatelessWidget {
         : essay.content.trim();
     return SizedBox(
       width: 220,
-      height: 208,
+      height: _recentEssayHeight(context),
       child: Card(
         child: InkWell(
           onTap: () => context.push('/essays/${essay.id}'),

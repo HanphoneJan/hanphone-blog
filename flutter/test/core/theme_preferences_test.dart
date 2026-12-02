@@ -74,4 +74,23 @@ void main() {
     L10n.configure('zh');
     expect(L10n.tr('首页'), '首页');
   });
+
+  testWidgets('语言切换会重建依赖 context.tr 的组件', (tester) async {
+    Widget build(String locale) {
+      return MaterialApp(
+        home: L10nScope(
+          locale: locale,
+          child: Builder(
+            builder: (context) => Text(context.tr('首页')),
+          ),
+        ),
+      );
+    }
+
+    await tester.pumpWidget(build('en'));
+    expect(find.text('Home'), findsOneWidget);
+
+    await tester.pumpWidget(build('zh'));
+    expect(find.text('首页'), findsOneWidget);
+  });
 }

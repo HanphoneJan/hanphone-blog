@@ -472,7 +472,7 @@ flutter/lib/
 
 验收：`flutter analyze` 0 issue、测试全绿；默认设置下 light/dark 与当前像素级一致；语言切换立即生效且重启保留；英文界面无未包裹的 UI 文案（后台/法律除外）；低端 Android 开启玻璃不出现明显掉帧。
 
-> 2026-12-02 实现记录：设置模型迁移、L10n（zh/en，缺省回退中文）、外观页、语言页、字体页、Tab/页面转场、玻璃导航栏、文本缩放均已落地；英文词表按 core/reading/chat/music/social/admin 分文件维护。`flutter analyze` 0 issue、`flutter test` 113 例通过。法律正文与应用内部分服务端错误仍为中文，属于已声明的例外。
+> 2026-12-02 实现记录：设置模型迁移、L10n（zh/en，缺省回退中文）、外观页、语言页、字体页、Tab/页面转场、玻璃导航栏、文本缩放均已落地；英文词表按 core/reading/chat/music/social/admin 分文件维护。`flutter analyze` 0 issue、`flutter test` 113 例通过。法律正文与应用内部分服务端错误仍为中文，属于已声明的例外。真机 realme 23049RAD8C 验证：中英切换即时生效且重启保留、深色/玻璃/字体/140% 文本缩放正常；140% 下最近随笔卡片高度改为随文本缩放增长，避免正文被裁切。
 
 ### 视觉验收（2026-12-01）
 

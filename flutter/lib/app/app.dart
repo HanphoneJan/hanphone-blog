@@ -84,6 +84,8 @@ class HanphoneBlogApp extends ConsumerWidget {
           Widget content = MaterialUiCompatibilityBridge(
             child: child ?? const SizedBox.shrink(),
           );
+          // 让 context.tr 依赖当前语言，切换语言时整个页面树可即时重建。
+          content = L10nScope(locale: effectiveLocale, child: content);
           var media = MediaQuery.of(context);
           if (themePrefs.textScaleEnabled) {
             media = media.copyWith(
