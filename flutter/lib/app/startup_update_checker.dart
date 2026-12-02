@@ -62,7 +62,8 @@ class _StartupUpdateCheckerState extends ConsumerState<StartupUpdateChecker> {
     };
     final url = suffix == null
         ? release.htmlUrl
-        : (release.assetUrl(suffix: suffix) ?? release.htmlUrl);
+        : (release.assetUrlFor(suffix: suffix, arch: currentAbiName()) ??
+              release.htmlUrl);
     final body = (release.body ?? '').trim();
     final open = await showDialog<bool>(
       context: context,

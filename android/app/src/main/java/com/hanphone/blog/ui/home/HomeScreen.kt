@@ -391,7 +391,7 @@ private fun FilterDropDown(
     // 非卡片化：整幅贴边不透明底 + 横排 chips（小红书首页筛选），无圆角无分界线
     Column(
         Modifier.fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {

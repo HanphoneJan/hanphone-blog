@@ -1,3 +1,5 @@
+import 'dart:ffi';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -23,10 +25,34 @@ class AppRelease {
   final List<ReleaseAsset> assets;
 
   String? assetUrl({required String suffix}) {
-    for (final asset in assets) {
-      if (asset.name.endsWith(suffix)) return asset.url;
+    return assetUrlFor(suffix: suffix);
+  }
+
+  /// 按当前进程的 CPU 架构优先选择资产；没有架构后缀时回退到第一个匹配项。
+  String? assetUrlFor({required String suffix, String? arch}) {
+    final matching = <ReleaseAsset>[
+      for (final asset in assets)
+        if (asset.name.endsWith(suffix)) asset,
+    ];
+    if (matching.isEmpty) return null;
+    if (arch != null) {
+      final needles = switch (arch) {
+        'arm64' => const <String>['arm64', 'aarch64'],
+        'arm' => const <String>['armv7', 'armeabi'],
+        'x64' => const <String>['x86_64', 'amd64', 'x64'],
+        'ia32' => const <String>['i386', 'x86'],
+        _ => const <String>[],
+      };
+      for (final asset in matching) {
+        final name = asset.name.toLowerCase();
+        if (needles.any(name.contains)) return asset.url;
+      }
+      // 没有对应架构包时优先用 universal，而不是随便拿第一个架构包。
+      for (final asset in matching) {
+        if (asset.name.toLowerCase().contains('universal')) return asset.url;
+      }
     }
-    return null;
+    return matching.first.url;
   }
 }
 
@@ -102,3 +128,24 @@ class UpdateService {
 final Provider<UpdateService> updateServiceProvider = Provider<UpdateService>(
   (ref) => const UpdateService(),
 );
+
+/// 当前进程的 ABI 名称，用于选择按架构拆分的更新包。
+String? currentAbiName() {
+  return switch (Abi.current()) {
+    Abi.androidArm || Abi.iosArm || Abi.linuxArm => 'arm',
+    Abi.androidArm64 ||
+    Abi.iosArm64 ||
+    Abi.iosArm64e ||
+    Abi.linuxArm64 ||
+    Abi.macosArm64 ||
+    Abi.macosArm64e ||
+    Abi.windowsArm64 => 'arm64',
+    Abi.androidX64 ||
+    Abi.iosX64 ||
+    Abi.linuxX64 ||
+    Abi.macosX64 ||
+    Abi.windowsX64 => 'x64',
+    Abi.androidIA32 || Abi.linuxIA32 || Abi.windowsIA32 => 'ia32',
+    _ => null,
+  };
+}

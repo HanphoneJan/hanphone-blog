@@ -112,6 +112,16 @@ jobs:
           path: flutter/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
 
+      - name: Build release APKs (per ABI)
+        run: bash tool/package_android.sh
+
+      - name: Upload release APKs
+        uses: actions/upload-artifact@v6
+        with:
+          name: hanphone-blog-android-release
+          path: flutter/build/package/*_android-*.apk
+          if-no-files-found: error
+
   # Windows 桌面：只验证能出包，产物随 release 手动上传
   windows:
     name: Windows (build)

@@ -64,133 +64,151 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ref.read(homeControllerProvider.notifier).refresh();
 
     return SafeArea(
-      child: RefreshIndicator(
-        onRefresh: refresh,
-        child: CustomScrollView(
-          controller: _scrollController,
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: <Widget>[
-            SliverToBoxAdapter(
-              child: ContentWidth(
-                maxWidth: maxWidth,
-                child: _HomeHeader(
-                  onFilter: () => setState(() => _showFilter = !_showFilter),
-                  filterActive: filter.hasContentFilter,
-                ),
-              ),
-            ),
-            if (_showFilter)
-              SliverToBoxAdapter(
-                child: ContentWidth(
-                  maxWidth: maxWidth,
-                  padding: EdgeInsets.zero,
-                  child: _FilterPanel(filter: filter, data: data),
-                ),
-              ),
-            if (filter.hasContentFilter && data != null)
-              SliverToBoxAdapter(
-                child: ContentWidth(
-                  maxWidth: maxWidth,
-                  child: _ActiveFilters(filter: filter, data: data),
-                ),
-              ),
-            if (filter.mode == 'latest' && !filter.hasContentFilter)
-              SliverToBoxAdapter(
-                child: ContentWidth(
-                  maxWidth: maxWidth,
-                  child: HomeEntryGrid(columns: breakpoint.isCompact ? 3 : 6),
-                ),
-              ),
-            ...async.when<List<Widget>>(
-              loading: () => <Widget>[
+      child: Stack(
+        children: <Widget>[
+          RefreshIndicator(
+            onRefresh: refresh,
+            child: CustomScrollView(
+              controller: _scrollController,
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: <Widget>[
                 SliverToBoxAdapter(
                   child: ContentWidth(
                     maxWidth: maxWidth,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: SectionHeader(title: context.tr('最近随笔')),
-                        ),
-                        const SizedBox(height: 8),
-                        SizedBox(
-                          height: _recentEssayHeight(context),
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: 4,
-                            separatorBuilder: (context, index) =>
-                                const SizedBox(width: 12),
-                            itemBuilder: (context, index) => SkeletonBox(
-                              width: 220,
-                              height: _recentEssayHeight(context),
-                              radius: 12,
+                    child: _HomeHeader(
+                      onFilter: () =>
+                          setState(() => _showFilter = !_showFilter),
+                      filterActive: filter.hasContentFilter,
+                    ),
+                  ),
+                ),
+                if (filter.hasContentFilter && data != null)
+                  SliverToBoxAdapter(
+                    child: ContentWidth(
+                      maxWidth: maxWidth,
+                      child: _ActiveFilters(filter: filter, data: data),
+                    ),
+                  ),
+                if (filter.mode == 'latest' && !filter.hasContentFilter)
+                  SliverToBoxAdapter(
+                    child: ContentWidth(
+                      maxWidth: maxWidth,
+                      child: HomeEntryGrid(
+                        columns: breakpoint.isCompact ? 3 : 6,
+                      ),
+                    ),
+                  ),
+                ...async.when<List<Widget>>(
+                  loading: () => <Widget>[
+                    SliverToBoxAdapter(
+                      child: ContentWidth(
+                        maxWidth: maxWidth,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: SectionHeader(title: context.tr('最近随笔')),
                             ),
-                          ),
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              height: _recentEssayHeight(context),
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                physics: const NeverScrollableScrollPhysics(),
+                                itemCount: 4,
+                                separatorBuilder: (context, index) =>
+                                    const SizedBox(width: 12),
+                                itemBuilder: (context, index) => SkeletonBox(
+                                  width: 220,
+                                  height: _recentEssayHeight(context),
+                                  radius: 12,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
+                    SliverToBoxAdapter(
+                      child: ContentWidth(
+                        maxWidth: maxWidth,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 8, bottom: 10),
+                          child: SectionHeader(title: context.tr('最新文章')),
+                        ),
+                      ),
+                    ),
+                    SliverToBoxAdapter(
+                      child: ContentWidth(
+                        maxWidth: maxWidth,
+                        child: const ArticleSkeleton(),
+                      ),
+                    ),
+                  ],
+                  error: (error, stackTrace) => <Widget>[
+                    SliverToBoxAdapter(
+                      child: ContentWidth(
+                        maxWidth: maxWidth,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: SectionHeader(title: context.tr('最新文章')),
+                        ),
+                      ),
+                    ),
+                    SliverToBoxAdapter(
+                      child: ContentWidth(
+                        maxWidth: maxWidth,
+                        child: AppErrorView(
+                          message: error.toString(),
+                          onRetry: () => ref.invalidate(homeControllerProvider),
+                        ),
+                      ),
+                    ),
+                  ],
+                  data: (data) => _buildContent(data, filter, breakpoint),
                 ),
                 SliverToBoxAdapter(
                   child: ContentWidth(
                     maxWidth: maxWidth,
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 8, bottom: 10),
-                      child: SectionHeader(title: context.tr('最新文章')),
+                    child: Builder(
+                      builder: (context) {
+                        final data = async.value;
+                        if (data == null) {
+                          return const SizedBox(height: 28);
+                        }
+                        return ListFooter(
+                          loadingMore: data.loadingMore,
+                          hasMore: data.hasMore,
+                          showText: data.blogs.isNotEmpty,
+                        );
+                      },
                     ),
-                  ),
-                ),
-                SliverToBoxAdapter(
-                  child: ContentWidth(
-                    maxWidth: maxWidth,
-                    child: const ArticleSkeleton(),
                   ),
                 ),
               ],
-              error: (error, stackTrace) => <Widget>[
-                SliverToBoxAdapter(
-                  child: ContentWidth(
-                    maxWidth: maxWidth,
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: SectionHeader(title: context.tr('最新文章')),
-                    ),
-                  ),
-                ),
-                SliverToBoxAdapter(
-                  child: ContentWidth(
-                    maxWidth: maxWidth,
-                    child: AppErrorView(
-                      message: error.toString(),
-                      onRetry: () => ref.invalidate(homeControllerProvider),
-                    ),
-                  ),
-                ),
-              ],
-              data: (data) => _buildContent(data, filter, breakpoint),
             ),
-            SliverToBoxAdapter(
-              child: ContentWidth(
-                maxWidth: maxWidth,
-                child: Builder(
-                  builder: (context) {
-                    final data = async.value;
-                    if (data == null) {
-                      return const SizedBox(height: 28);
-                    }
-                    return ListFooter(
-                      loadingMore: data.loadingMore,
-                      hasMore: data.hasMore,
-                      showText: data.blogs.isNotEmpty,
-                    );
-                  },
-                ),
+          ),
+          if (_showFilter) ...<Widget>[
+            Positioned(
+              top: 60,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _showFilter = false),
+                child: ColoredBox(color: Colors.black.withValues(alpha: 0.35)),
               ),
+            ),
+            Positioned(
+              top: 60,
+              left: 0,
+              right: 0,
+              child: _FilterPanel(filter: filter, data: data),
             ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -545,7 +563,7 @@ class _FilterPanel extends ConsumerWidget {
     );
 
     return Container(
-      color: scheme.surfaceContainerLow,
+      color: scheme.surfaceContainerLowest,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

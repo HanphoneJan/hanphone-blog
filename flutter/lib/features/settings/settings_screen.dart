@@ -111,7 +111,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       };
       final url = suffix == null
           ? release.htmlUrl
-          : (release.assetUrl(suffix: suffix) ?? release.htmlUrl);
+          : (release.assetUrlFor(suffix: suffix, arch: currentAbiName()) ??
+                release.htmlUrl);
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(

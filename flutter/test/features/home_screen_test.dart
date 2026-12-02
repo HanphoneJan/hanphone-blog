@@ -64,6 +64,19 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('筛选面板覆盖显示，不推动主内容', (tester) async {
+    await _pumpHome(tester, const Size(1280, 900));
+    final before = tester.getTopLeft(find.text('最新文章'));
+
+    await tester.tap(find.byTooltip('筛选'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('视图'), findsOneWidget);
+    expect(find.text('排序'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('最新文章')), before);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('窄屏布局不溢出', (tester) async {
     await _pumpHome(tester, const Size(390, 844));
 
