@@ -740,6 +740,13 @@ dart run tool/make_windows_icon.dart assets/icon.png windows/runner/resources/ap
 - 版本：`pubspec.yaml` 1.0.0+10，运行期 `AppConfig.version` 1.0.0；更新检查只认 `app-v*` Release，与原生 `v*` 分开。发布：https://github.com/HanphoneJan/hanphone-blog/releases/tag/app-v1.0.0
 - 本次内容：桌面 SSO（复用网页登录态）、详情/随笔 70% 自适应宽度与浮动返回、骨架屏与真实内容同构、全页面 Android 对齐。
 
+### Flutter 1.1.0（2026-12-02）
+
+- 版本：`pubspec.yaml` 1.1.0+11，运行期 `AppConfig.version` 1.1.0；更新检查仍只认 `app-v*`，Release 不设为 Latest，避免原生 `releases/latest` 拿到 Flutter 包。
+- 内容：M9 多语言与主题自定义、语言切换即时重建、数据管理按功能统计/清理、140% 文本下随笔卡片适配。
+- 产物：Linux deb + AppImage、Android release APK（109.7MB）、Windows zip（CI）。发布：https://github.com/HanphoneJan/hanphone-blog/releases/tag/app-v1.1.0
+- 真机：realme `23049RAD8C` 验证语言切换、深色、玻璃、字体、文本缩放与缓存清理；`flutter analyze` 0 issue、117 例测试通过。
+
 ### M8 管理中心（2026-12-02）
 
 - 已实现：14 个模块（概览、访客、随笔、博客、评论、文库、标签、分类、友链、项目、文件、个人、用户、聚合数据）+ 管理入口/权限闸门。

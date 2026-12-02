@@ -118,8 +118,8 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 ```
 
 - 包名 `cn.hanphone.blog.app`，与原生 `com.hanphone.blog` 独立，可共存
-- 当前 `1.0.0`（versionCode 10），**debug 签名**，可直接安装/覆盖升级；上架需替换为正式 keystore
-- 本地产物：`build/package/hanphone-blog_1.0.0_android-release.apk`（102.6MB）
+- 当前 `1.1.0`（versionCode 11），**debug 签名**，可直接安装/覆盖升级；上架需替换为正式 keystore
+- 本地产物：`build/package/hanphone-blog_1.1.0_android-release.apk`（109.7MB）
 - 已在 realme `23049RAD8C` 真机安装启动，`logcat` 无 FATAL
 - CI 另出 debug APK（`hanphone-blog-android-debug`）
 
@@ -133,9 +133,9 @@ gh run download <run-id> -n hanphone-blog-windows-x64 -D /tmp/win
 ```
 
 - 产物：
-  - `hanphone-blog_1.0.0_windows-x64.zip`：解压即用
-  - `hanphone-blog_1.0.0_windows-x64_setup.exe`：Inno Setup 安装包（当前用户目录，免管理员）
-  - `hanphone-blog_1.0.0_windows-x64.msi`：WiX 实验性产物，手动触发 `msi=true`
+  - `hanphone-blog_1.1.0_windows-x64.zip`：解压即用
+  - `hanphone-blog_1.1.0_windows-x64_setup.exe`：Inno Setup 安装包（当前用户目录，免管理员）
+  - `hanphone-blog_1.1.0_windows-x64.msi`：WiX 实验性产物，手动触发 `msi=true`
 - 内容：`hanphone_blog.exe`、`libmpv-2.dll`、`flutter_windows.dll`、全部插件 DLL 与 `data/`
 - 标题栏/任务栏图标来自 `windows/runner/resources/app_icon.ico`：已改为 16/20/24/32/40/48/64/128/256 多尺寸；16/20px 使用简化「风」标记，避免人物插画缩糊。重新生成：`dart run tool/make_windows_icon.dart assets/icon.png windows/runner/resources/app_icon.ico`
 - 未签名，Windows SmartScreen 会提示；Windows 真机由用户验证
@@ -146,9 +146,9 @@ gh run download <run-id> -n hanphone-blog-windows-x64 -D /tmp/win
 ```bash
 flutter build linux --release
 ./tool/package_linux.sh --skip-build   # deb + rpm（有 fpm/rpm 时）+ AppImage（有 linuxdeploy 时）
-APPIMAGE_EXTRACT_AND_RUN=1 ./build/package/hanphone-blog_1.0.0_amd64.AppImage  # 无 FUSE 时
-sudo apt install ./build/package/hanphone-blog_1.0.0_amd64.deb
-sudo dnf install ./build/package/hanphone-blog_1.0.0_x86_64.rpm
+APPIMAGE_EXTRACT_AND_RUN=1 ./build/package/hanphone-blog_1.1.0_amd64.AppImage  # 无 FUSE 时
+sudo apt install ./build/package/hanphone-blog_1.1.0_amd64.deb
+sudo dnf install ./build/package/hanphone-blog_1.1.0_x86_64.rpm
 ```
 
 - deb 自带 desktop、512 图标与 `hanphone://` MimeType；安装后自动注册 scheme
