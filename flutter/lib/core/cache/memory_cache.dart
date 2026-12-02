@@ -28,6 +28,16 @@ class MemoryCache {
 
   void clear() => _entries.clear();
 
+  /// 按 key 清理（数据管理按功能分组清理时使用）。
+  void removeWhere(bool Function(String key) test) {
+    _entries.removeWhere((key, value) => test(key));
+  }
+
+  int countWhere(bool Function(String key) test) =>
+      _entries.keys.where(test).length;
+
+  Iterable<String> get keys => _entries.keys;
+
   int get length => _entries.length;
 }
 
