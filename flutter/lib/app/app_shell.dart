@@ -396,9 +396,7 @@ class _SideBar extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Text(
-                    context.tr('v{version} · 多端预览', {
-                      'version': AppConfig.version,
-                    }),
+                    'v${AppConfig.version}',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),

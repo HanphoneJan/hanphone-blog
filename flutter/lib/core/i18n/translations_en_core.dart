@@ -4,7 +4,6 @@ const Map<String, String> enCoreTranslations = <String, String>{
   '随笔': 'Essays',
   '消息': 'Messages',
   '我的': 'Profile',
-  'v{version} · 多端预览': 'v{version} · multi-platform preview',
   '外观': 'Appearance',
   '主题 · 颜色 · 字体 · 动画 · 背景': 'Theme · Colors · Fonts · Motion · Background',
   '语言': 'Language',
