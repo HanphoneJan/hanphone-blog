@@ -750,6 +750,7 @@ dart run tool/make_avatar_icon.dart
 - 桌面端（Windows / Linux / macOS）统一使用自绘标题栏，原生标题栏不显示 16px 图标；Linux runner 默认 `GDK_BACKEND=x11`。
 - Windows 任务栏使用 material 仓库 1024 头像原图，不裁切、仅去白底，单个 256px ICO。
 - 删除侧栏「多端预览」文案，只显示版本号。
+- Android 12+ 启动画面改用 1024 原图 `splash_icon.png`，不再放大 108dp adaptive icon；通用 APK 含 3 ABI，分 ABI 后 arm64 约 37.5MB。
 - 产物：Linux deb + AppImage、Android release APK、Windows zip + setup.exe（CI）。发布：https://github.com/HanphoneJan/hanphone-blog/releases/tag/app-v1.1.1
 
 ### Flutter 1.1.0（2026-12-02）

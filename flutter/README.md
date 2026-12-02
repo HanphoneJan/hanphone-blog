@@ -113,9 +113,13 @@
 ### Android
 
 ```bash
-flutter build apk --release
+flutter build apk --release            # 通用 APK（含 3 个 ABI，约 110MB）
+flutter build apk --release --split-per-abi  # 按 ABI 拆分：arm64 约 37.5MB
 adb install -r build/app/outputs/flutter-apk/app-release.apk
 ```
+
+- 通用 APK 同时包含 `armeabi-v7a` / `arm64-v8a` / `x86_64`，所以体积接近三者之和；真机分发优先用 `--split-per-abi` 或 AAB。
+- Android 12+ 启动画面用 `values-v31/styles.xml` 的 `windowSplashScreenAnimatedIcon`，图标是 `drawable-nodpi/splash_icon.png`（1024 原图），不要用 108dp adaptive icon 放大，否则会糊。
 
 - 包名 `cn.hanphone.blog.app`，与原生 `com.hanphone.blog` 独立，可共存
 - 当前 `1.1.1`（versionCode 12），**debug 签名**，可直接安装/覆盖升级；上架需替换为正式 keystore
