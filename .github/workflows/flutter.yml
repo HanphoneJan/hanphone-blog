@@ -196,6 +196,13 @@ jobs:
       - name: Resolve dependencies
         run: flutter pub get
 
+      # dart run 会执行包的 build hooks（cnativeapi 需要 GTK/X11 头文件）
+      - name: Install build hook dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libgtk-3-dev libx11-dev libxi-dev
+
       - name: Generate manifest
         run: dart run tool/release_manifest.dart --input ../dist --output ../dist
 
