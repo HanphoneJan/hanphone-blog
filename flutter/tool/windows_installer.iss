@@ -1,11 +1,11 @@
 ; 云林有风 Windows 安装包（Inno Setup 6）
 ;
 ; 由 CI 调用：
-;   ISCC.exe /DAppVersion=1.0.0 tool\windows_installer.iss
+;   ISCC.exe /DAppVersion=1.1.0 tool\windows_installer.iss
 ; 产物：build\package\hanphone-blog_<版本>_windows-x64_setup.exe
 
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "1.1.0"
 #endif
 
 #define AppName "云林有风"
@@ -35,7 +35,7 @@ WizardStyle=modern
 ; 安装包本身就是 Flutter 构建产物，不需要额外的 redist 检查。
 
 [Languages]
-Name: "chinesesimp"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+Name: "chinesesimp"; MessagesFile: "ChineseSimplified.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加快捷方式："; Flags: unchecked
