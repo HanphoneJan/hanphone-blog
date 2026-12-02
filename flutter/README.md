@@ -118,8 +118,8 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 ```
 
 - 包名 `cn.hanphone.blog.app`，与原生 `com.hanphone.blog` 独立，可共存
-- 当前 `1.1.0`（versionCode 11），**debug 签名**，可直接安装/覆盖升级；上架需替换为正式 keystore
-- 本地产物：`build/package/hanphone-blog_1.1.0_android-release.apk`（109.7MB）
+- 当前 `1.1.1`（versionCode 12），**debug 签名**，可直接安装/覆盖升级；上架需替换为正式 keystore
+- 本地产物：`build/package/hanphone-blog_1.1.1_android-release.apk`（109.7MB）
 - 已在 realme `23049RAD8C` 真机安装启动，`logcat` 无 FATAL
 - CI 另出 debug APK（`hanphone-blog-android-debug`）
 
@@ -133,9 +133,9 @@ gh run download <run-id> -n hanphone-blog-windows-x64 -D /tmp/win
 ```
 
 - 产物：
-  - `hanphone-blog_1.1.0_windows-x64.zip`：解压即用
-  - `hanphone-blog_1.1.0_windows-x64_setup.exe`：Inno Setup 安装包（当前用户目录，免管理员）
-  - `hanphone-blog_1.1.0_windows-x64.msi`：WiX 实验性产物，手动触发 `msi=true`
+  - `hanphone-blog_1.1.1_windows-x64.zip`：解压即用
+  - `hanphone-blog_1.1.1_windows-x64_setup.exe`：Inno Setup 安装包（当前用户目录，免管理员）
+  - `hanphone-blog_1.1.1_windows-x64.msi`：WiX 实验性产物，手动触发 `msi=true`
 - 内容：`hanphone_blog.exe`、`libmpv-2.dll`、`flutter_windows.dll`、全部插件 DLL 与 `data/`
 - Windows / Linux / macOS 桌面端统一使用**自绘标题栏**（`TitleBarStyle.hidden` + `WindowCaption`），原生标题栏不显示 16px 图标；Linux runner 默认 `GDK_BACKEND=x11`，Wayland 原生会话可能不出窗口。Windows 任务栏使用 material 仓库的 1024 头像原图，**不裁切**，只去掉最外层白底，生成单个 256px ICO（Windows shell 上限）。重新生成：`dart run tool/make_avatar_icon.dart`
 - 未签名，Windows SmartScreen 会提示；Windows 真机由用户验证
@@ -146,9 +146,9 @@ gh run download <run-id> -n hanphone-blog-windows-x64 -D /tmp/win
 ```bash
 flutter build linux --release
 ./tool/package_linux.sh --skip-build   # deb + rpm（有 fpm/rpm 时）+ AppImage（有 linuxdeploy 时）
-APPIMAGE_EXTRACT_AND_RUN=1 ./build/package/hanphone-blog_1.1.0_amd64.AppImage  # 无 FUSE 时
-sudo apt install ./build/package/hanphone-blog_1.1.0_amd64.deb
-sudo dnf install ./build/package/hanphone-blog_1.1.0_x86_64.rpm
+APPIMAGE_EXTRACT_AND_RUN=1 ./build/package/hanphone-blog_1.1.1_amd64.AppImage  # 无 FUSE 时
+sudo apt install ./build/package/hanphone-blog_1.1.1_amd64.deb
+sudo dnf install ./build/package/hanphone-blog_1.1.1_x86_64.rpm
 ```
 
 - deb 自带 desktop、512 图标与 `hanphone://` MimeType；安装后自动注册 scheme

@@ -741,8 +741,16 @@ dart run tool/make_avatar_icon.dart
 ### Flutter 1.0.0（2026-12-02）
 
 - 多平台首发 1.0：Linux deb/AppImage、Android release APK、Windows zip（CI），macOS/iOS 仍需 Apple 账号。
-- 版本：`pubspec.yaml` 1.0.0+10，运行期 `AppConfig.version` 1.0.0；更新检查只认 `app-v*` Release，与原生 `v*` 分开。1.0.0 旧版本已删除，当前版本见 Flutter 1.1.0。
+- 版本：`pubspec.yaml` 1.0.0+10，运行期 `AppConfig.version` 1.0.0；更新检查只认 `app-v*` Release，与原生 `v*` 分开。1.0.0 旧版本已删除，当前版本见 Flutter 1.1.1。
 - 本次内容：桌面 SSO（复用网页登录态）、详情/随笔 70% 自适应宽度与浮动返回、骨架屏与真实内容同构、全页面 Android 对齐。
+
+### Flutter 1.1.1（2026-12-02）
+
+- 版本：`pubspec.yaml` 1.1.1+12，运行期 `AppConfig.version` 1.1.1；Release 仍不设为 Latest。
+- 桌面端（Windows / Linux / macOS）统一使用自绘标题栏，原生标题栏不显示 16px 图标；Linux runner 默认 `GDK_BACKEND=x11`。
+- Windows 任务栏使用 material 仓库 1024 头像原图，不裁切、仅去白底，单个 256px ICO。
+- 删除侧栏「多端预览」文案，只显示版本号。
+- 产物：Linux deb + AppImage、Android release APK、Windows zip + setup.exe（CI）。发布：https://github.com/HanphoneJan/hanphone-blog/releases/tag/app-v1.1.1
 
 ### Flutter 1.1.0（2026-12-02）
 
