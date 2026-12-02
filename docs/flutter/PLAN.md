@@ -723,7 +723,7 @@ dart run tool/make_avatar_icon.dart
 - 聊天：未登录 gate 下移、公告、气泡分组/日期时间分隔/AI 配色/本人头像/仅组末已读、私信原位切换、输入栏安全区。
 - 聊天连接修复：`socket_io_client 3.1.6` native Transports 只实现 WebSocket，但默认 `transports` 以 polling 开头，握手查询串写成 `transport=polling` 导致服务端挂起；显式 `.setTransports(['websocket'])` 后真机连接成功（生产日志 `认证成功: hanphone (ID: 1000)`）。
 - 后端顺带修复：`chat-server` 公共历史 REST 路由从 `/api/public/history` 改为 `/chat-api/api/public/history`，与 nginx `/chat-api` 前缀及 chat-client 的调用一致；**2026-12-01 已部署生产并验证 200**。
-- 原生 Android：聊天令牌续期修复发布 **v1.4.3**（versionCode 37）；骨架屏对齐发布 **v1.4.4**（versionCode 38，资产 `hanphone-1.4.4-android.apk`，https://github.com/HanphoneJan/hanphone-blog/releases/tag/v1.4.4），`releases/latest` 指向 v1.4.4。
+- 原生 Android：聊天令牌续期修复发布 **v1.4.3**（versionCode 37）；骨架屏对齐发布 **v1.4.4**（versionCode 38，资产 `hanphone-1.4.4-android.apk`；该旧版本已删除）。
 - 外部链接策略：除照片墙等独立应用外不使用 WebView；项目/HTML 文库/关于本站等走系统浏览器，服务条款/隐私政策为 App 原生页。
 - 验证：`flutter analyze` 0 issue；87 个测试通过；Android release APK 重建并安装真机，逐页截图核对首页/筛选/归档/文章/随笔/搜索/项目/文库/文档预览/热点/榜单/对比/音乐/聊天/留言/通知/收藏/友链/申请/设置/外观/数据/登录设备/资料编辑/目录。
 - 登录态复用（2026-12）：桌面登录页新增「使用网页登录状态」→ 网页 `/desktop-login` 生成 2 分钟一次性 code → `hanphone://oauth/callback` → `/oauth/app/exchange`；Linux runner 改为 GApplication 单实例，`xdg-open hanphone://…` 转发到已在运行的窗口（实测进程数仍为 1，App 收到 code 并回显后端校验结果）。详情页正文与随笔列表宽度改为 `readableContentWidth`（窗口宽 70%，最窄 760）；浮动返回键占用左侧空白，正文顶部留白 16（窄窗才让 56）。
@@ -750,6 +750,7 @@ dart run tool/make_avatar_icon.dart
 - 首页筛选改为覆盖层：不推动主内容，未覆盖区域加遮罩；Flutter 与原生 Android 的筛选面板背景统一为 `surfaceContainerLowest`。
 - 分发按 CPU 架构拆分：Android arm64 / armv7 / amd64；Linux / Windows 本轮只有 x64，arm64 任务已保留但 Flutter 3.50.1 官方 SDK 不提供对应架构；更新检查用 `Abi.current()` 选择资产。
 - 产物：Android 三架构 APK、Linux amd64 deb/AppImage、Windows x64 zip + setup。发布：https://github.com/HanphoneJan/hanphone-blog/releases/tag/app-v1.1.2
+- Release tag 指向独立的文档提交，不与 `v1.4.5` 共用 commit；否则 GitHub 可能不把 Flutter Release 收进 `/releases` 列表/API。
 
 ### Android 1.4.5（2026-12-02）
 
@@ -764,13 +765,13 @@ dart run tool/make_avatar_icon.dart
 - Windows 任务栏使用 material 仓库 1024 头像原图，不裁切、仅去白底，单个 256px ICO。
 - 删除侧栏「多端预览」文案，只显示版本号。
 - Android 12+ 启动画面改用 1024 原图 `splash_icon.png`，不再放大 108dp adaptive icon；通用 APK 含 3 ABI，分 ABI 后 arm64 约 37.5MB。
-- 产物：Linux deb + AppImage、Android release APK、Windows zip + setup.exe（CI）。发布：https://github.com/HanphoneJan/hanphone-blog/releases/tag/app-v1.1.1
+- 产物：Linux deb + AppImage、Android release APK、Windows zip + setup.exe（CI）。该旧版本已删除。
 
 ### Flutter 1.1.0（2026-12-02）
 
 - 版本：`pubspec.yaml` 1.1.0+11，运行期 `AppConfig.version` 1.1.0；更新检查仍只认 `app-v*`，Release 不设为 Latest，避免原生 `releases/latest` 拿到 Flutter 包。
 - 内容：M9 多语言与主题自定义、语言切换即时重建、数据管理按功能统计/清理、140% 文本下随笔卡片适配。
-- 产物：Linux deb + AppImage、Android release APK（109.7MB）、Windows zip（CI）。发布：https://github.com/HanphoneJan/hanphone-blog/releases/tag/app-v1.1.0
+- 产物：Linux deb + AppImage、Android release APK（109.7MB）、Windows zip（CI）。该旧版本已删除。
 - 真机：realme `23049RAD8C` 验证语言切换、深色、玻璃、字体、文本缩放与缓存清理；`flutter analyze` 0 issue、117 例测试通过。
 
 ### M8 管理中心（2026-12-02）
