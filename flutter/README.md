@@ -118,12 +118,12 @@ hanphone-blog_<版本>_<os>-<arch>[-<form>].<ext>
 
 | 平台 | 架构 | 产物 |
 | --- | --- | --- |
-| Android | arm64 / armv7 / amd64 | `_android-arm64.apk` 等，三个 split APK |
-| Linux | amd64 / arm64 | `_linux-amd64.deb` / `.rpm` / `.AppImage` |
+| Android | armv8 / armv7 / amd64 | `_android-armv8.apk` 等，三个 split APK |
+| Linux | amd64 / arm64 | `_linux-amd64.deb` / `.rpm` / `.AppImage`（arm64 同样三件套） |
 | Windows | amd64 / arm64 | `_windows-amd64-setup.exe`、`_windows-amd64-portable.zip` |
 | macOS | arm64 / amd64 | `_macos-arm64.dmg`（无签名，暂不构建） |
 
-- 客户端 `lib/core/update/update_service.dart` 按同一规则推导下载地址，**不依赖资产顺序**；旧命名（`_windows-x64.zip`、`_amd64.deb`）仍能按扩展名 + 架构词匹配
+- 客户端 `lib/core/update/update_service.dart` 按同一规则推导下载地址，**不依赖资产顺序**；旧命名（`_windows-x64.zip`、`_amd64.deb`、`_android-arm64.apk`）仍能按扩展名 + 架构词匹配
 - 更新包只按架构分发，不发通用 APK；`Abi.current()` 映射不到时宁可回退到 Release 页面，也不下错架构的包
 - `tool/release_manifest.dart` 生成 `manifest.json` + `SHA256SUMS-<版本>.txt`，随 Release 一起上传
 
@@ -131,12 +131,12 @@ hanphone-blog_<版本>_<os>-<arch>[-<form>].<ext>
 
 ```bash
 bash tool/package_android.sh
-# build/package/hanphone-blog_<version>_android-arm64.apk
+# build/package/hanphone-blog_<version>_android-armv8.apk
 # build/package/hanphone-blog_<version>_android-armv7.apk
 # build/package/hanphone-blog_<version>_android-amd64.apk
 ```
 
-- 真机绝大多数用 `android-arm64.apk`（约 37.5MB）；老设备用 `armv7`；模拟器/少数 x86 设备用 `amd64`
+- 真机绝大多数用 `android-armv8.apk`（约 37.5MB，ABI 是 arm64-v8a）；老设备用 `armv7`；模拟器/少数 x86 设备用 `amd64`
 - 通用 APK（约 110MB）只用于本地调试，不放进 Release
 - Android 12+ 启动画面用 `values-v31/styles.xml` 的 `windowSplashScreenAnimatedIcon`，图标是 `drawable-nodpi/splash_icon.png`（1024 原图），不要用 108dp adaptive icon 放大，否则会糊
 - 包名 `cn.hanphone.blog.app`，与原生 `com.hanphone.blog` 独立，可共存；**debug 签名**，可直接安装/覆盖升级

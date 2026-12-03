@@ -61,6 +61,13 @@ if [[ ${#FILES[@]} -eq 0 ]]; then
   exit 1
 fi
 
+# armv8 排在最前：1.1.3 及更早的客户端只认 arm64，遇到 armv8 命名会退回
+# “第一个 .apk”，这样它们在 arm64 设备上仍能拿到正确的包。
+ORDERED=()
+for file in "${FILES[@]}"; do [[ "$file" == *_android-armv8.apk ]] && ORDERED+=("$file"); done
+for file in "${FILES[@]}"; do [[ "$file" == *_android-armv8.apk ]] || ORDERED+=("$file"); done
+FILES=("${ORDERED[@]}")
+
 echo "tag: $TAG"
 printf '  %s\n' "${FILES[@]##*/}"
 

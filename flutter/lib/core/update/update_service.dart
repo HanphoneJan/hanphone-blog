@@ -58,10 +58,12 @@ UpdateTarget? updateTargetFor(HostPlatform platform, String? abi) {
     'x64' => 'amd64',
     _ => null,
   };
+  // Android 的 64 位 ABI 是 arm64-v8a，资产名用 armv8，与 armv7 对齐。
+  final androidArch = arch == 'arm64' ? 'armv8' : arch;
   return switch (platform) {
     HostPlatform.android => UpdateTarget(
       os: 'android',
-      arch: arch,
+      arch: androidArch,
       extension: 'apk',
     ),
     HostPlatform.linux => UpdateTarget(
@@ -138,6 +140,8 @@ class AppRelease {
     if (arch == null) return matching.first.url;
 
     final needles = switch (arch) {
+      // armv8 是 Android 侧的名字，旧版本资产仍用 arm64，两者都要认。
+      'armv8' => const <String>['armv8', 'arm64', 'aarch64'],
       'arm64' => const <String>['arm64', 'aarch64'],
       'arm' => const <String>['armv7', 'armeabi'],
       'x64' => const <String>['x86_64', 'amd64', 'x64'],
@@ -162,6 +166,7 @@ class AppRelease {
 }
 
 const List<String> _archTokens = <String>[
+  'armv8',
   'arm64',
   'aarch64',
   'armv7',

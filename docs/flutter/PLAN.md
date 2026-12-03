@@ -756,7 +756,7 @@ dart run tool/make_avatar_icon.dart
 - 桌面 arm64 任务改用 `channel: master` 装 SDK（stable 不发布 Linux/Windows arm64 归档），本次尝试产出 Linux arm64 deb/rpm 与 Windows arm64 zip。
 - Windows 更新优先下 `setup.exe`，旧包仍回退 portable zip。
 - Android 12+ 启动图改为 1152 画布、图形只占中间 2/3（768px）：系统会裁成居中 192dp 圆，之前 1024 满幅版本不糊但外圈被裁。
-- 产物：Android 三架构 APK、Linux amd64 deb/rpm/AppImage、Linux arm64 deb/rpm、Windows amd64 zip+setup、Windows arm64 zip、manifest 与校验和。
+- 产物：Android 三架构 APK（`armv8` / `armv7` / `amd64`）、Linux amd64 deb/rpm/AppImage、Linux arm64 deb/rpm/AppImage、Windows amd64 zip+setup、Windows arm64 zip、manifest 与校验和。
 - 发布：https://github.com/HanphoneJan/hanphone-blog/releases/tag/app-v1.1.3（13 个资产，未设 Latest）
 
 ### Flutter 1.1.2（2026-12-02）

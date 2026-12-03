@@ -145,6 +145,10 @@ void main() {
       'hanphone-blog_1.1.3_android-armv7.apk',
     );
     expect(
+      updateTargetFor(HostPlatform.android, 'arm64')?.canonicalName('1.1.3'),
+      'hanphone-blog_1.1.3_android-armv8.apk',
+    );
+    expect(
       updateTargetFor(HostPlatform.windows, 'x64')?.canonicalName('1.1.3'),
       'hanphone-blog_1.1.3_windows-amd64-setup.exe',
     );
@@ -153,6 +157,36 @@ void main() {
       'hanphone-blog_1.1.3_linux-arm64.deb',
     );
     expect(updateTargetFor(HostPlatform.iOS, 'arm64'), isNull);
+  });
+
+  test('armv8 目标能选中新版 armv8 资产，也能兼容旧版 arm64 资产', () {
+    const newRelease = AppRelease(
+      version: '1.1.3',
+      tag: 'app-v1.1.3',
+      assets: <ReleaseAsset>[
+        ReleaseAsset(
+          name: 'hanphone-blog_1.1.3_android-amd64.apk',
+          url: 'android-amd64',
+        ),
+        ReleaseAsset(
+          name: 'hanphone-blog_1.1.3_android-armv8.apk',
+          url: 'android-armv8',
+        ),
+      ],
+    );
+    const oldRelease = AppRelease(
+      version: '1.1.2',
+      tag: 'app-v1.1.2',
+      assets: <ReleaseAsset>[
+        ReleaseAsset(
+          name: 'hanphone-blog_1.1.2_android-arm64.apk',
+          url: 'android-arm64',
+        ),
+      ],
+    );
+    const target = UpdateTarget(os: 'android', arch: 'armv8', extension: 'apk');
+    expect(newRelease.urlFor(target), 'android-armv8');
+    expect(oldRelease.urlFor(target), 'android-arm64');
   });
 
   test('atom 兜底只取 app-v* tag', () {

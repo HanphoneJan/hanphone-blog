@@ -242,9 +242,16 @@ jobs:
           sudo gem install fpm --no-document
       - name: Resolve dependencies
         run: flutter pub get
+      - name: Install linuxdeploy (arm64)
+        run: |
+          curl -L -o /usr/local/bin/linuxdeploy \
+            https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-aarch64.AppImage
+          chmod +x /usr/local/bin/linuxdeploy
       - name: Build Linux arm64 bundle
         run: flutter build linux --release
-      - name: Package arm64 (deb + rpm)
+      - name: Package arm64 (deb + rpm + AppImage)
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
         run: bash tool/package_linux.sh --skip-build
       - name: Upload Linux arm64 packages
         uses: actions/upload-artifact@v6
@@ -253,6 +260,7 @@ jobs:
           path: |
             flutter/build/package/*.deb
             flutter/build/package/*.rpm
+            flutter/build/package/*.AppImage
           if-no-files-found: error
 
   # Windows arm64：插件需要 arm64 DLL，先手动验证。
