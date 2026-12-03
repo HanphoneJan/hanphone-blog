@@ -110,7 +110,7 @@ const Map<String, String> enCoreTranslations = <String, String>{
   '技术文档': 'Tech docs',
   '笔记 · 算法训练': 'Notes & algorithm training',
   '设置': 'Settings',
-  '账号 · 外观 · 缓存 · 更新': 'Account · Appearance · Cache · Updates',
+  '账号与偏好': 'Account & preferences',
   '云林有风': 'Yunlin Youfeng',
   'Hanphone 的个人博客 · 记录与分享': "Hanphone's blog · Notes and sharing",
   '登录后可聊天、点赞、评论': 'Sign in to chat, like and comment',

@@ -242,7 +242,7 @@ fun ProfileScreen(
                     uriHandler.openUri(DOCS_SITE_URL)
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
-                MoreRow(Icons.Filled.Settings, "设置", "账号 · 外观 · 缓存 · 更新", onOpenSettings)
+                MoreRow(Icons.Filled.Settings, "设置", "账号与偏好", onOpenSettings)
             }
         }
 

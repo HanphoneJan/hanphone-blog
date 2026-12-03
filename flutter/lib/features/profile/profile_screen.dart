@@ -103,7 +103,7 @@ class ProfileScreen extends ConsumerWidget {
                     _EntryTile(
                       icon: Icons.settings,
                       label: context.tr('设置'),
-                      description: context.tr('账号 · 外观 · 缓存 · 更新'),
+                      description: context.tr('账号与偏好'),
                       onTap: () => context.push('/settings'),
                     ),
                   ],
