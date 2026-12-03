@@ -3,6 +3,7 @@ name: Flutter CI
 on:
   push:
     branches: ['**']
+    tags: ['app-v*']
     paths:
       - 'flutter/**'
       - '.github/workflows/flutter.yml'
@@ -13,16 +14,24 @@ on:
       - '.github/workflows/flutter.yml'
   workflow_dispatch:
     inputs:
+      tag:
+        description: '发布 tag（如 app-v1.1.4）；留空只做 CI'
+        type: string
+        default: ''
+      update_existing:
+        description: 'Release 已存在时覆盖资产（补包/重发用）'
+        type: boolean
+        default: false
       apple:
         description: '同时构建 macOS/iOS（无签名，需要 macOS runner）'
         type: boolean
         default: false
       arm_linux:
-        description: '构建 Linux arm64（ubuntu-24.04-arm）'
+        description: '只跑 CI 时也构建 Linux arm64（发布时自动开启）'
         type: boolean
         default: false
       arm_windows:
-        description: '构建 Windows arm64（windows-11-arm）'
+        description: '只跑 CI 时也构建 Windows arm64（发布时自动开启）'
         type: boolean
         default: false
       msi:
@@ -31,7 +40,7 @@ on:
         default: false
 
 concurrency:
-  # 按事件分开：push 与手动 arm 构建互不取消（同 ref 时 GitHub 排队很慢，
+  # 按事件分开：push / tag / 手动互不取消（同 ref 时 GitHub 排队很慢，
   # 迟到的 push run 会把正在跑的手动任务取消掉）。
   group: flutter-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
@@ -41,12 +50,62 @@ defaults:
     working-directory: flutter
 
 jobs:
+  # 解析发布引用：发布必须是 tag（push tag 或 dispatch 传 tag），且 tag 与 pubspec 版本一致。
+  prepare:
+    name: Resolve release ref
+    runs-on: ubuntu-latest
+    outputs:
+      is_release: ${{ steps.resolve.outputs.is_release }}
+      tag: ${{ steps.resolve.outputs.tag }}
+      version: ${{ steps.resolve.outputs.version }}
+      commit: ${{ steps.resolve.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - id: resolve
+        run: |
+          version="$(grep '^version:' pubspec.yaml | sed 's/^version:[[:space:]]*//' | cut -d+ -f1)"
+          tag=""
+          if [[ "${GITHUB_REF}" == refs/tags/app-v* ]]; then
+            tag="${GITHUB_REF#refs/tags/}"
+          fi
+          if [[ -n "${{ inputs.tag }}" ]]; then
+            tag="${{ inputs.tag }}"
+          fi
+          commit="$(git rev-parse HEAD)"
+          if [[ -n "$tag" ]]; then
+            if [[ "$tag" != "app-v$version" ]]; then
+              echo "::error::tag $tag 与 pubspec 版本 $version 不一致"
+              exit 1
+            fi
+            if ! git describe --tags --exact-match "$commit" >/dev/null 2>&1; then
+              echo "::error::$commit 不在 tag $tag 上"
+              exit 1
+            fi
+            if [[ -z "$(git ls-remote --tags origin "refs/tags/$tag")" ]]; then
+              echo "::error::远端不存在 tag $tag，请先 git push origin $tag"
+              exit 1
+            fi
+            echo "is_release=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_release=0" >> "$GITHUB_OUTPUT"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
   # Linux 是首发桌面平台，同时承担 analyze / test / 产物构建
   linux:
     name: Linux (analyze + test + build)
+    needs: prepare
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - uses: subosito/flutter-action@v2
         with:
@@ -124,12 +183,15 @@ jobs:
           path: flutter/build/package/*_android-*.apk
           if-no-files-found: error
 
-  # Windows 桌面：只验证能出包，产物随 release 手动上传
+  # Windows 桌面：只验证能出包，产物随 release 一起上传
   windows:
     name: Windows (build)
+    needs: prepare
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - uses: subosito/flutter-action@v2
         with:
@@ -172,14 +234,14 @@ jobs:
   # 发布清单：汇总各平台产物，生成 manifest.json + SHA256SUMS。
   # 客户端按规范资产名（hanphone-blog_<版本>_<os>-<arch>[-<form>].<ext>）取包，
   # 不依赖 GitHub Release 列表接口是否正常。
+  # 发布时（tag）用 --require-release 校验 12 个安装包齐全；普通 CI 只汇总已有产物。
   manifest:
     name: Release manifest
-    needs: [linux, windows, linux-arm64, windows-arm64]
-    # arm 任务是手动且可能跳过：只要 x64 两个平台成功就出清单，
-    # 手动跑了 arm 任务时它们的产物也会被一起汇总。
-    if: always() && needs.linux.result == 'success' && needs.windows.result == 'success'
+    needs: [prepare, linux, windows, linux-arm64, windows-arm64]
+    if: always() && needs.prepare.result == 'success' && needs.linux.result == 'success' && needs.windows.result == 'success'
     runs-on: ubuntu-latest
     steps:
+      # 工具从当前 run 的 ref 取（dispatch 传 tag 时仍需新工具），产物来自下载。
       - uses: actions/checkout@v5
 
       - uses: subosito/flutter-action@v2
@@ -206,7 +268,18 @@ jobs:
             pkg-config libgtk-3-dev libx11-dev libxi-dev
 
       - name: Generate manifest
-        run: dart run tool/release_manifest.dart --input ../dist --output ../dist
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          COMMIT: ${{ needs.prepare.outputs.commit }}
+          IS_RELEASE: ${{ needs.prepare.outputs.is_release }}
+        run: |
+          tag="${RELEASE_TAG:-app-v$VERSION}"
+          args=(--input ../dist --output ../dist --tag "$tag" --version "$VERSION" --commit "$COMMIT" --strict)
+          if [[ "$IS_RELEASE" == "1" ]]; then
+            args+=(--require-release)
+          fi
+          dart run tool/release_manifest.dart "${args[@]}"
 
       - name: Upload manifest
         uses: actions/upload-artifact@v6
@@ -217,16 +290,87 @@ jobs:
             dist/SHA256SUMS-*.txt
           if-no-files-found: error
 
+  # 发布：tag 触发（或 dispatch 传 tag）时，用全部产物建 draft Release。
+  # 校验与转正由 tool/finalize_release.sh 完成，避免两条发布路径。
+  release:
+    name: Create draft release
+    needs: [prepare, linux, windows, linux-arm64, windows-arm64, manifest]
+    if: needs.prepare.outputs.is_release == '1' && needs.manifest.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: dist
+          pattern: hanphone-blog-*
+          merge-multiple: true
+
+      - name: Create or update release
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          UPDATE_EXISTING: ${{ inputs.update_existing }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          notes="docs/releases/${TAG}.md"
+          if [[ ! -f "$notes" ]]; then
+            echo "缺少发布说明 $notes（提交到仓库后再打 tag）" >&2
+            exit 1
+          fi
+
+          files=(
+            dist/hanphone-blog_*.apk
+            dist/hanphone-blog_*.deb
+            dist/hanphone-blog_*.rpm
+            dist/hanphone-blog_*.AppImage
+            dist/hanphone-blog_*.zip
+            dist/hanphone-blog_*.exe
+            dist/manifest.json
+            dist/SHA256SUMS-*.txt
+          )
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "dist 里没有可发布的资产" >&2
+            exit 1
+          fi
+          (cd dist && sha256sum -c SHA256SUMS-*.txt)
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            if [[ "$UPDATE_EXISTING" != "true" ]]; then
+              echo "Release $TAG 已存在；补包/重发请传 update_existing=true" >&2
+              exit 1
+            fi
+            gh release upload "$TAG" "${files[@]}" --clobber
+            gh release edit "$TAG" --notes-file "$notes" --latest=false
+            echo "已覆盖更新 https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
+          else
+            gh release create "$TAG" "${files[@]}" \
+              --draft \
+              --latest=false \
+              --title "Flutter $VERSION" \
+              --notes-file "$notes"
+            echo "已创建草稿 https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
+          fi
+
   # Linux arm64：需要 arm64 runner，不与 x64 共用一个 bundle。
   # stable 渠道不发布 Linux arm64 SDK 归档；master 渠道会让 action 按 tag
   # clone SDK 源码并抓宿主架构的 Dart SDK（与 FlClash 同样的做法）。
   linux-arm64:
-    name: Linux arm64 (manual)
-    if: github.event_name == 'workflow_dispatch' && inputs.arm_linux
+    name: Linux arm64
+    needs: prepare
+    if: needs.prepare.outputs.is_release == '1' || (github.event_name == 'workflow_dispatch' && inputs.arm_linux)
     runs-on: ubuntu-24.04-arm
     continue-on-error: true
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.1'
@@ -266,12 +410,15 @@ jobs:
   # Windows arm64：插件需要 arm64 DLL，先手动验证。
   # 与 Linux arm64 同理，stable 没有 arm64 SDK 归档，改用 master 渠道。
   windows-arm64:
-    name: Windows arm64 (manual)
-    if: github.event_name == 'workflow_dispatch' && inputs.arm_windows
+    name: Windows arm64
+    needs: prepare
+    if: needs.prepare.outputs.is_release == '1' || (github.event_name == 'workflow_dispatch' && inputs.arm_windows)
     runs-on: windows-11-arm
     continue-on-error: true
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.1'
@@ -302,11 +449,14 @@ jobs:
   # Windows MSI：WiX 3 实验性任务，默认不跑
   windows-msi:
     name: Windows MSI (manual, WiX)
+    needs: prepare
     if: github.event_name == 'workflow_dispatch' && inputs.msi
     runs-on: windows-latest
     continue-on-error: true
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.1'
@@ -333,10 +483,13 @@ jobs:
   # macOS / iOS 需要 Apple 账号与签名，先只做无签名的编译验证（手动触发）
   apple:
     name: macOS / iOS (no codesign)
+    needs: prepare
     if: github.event_name == 'workflow_dispatch' && inputs.apple
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - uses: subosito/flutter-action@v2
         with:

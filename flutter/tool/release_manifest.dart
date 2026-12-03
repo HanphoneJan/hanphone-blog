@@ -39,6 +39,12 @@ class _Options {
   String? commit;
   String? version;
   bool strict = false;
+
+  /// 发布时要求 12 个安装包全部齐全（缺 arm64 直接失败）。
+  bool requireRelease = false;
+
+  /// 只校验已存在的 manifest.json，不扫描目录、不重新生成。
+  String? checkManifest;
 }
 
 class _Artifact {
@@ -72,6 +78,12 @@ class _Artifact {
 
 Future<void> main(List<String> args) async {
   final options = _parseArgs(args);
+
+  if (options.checkManifest != null) {
+    _checkManifest(File(options.checkManifest!), options);
+    return;
+  }
+
   final input = Directory(options.input);
   if (!input.existsSync()) {
     _fail('找不到输入目录：${input.path}');
@@ -122,6 +134,12 @@ Future<void> main(List<String> args) async {
     _fail(
       '以下资产不符合命名规则，--strict 下拒绝生成不完整的清单：'
       '${skipped.join(', ')}',
+    );
+  }
+  if (options.requireRelease) {
+    _requireReleaseAssets(
+      <String>[for (final artifact in artifacts) artifact.name],
+      version,
     );
   }
   artifacts.sort((a, b) {
@@ -194,11 +212,19 @@ _Options _parseArgs(List<String> args) {
         options.version = next();
       case '--strict':
         options.strict = true;
+      case '--require-release':
+        options.requireRelease = true;
+      case '--check-manifest':
+        options.checkManifest = next();
       case '--help' || '-h':
         stdout.writeln(
           '用法: dart run tool/release_manifest.dart '
-          '[--input build/package] [--output DIR] [--tag app-v1.1.3] '
-          '[--commit SHA] [--version 1.1.3] [--strict]',
+          '[--input build/package] [--output DIR] [--tag app-v1.1.4] '
+          '[--commit SHA] [--version 1.1.4] [--strict] [--require-release]',
+        );
+        stdout.writeln(
+          '校验已有清单: dart run tool/release_manifest.dart '
+          '--check-manifest manifest.json --tag app-v1.1.4 --require-release',
         );
         exit(0);
       default:
@@ -206,6 +232,63 @@ _Options _parseArgs(List<String> args) {
     }
   }
   return options;
+}
+
+/// 发布必需资产：Android 三 ABI、Linux amd64/arm64 三格式、Windows amd64 两种安装包、Windows arm64 zip。
+const List<({String os, String arch, String suffix})> _releaseAssets =
+    <({String os, String arch, String suffix})>[
+      (os: 'android', arch: 'armv8', suffix: '.apk'),
+      (os: 'android', arch: 'armv7', suffix: '.apk'),
+      (os: 'android', arch: 'amd64', suffix: '.apk'),
+      (os: 'linux', arch: 'amd64', suffix: '.deb'),
+      (os: 'linux', arch: 'amd64', suffix: '.rpm'),
+      (os: 'linux', arch: 'amd64', suffix: '.AppImage'),
+      (os: 'linux', arch: 'arm64', suffix: '.deb'),
+      (os: 'linux', arch: 'arm64', suffix: '.rpm'),
+      (os: 'linux', arch: 'arm64', suffix: '.AppImage'),
+      (os: 'windows', arch: 'amd64', suffix: '-setup.exe'),
+      (os: 'windows', arch: 'amd64', suffix: '-portable.zip'),
+      (os: 'windows', arch: 'arm64', suffix: '-portable.zip'),
+    ];
+
+void _requireReleaseAssets(List<String> names, String version) {
+  final missing = <String>[
+    for (final required in _releaseAssets)
+      if (!names.contains(
+        'hanphone-blog_${version}_${required.os}-${required.arch}'
+        '${required.suffix}',
+      ))
+        'hanphone-blog_${version}_${required.os}-${required.arch}'
+            '${required.suffix}',
+  ];
+  if (missing.isNotEmpty) {
+    _fail('发布清单缺少必需资产：\n  ${missing.join('\n  ')}');
+  }
+}
+
+void _checkManifest(File file, _Options options) {
+  if (!file.existsSync()) _fail('找不到清单：${file.path}');
+  final raw = jsonDecode(file.readAsStringSync());
+  if (raw is! Map<String, Object?>) _fail('${file.path} 不是 JSON 对象');
+  final version = raw['version'];
+  final tag = raw['tag'];
+  if (version is! String) _fail('清单缺少 version');
+  if (tag is! String) _fail('清单缺少 tag');
+  if (options.tag != null && options.tag != tag) {
+    _fail('清单 tag 是 $tag，与期望的 ${options.tag} 不一致');
+  }
+  if (options.version != null && options.version != version) {
+    _fail('清单版本是 $version，与期望的 ${options.version} 不一致');
+  }
+  final artifacts = raw['artifacts'];
+  if (artifacts is! List) _fail('清单缺少 artifacts');
+  final names = <String>[
+    for (final item in artifacts)
+      if (item is Map<String, Object?> && item['name'] is String)
+        item['name']! as String,
+  ];
+  if (options.requireRelease) _requireReleaseAssets(names, version);
+  stdout.writeln('✓ manifest $version / $tag：${names.length} 个资产，必需平台齐全');
 }
 
 String _versionFromPubspec() {

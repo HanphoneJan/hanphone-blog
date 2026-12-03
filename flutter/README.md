@@ -188,36 +188,43 @@ Unable to determine Flutter version for channel: stable version: 3.50.1 architec
 
 ### 发布
 
-```bash
-# 1. 收集 CI 产物到 flutter/build/package（或本地构建）
-# 2. 确认 tag 已存在且指向独立提交（不要和原生 v* 共用 commit）
-git tag app-v1.1.3 && git push origin app-v1.1.3
+发布 = **tag 触发全平台构建 → CI 建 draft Release → 本地校验并转正**，不再从本地拼产物上传。
 
-# 3. 一条命令：生成清单 → 上传 → 校验索引
+```bash
+# 1. 改版本号，并在同一次提交里写好发布说明
+#    pubspec.yaml: 1.1.4+15；docs/releases/app-v1.1.4.md
+git add -A && git commit -m "release: 1.1.4"
+
+# 2. 先推 main 过普通 CI，再推 tag（tag 才触发全平台发布构建）
+git push origin main
+git tag app-v1.1.4 && git push origin app-v1.1.4
+
+# 3. 等 CI 全部成功后，校验并转正（不加 --verify-only 会取消 draft）
 cd flutter
-tool/publish_release.sh --notes /tmp/opencode/release-1.1.3.md
+tool/finalize_release.sh app-v1.1.4
 
-# 只演练不上传
-tool/publish_release.sh --dry-run
+# 只校验、不改 Release（已发布版本也可用）
+tool/finalize_release.sh app-v1.1.4 --verify-only
 ```
 
-脚本会做这些事：
+- tag 推送会跑全部平台（Linux/Windows amd64、Linux/Windows arm64、Android 三 ABI），`manifest` job 用 `--require-release` 校验 **12 个安装包齐全**，缺一个就失败；随后 `release` job 建 **draft** Release（不设 Latest）。
+- 普通分支推送只做 CI，不发布；`workflow_dispatch` 不传 `tag` 也只做 CI。
+- 发布前会校验 tag 与 `pubspec.yaml` 版本一致、HEAD 就在 tag 上、远端 tag 存在。
+- 补包/重发（Release 已存在）：从 main 派发并指定 tag，避免重建分支 HEAD：
 
-- 产物不齐/命名不符合规则时（`--strict`）拒绝发布，避免上传不完整的清单
-- 生成 `manifest.json` + `SHA256SUMS-<版本>.txt` 并一起上传
-- 上传后检查 Release 是否被 GitHub 索引收录；没收录就打印网页修复链接（Edit release → 原样 Update release），并以退出码 2 提醒
+  ```bash
+  gh workflow run flutter.yml --ref main -f tag=app-v1.1.4 -f update_existing=true
+  ```
 
-手工等价命令：
+- `finalize_release.sh` 校验 tag/版本、12 个必需资产、每个资产的名称/大小/sha256 与 `manifest.json` 一致（用 GitHub 资产的 `digest`，不重新下载），然后取消 draft、保持非 Latest、检查索引。
+- 发布说明放在 `docs/releases/<tag>.md`，缺文件时 release job 直接失败，避免发出空说明。
 
-```bash
-cd flutter && dart run tool/release_manifest.dart
-gh release create app-v1.1.3 build/package/* --title "Flutter 1.1.3" --notes-file /tmp/opencode/release-1.1.3.md
-gh api repos/HanphoneJan/hanphone-blog/releases --jq '.[].tag_name'
-```
+`tool/release_manifest.dart` 仍可单独使用：`--require-release` 要求 12 个包齐全，`--check-manifest` 校验已有清单。
 
 - GitHub 批量删除 Release 后索引可能失步：直接 tag URL 正常，但 `/releases` 页面和 REST 列表为空。修复是在网页逐个 **Edit release → 原样 Update release**（API PATCH 不触发索引刷新），仍为空再找 Support reindex
 - 客户端更新检查先查列表 API，失败/为空时回退 `releases.atom`，再按规范资产名拼下载地址，所以索引抖动不会让检查更新直接失效
 - Flutter Release 不设 Latest，`v*` 原生版本保持 Latest
+- arm64 桌面仍依赖 Flutter master 渠道（stable 不出 arm64 SDK 归档）；arm 任务失败会让 `manifest` 的必需矩阵校验失败，从而挡住发版
 
 ### macOS / iOS
 
@@ -227,10 +234,11 @@ gh api repos/HanphoneJan/hanphone-blog/releases --jq '.[].tag_name'
 
 `.github/workflows/flutter.yml`：
 
-- 任意分支改动 `flutter/` 都会触发（`branches: ['**']`）
+- 任意分支改动 `flutter/` 都会触发（`branches: ['**']`），只做 CI
+- tag `app-v*`：跑全平台（含 arm64）、必需矩阵校验、建 draft Release
 - Linux：analyze / test / Linux release / deb + rpm + AppImage / Android 三架构 APK / debug APK
 - Windows：release 构建、portable zip 与 setup.exe
-- Manifest：汇总各平台产物，生成 `manifest.json` + `SHA256SUMS-<版本>.txt`
+- Manifest：汇总各平台产物，生成 `manifest.json` + `SHA256SUMS-<版本>.txt`；发布时要求 12 个包齐全
 - Apple：仅手动触发且 `apple=true` 时运行（无签名 macOS/iOS）
 
 ## 开发
