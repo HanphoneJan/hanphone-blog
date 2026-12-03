@@ -754,13 +754,14 @@ dart run tool/make_avatar_icon.dart
 - 设置页精简：「外观 / 语言 / 数据管理 / 登录设备」去掉备注，只保留检查更新的版本号；移除「关于」区的客户端说明副标题；「关于本站」改为「关于我」。
 - 我的页图标统一实心（管理中心、技术文档），修掉描边图标与其余入口不一致。
 - 产物：Android 三架构 APK、Linux amd64 deb/rpm/AppImage、Windows amd64 zip + setup。
+- 发布：https://github.com/HanphoneJan/hanphone-blog/releases/tag/app-v1.1.4（10 个资产：8 个安装包 + manifest/校验和，未设 Latest；本轮未跑 arm64 桌面任务）
 
 ### Android 1.4.6（2026-12-03）
 
 - versionCode 40 / versionName 1.4.6。
 - 「我的」新增技术文档站入口；设置页去掉多余备注，「关于本站」改为「关于我」。
 - 管理中心备注与 Flutter 统一为「内容 · 站点 · 文件」。
-- APK：`hanphone-1.4.6-android.apk`。
+- APK：`hanphone-1.4.6-android.apk`；发布：https://github.com/HanphoneJan/hanphone-blog/releases/tag/v1.4.6（Latest）。
 
 ### Flutter 1.1.3（2026-12-03）
 
