@@ -753,8 +753,9 @@ dart run tool/make_avatar_icon.dart
 - 「我的」新增「技术文档」入口（`https://docs.hanphone.cn`，系统浏览器打开）；管理中心改为独立「管理」分组，与原生逐行对齐。
 - 设置页精简：「外观 / 语言 / 数据管理 / 登录设备」去掉备注，只保留检查更新的版本号；移除「关于」区的客户端说明副标题；「关于本站」改为「关于我」。
 - 我的页图标统一实心（管理中心、技术文档），修掉描边图标与其余入口不一致。
-- 产物：Android 三架构 APK、Linux amd64 deb/rpm/AppImage、Windows amd64 zip + setup。
-- 发布：https://github.com/HanphoneJan/hanphone-blog/releases/tag/app-v1.1.4（10 个资产：8 个安装包 + manifest/校验和，未设 Latest；本轮未跑 arm64 桌面任务）
+- 产物：Android 三架构 APK、Linux amd64/arm64 各 deb/rpm/AppImage、Windows amd64 zip + setup、Windows arm64 zip。
+- 发布：https://github.com/HanphoneJan/hanphone-blog/releases/tag/app-v1.1.4（14 个资产：12 个安装包 + manifest/校验和，未设 Latest）。
+- 发布流程改造：`app-v*` tag 推送触发全平台构建，`--require-release` 校验 12 个包齐全，CI 建 draft；`tool/finalize_release.sh` 校验名称/大小/sha256 后转正（原 `publish_release.sh` 已删除）。1.1.4 用 `workflow_dispatch -f tag=app-v1.1.4 -f update_existing=true` 补齐了首轮缺失的 arm64。
 
 ### Android 1.4.6（2026-12-03）
 
