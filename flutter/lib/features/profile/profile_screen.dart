@@ -95,7 +95,7 @@ class ProfileScreen extends ConsumerWidget {
                       onTap: () => context.push('/friendlinks'),
                     ),
                     _EntryTile(
-                      icon: Icons.menu_book_outlined,
+                      icon: Icons.menu_book,
                       label: context.tr('技术文档'),
                       description: context.tr('笔记 · 算法训练'),
                       onTap: () => _openDocs(context, ref),
@@ -115,7 +115,7 @@ class ProfileScreen extends ConsumerWidget {
                   _EntryCard(
                     children: <Widget>[
                       _EntryTile(
-                        icon: Icons.admin_panel_settings_outlined,
+                        icon: Icons.admin_panel_settings,
                         label: context.tr('管理中心'),
                         description: context.tr('内容 · 站点 · 文件'),
                         onTap: () => context.push('/admin'),
