@@ -757,7 +757,7 @@ dart run tool/make_avatar_icon.dart
 - Windows 更新优先下 `setup.exe`，旧包仍回退 portable zip。
 - Android 12+ 启动图改为 1152 画布、图形只占中间 2/3（768px）：系统会裁成居中 192dp 圆，之前 1024 满幅版本不糊但外圈被裁。
 - 产物：Android 三架构 APK（`armv8` / `armv7` / `amd64`）、Linux amd64 deb/rpm/AppImage、Linux arm64 deb/rpm/AppImage、Windows amd64 zip+setup、Windows arm64 zip、manifest 与校验和。
-- 发布：https://github.com/HanphoneJan/hanphone-blog/releases/tag/app-v1.1.3（13 个资产，未设 Latest）
+- 发布：https://github.com/HanphoneJan/hanphone-blog/releases/tag/app-v1.1.3（14 个资产：12 个安装包 + manifest/校验和，未设 Latest）
 
 ### Flutter 1.1.2（2026-12-02）
 
