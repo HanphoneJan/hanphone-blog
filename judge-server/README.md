@@ -11,8 +11,20 @@ docs 页面
   → https://hanphone.cn/judge-api/v1/...（生产） / http://127.0.0.1:5051（本地）
   → judge-server（Express + PostgreSQL）
   → go-judge（REST，127.0.0.1:5050）
-  → python3（cgroup v2 / seccomp / 独立 netns）
+  → python3.9（cgroup v2 / seccomp / 独立 netns）
 ```
+
+## Python 版本
+
+判题解释器固定为 **Python 3.9**，与文档站题解的兼容下限一致。浏览器里的
+Pyodide 是 3.14，所以「浏览器能跑」不代表「提交能过」；文档站用
+`pnpm check:py39` 逐篇验证。
+
+- 本地 Docker 镜像基于 `python:3.9-slim`，`python3` 就是 3.9。
+- 生产用 `PYTHON_BIN` 指向独立安装的 3.9（如 `/usr/local/bin/python3.9`），
+  不要依赖系统的 `python3`。
+- `/v1/health` 的 `python` 字段回显实际版本；部署后用 `/v1/run` 跑
+  `import sys; print(sys.version)` 复核。
 
 ## 本地启动
 
@@ -70,7 +82,7 @@ data/problems/leetcode-1/
 
 - go-judge 容器必须 `--privileged`（本地）；生产用 root systemd，`-no-fallback` 保证 cgroup 限制真的生效。
 - 不挂宿主目录；默认无网络；seccomp、pids、内存、CPU、输出都有上限。
-- ML23（k-Means）需要 `python3-numpy`；镜像已装，生产宿主机也要 `apt install python3-numpy`。
+- ML23（k-Means）需要 numpy；镜像装的是 `numpy==2.0.2`（最后支持 3.9 的 2.x），生产宿主机也要给 3.9 装上同一版。
 - `judge-server` 只监听 `127.0.0.1`；对外经 nginx `/judge-api/`。
 - 测试数据只在服务端；文档站构建产物里没有测试内容。
 

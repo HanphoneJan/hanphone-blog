@@ -31,7 +31,7 @@ function truncate(text: string | undefined, max = 2000): string {
 
 function baseCmd(meta: ProblemMeta): GoJudgeCmd {
   return {
-    args: ['python3', '/w/main.py'],
+    args: [env.pythonBin, '/w/main.py'],
     env: PY_ENV,
     files: [
       {content: ''},
@@ -104,7 +104,7 @@ export async function runCase(
     if (!harness) {
       return toResult(test, undefined, '', 'IE', '题目缺少 harness.py');
     }
-    cmd.args = ['python3', '/w/harness.py'];
+    cmd.args = [env.pythonBin, '/w/harness.py'];
     cmd.copyIn = {
       'main.py': {content: source},
       'harness.py': {content: harness},

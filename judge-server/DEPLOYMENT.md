@@ -16,7 +16,30 @@ go-judge 容器 `--privileged`，只绑 `127.0.0.1:5050`；judge 专用 PostgreS
 
 服务器：2 vCPU / 1.9GB，Debian 13，cgroup v2，已有 Python 3.13、PostgreSQL 17、nginx。需要 sudo 安装 go-judge。
 
-1. 安装 `python3-numpy`（ML23 的 k-Means 需要），下载 go-judge release 二进制到 `/home/hanphone/judge/bin/go-judge`，校验 sha256。
+1. 安装 Python 3.9（判题解释器）与 go-judge：
+   - **不要用系统的 `python3`（Debian 13 是 3.13）**，也不要装到 `/home` / `/opt`：
+     go-judge 的沙箱只挂载 `/usr`、`/etc`、`/tmp`、`/w`，看不到这些目录。
+   - 用 `uv` 下载独立解释器，按 altinstall 布局放到 `/usr/local/bin/python3.9`
+     + `/usr/local/lib/python3.9`（不覆盖系统 `python3`）：
+     ```bash
+     curl -LsSf https://astral.sh/uv/install.sh | sh
+     ~/.local/bin/uv python install 3.9
+     ~/.local/bin/uv python find 3.9
+     # 记下路径，把 bin/python3.9、lib/python3.9、include/python3.9 拷到 /usr/local
+     ```
+   - 给 3.9 装 ML23 需要的 numpy（最后支持 3.9 的 2.x）：
+     ```bash
+     sudo /usr/local/bin/python3.9 -m pip install numpy==2.0.2
+     ```
+   - 在 `/home/hanphone/server_judge/.env` 写 `PYTHON_BIN=/usr/local/bin/python3.9`。
+   - 先用 `/v1/run` 跑一段 `subprocess` 探测这个路径在沙箱里可见、能
+     `import numpy`，再切 `PYTHON_BIN`：
+     ```bash
+     curl -s -X POST http://127.0.0.1:5051/v1/run \
+       -H 'content-type: application/json' \
+       -d '{"source":"import subprocess;print(subprocess.run([\"/usr/local/bin/python3.9\",\"-c\",\"import sys,numpy;print(sys.version)\"],capture_output=True,text=True).stdout)"}'
+     ```
+   - 下载 go-judge release 二进制到 `/home/hanphone/judge/bin/go-judge`，校验 sha256。
 2. 建 `/etc/systemd/system/go-judge.service`：
 
 ```ini
@@ -76,3 +99,9 @@ location /judge-api/ {
 - [ ] CORS 预检 204，Origin 只回允许值
 - [ ] 429 限额、队列满、重启中断都有可读错误
 - [ ] 文档站 `pnpm build` 通过，页面在服务端不可用时仍能正常阅读
+- [ ] `/v1/health` 的 `python` 是 `3.9.x`（切换后重启 judge-server 再看）
+- [ ] `/v1/run` 跑 `import sys; print(sys.version)` 回 3.9.x
+- [ ] 用文档站的 `pnpm check:py39 -- --judge-data ...` 全量跑过
+
+回滚：把 `.env` 的 `PYTHON_BIN` 改回 `python3`（系统 3.13），重启
+`judge-server`。代码侧的 `PYTHON_BIN` 默认值没变，不需要回滚构建产物。

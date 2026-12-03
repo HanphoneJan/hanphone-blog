@@ -3,6 +3,7 @@ import express, {type NextFunction, type Request, type Response} from 'express';
 import {z} from 'zod';
 import {env} from './env.js';
 import {goJudgeVersion} from './gojudge.js';
+import {pythonVersion} from './runtime.js';
 import {query} from './db.js';
 import {rateLimiter} from './rate-limit.js';
 import {runRawStdin} from './runner.js';
@@ -102,6 +103,9 @@ export function createApp(): express.Express {
       ok: sandboxOk && dbOk,
       db: dbOk,
       sandbox,
+      // 3.9 是文档站声明的下限；健康检查里直接给出实际版本，避免
+      // 「部署完以为切了，其实还是系统的 python3」。
+      python: pythonVersion(),
       queue: {length: queueLength(), working: isWorking(), max: env.maxQueue},
     });
   });

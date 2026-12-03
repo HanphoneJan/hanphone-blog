@@ -14,6 +14,11 @@ export const env = {
     'postgres://judge:judge@127.0.0.1:5433/judge',
   goJudgeUrl: process.env.GO_JUDGE_URL ?? 'http://127.0.0.1:5050',
   goJudgeToken: process.env.GO_JUDGE_TOKEN ?? '',
+  /**
+   * 判题解释器。文档站的题解以 Python 3.9 为下限，生产必须显式指向 3.9；
+   * 本地 Docker 里 `python3` 就是 3.9。不要在这里猜版本。
+   */
+  pythonBin: process.env.PYTHON_BIN ?? 'python3',
   adminToken: process.env.ADMIN_TOKEN ?? '',
   allowedOrigins: (process.env.ALLOWED_ORIGINS ?? 'http://localhost:3001')
     .split(',')
