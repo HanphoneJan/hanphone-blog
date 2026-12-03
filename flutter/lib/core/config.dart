@@ -15,6 +15,12 @@ abstract final class AppConfig {
     defaultValue: '$siteBase/api/',
   );
 
+  /// 技术文档站（VuePress 独立站点，带 PWA 离线包）。
+  static const String docsSite = String.fromEnvironment(
+    'DOCS_SITE_URL',
+    defaultValue: 'https://docs.hanphone.cn',
+  );
+
   /// 聊天服务（socket.io 与 REST 同源不同前缀）。
   static const String chatBase = String.fromEnvironment(
     'CHAT_API_BASE_URL',

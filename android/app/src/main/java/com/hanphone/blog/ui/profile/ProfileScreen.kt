@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Edit
@@ -52,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -83,9 +85,13 @@ import com.hanphone.blog.util.emailError
 import com.hanphone.blog.util.isValidEmail
 import com.hanphone.blog.util.passwordError
 
-/** 我的：身份区 + 站点统计 + 账号相关入口（通知/收藏/友链/设置/管理）。
+/** 技术文档站（VuePress 独立站点，带 PWA 离线包）。 */
+private const val DOCS_SITE_URL = "https://docs.hanphone.cn/"
+
+/** 我的：身份区 + 站点统计 + 账号 / 站点入口（通知/收藏/友链/技术文档/设置/管理）。
  *  热点、项目、文库、音乐库、照片墙、留言板等内容型入口已迁到首页宫格，
- *  **不要在这里再放一份**（两处都有等于两处都找不到）。 */
+ *  **不要在这里再放一份**（两处都有等于两处都找不到）。
+ *  「技术文档」是站外站点链接（docs.hanphone.cn），不属于上述内容型入口。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
@@ -106,6 +112,7 @@ fun ProfileScreen(
     val userAvatar by TokenStore.avatar.collectAsState()
     val userType by TokenStore.userType.collectAsState()
     var showEditProfile by remember { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
 
     // 登录态变化时拉取完整资料（头像/昵称/用户名）
     LaunchedEffect(userId) { vm.loadProfile(userId) }
@@ -230,6 +237,10 @@ fun ProfileScreen(
                 MoreRow(Icons.Filled.Bookmark, "我的收藏", "博客 · 随笔 · 文档", onOpenBookmarks)
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
                 MoreRow(Icons.Filled.Share, "友链", "小伙伴的博客", onOpenFriendLinks)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
+                MoreRow(Icons.AutoMirrored.Filled.MenuBook, "技术文档", "笔记 · 算法训练") {
+                    uriHandler.openUri(DOCS_SITE_URL)
+                }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
                 MoreRow(Icons.Filled.Settings, "设置", "账号 · 外观 · 缓存 · 更新", onOpenSettings)
             }

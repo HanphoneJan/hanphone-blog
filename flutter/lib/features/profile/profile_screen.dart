@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/breakpoints.dart';
 import '../../core/auth/auth_controller.dart';
+import '../../core/config.dart';
 import '../../core/i18n/l10n.dart';
+import '../../core/platform/link_opener.dart';
 import '../../data/model/site_stats.dart';
 import '../../data/model/user.dart';
 import '../../data/repo/blog_repository.dart';
@@ -99,6 +101,12 @@ class ProfileScreen extends ConsumerWidget {
                       onTap: () => context.push('/friendlinks'),
                     ),
                     _EntryTile(
+                      icon: Icons.menu_book_outlined,
+                      label: context.tr('技术文档'),
+                      description: context.tr('技术笔记 · 算法训练'),
+                      onTap: () => _openDocs(context, ref),
+                    ),
+                    _EntryTile(
                       icon: Icons.settings,
                       label: context.tr('设置'),
                       description: context.tr('账号 · 外观 · 缓存 · 更新'),
@@ -112,6 +120,19 @@ class ProfileScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  /// 技术文档站是独立站点（VuePress + PWA）：交给系统浏览器，
+  /// 站点自己的离线包与「添加到主屏」才能生效。
+  Future<void> _openDocs(BuildContext context, WidgetRef ref) async {
+    final ok = await ref
+        .read(linkOpenerProvider)
+        .open(Uri.parse(AppConfig.docsSite));
+    if (!ok && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.tr('无法打开浏览器'))),
+      );
+    }
   }
 }
 

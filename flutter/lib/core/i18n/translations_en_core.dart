@@ -109,6 +109,8 @@ const Map<String, String> enCoreTranslations = <String, String>{
   '博客 · 随笔 · 文档': 'Blogs · Essays · Docs',
   '友链': 'Friend links',
   '小伙伴的博客': "Friends' blogs",
+  '技术文档': 'Tech docs',
+  '技术笔记 · 算法训练': 'Notes & algorithm training',
   '设置': 'Settings',
   '账号 · 外观 · 缓存 · 更新': 'Account · Appearance · Cache · Updates',
   '云林有风': 'Yunlin Youfeng',
