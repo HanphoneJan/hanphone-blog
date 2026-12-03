@@ -277,7 +277,12 @@ jobs:
           tag="${RELEASE_TAG:-app-v$VERSION}"
           args=(--input ../dist --output ../dist --tag "$tag" --version "$VERSION" --commit "$COMMIT" --strict)
           if [[ "$IS_RELEASE" == "1" ]]; then
-            args+=(--require-release)
+            notes="../docs/releases/$tag.md"
+            if [[ ! -f "$notes" ]]; then
+              echo "::error::缺少发布说明 $notes（提交到仓库后再打 tag）"
+              exit 1
+            fi
+            args+=(--require-release --changelog "$notes" --release-body ../dist/release-body.md --repo "$GITHUB_REPOSITORY")
           fi
           dart run tool/release_manifest.dart "${args[@]}"
 
@@ -288,6 +293,7 @@ jobs:
           path: |
             dist/manifest.json
             dist/SHA256SUMS-*.txt
+            dist/release-body.md
           if-no-files-found: error
 
   # 发布：tag 触发（或 dispatch 传 tag）时，用全部产物建 draft Release。
@@ -319,9 +325,9 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          notes="docs/releases/${TAG}.md"
+          notes="dist/release-body.md"
           if [[ ! -f "$notes" ]]; then
-            echo "缺少发布说明 $notes（提交到仓库后再打 tag）" >&2
+            echo "缺少 release-body.md（manifest job 未生成发布页）" >&2
             exit 1
           fi
 

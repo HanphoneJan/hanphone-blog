@@ -217,7 +217,7 @@ tool/finalize_release.sh app-v1.1.4 --verify-only
   ```
 
 - `finalize_release.sh` 校验 tag/版本、12 个必需资产、每个资产的名称/大小/sha256 与 `manifest.json` 一致（用 GitHub 资产的 `digest`，不重新下载），然后取消 draft、保持非 Latest、检查索引。
-- 发布说明放在 `docs/releases/<tag>.md`，缺文件时 release job 直接失败，避免发出空说明。
+- 发布说明放在 `docs/releases/<tag>.md`，只写 changelog（新增/变更/修复/平台支持）；缺文件时 release job 直接失败。CI 会把它包进 `<!-- hanphone:changelog:begin/end -->`，再自动生成 FlClash 风格的「按系统下载」表格与校验信息，App 内更新弹窗只展示标记之间的 changelog。
 
 `tool/release_manifest.dart` 仍可单独使用：`--require-release` 要求 12 个包齐全，`--check-manifest` 校验已有清单。
 

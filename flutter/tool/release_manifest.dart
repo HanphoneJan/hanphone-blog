@@ -45,6 +45,15 @@ class _Options {
 
   /// 只校验已存在的 manifest.json，不扫描目录、不重新生成。
   String? checkManifest;
+
+  /// 生成 FlClash 风格 Release 页面正文（changelog + 按系统下载表）。
+  String? releaseBody;
+
+  /// 正文里的 changelog 片段（`docs/releases/<tag>.md`）。
+  String? changelog;
+
+  /// GitHub 仓库（owner/name），用于拼 Release 下载地址。
+  String repo = 'HanphoneJan/hanphone-blog';
 }
 
 class _Artifact {
@@ -137,10 +146,9 @@ Future<void> main(List<String> args) async {
     );
   }
   if (options.requireRelease) {
-    _requireReleaseAssets(
-      <String>[for (final artifact in artifacts) artifact.name],
-      version,
-    );
+    _requireReleaseAssets(<String>[
+      for (final artifact in artifacts) artifact.name,
+    ], version);
   }
   artifacts.sort((a, b) {
     final byOs = (_osOrder[a.os] ?? 99).compareTo(_osOrder[b.os] ?? 99);
@@ -188,6 +196,26 @@ Future<void> main(List<String> args) async {
   }
   stdout.writeln('manifest: ${manifestFile.path}');
   stdout.writeln('checksums: ${sumsFile.path}');
+
+  if (options.releaseBody != null) {
+    final changelogPath = options.changelog;
+    if (changelogPath == null) {
+      _fail('--release-body 需要同时提供 --changelog <docs/releases/<tag>.md>');
+    }
+    final changelogFile = File(changelogPath);
+    if (!changelogFile.existsSync()) {
+      _fail('找不到发布说明：$changelogPath');
+    }
+    final body = _releasePage(
+      artifacts: artifacts,
+      version: version,
+      tag: tag,
+      repo: options.repo,
+      changelog: changelogFile.readAsStringSync(),
+    );
+    File(options.releaseBody!).writeAsStringSync(body);
+    stdout.writeln('release page: ${options.releaseBody}');
+  }
 }
 
 _Options _parseArgs(List<String> args) {
@@ -216,6 +244,12 @@ _Options _parseArgs(List<String> args) {
         options.requireRelease = true;
       case '--check-manifest':
         options.checkManifest = next();
+      case '--release-body':
+        options.releaseBody = next();
+      case '--changelog':
+        options.changelog = next();
+      case '--repo':
+        options.repo = next();
       case '--help' || '-h':
         stdout.writeln(
           '用法: dart run tool/release_manifest.dart '
@@ -225,6 +259,11 @@ _Options _parseArgs(List<String> args) {
         stdout.writeln(
           '校验已有清单: dart run tool/release_manifest.dart '
           '--check-manifest manifest.json --tag app-v1.1.4 --require-release',
+        );
+        stdout.writeln(
+          '生成发布页: dart run tool/release_manifest.dart --input dist '
+          '--tag app-v1.1.4 --version 1.1.4 --changelog docs/releases/app-v1.1.4.md '
+          '--release-body dist/release-body.md',
         );
         exit(0);
       default:
@@ -250,6 +289,223 @@ const List<({String os, String arch, String suffix})> _releaseAssets =
       (os: 'windows', arch: 'amd64', suffix: '-portable.zip'),
       (os: 'windows', arch: 'arm64', suffix: '-portable.zip'),
     ];
+
+/// 发布页里的下载按钮（与 1.1.3 的 FlClash 风格保持一致）。
+const List<
+  ({
+    String os,
+    String arch,
+    String suffix,
+    String label,
+    String badge,
+    String color,
+    String logo,
+  })
+>
+_releaseButtons =
+    <
+      ({
+        String os,
+        String arch,
+        String suffix,
+        String label,
+        String badge,
+        String color,
+        String logo,
+      })
+    >[
+      (
+        os: 'android',
+        arch: 'armv8',
+        suffix: '.apk',
+        label: 'APK',
+        badge: 'ARMv8',
+        color: '168039',
+        logo: 'android',
+      ),
+      (
+        os: 'android',
+        arch: 'armv7',
+        suffix: '.apk',
+        label: 'APK',
+        badge: 'ARMv7',
+        color: '45bf55',
+        logo: 'android',
+      ),
+      (
+        os: 'android',
+        arch: 'amd64',
+        suffix: '.apk',
+        label: 'APK',
+        badge: 'x64',
+        color: '96ed89',
+        logo: 'android',
+      ),
+      (
+        os: 'windows',
+        arch: 'amd64',
+        suffix: '-setup.exe',
+        label: 'Setup',
+        badge: 'x64',
+        color: '2d7d9a',
+        logo: 'windows',
+      ),
+      (
+        os: 'windows',
+        arch: 'amd64',
+        suffix: '-portable.zip',
+        label: 'Portable',
+        badge: 'x64',
+        color: '67b7d1',
+        logo: 'windows',
+      ),
+      (
+        os: 'windows',
+        arch: 'arm64',
+        suffix: '-portable.zip',
+        label: 'Portable',
+        badge: 'ARM64',
+        color: '67b7d1',
+        logo: 'windows',
+      ),
+      (
+        os: 'linux',
+        arch: 'amd64',
+        suffix: '.AppImage',
+        label: 'AppImage',
+        badge: 'x64',
+        color: 'f84e29',
+        logo: 'linux',
+      ),
+      (
+        os: 'linux',
+        arch: 'amd64',
+        suffix: '.deb',
+        label: 'DebPackage',
+        badge: 'x64',
+        color: 'FF9966',
+        logo: 'debian',
+      ),
+      (
+        os: 'linux',
+        arch: 'amd64',
+        suffix: '.rpm',
+        label: 'RpmPackage',
+        badge: 'x64',
+        color: 'F1B42F',
+        logo: 'redhat',
+      ),
+      (
+        os: 'linux',
+        arch: 'arm64',
+        suffix: '.AppImage',
+        label: 'AppImage',
+        badge: 'ARM64',
+        color: 'f84e29',
+        logo: 'linux',
+      ),
+      (
+        os: 'linux',
+        arch: 'arm64',
+        suffix: '.deb',
+        label: 'DebPackage',
+        badge: 'ARM64',
+        color: 'FF9966',
+        logo: 'debian',
+      ),
+      (
+        os: 'linux',
+        arch: 'arm64',
+        suffix: '.rpm',
+        label: 'RpmPackage',
+        badge: 'ARM64',
+        color: 'F1B42F',
+        logo: 'redhat',
+      ),
+    ];
+
+const Map<String, String> _osTitles = <String, String>{
+  'android': 'Android',
+  'windows': 'Windows',
+  'linux': 'Linux',
+};
+
+/// 生成与 1.1.3 一致的 Release 页面：changelog 标记块 + 按系统下载表 + 校验说明。
+///
+/// App 端只展示 `<!-- hanphone:changelog:begin/end -->` 之间的内容，
+/// 下载表与校验和信息留给 Release 页面本身。
+String _releasePage({
+  required List<_Artifact> artifacts,
+  required String version,
+  required String tag,
+  required String repo,
+  required String changelog,
+}) {
+  final names = <String>{for (final artifact in artifacts) artifact.name};
+  String url(String name) =>
+      'https://github.com/$repo/releases/download/$tag/$name';
+
+  final normalized = changelog.trim();
+  final begin = '<!-- hanphone:changelog:begin -->';
+  final end = '<!-- hanphone:changelog:end -->';
+  final start = normalized.indexOf(begin);
+  final stop = normalized.indexOf(end);
+  final body = (start >= 0 && stop > start)
+      ? normalized.substring(start + begin.length, stop).trim()
+      : normalized;
+
+  final rows = StringBuffer();
+  for (final os in _osTitles.keys) {
+    final buttons = <String>[];
+    for (final button in _releaseButtons) {
+      if (button.os != os) continue;
+      final name =
+          'hanphone-blog_${version}_${button.os}-${button.arch}${button.suffix}';
+      if (!names.contains(name)) continue;
+      buttons.add(
+        '                <a href="${url(name)}">'
+        '<img src="https://img.shields.io/badge/${button.label}-'
+        '${button.badge}-${button.color}.svg?logo=${button.logo}"></a>',
+      );
+    }
+    if (buttons.isEmpty) continue;
+    rows
+      ..writeln('        <tr>')
+      ..writeln('        <td>${_osTitles[os]}</td>')
+      ..writeln('            <td>')
+      ..writeln(buttons.join('<br>\n'))
+      ..writeln('            </td>')
+      ..writeln('        </tr>');
+  }
+
+  final sums = 'SHA256SUMS-$version.txt';
+  return '''$begin
+$body
+$end
+
+**按系统下载：**
+
+<div align="left">
+<table>
+    <thead align="left">
+        <tr>
+            <th>系统</th>
+            <th>下载</th>
+        </tr>
+    </thead>
+    <tbody align="left">
+$rows    </tbody>
+</table>
+</div>
+
+**校验与说明**
+
+- 校验和：[$sums](${url(sums)})，清单：[manifest.json](${url('manifest.json')})
+- Android 包为 debug 签名，可直接覆盖安装；`armv8` 即 `arm64-v8a`，绝大多数手机选它，老设备选 `armv7`，模拟器 / x86 设备选 `amd64`。
+- Linux AppImage 在无 FUSE 的环境可加 `APPIMAGE_EXTRACT_AND_RUN=1` 运行。
+- 桌面 arm64 包由 ARM runner 构建，尚未在真机验证，遇到问题请反馈。
+''';
+}
 
 void _requireReleaseAssets(List<String> names, String version) {
   final missing = <String>[

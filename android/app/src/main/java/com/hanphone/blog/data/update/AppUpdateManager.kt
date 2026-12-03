@@ -40,6 +40,19 @@ object AppUpdateManager {
     /** 一次「有新版」的检查结果：版本号（如 v1.3.0）、Release 说明、APK 直链 */
     data class UpdateInfo(val version: String, val body: String, val apkUrl: String)
 
+    /** Release 正文里的更新说明区间：正文还包含自动生成的下载表，弹窗只展示 changelog。 */
+    fun releaseChangelog(body: String): String {
+        val begin = "<!-- hanphone:changelog:begin -->"
+        val end = "<!-- hanphone:changelog:end -->"
+        val start = body.indexOf(begin)
+        val stop = body.indexOf(end)
+        return if (start >= 0 && stop > start) {
+            body.substring(start + begin.length, stop).trim()
+        } else {
+            body.trim()
+        }
+    }
+
     sealed interface State {
         data object Idle : State
         data class Downloading(

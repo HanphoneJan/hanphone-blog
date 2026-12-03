@@ -91,7 +91,7 @@ fun UpdateDialogs() {
                         style = MaterialTheme.typography.bodyMedium
                     )
                     if (info.body.isNotBlank()) {
-                        MarkdownContent(info.body)
+                        MarkdownContent(AppUpdateManager.releaseChangelog(info.body))
                     } else {
                         Text(
                             "（该版本没有填写更新说明）",

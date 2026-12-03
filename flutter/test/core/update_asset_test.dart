@@ -189,6 +189,20 @@ void main() {
     expect(oldRelease.urlFor(target), 'android-arm64');
   });
 
+  test('releaseChangelog 只取标记块，回退整段正文', () {
+    const body = '''
+<!-- hanphone:changelog:begin -->
+### 新增
+- 测试
+<!-- hanphone:changelog:end -->
+
+**按系统下载**
+<table></table>
+''';
+    expect(releaseChangelog(body), '### 新增\n- 测试');
+    expect(releaseChangelog('  纯文本说明  '), '纯文本说明');
+  });
+
   test('atom 兜底只取 app-v* tag', () {
     const feed = '''
 <feed>

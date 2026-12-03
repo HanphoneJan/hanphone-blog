@@ -88,6 +88,21 @@ UpdateTarget? updateTargetFor(HostPlatform platform, String? abi) {
   };
 }
 
+/// Release 页面里的更新说明区间。
+///
+/// Release 正文 = changelog 标记块 + 自动生成的下载表/校验信息；App 内只展示
+/// 标记块，避免把 HTML 表格塞进更新弹窗。
+String releaseChangelog(String body) {
+  const begin = '<!-- hanphone:changelog:begin -->';
+  const end = '<!-- hanphone:changelog:end -->';
+  final start = body.indexOf(begin);
+  final stop = body.indexOf(end);
+  if (start >= 0 && stop > start) {
+    return body.substring(start + begin.length, stop).trim();
+  }
+  return body.trim();
+}
+
 class AppRelease {
   const AppRelease({
     required this.version,

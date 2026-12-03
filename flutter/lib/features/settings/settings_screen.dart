@@ -117,9 +117,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             constraints: const BoxConstraints(maxHeight: 360),
             child: SingleChildScrollView(
               child: Text(
-                (release.body ?? '').trim().isEmpty
+                releaseChangelog(release.body ?? '').isEmpty
                     ? context.tr('暂无更新说明')
-                    : release.body!.trim(),
+                    : releaseChangelog(release.body ?? ''),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
@@ -349,11 +349,7 @@ class _CardDivider extends StatelessWidget {
 
 /// 设置项入口行：标题 + 描述 + 箭头（无前导图标）。
 class _SettingsRow extends StatelessWidget {
-  const _SettingsRow({
-    required this.title,
-    this.description,
-    this.onTap,
-  });
+  const _SettingsRow({required this.title, this.description, this.onTap});
 
   final String title;
   final String? description;

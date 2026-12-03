@@ -58,7 +58,7 @@ class _StartupUpdateCheckerState extends ConsumerState<StartupUpdateChecker> {
     );
     final url =
         (target == null ? null : release.urlFor(target)) ?? release.htmlUrl;
-    final body = (release.body ?? '').trim();
+    final body = releaseChangelog(release.body ?? '');
     final open = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
