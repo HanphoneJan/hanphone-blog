@@ -14,7 +14,7 @@
 | 端 | 位置 | 技术 | 规模 |
 | --- | --- | --- | --- |
 | 网站 | `web/` | Next.js 15 + React 18 | 公开页 + 后台 |
-| Android | `android/` | Kotlin + Compose (M3) | 144 个文件、约 3 万行、v1.4.5 |
+| Android | `android/` | Kotlin + Compose (M3) | 144 个文件、约 3 万行、v1.4.6 |
 | 聊天 | `chat-server/` | Express + socket.io | 独立服务，`/chat-api` |
 | 评测 / 文件 / 照片墙 | `judge-server/`、`admin-file/`、`photo-wall-server/` | Node | — |
 
@@ -746,6 +746,21 @@ dart run tool/make_avatar_icon.dart
 - 多平台首发 1.0：Linux deb/AppImage、Android release APK、Windows zip（CI），macOS/iOS 仍需 Apple 账号。
 - 版本：`pubspec.yaml` 1.0.0+10，运行期 `AppConfig.version` 1.0.0；更新检查只认 `app-v*` Release，与原生 `v*` 分开。1.0.0 旧版本已删除，当前版本见 Flutter 1.1.3 / Android 1.4.5。
 - 本次内容：桌面 SSO（复用网页登录态）、详情/随笔 70% 自适应宽度与浮动返回、骨架屏与真实内容同构、全页面 Android 对齐。
+
+### Flutter 1.1.4（2026-12-03）
+
+- 版本：`pubspec.yaml` 1.1.4+15，运行期 `AppConfig.version` 1.1.4；Release 不设为 Latest。
+- 「我的」新增「技术文档」入口（`https://docs.hanphone.cn`，系统浏览器打开）；管理中心改为独立「管理」分组，与原生逐行对齐。
+- 设置页精简：「外观 / 语言 / 数据管理 / 登录设备」去掉备注，只保留检查更新的版本号；移除「关于」区的客户端说明副标题；「关于本站」改为「关于我」。
+- 我的页图标统一实心（管理中心、技术文档），修掉描边图标与其余入口不一致。
+- 产物：Android 三架构 APK、Linux amd64 deb/rpm/AppImage、Windows amd64 zip + setup。
+
+### Android 1.4.6（2026-12-03）
+
+- versionCode 40 / versionName 1.4.6。
+- 「我的」新增技术文档站入口；设置页去掉多余备注，「关于本站」改为「关于我」。
+- 管理中心备注与 Flutter 统一为「内容 · 站点 · 文件」。
+- APK：`hanphone-1.4.6-android.apk`。
 
 ### Flutter 1.1.3（2026-12-03）
 
