@@ -11,6 +11,7 @@ import '../../data/model/site_stats.dart';
 import '../../data/model/user.dart';
 import '../../data/repo/blog_repository.dart';
 import '../../ui/components/content_width.dart';
+import '../../ui/components/section_header.dart';
 import '../../ui/components/user_widgets.dart';
 import '../notification/notification_provider.dart';
 import 'profile_edit_dialog.dart';
@@ -72,13 +73,6 @@ class ProfileScreen extends ConsumerWidget {
                 const SizedBox(height: 20),
                 _EntryCard(
                   children: <Widget>[
-                    if (user?.isAdmin == true)
-                      _EntryTile(
-                        icon: Icons.admin_panel_settings_outlined,
-                        label: context.tr('管理中心'),
-                        description: context.tr('内容 · 站点 · 文件'),
-                        onTap: () => context.push('/admin'),
-                      ),
                     _EntryTile(
                       icon: Icons.notifications,
                       label: context.tr('通知'),
@@ -103,7 +97,7 @@ class ProfileScreen extends ConsumerWidget {
                     _EntryTile(
                       icon: Icons.menu_book_outlined,
                       label: context.tr('技术文档'),
-                      description: context.tr('技术笔记 · 算法训练'),
+                      description: context.tr('笔记 · 算法训练'),
                       onTap: () => _openDocs(context, ref),
                     ),
                     _EntryTile(
@@ -114,6 +108,21 @@ class ProfileScreen extends ConsumerWidget {
                     ),
                   ],
                 ),
+                // 管理入口：与原生一致，单独成组放在账号入口下方，不混进上面的卡片。
+                if (user?.isAdmin == true) ...<Widget>[
+                  const SizedBox(height: 20),
+                  SectionHeader(title: context.tr('管理')),
+                  _EntryCard(
+                    children: <Widget>[
+                      _EntryTile(
+                        icon: Icons.admin_panel_settings_outlined,
+                        label: context.tr('管理中心'),
+                        description: context.tr('内容 · 站点 · 文件'),
+                        onTap: () => context.push('/admin'),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

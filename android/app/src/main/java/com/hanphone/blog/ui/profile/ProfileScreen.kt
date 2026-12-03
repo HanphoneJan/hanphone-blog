@@ -254,7 +254,7 @@ fun ProfileScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
-                MoreRow(Icons.Filled.AdminPanelSettings, "管理中心", "随笔 · 博客 · 评论 · 站点概览", onOpenAdmin)
+                MoreRow(Icons.Filled.AdminPanelSettings, "管理中心", "内容 · 站点 · 文件", onOpenAdmin)
             }
         }
         } // Column

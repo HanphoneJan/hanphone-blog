@@ -78,7 +78,7 @@ fun SettingsScreen(
     // 隐私政策 / 服务条款是 App 原生页面（内容随版本走，不依赖网页）
     onOpenPrivacy: () -> Unit,
     onOpenTerms: () -> Unit,
-    // 「关于本站」仍是网页，App 内通用 WebView 打开
+    // 「关于我」仍是网页，App 内通用 WebView 打开
     onOpenWeb: (url: String, title: String) -> Unit
 ) {
     val context = LocalContext.current
@@ -133,13 +133,13 @@ fun SettingsScreen(
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
                 Column {
-                    SettingsRow("外观", "主题 · 背景 · 模糊", onOpenAppearance)
+                    SettingsRow("外观", onClick = onOpenAppearance)
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
-                    SettingsRow("数据管理", "各页缓存占用与清理", onOpenData)
+                    SettingsRow("数据管理", onClick = onOpenData)
                     // 登录设备：未登录时不显示（连同下面的分隔线一起省略）
                     if (token != null) {
                         HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
-                        SettingsRow("登录设备", "查看并下线其他设备", onOpenSessions)
+                        SettingsRow("登录设备", onClick = onOpenSessions)
                     }
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
                     SettingsRow("检查更新", if (checking) "检查中…" else "当前 v${BuildConfig.VERSION_NAME}", onClick = ::checkUpdate)
@@ -174,7 +174,6 @@ fun SettingsScreen(
                         )
                         Column(Modifier.weight(1f)) {
                             Text("云林有风", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text("原生 Kotlin + Jetpack Compose 博客客户端", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
@@ -186,7 +185,7 @@ fun SettingsScreen(
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
                     AboutLinkRow("服务条款") { onOpenTerms() }
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
-                    AboutLinkRow("关于本站") { onOpenWeb("https://hanphone.cn/about/", "关于本站") }
+                    AboutLinkRow("关于我") { onOpenWeb("https://hanphone.cn/about/", "关于我") }
                 }
             }
 
@@ -239,14 +238,17 @@ fun SettingsScreen(
 
 /** 设置项入口行：标题 + 描述 + 箭头 */
 @Composable
-private fun SettingsRow(title: String, desc: String, onClick: () -> Unit) {
+private fun SettingsRow(title: String, desc: String = "", onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(desc, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // 副标题只在确实有信息时显示（如检查更新的版本号），其余入口保持简洁。
+            if (desc.isNotBlank()) {
+                Text(desc, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         Icon(Icons.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline)
     }

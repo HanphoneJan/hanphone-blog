@@ -169,14 +169,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final autoCheck = ref.watch(
       appSettingsProvider.select((settings) => settings.autoCheckUpdate),
     );
-    final locale = ref.watch(
-      appSettingsProvider.select((settings) => settings.locale),
-    );
-    final languageLabel = switch (locale) {
-      'en' => 'English',
-      'zh' => '简体中文',
-      _ => context.tr('跟随系统'),
-    };
 
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('设置'))),
@@ -196,19 +188,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     children: <Widget>[
                       _SettingsRow(
                         title: context.tr('外观'),
-                        description: context.tr('主题 · 颜色 · 字体 · 动画 · 背景'),
                         onTap: () => context.push('/settings/appearance'),
                       ),
                       _CardDivider(),
                       _SettingsRow(
                         title: context.tr('语言'),
-                        description: languageLabel,
                         onTap: () => context.push('/settings/language'),
                       ),
                       _CardDivider(),
                       _SettingsRow(
                         title: context.tr('数据管理'),
-                        description: context.tr('各页缓存占用与清理'),
                         onTap: () => context.push('/settings/data'),
                       ),
                       // 登录设备：未登录时不显示（连同分隔线一起省略）
@@ -216,7 +205,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         _CardDivider(),
                         _SettingsRow(
                           title: context.tr('登录设备'),
-                          description: context.tr('查看并下线其他设备'),
                           onTap: () => context.push('/sessions'),
                         ),
                       ],
@@ -270,21 +258,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               ),
                             ),
                             Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: <Widget>[
-                                  Text(
-                                    context.tr('云林有风'),
-                                    style: theme.textTheme.titleMedium
-                                        ?.copyWith(fontWeight: FontWeight.w600),
-                                  ),
-                                  Text(
-                                    context.tr('Flutter 多端客户端 · 记录与分享'),
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
+                              child: Text(
+                                context.tr('云林有风'),
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ],
@@ -315,7 +293,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                       _CardDivider(),
                       _AboutLinkRow(
-                        title: context.tr('关于本站'),
+                        title: context.tr('关于我'),
                         onTap: () => _openLink('${AppConfig.siteBase}/about/'),
                       ),
                     ],
@@ -373,12 +351,12 @@ class _CardDivider extends StatelessWidget {
 class _SettingsRow extends StatelessWidget {
   const _SettingsRow({
     required this.title,
-    required this.description,
+    this.description,
     this.onTap,
   });
 
   final String title;
-  final String description;
+  final String? description;
   final VoidCallback? onTap;
 
   @override
@@ -396,12 +374,13 @@ class _SettingsRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(title, style: theme.textTheme.bodyLarge),
-                  Text(
-                    description,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
+                  if ((description ?? '').isNotEmpty)
+                    Text(
+                      description!,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
