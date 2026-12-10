@@ -861,6 +861,18 @@ function resolvePacing(initialMode) {
   }
 }
 
+function archivedStats(playlist) {
+  const ids = new Set(playlist.map((song) => String(song.id)))
+  let okTotal = 0
+  let okInPlaylist = 0
+  for (const [id, rec] of Object.entries(manifest.tracks)) {
+    if (rec.status !== 'ok') continue
+    okTotal += 1
+    if (ids.has(id)) okInPlaylist += 1
+  }
+  return { okTotal, okInPlaylist, removed: okTotal - okInPlaylist }
+}
+
 function pendingTracks(playlist, { retag = false } = {}) {
   const now = Date.now()
   const pending = []
@@ -965,16 +977,16 @@ async function main() {
   if (opts.retag && !opts.dryRun) await runRetag(playlist)
   if (opts.prune && !opts.dryRun) await runPrune(playlist)
 
-  const okCount = Object.values(manifest.tracks).filter((rec) => rec.status === 'ok').length
+  const archived = archivedStats(playlist)
   const pending = pendingTracks(playlist)
   // 首次补全或大批量补跑（如断点后剩几十首）都走慢档；日常增量才走快档
-  const initialMode = opts.initial || (!opts.incremental && (okCount < 10 || pending.length > 50))
+  const initialMode = opts.initial || (!opts.incremental && pending.length > 50)
   const pacing = resolvePacing(initialMode)
   const plan = summarize(pending, pacing)
 
   console.log(`  模式：${initialMode ? '首次/补全（慢速）' : '增量'}`)
   console.log(`  节奏：${pacing.delayMin / 1000}–${pacing.delayMax / 1000}s/首，每 ${pacing.pauseEveryMin}–${pacing.pauseEveryMax} 首长休 ${pacing.pauseMin}–${pacing.pauseMax}s`)
-  console.log(`  进度：已归档 ${okCount}/${playlist.length}，待处理 ${pending.length}`)
+  console.log(`  进度：歌单内已归档 ${archived.okInPlaylist}/${playlist.length}，待处理 ${pending.length}${archived.removed > 0 ? `；另有 ${archived.removed} 首已移出歌单（保留）` : ''}`)
   console.log(`  本轮：最多 ${plan.limit} 首，预计 ${Math.ceil(plan.estimatedMinutes)} 分钟（上限 ${opts.maxMinutes} 分钟）`)
 
   if (opts.dryRun) {
@@ -1063,10 +1075,11 @@ async function main() {
   }
 
   const remaining = pendingTracks(playlist).length
+  const after = archivedStats(playlist)
   const elapsed = (Date.now() - startedAt) / 1000
   console.log('\n本轮小结')
   console.log(`  成功 ${state.ok}，不可用 ${state.unavailable}，失败 ${state.errors}，耗时 ${humanDuration(elapsed)}`)
-  console.log(`  歌单 ${playlist.length} 首，已归档 ${okCount + state.ok} 首，仍待处理 ${remaining} 首`)
+  console.log(`  歌单 ${playlist.length} 首，歌单内已归档 ${after.okInPlaylist} 首，仍待处理 ${remaining} 首${after.removed > 0 ? `；已移出歌单但保留 ${after.removed} 首` : ''}`)
   if (state.brChecked > 0) {
     const ratio = Math.round((state.lowBrTracks / state.brChecked) * 100)
     console.log(`  低码率：${state.lowBrTracks}/${state.brChecked}（${ratio}%）`)
