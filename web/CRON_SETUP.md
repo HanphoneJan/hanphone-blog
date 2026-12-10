@@ -136,3 +136,110 @@ pm2 logs blog_nextjs --lines 50
 | `web/src/lib/netease-cookie/scheduler.ts` | 刷新检查、日志读写 |
 | `web/src/lib/netease-cookie/refresh.ts` | 刷新逻辑、随机阈值判断 |
 | `web/src/app/next-api/admin/music/cookie/route.ts` | admin 页面状态/手动刷新接口 |
+
+---
+
+# 音乐归档（定期保存歌单音频）
+
+`web/scripts/music-archive.mjs` 把歌单里的音频存到本机，**只做备份，不参与站点播放链路**：播放页仍然由浏览器直连网易云 CDN，归档目录不在任何 web 根目录下，也不加回退播放。
+
+数据流：
+
+```
+本机 BFF (/next-api/music/) 用 Cookie 换直链 → 音频从网易云 CDN 下载到本机 → ffmpeg -c copy 写 ID3
+```
+
+脚本不接触 Cookie 与 `NETEASE_COOKIE_KEY`，只调用 `http://127.0.0.1:3000`。生产机的 Next 进程必须在线。
+
+## 目录结构
+
+```
+/home/hanphone/music-archive/
+├── tool/music-archive.mjs        # 脚本（从仓库 scp 过去）
+├── 2093306814/
+│   ├── manifest.json             # 状态索引，唯一事实来源
+│   ├── [30394891] Seve - Tez Cadey.mp3
+│   ├── [30394891] Seve - Tez Cadey.lrc
+│   ├── [30394891] Seve - Tez Cadey.zh.lrc
+│   └── covers/30394891.jpg
+├── logs/2026-12-10.jsonl         # 每次运行的结构化日志
+└── cron.log                      # cron 的 stdout/stderr
+```
+
+- 文件名 `[歌曲id] 标题 - 歌手.mp3`：id 前缀保证歌单增删/排序不会改动已有文件。
+- `manifest.json` 每处理一首就原子写回，中断后下一轮从断点继续。
+- 歌单移除的曲目默认保留；`--prune` 移到 `_removed/`，不做物理删除。
+
+## 节奏与风控
+
+| 项 | 首次/补全 | 日常增量 |
+| --- | --- | --- |
+| 单曲间隔 | 8–20 s 随机 | 4–10 s 随机 |
+| 子请求间隔 | 0.3–1.2 s 随机（song → 下载 → lrc → pic） | 同左 |
+| 长休息 | 每 20–35 首停 60–240 s | 每 25–40 首停 30–120 s |
+| 每轮上限 | 250 首 / 150 分钟 | 250 首 / 150 分钟 |
+
+- 全串行、零并发；间隔每首重新随机，不是固定值。
+- 891 首的首次补全按 250 首/轮分 4 夜完成，不会一夜跑完。
+- 熔断：连续 8 首空 `url`、连续 5 次 BFF 5xx、连续 3 次 403/429 都会中止整轮（退出码 3），且**回滚本轮被标成“不可用”的曲目**，不会把风控误记成版权下架。
+- 版权下架/无会员权益：空 `url` 记为 `unavailable`，默认 7 天后再试。
+- 启动前检查剩余空间 ≥ 5 GB；磁盘不足直接退出，不发任何请求。
+
+## 部署
+
+```bash
+# 1. 建立目录并传脚本
+ssh blog 'mkdir -p /home/hanphone/music-archive/tool && chmod 700 /home/hanphone/music-archive'
+scp web/scripts/music-archive.mjs blog:/home/hanphone/music-archive/tool/music-archive.mjs
+
+# 2. 先 dry-run（只读歌单，不写盘）
+ssh blog '/usr/bin/node /home/hanphone/music-archive/tool/music-archive.mjs --dry-run'
+
+# 3. 小批量验证 ffmpeg 包装脚本与标签
+ssh blog '/usr/bin/node /home/hanphone/music-archive/tool/music-archive.mjs \
+  --ffmpeg /home/hanphone/ffmpeg/run-ffmpeg --ffprobe /home/hanphone/ffmpeg/run-ffprobe \
+  --max-tracks 2 --delay-min 2000 --delay-max 3000'
+```
+
+生产机的 ffmpeg/ffprobe 不在 PATH，必须显式传包装脚本 `/home/hanphone/ffmpeg/run-ffmpeg`、`run-ffprobe`（它们负责 `LD_LIBRARY_PATH`）。缺 ffmpeg 时脚本会退化为只保存原始音频，不会失败。
+
+## cron
+
+```bash
+# 每天 04:20 一轮；flock 防重入，--max-tracks/--max-minutes 控制单轮体量
+20 4 * * * flock -n /tmp/music-archive.lock /usr/bin/node /home/hanphone/music-archive/tool/music-archive.mjs --out /home/hanphone/music-archive --ffmpeg /home/hanphone/ffmpeg/run-ffmpeg --ffprobe /home/hanphone/ffmpeg/run-ffprobe >> /home/hanphone/music-archive/cron.log 2>&1
+```
+
+首次全量也可以手动在 tmux/nohup 里跑，参数同上（建议带 `--initial` 强制慢档）。脚本自身也有 `.archive.lock`，与 cron 的 flock 双保险。
+
+## 常用参数
+
+```bash
+--dry-run                 只打印计划，不写盘
+--max-tracks 250          本轮最多处理多少首（0 为不限）
+--max-minutes 150         本轮时长上限，到点优雅退出
+--initial / --incremental 强制节奏档位（默认按已归档数量自动判断）
+--verify                  只校验已归档文件的 sha256，不下载
+--retag                   给 tagged=false 的文件补写 ID3
+--prune                   把已移出歌单的曲目移到 _removed/
+--retry-unavailable       立即重试 unavailable（忽略 7 天等待）
+```
+
+退出码：`0` 正常；`2` 本轮有单曲失败；`3` 中止（风控/依赖不可用）；`4` 已有实例在运行。
+
+## 排错
+
+| 现象 | 原因 | 处理 |
+| ---- | ---- | ---- |
+| 立即退出码 3，提示“歌单请求失败” | Next 进程没起 / BFF 地址错 | `pm2 list` 看 `client-blog`，本机用默认 `127.0.0.1:3000` |
+| 连续 8 首不可用后中止 | Cookie 失效或失去会员权益 | 在 admin/personal 重新配置 Cookie，再跑一次 |
+| 全部文件都是裸 mp3、manifest `tagged=false` | ffmpeg 路径不对 | 传 `--ffmpeg /home/hanphone/ffmpeg/run-ffmpeg` |
+| 单曲 403 反复重试 | 直链过期 | 脚本会自动重新取地址；持续 403 会按限流熔断 |
+| 低码率占比 > 30% 告警 | Cookie 权益不足 | 检查 admin/personal 的网易云账号状态 |
+
+## 相关代码
+
+| 文件 | 说明 |
+| ---- | ---- |
+| `web/scripts/music-archive.mjs` | 归档脚本（零 npm 依赖，Node 18+） |
+| `web/package.json` | `archive:music` 脚本入口 |

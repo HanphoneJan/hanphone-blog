@@ -14,7 +14,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "archive:music": "node scripts/music-archive.mjs"
   },
   "dependencies": {
     "@emoji-mart/data": "^1.2.1",

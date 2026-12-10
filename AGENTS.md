@@ -55,6 +55,10 @@ pnpm --filter admin-file start     # Express file service (port 4000)
 
 # === Backend security regression tests ===
 cd server && python3 test.py       # 39 security test cases；注册/找回密码用例需本地 Redis + redis-py（从 Redis 读取验证码）
+
+# === 音乐归档（只存本机，不参与播放链路）===
+node web/scripts/music-archive.mjs --dry-run            # 只打印本轮计划，不写盘
+node web/scripts/music-archive.mjs --max-tracks 250     # 手动跑一轮（cron 配置见 web/CRON_SETUP.md）
 ```
 
 ## Architecture
