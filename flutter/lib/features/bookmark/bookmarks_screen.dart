@@ -255,7 +255,7 @@ class _BookmarkTile extends StatelessWidget {
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints.tightFor(width: 40, height: 40),
               iconSize: 22,
-              icon: Icon(Icons.bookmark, color: scheme.primary),
+              icon: Icon(Icons.bookmark_border, color: scheme.primary),
             ),
           ],
         ),

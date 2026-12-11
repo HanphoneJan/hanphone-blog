@@ -410,7 +410,7 @@ class _AppearanceScreenState extends ConsumerState<AppearanceScreen> {
                       style: TextStyle(fontFamily: prefs.fontFamily),
                     ),
                     subtitle: Text(context.tr('选择系统字体或手动输入字体名称')),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const Icon(Icons.chevron_right_outlined),
                     onTap: () => context.push('/settings/font'),
                   ),
                 ),
@@ -606,7 +606,7 @@ class _ThemePreview extends StatelessWidget {
             borderRadius: BorderRadius.circular(18),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Icon(
-              Icons.auto_awesome,
+              Icons.auto_awesome_outlined,
               color: glass ? scheme.primary : scheme.onSurfaceVariant,
             ),
           ),
@@ -778,7 +778,7 @@ class _ColorDot extends StatelessWidget {
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
             child: selected
                 ? Icon(
-                    Icons.check,
+                    Icons.check_outlined,
                     size: 18,
                     color:
                         ThemeData.estimateBrightnessForColor(color) ==
@@ -812,7 +812,7 @@ class _AddColorDot extends StatelessWidget {
           border: Border.all(color: Theme.of(context).colorScheme.outline),
         ),
         alignment: Alignment.center,
-        child: const Icon(Icons.add, size: 20),
+        child: const Icon(Icons.add_outlined, size: 20),
       ),
     );
   }

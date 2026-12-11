@@ -103,7 +103,7 @@ class AdminRowMenu extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return PopupMenuButton<int>(
       tooltip: context.tr('更多操作'),
-      icon: Icon(Icons.more_vert, color: scheme.onSurfaceVariant),
+      icon: Icon(Icons.more_vert_outlined, color: scheme.onSurfaceVariant),
       onSelected: (index) async {
         if (index < 0 || index >= actions.length) return;
         try {

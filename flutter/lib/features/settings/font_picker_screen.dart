@@ -73,7 +73,7 @@ class _FontPickerScreenState extends ConsumerState<FontPickerScreen> {
           ),
           ListTile(
             leading: Icon(
-              current == null ? Icons.check_circle : Icons.circle_outlined,
+              current == null ? Icons.check_circle_outlined : Icons.circle_outlined,
               color: current == null ? Theme.of(context).colorScheme.primary : null,
             ),
             title: Text(context.tr('系统默认')),
@@ -90,7 +90,7 @@ class _FontPickerScreenState extends ConsumerState<FontPickerScreen> {
               ListTile(
                 leading: Icon(
                   current == font
-                      ? Icons.check_circle
+                      ? Icons.check_circle_outlined
                       : Icons.circle_outlined,
                   color: current == font
                       ? Theme.of(context).colorScheme.primary

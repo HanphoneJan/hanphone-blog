@@ -66,7 +66,7 @@ class _AdminInsightScreenState extends ConsumerState<AdminInsightScreen> {
         IconButton(
           tooltip: context.tr('刷新'),
           onPressed: state.loading ? null : controller.loadAll,
-          icon: const Icon(Icons.refresh),
+          icon: const Icon(Icons.refresh_outlined),
         ),
       ],
       child: RefreshIndicator(

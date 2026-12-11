@@ -27,7 +27,7 @@ class DesktopBackButton extends StatelessWidget {
           width: 40,
           height: 40,
           child: Icon(
-            Icons.arrow_back,
+            Icons.arrow_back_outlined,
             size: 20,
             color: scheme.onSurface,
             semanticLabel: context.tr('返回'),

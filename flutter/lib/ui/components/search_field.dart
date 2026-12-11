@@ -32,7 +32,7 @@ class SearchField extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Row(
         children: <Widget>[
-          Icon(Icons.search, size: 18, color: scheme.onSurfaceVariant),
+          Icon(Icons.search_outlined, size: 18, color: scheme.onSurfaceVariant),
           const SizedBox(width: 10),
           Expanded(
             child: TextField(
@@ -72,7 +72,7 @@ class SearchField extends StatelessWidget {
                   tooltip: context.tr('清除搜索'),
                   padding: EdgeInsets.zero,
                   iconSize: 16,
-                  icon: Icon(Icons.close, color: scheme.onSurfaceVariant),
+                  icon: Icon(Icons.close_outlined, color: scheme.onSurfaceVariant),
                 ),
               );
             },

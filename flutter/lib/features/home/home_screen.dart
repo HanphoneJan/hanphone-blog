@@ -430,7 +430,7 @@ class _SearchEntry extends StatelessWidget {
           child: Row(
             children: <Widget>[
               const SizedBox(width: 14),
-              Icon(Icons.search, size: 18, color: scheme.onSurfaceVariant),
+              Icon(Icons.search_outlined, size: 18, color: scheme.onSurfaceVariant),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -457,7 +457,7 @@ class _SearchEntry extends StatelessWidget {
                         iconSize: 20,
                         splashRadius: 18,
                         icon: Icon(
-                          Icons.format_list_bulleted,
+                          Icons.format_list_bulleted_outlined,
                           color: filterActive
                               ? scheme.primary
                               : scheme.onSurfaceVariant,
@@ -511,7 +511,7 @@ class _SeeAllLink extends StatelessWidget {
               ),
             ),
             Icon(
-              Icons.chevron_right,
+              Icons.chevron_right_outlined,
               size: 16,
               color: theme.colorScheme.primary,
             ),

@@ -29,7 +29,7 @@ class AdminDashboardScreen extends ConsumerWidget {
         IconButton(
           tooltip: context.tr('刷新'),
           onPressed: state.loading ? null : controller.refresh,
-          icon: const Icon(Icons.refresh),
+          icon: const Icon(Icons.refresh_outlined),
         ),
       ],
       child: RefreshIndicator(

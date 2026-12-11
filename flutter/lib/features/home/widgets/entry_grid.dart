@@ -13,12 +13,12 @@ class HomeEntryGrid extends ConsumerWidget {
   final int columns;
 
   static const List<_Entry> _entries = <_Entry>[
-    _Entry(label: '热点', icon: Icons.local_fire_department, route: '/hot'),
-    _Entry(label: '项目', icon: Icons.build, route: '/projects'),
-    _Entry(label: '文库', icon: Icons.format_list_bulleted, route: '/docs'),
-    _Entry(label: '音乐库', icon: Icons.library_music, route: '/music'),
-    _Entry(label: '照片墙', icon: Icons.photo_library, external: true),
-    _Entry(label: '留言板', icon: Icons.email, route: '/messages'),
+    _Entry(label: '热点', icon: Icons.local_fire_department_outlined, route: '/hot'),
+    _Entry(label: '项目', icon: Icons.build_outlined, route: '/projects'),
+    _Entry(label: '文库', icon: Icons.format_list_bulleted_outlined, route: '/docs'),
+    _Entry(label: '音乐库', icon: Icons.library_music_outlined, route: '/music'),
+    _Entry(label: '照片墙', icon: Icons.photo_library_outlined, external: true),
+    _Entry(label: '留言板', icon: Icons.email_outlined, route: '/messages'),
   ];
 
   @override

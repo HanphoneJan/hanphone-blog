@@ -326,7 +326,7 @@ class _EssayDetailScreenState extends ConsumerState<EssayDetailScreen> {
                       onTap: _toggleLike,
                     ),
                     BottomActionItem(
-                      icon: Icons.email,
+                      icon: Icons.email_outlined,
                       label: context.tr('评论'),
                       onTap: () => _openComment(null),
                     ),
@@ -339,7 +339,7 @@ class _EssayDetailScreenState extends ConsumerState<EssayDetailScreen> {
                       onTap: () => _toggleBookmark(bookmarked),
                     ),
                     BottomActionItem(
-                      icon: Icons.share,
+                      icon: Icons.share_outlined,
                       label: context.tr('分享'),
                       onTap: _share,
                     ),

@@ -60,25 +60,25 @@ class _HotScreenState extends ConsumerState<HotScreen> {
                 children: <Widget>[
                   _ViewChip(
                     label: context.tr('热点'),
-                    icon: Icons.local_fire_department,
+                    icon: Icons.local_fire_department_outlined,
                     selected: _view == 0,
                     onTap: () => _selectView(0),
                   ),
                   _ViewChip(
                     label: context.tr('榜单'),
-                    icon: Icons.emoji_events,
+                    icon: Icons.emoji_events_outlined,
                     selected: _view == 1,
                     onTap: () => _selectView(1),
                   ),
                   _ViewChip(
                     label: context.tr('对比'),
-                    icon: Icons.layers,
+                    icon: Icons.layers_outlined,
                     selected: _view == 2,
                     onTap: () => _selectView(2),
                   ),
                   FilterChip(
                     avatar: Icon(
-                      normalized ? Icons.check : Icons.close,
+                      normalized ? Icons.check_outlined : Icons.close_outlined,
                       size: 16,
                     ),
                     label: Text(context.tr('名称归一')),
@@ -189,7 +189,7 @@ class _HotFeedTabState extends ConsumerState<_HotFeedTab> {
               children: <Widget>[
                 _FeedChip(
                   label: context.tr('全部({count})', {'count': totalItems}),
-                  icon: Icons.layers,
+                  icon: Icons.layers_outlined,
                   selected: _category.isEmpty,
                   onTap: () => setState(() => _category = ''),
                 ),
@@ -481,7 +481,7 @@ class _HotItemCard extends ConsumerWidget {
                   const Spacer(),
                   if (score != null) ...<Widget>[
                     Icon(
-                      Icons.local_fire_department,
+                      Icons.local_fire_department_outlined,
                       size: 13,
                       color: scheme.primary,
                     ),
@@ -852,7 +852,7 @@ class _LeaderboardRow extends ConsumerWidget {
                       GestureDetector(
                         onTap: openLink,
                         child: Icon(
-                          Icons.open_in_new,
+                          Icons.open_in_new_outlined,
                           size: 14,
                           color: scheme.outline,
                         ),
@@ -927,7 +927,7 @@ class _TrendSection extends StatelessWidget {
           Row(
             children: <Widget>[
               Icon(
-                Icons.trending_up,
+                Icons.trending_up_outlined,
                 size: 16,
                 color: theme.colorScheme.primary,
               ),
@@ -1388,7 +1388,7 @@ class _CompareEmpty extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(Icons.layers, size: 40, color: theme.colorScheme.outline),
+            Icon(Icons.layers_outlined, size: 40, color: theme.colorScheme.outline),
             const SizedBox(height: 10),
             Text(
               context.tr('选择 2–{max} 个模型开始对比', {
@@ -2121,7 +2121,7 @@ class _PickerModelRow extends ConsumerWidget {
                   ),
                 ),
                 Icon(
-                  selected ? Icons.check : Icons.add,
+                  selected ? Icons.check_outlined : Icons.add_outlined,
                   size: 20,
                   color: selected ? scheme.primary : scheme.onSurfaceVariant,
                   semanticLabel: selected ? context.tr('已选') : context.tr('添加'),
@@ -2222,10 +2222,10 @@ String _modalityLabel(String modality, ModelLeaderboard? board) {
 }
 
 IconData _categoryIcon(String category) => switch (category) {
-  'github' => Icons.code,
-  'hf' => Icons.auto_awesome,
-  'ai-news' => Icons.article,
-  _ => Icons.layers,
+  'github' => Icons.code_outlined,
+  'hf' => Icons.auto_awesome_outlined,
+  'ai-news' => Icons.article_outlined,
+  _ => Icons.layers_outlined,
 };
 
 /// 相对时间：刚刚 / N 分钟前 / N 小时前 / N 天前 / 具体日期。

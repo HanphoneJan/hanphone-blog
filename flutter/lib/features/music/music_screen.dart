@@ -57,7 +57,7 @@ class _MusicScreenState extends ConsumerState<MusicScreen> {
           IconButton(
             tooltip: context.tr('播放列表'),
             onPressed: _openPlaylist,
-            icon: const Icon(Icons.queue_music),
+            icon: const Icon(Icons.queue_music_outlined),
           ),
         ],
       ),

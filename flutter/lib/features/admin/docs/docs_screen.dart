@@ -343,7 +343,7 @@ class _DocDialogState extends State<_DocDialog> {
                         children: <Widget>[
                           OutlinedButton.icon(
                             onPressed: _uploading ? null : _pickFile,
-                            icon: const Icon(Icons.upload_file),
+                            icon: const Icon(Icons.upload_file_outlined),
                             label: Text(
                               _uploading
                                   ? context.tr('上传中…')

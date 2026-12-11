@@ -259,7 +259,7 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.refresh),
+                : const Icon(Icons.refresh_outlined),
           ),
         ],
       ),

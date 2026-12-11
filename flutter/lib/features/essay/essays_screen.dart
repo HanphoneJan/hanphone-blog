@@ -258,7 +258,7 @@ class _EssayTileState extends ConsumerState<EssayTile> {
                       height: 36,
                     ),
                     iconSize: 18,
-                    icon: Icon(Icons.edit, color: scheme.onSurfaceVariant),
+                    icon: Icon(Icons.edit_outlined, color: scheme.onSurfaceVariant),
                   ),
                   IconButton(
                     onPressed: () => context.push('/essays/${essay.id}'),
@@ -269,7 +269,7 @@ class _EssayTileState extends ConsumerState<EssayTile> {
                       height: 36,
                     ),
                     iconSize: 18,
-                    icon: Icon(Icons.email, color: scheme.onSurfaceVariant),
+                    icon: Icon(Icons.email_outlined, color: scheme.onSurfaceVariant),
                   ),
                 ],
               ),

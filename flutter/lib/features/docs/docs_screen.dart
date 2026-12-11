@@ -380,7 +380,7 @@ class _Breadcrumb extends StatelessWidget {
           ),
           for (var index = 0; index < path.length; index++) ...<Widget>[
             Icon(
-              Icons.chevron_right,
+              Icons.chevron_right_outlined,
               size: 16,
               color: scheme.outline.withValues(alpha: 0.4),
             ),
@@ -451,7 +451,7 @@ class _FolderRow extends StatelessWidget {
               ),
             ),
             Icon(
-              Icons.chevron_right,
+              Icons.chevron_right_outlined,
               size: 24,
               color: scheme.outline.withValues(alpha: 0.5),
             ),

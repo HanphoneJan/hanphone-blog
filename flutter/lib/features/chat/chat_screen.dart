@@ -480,7 +480,7 @@ class _PrivateHeader extends StatelessWidget {
             IconButton(
               onPressed: onBack,
               tooltip: context.tr('返回'),
-              icon: const Icon(Icons.arrow_back),
+              icon: const Icon(Icons.arrow_back_outlined),
             ),
           Avatar(url: peerAvatar, name: peerName, size: 34),
           const SizedBox(width: 8),
@@ -818,7 +818,7 @@ class _ChatComposer extends StatelessWidget {
                 ),
                 iconSize: 20,
                 icon: Icon(
-                  Icons.send,
+                  Icons.send_outlined,
                   color: enabled ? scheme.primary : scheme.outline,
                 ),
               );

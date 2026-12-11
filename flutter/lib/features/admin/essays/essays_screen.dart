@@ -24,7 +24,7 @@ class AdminEssaysScreen extends ConsumerWidget {
           final changed = await context.push<bool>('/admin/essays/new');
           if (changed == true) await controller.refresh();
         },
-        icon: const Icon(Icons.add),
+        icon: const Icon(Icons.add_outlined),
         label: Text(context.tr('新建')),
       ),
       child: RefreshIndicator(

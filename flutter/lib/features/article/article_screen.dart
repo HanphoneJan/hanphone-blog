@@ -235,7 +235,7 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
                       foregroundColor: Theme.of(context).colorScheme.primary,
                       onPressed: () =>
                           _showToc(context, _tocOf(data.blog.content)),
-                      child: const Icon(Icons.list, size: 20),
+                      child: const Icon(Icons.list_outlined, size: 20),
                     ),
                   ),
               ],
@@ -581,7 +581,7 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Icon(Icons.share, size: 20, color: scheme.onSurfaceVariant),
+                  Icon(Icons.share_outlined, size: 20, color: scheme.onSurfaceVariant),
                   const SizedBox(width: 3),
                   Text(
                     context.tr('分享'),

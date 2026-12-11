@@ -74,7 +74,7 @@ class ProfileScreen extends ConsumerWidget {
                 _EntryCard(
                   children: <Widget>[
                     _EntryTile(
-                      icon: Icons.notifications,
+                      icon: Icons.notifications_outlined,
                       label: context.tr('通知'),
                       description: unread > 0
                           ? context.tr('{count} 条未读', {'count': unread})
@@ -83,25 +83,25 @@ class ProfileScreen extends ConsumerWidget {
                       onTap: () => context.push('/notifications'),
                     ),
                     _EntryTile(
-                      icon: Icons.bookmark,
+                      icon: Icons.bookmark_border,
                       label: context.tr('我的收藏'),
                       description: context.tr('博客 · 随笔 · 文档'),
                       onTap: () => context.push('/bookmarks'),
                     ),
                     _EntryTile(
-                      icon: Icons.share,
+                      icon: Icons.share_outlined,
                       label: context.tr('友链'),
                       description: context.tr('小伙伴的博客'),
                       onTap: () => context.push('/friendlinks'),
                     ),
                     _EntryTile(
-                      icon: Icons.menu_book,
+                      icon: Icons.auto_stories_outlined,
                       label: context.tr('技术文档'),
                       description: context.tr('笔记 · 算法训练'),
                       onTap: () => _openDocs(context, ref),
                     ),
                     _EntryTile(
-                      icon: Icons.settings,
+                      icon: Icons.settings_outlined,
                       label: context.tr('设置'),
                       description: context.tr('账号与偏好'),
                       onTap: () => context.push('/settings'),
@@ -115,7 +115,7 @@ class ProfileScreen extends ConsumerWidget {
                   _EntryCard(
                     children: <Widget>[
                       _EntryTile(
-                        icon: Icons.admin_panel_settings,
+                        icon: Icons.admin_panel_settings_outlined,
                         label: context.tr('管理中心'),
                         description: context.tr('内容 · 站点 · 文件'),
                         onTap: () => context.push('/admin'),
@@ -387,7 +387,7 @@ class _EntryTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 4),
-            Icon(Icons.chevron_right, size: 20, color: scheme.outline),
+            Icon(Icons.chevron_right_outlined, size: 20, color: scheme.outline),
           ],
         ),
       ),

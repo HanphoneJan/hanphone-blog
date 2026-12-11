@@ -68,7 +68,7 @@ class CommentInputBar extends StatelessWidget {
                             height: 28,
                           ),
                           padding: EdgeInsets.zero,
-                          icon: Icon(Icons.close, color: scheme.outline),
+                          icon: Icon(Icons.close_outlined, color: scheme.outline),
                         ),
                       ],
                     ),
@@ -135,7 +135,7 @@ class CommentInputBar extends StatelessWidget {
                             ),
                             iconSize: 20,
                             icon: Icon(
-                              Icons.send,
+                              Icons.send_outlined,
                               color: enabled ? scheme.primary : scheme.outline,
                             ),
                           );

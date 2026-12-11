@@ -38,7 +38,7 @@ class _AdminBlogsScreenState extends ConsumerState<AdminBlogsScreen> {
           final changed = await context.push<bool>('/admin/blogs/new');
           if (changed == true) await controller.refresh();
         },
-        icon: const Icon(Icons.add),
+        icon: const Icon(Icons.add_outlined),
         label: Text(context.tr('新建')),
       ),
       child: Column(

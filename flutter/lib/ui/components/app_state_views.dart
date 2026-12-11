@@ -16,7 +16,7 @@ class AppErrorView extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(Icons.warning, size: 36, color: theme.colorScheme.error),
+          Icon(Icons.warning_outlined, size: 36, color: theme.colorScheme.error),
           const SizedBox(height: 12),
           Text(
             message,

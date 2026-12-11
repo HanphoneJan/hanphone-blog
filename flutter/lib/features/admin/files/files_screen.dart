@@ -55,7 +55,7 @@ class _AdminFilesScreenState extends ConsumerState<AdminFilesScreen> {
                     height: 14,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.upload_file, size: 18),
+                : const Icon(Icons.upload_file_outlined, size: 18),
             label: Text(
               state.uploading ? context.tr('上传中…') : context.tr('上传'),
             ),
@@ -278,7 +278,7 @@ class _FileRow extends StatelessWidget {
         child: Row(
           children: <Widget>[
             Icon(
-              entry.isDirectory ? Icons.folder : Icons.description_outlined,
+              entry.isDirectory ? Icons.folder_outlined : Icons.description_outlined,
               color: entry.isDirectory
                   ? scheme.primary
                   : scheme.onSurfaceVariant,

@@ -24,7 +24,7 @@ class LanguageScreen extends ConsumerWidget {
         children: <Widget>[
           ListTile(
             leading: Icon(
-              locale == null ? Icons.check_circle : Icons.circle_outlined,
+              locale == null ? Icons.check_circle_outlined : Icons.circle_outlined,
               color: locale == null
                   ? Theme.of(context).colorScheme.primary
                   : null,
@@ -34,7 +34,7 @@ class LanguageScreen extends ConsumerWidget {
           ),
           ListTile(
             leading: Icon(
-              locale == 'zh' ? Icons.check_circle : Icons.circle_outlined,
+              locale == 'zh' ? Icons.check_circle_outlined : Icons.circle_outlined,
               color: locale == 'zh'
                   ? Theme.of(context).colorScheme.primary
                   : null,
@@ -44,7 +44,7 @@ class LanguageScreen extends ConsumerWidget {
           ),
           ListTile(
             leading: Icon(
-              locale == 'en' ? Icons.check_circle : Icons.circle_outlined,
+              locale == 'en' ? Icons.check_circle_outlined : Icons.circle_outlined,
               color: locale == 'en'
                   ? Theme.of(context).colorScheme.primary
                   : null,

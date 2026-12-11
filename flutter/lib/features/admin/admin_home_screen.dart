@@ -26,7 +26,7 @@ class AdminHomeScreen extends StatelessWidget {
           ),
           AdminSectionTitle(context.tr('内容')),
           _Entry(
-            icon: Icons.edit_note,
+            icon: Icons.edit_note_outlined,
             title: context.tr('随笔'),
             subtitle: context.tr('发布 / 编辑 / 附件上传'),
             onTap: () => context.push('/admin/essays'),
@@ -82,7 +82,7 @@ class AdminHomeScreen extends StatelessWidget {
             onTap: () => context.push('/admin/dashboard'),
           ),
           _Entry(
-            icon: Icons.travel_explore,
+            icon: Icons.travel_explore_outlined,
             title: context.tr('访客明细'),
             subtitle: context.tr('UV / PV · IP 归属地 · 清理'),
             onTap: () => context.push('/admin/visitors'),
@@ -94,7 +94,7 @@ class AdminHomeScreen extends StatelessWidget {
             onTap: () => context.push('/admin/insight'),
           ),
           _Entry(
-            icon: Icons.folder_open,
+            icon: Icons.folder_open_outlined,
             title: context.tr('文件管理'),
             subtitle: context.tr('浏览 · 上传 · 删除（admin-file）'),
             onTap: () => context.push('/admin/files'),
@@ -154,7 +154,7 @@ class _Entry extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          trailing: Icon(Icons.chevron_right, color: scheme.outline),
+          trailing: Icon(Icons.chevron_right_outlined, color: scheme.outline),
           onTap: onTap,
         ),
         const AdminDivider(),

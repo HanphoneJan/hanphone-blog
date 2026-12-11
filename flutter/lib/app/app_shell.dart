@@ -15,26 +15,26 @@ class AppShell extends ConsumerWidget {
 
   final StatefulNavigationShell shell;
 
-  /// 与原生 `MainTab` 一致：图标用 filled，文案 4 个，选中只换主色不加胶囊底。
+  /// 与原生 `MainTab` 一致：未选中线性、选中实心（颜色之外多一层形状差异），文案 4 个。
   static List<_NavItem> _items(BuildContext context) => <_NavItem>[
     _NavItem(
       label: context.tr('首页'),
-      icon: Icons.home,
+      icon: Icons.home_outlined,
       selectedIcon: Icons.home,
     ),
     _NavItem(
       label: context.tr('随笔'),
-      icon: Icons.edit,
+      icon: Icons.edit_outlined,
       selectedIcon: Icons.edit,
     ),
     _NavItem(
       label: context.tr('消息'),
-      icon: Icons.email,
+      icon: Icons.email_outlined,
       selectedIcon: Icons.email,
     ),
     _NavItem(
       label: context.tr('我的'),
-      icon: Icons.person,
+      icon: Icons.person_outlined,
       selectedIcon: Icons.person,
     ),
   ];

@@ -143,7 +143,7 @@ class _ImageInputFieldState extends State<ImageInputField> {
                 ? null
                 : IconButton(
                     tooltip: context.tr('清除'),
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(Icons.close_outlined),
                     onPressed: () {
                       _controller.clear();
                       widget.onChanged('');
