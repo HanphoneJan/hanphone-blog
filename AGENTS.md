@@ -109,6 +109,13 @@ node web/scripts/music-archive.mjs --max-tracks 250     # 手动跑一轮（cron
 - **Middleware** (`middleware.ts`): Domain redirect (non-www → www), theme cookie, security headers
 - **图片输入约定（2026-11）**：所有图片字段（博客封面、头像、分类图、项目封面、友链头像/截图、关于页配图、随笔附件、正文插图）统一同时支持「本地上传」和「手填 http(s) URL」。Web 用 `web/src/components/shared/ImageField.tsx`（内部 `useImageUpload`，自动带登录 Token）；Android 用 `ui/admin/AdminCommon.kt` 的 `AdminImageField` + `AdminRepository.uploadImage()`。未登录场景（前台申请友链）走 admin-file `POST /upload/public-image`（仅图片、≤10MB、每 IP 每小时 10 次，固定落 `blog/public/`），前端用 `web/src/lib/publicUpload.ts` / Android `FileRepository.uploadPublicImage()`。只接受 http/https，拒绝 `javascript:`/`data:`；后端删除逻辑用 `isManagedFileUrl` 限定 `blog/` 托管文件，外链不会被误删。
 
+### 客户端视觉口径（2026-12，Android 与 Flutter 共用）
+
+- **白日主题是「灰画布 + 白卡」**：画布 `#F6F6F6`、卡片 `#FFFFFF`、卡片 `elevation 0`、圆角 24dp；正文纯黑，二级文字冷灰 `#7B818F`，分隔线 `#EBEBEB`，主色 `#0066FF`。**不要改回**「纯白底 + 比底更暗的卡片（`#FAFBFD`）+ 1dp 投影」——那样纯白只占页面三分之一，卡片读起来像凹进去的输入框。两端的值分别在 `android/app/src/main/java/com/hanphone/blog/ui/theme/Color.kt` 与 `flutter/lib/core/theme/app_theme.dart`，改一处必须同步另一处。
+- **阅读页 / 会话页铺白**：文章详情、随笔详情、私信、文档预览、隐私条款、WebView 用 `surface`，列表页才用灰画布。Flutter 的 `appBarTheme` 背景是透明的，顶栏跟随页面底色，不用为两类页面各配一套 AppBar 主题。
+- **图标以线性为主**：`Icons.Outlined.X` / `Icons.x_outlined`。三类保留实心：≤16dp 的小图标、点赞/收藏与 `*Border` 配对的「已选中」态、播放控制（`PlayArrow`/`Pause`/`Skip*`/`Shuffle`/`Repeat`）。底部导航未选中线性、选中实心（Android `MainTab.iconSelected`、Flutter `_NavItem.selectedIcon`）。注意 Material 的 outlined 并不都是线稿：`Bookmark` / `MenuBook` 仍是实心，收藏用 `BookmarkBorder`、文档用 `AutoStories`。
+- **下拉刷新只跟随手势**：`ui/components/PullRefresh.kt` 里有手势闸门，VM 把 `refreshing` 别名成 `loading` 也不会进页面就转圈；首次加载走 `refresh(fromPull = false)` 或 `load()`，别再在 `init` 里调 `refresh()`（那是 `PullRefreshHost` 的下拉接口）。
+
 ### Flutter 多端客户端 (flutter/)
 
 - 一套 Dart 代码覆盖 Linux / Windows / macOS / Android / iOS，与 `android/` 原生**并存**（不替代它）；应用 id `cn.hanphone.blog.app`，**不声明 App Links**，避免与原生 `com.hanphone.blog` 争抢深链。
