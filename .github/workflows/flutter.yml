@@ -162,6 +162,25 @@ jobs:
             flutter/build/package/*.AppImage
           if-no-files-found: error
 
+      # 前端 Release APK 用固定签名，否则每个 runner 的 ~/.android/debug.keystore 都是新生成的，
+      # 每次发版都换证书 → 已经装过旧版的手机/平板升级时报「签名冲突」。
+      # 密钥与原生 Android 端是同一个（本机 ~/.android/debug.keystore），存在仓库 Secret 里。
+      - name: Restore Android signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
+            echo "已恢复固定签名密钥"
+          else
+            if [[ "${GITHUB_REF}" == refs/tags/app-v* ]]; then
+              echo "::error::发布构建缺少 ANDROID_DEBUG_KEYSTORE_B64，产出的 APK 无法覆盖旧版本安装"
+              exit 1
+            fi
+            echo "::warning::ANDROID_DEBUG_KEYSTORE_B64 未配置，本次使用 runner 随机生成的 debug key"
+          fi
+
       # Android 只做编译验证；包名独立、不声明 App Links，不与原生争抢深链
       - name: Build debug APK
         run: flutter build apk --debug

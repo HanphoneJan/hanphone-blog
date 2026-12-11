@@ -193,6 +193,8 @@ Unable to determine Flutter version for channel: stable version: 3.50.1 architec
 ```bash
 # 1. 改版本号，并在同一次提交里写好发布说明
 #    pubspec.yaml: 1.1.4+15；docs/releases/app-v1.1.4.md
+#    lib/core/config.dart 的 AppConfig.version 必须同步（它是构建期常量，
+#    不会跟着 pubspec 走；不同步 = 更新完仍提示有新版本。test 会拦住）
 git add -A && git commit -m "release: 1.1.4"
 
 # 2. 先推 main 过普通 CI，再推 tag（tag 才触发全平台发布构建）
@@ -208,6 +210,8 @@ tool/finalize_release.sh app-v1.1.4 --verify-only
 ```
 
 - tag 推送会跑全部平台（Linux/Windows amd64、Linux/Windows arm64、Android 三 ABI），`manifest` job 用 `--require-release` 校验 **12 个安装包齐全**，缺一个就失败；随后 `release` job 建 **draft** Release（不设 Latest）。
+- **Android APK 用固定签名**：`linux` job 构建前会把仓库 Secret `ANDROID_DEBUG_KEYSTORE_B64` 还原成 `~/.android/debug.keystore`。不还原的话每个 runner 都会新生成一份 debug key，**每发一版就换一次证书**，已经装过旧版的手机/平板升级时报「已安装了签名冲突的应用」。密钥就是本机 `~/.android/debug.keystore`（与原生 Android 端同一个），换机器后要重新把它写进 Secret，否则发布构建会直接失败（tag 构建里缺 Secret 是 error）。
+
 - 普通分支推送只做 CI，不发布；`workflow_dispatch` 不传 `tag` 也只做 CI。
 - 发布前会校验 tag 与 `pubspec.yaml` 版本一致、HEAD 就在 tag 上、远端 tag 存在。
 - 补包/重发（Release 已存在）：从 main 派发并指定 tag，避免重建分支 HEAD：
