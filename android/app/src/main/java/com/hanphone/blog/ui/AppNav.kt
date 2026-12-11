@@ -185,7 +185,9 @@ internal fun MainScaffold() {
         containerColor = Color.Transparent,
         bottomBar = {
             if (showBottomBar && !imeVisible) {
-                Surface(shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface) {
+                // 底部导航条只留一层很浅的投影：8dp 在浅色画布上是一道灰带，
+                // 而页面内容本身已经靠「白卡 + 灰画布」分层，导航条不需要再强调一次
+                Surface(shadowElevation = 2.dp, color = MaterialTheme.colorScheme.surface) {
                     Row(
                         Modifier.fillMaxWidth()
                             .windowInsetsPadding(WindowInsets.navigationBars)
