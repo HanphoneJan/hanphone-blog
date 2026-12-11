@@ -53,8 +53,19 @@ trap 'rm -rf "$TMP"' EXIT
 
 echo "Release: $REPO $TAG"
 if ! gh api "repos/$REPO/releases/tags/$TAG" > "$TMP/release.json" 2>/dev/null; then
-  echo "找不到 $TAG 的 Release：先跑 tag 触发的 CI（会生成 draft）" >&2
-  exit 1
+  # 草稿 Release 不走 /releases/tags（该接口对 draft 一律 404），
+  # 退回列表接口按 tag 找：列表对已认证用户会带出草稿。
+  gh api "repos/$REPO/releases?per_page=100" 2>/dev/null \
+    | python3 -c '
+import json, sys
+tag = sys.argv[1]
+items = [r for r in json.load(sys.stdin) if r.get("tag_name") == tag]
+sys.stdout.write(json.dumps(items[0]) if items else "")
+' "$TAG" > "$TMP/release.json" || true
+  if [[ ! -s "$TMP/release.json" ]]; then
+    echo "找不到 $TAG 的 Release：先跑 tag 触发的 CI（会生成 draft）" >&2
+    exit 1
+  fi
 fi
 
 python3 - "$TMP/release.json" "$TMP/meta" <<'PY'
