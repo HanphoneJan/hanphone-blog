@@ -21,14 +21,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.AdminPanelSettings
-import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -228,21 +228,21 @@ fun ProfileScreen(
         ) {
             Column {
                 MoreRow(
-                    Icons.Filled.Notifications,
+                    Icons.Outlined.Notifications,
                     "通知",
                     if (unreadNotifications > 0) "$unreadNotifications 条未读" else "评论与回复提醒",
                     onOpenNotifications
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
-                MoreRow(Icons.Filled.Bookmark, "我的收藏", "博客 · 随笔 · 文档", onOpenBookmarks)
+                MoreRow(Icons.Outlined.BookmarkBorder, "我的收藏", "博客 · 随笔 · 文档", onOpenBookmarks)
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
-                MoreRow(Icons.Filled.Share, "友链", "小伙伴的博客", onOpenFriendLinks)
+                MoreRow(Icons.Outlined.Share, "友链", "小伙伴的博客", onOpenFriendLinks)
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
-                MoreRow(Icons.AutoMirrored.Filled.MenuBook, "技术文档", "笔记 · 算法训练") {
+                MoreRow(Icons.Outlined.AutoStories, "技术文档", "笔记 · 算法训练") {
                     uriHandler.openUri(DOCS_SITE_URL)
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
-                MoreRow(Icons.Filled.Settings, "设置", "账号与偏好", onOpenSettings)
+                MoreRow(Icons.Outlined.Settings, "设置", "账号与偏好", onOpenSettings)
             }
         }
 
@@ -254,7 +254,7 @@ fun ProfileScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
-                MoreRow(Icons.Filled.AdminPanelSettings, "管理中心", "内容 · 站点 · 文件", onOpenAdmin)
+                MoreRow(Icons.Outlined.AdminPanelSettings, "管理中心", "内容 · 站点 · 文件", onOpenAdmin)
             }
         }
         } // Column
@@ -286,7 +286,7 @@ private fun MoreRow(icon: ImageVector, title: String, desc: String, onClick: () 
         Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp).weight(1f))
         Text(desc, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
-        Icon(Icons.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(start = 4.dp))
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(start = 4.dp))
     }
 }
 

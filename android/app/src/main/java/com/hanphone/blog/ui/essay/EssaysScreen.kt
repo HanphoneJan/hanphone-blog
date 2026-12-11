@@ -23,15 +23,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Create
-import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Create
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -255,7 +254,7 @@ fun EssayListScreen(onOpenEssay: (Long) -> Unit, onLogin: () -> Unit) {
                         onClick = { compose = null; hideKeyboard(context, view) },
                         modifier = Modifier.size(40.dp)
                     ) {
-                        Icon(Icons.Filled.Close, "收起", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.outline)
+                        Icon(Icons.Outlined.Close, "收起", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.outline)
                     }
                 }
             )
@@ -390,11 +389,11 @@ private fun MomentsRow(
                         )
                     }
                     IconButton(onClick = { onComment(essay.id) }, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Filled.Create, contentDescription = "写评论", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Outlined.Create, contentDescription = "写评论", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(onClick = { toggleComments() }, modifier = Modifier.size(36.dp)) {
                         Icon(
-                            Icons.Filled.Email,
+                            Icons.Outlined.Email,
                             contentDescription = if (commentsOpen) "收起评论" else "展开评论",
                             Modifier.size(18.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -598,7 +597,7 @@ fun EssayDetailScreen(essayId: Long, onBack: () -> Unit, onLogin: () -> Unit) {
                                 onClick = { doLike() }
                             )
                             BottomActionItem(
-                                icon = Icons.Filled.Email,
+                                icon = Icons.Outlined.Email,
                                 label = "评论",
                                 onClick = {
                                     if (TokenStore.userId.value != null) showCommentDialog = true
@@ -612,7 +611,7 @@ fun EssayDetailScreen(essayId: Long, onBack: () -> Unit, onLogin: () -> Unit) {
                                 onClick = { doBookmark() }
                             )
                             BottomActionItem(
-                                icon = Icons.Filled.Share,
+                                icon = Icons.Outlined.Share,
                                 label = "分享",
                                 onClick = { share() }
                             )

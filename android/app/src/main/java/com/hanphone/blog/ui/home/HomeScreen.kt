@@ -23,9 +23,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -139,7 +139,7 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth().height(40.dp)
                 ) {
                     Row(Modifier.padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Search, null, Modifier.size(18.dp))
+                        Icon(Icons.Outlined.Search, null, Modifier.size(18.dp))
                         Row(
                             Modifier.weight(1f).padding(horizontal = 8.dp).clickable { onSearch() },
                             verticalAlignment = Alignment.CenterVertically
@@ -149,7 +149,7 @@ fun HomeScreen(
                         Box {
                             IconButton(onClick = { showFilter = !showFilter }, modifier = Modifier.size(32.dp)) {
                                 Icon(
-                                    Icons.AutoMirrored.Filled.List,
+                                    Icons.AutoMirrored.Outlined.List,
                                     "筛选",
                                     tint = if (hasFilter) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                 )

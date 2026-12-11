@@ -20,9 +20,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -87,7 +87,7 @@ fun AdminEssaysScreen(
         floating = {
             ExtendedFloatingActionButton(
                 onClick = onCreate,
-                icon = { Icon(Icons.Filled.Add, null) },
+                icon = { Icon(Icons.Outlined.Add, null) },
                 text = { Text("新建") }
             )
         }
@@ -178,7 +178,7 @@ private fun EssayAdminRow(
             }
         }
         Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "更多") }
+            IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "更多") }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text("编辑") }, onClick = { menu = false; onEdit() })
                 DropdownMenuItem(

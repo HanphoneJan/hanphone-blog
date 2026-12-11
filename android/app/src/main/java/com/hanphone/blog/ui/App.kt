@@ -19,10 +19,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -117,11 +121,18 @@ import kotlinx.coroutines.flow.first
 import com.hanphone.blog.ui.components.rememberToast
 import com.hanphone.blog.data.auth.SessionSnapshot
 
-enum class MainTab(val route: String, val label: String, val icon: ImageVector) {
-    HOME("home", "首页", Icons.Filled.Home),
-    ESSAY("essay", "随笔", Icons.Filled.Edit),
-    CHAT("chat", "消息", Icons.Filled.Email),
-    PROFILE("profile", "我的", Icons.Filled.Person)
+enum class MainTab(
+    val route: String,
+    val label: String,
+    /** 未选中：线性图标（和页面里的图标同一套描边语言） */
+    val icon: ImageVector,
+    /** 选中：实心图标。颜色之外多一层形状差异，色觉障碍用户也能看出当前 Tab */
+    val iconSelected: ImageVector
+) {
+    HOME("home", "首页", Icons.Outlined.Home, Icons.Filled.Home),
+    ESSAY("essay", "随笔", Icons.Outlined.Edit, Icons.Filled.Edit),
+    CHAT("chat", "消息", Icons.Outlined.Email, Icons.Filled.Email),
+    PROFILE("profile", "我的", Icons.Outlined.Person, Icons.Filled.Person)
 }
 
 /** App 根：读取主题设置 → 应用主题 → 主脚手架 */

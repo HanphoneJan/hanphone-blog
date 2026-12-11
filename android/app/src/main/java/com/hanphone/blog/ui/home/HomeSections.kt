@@ -19,13 +19,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -60,12 +60,12 @@ import com.hanphone.blog.util.resolveImageUrl
 
 /** 宫格里的六个内容/工具入口（「我的」只留账号相关的通知/收藏/友链/设置） */
 enum class HomeEntry(val label: String, val icon: ImageVector) {
-    HOT("热点", Icons.Filled.LocalFireDepartment),
-    PROJECTS("项目", Icons.Filled.Build),
-    DOCS("文库", Icons.AutoMirrored.Filled.List),
-    MUSIC("音乐库", Icons.Filled.LibraryMusic),
-    PHOTO("照片墙", Icons.Filled.PhotoLibrary),
-    MESSAGE("留言板", Icons.Filled.Email)
+    HOT("热点", Icons.Outlined.LocalFireDepartment),
+    PROJECTS("项目", Icons.Outlined.Build),
+    DOCS("文库", Icons.AutoMirrored.Outlined.List),
+    MUSIC("音乐库", Icons.Outlined.LibraryMusic),
+    PHOTO("照片墙", Icons.Outlined.PhotoLibrary),
+    MESSAGE("留言板", Icons.Outlined.Email)
 }
 
 /** 功能宫格：3 列 2 行（图标 + 4 字以内标签），点击进入对应页面 */

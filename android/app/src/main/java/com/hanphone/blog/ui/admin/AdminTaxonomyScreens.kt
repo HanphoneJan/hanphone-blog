@@ -15,9 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -74,11 +73,11 @@ fun AdminTagsScreen(
                             )
                         }
                         IconButton(onClick = { editing = tag; name = tag.name }) {
-                            Icon(Icons.Filled.Edit, "编辑", modifier = Modifier.size(18.dp))
+                            Icon(Icons.Outlined.Edit, "编辑", modifier = Modifier.size(18.dp))
                         }
                         IconButton(onClick = { pendingDelete = tag }) {
                             Icon(
-                                Icons.Filled.Delete,
+                                Icons.Outlined.Delete,
                                 "删除",
                                 tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(18.dp)
@@ -159,11 +158,11 @@ fun AdminTypesScreen(
                             AdminBadge("有图", MaterialTheme.colorScheme.secondary)
                         }
                         IconButton(onClick = { editing = type; name = type.name; picUrl = type.picUrl.orEmpty() }) {
-                            Icon(Icons.Filled.Edit, "编辑", modifier = Modifier.size(18.dp))
+                            Icon(Icons.Outlined.Edit, "编辑", modifier = Modifier.size(18.dp))
                         }
                         IconButton(onClick = { pendingDelete = type }) {
                             Icon(
-                                Icons.Filled.Delete,
+                                Icons.Outlined.Delete,
                                 "删除",
                                 tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(18.dp)

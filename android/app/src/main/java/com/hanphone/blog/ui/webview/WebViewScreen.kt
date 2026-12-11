@@ -22,9 +22,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -186,7 +185,7 @@ fun WebViewScreen(
             title = title.ifBlank { "网页" },
             onBack = { handleBack() },
             actions = {
-                IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.MoreVert, "更多") }
+                IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, "更多") }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
                         text = { Text("在浏览器打开") },
@@ -290,7 +289,7 @@ fun WebViewScreen(
                         verticalArrangement = Arrangement.Center
                     ) {
                         Icon(
-                            Icons.Filled.Warning, null,
+                            Icons.Outlined.Warning, null,
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(bottom = 12.dp)
                         )

@@ -6,19 +6,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.TravelExplore
-import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Book
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.TravelExplore
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,32 +57,32 @@ fun AdminHomeScreen(
                 modifier = Modifier.padding(vertical = 10.dp)
             )
             AdminSectionTitle("内容")
-            AdminEntry(Icons.Filled.EditNote, "随笔", "发布 / 编辑 / 附件上传", onOpenEssays)
+            AdminEntry(Icons.Outlined.EditNote, "随笔", "发布 / 编辑 / 附件上传", onOpenEssays)
             AdminDivider()
-            AdminEntry(Icons.Filled.Description, "博客", "列表管理 · Markdown 编辑", onOpenBlogs)
+            AdminEntry(Icons.Outlined.Description, "博客", "列表管理 · Markdown 编辑", onOpenBlogs)
             AdminDivider()
-            AdminEntry(Icons.Filled.Email, "评论", "查看与删除", onOpenComments)
+            AdminEntry(Icons.Outlined.Email, "评论", "查看与删除", onOpenComments)
             AdminDivider()
-            AdminEntry(Icons.Filled.Folder, "文库", "文件 · 教程 · 参考资料", onOpenDocs)
+            AdminEntry(Icons.Outlined.Folder, "文库", "文件 · 教程 · 参考资料", onOpenDocs)
 
             AdminSectionTitle("分类与链接")
-            AdminEntry(Icons.Filled.Book, "标签", "增删改 · 关联文章数", onOpenTags)
+            AdminEntry(Icons.Outlined.Book, "标签", "增删改 · 关联文章数", onOpenTags)
             AdminDivider()
-            AdminEntry(Icons.Filled.Book, "分类", "增删改 · 分类图", onOpenTypes)
+            AdminEntry(Icons.Outlined.Book, "分类", "增删改 · 分类图", onOpenTypes)
             AdminDivider()
-            AdminEntry(Icons.Filled.Share, "友链", "审核 / 推荐 / 编辑", onOpenFriendLinks)
+            AdminEntry(Icons.Outlined.Share, "友链", "审核 / 推荐 / 编辑", onOpenFriendLinks)
             AdminDivider()
-            AdminEntry(Icons.Filled.Build, "项目", "作品展示维护", onOpenProjects)
+            AdminEntry(Icons.Outlined.Build, "项目", "作品展示维护", onOpenProjects)
 
             AdminSectionTitle("站点")
-            AdminEntry(Icons.Filled.Insights, "站点概览", "访问 / 评论 / 点赞趋势", onOpenDashboard)
+            AdminEntry(Icons.Outlined.Insights, "站点概览", "访问 / 评论 / 点赞趋势", onOpenDashboard)
             AdminDivider()
-            AdminEntry(Icons.Filled.TravelExplore, "访客明细", "UV / PV · IP 归属地 · 清理", onOpenVisitors)
+            AdminEntry(Icons.Outlined.TravelExplore, "访客明细", "UV / PV · IP 归属地 · 清理", onOpenVisitors)
             AdminDivider()
-            AdminEntry(Icons.Filled.LocalFireDepartment, "聚合数据", "立即采集热点与模型榜单", onOpenInsight)
+            AdminEntry(Icons.Outlined.LocalFireDepartment, "聚合数据", "立即采集热点与模型榜单", onOpenInsight)
             AdminDivider()
             AdminEntry(
-                Icons.Filled.FolderOpen,
+                Icons.Outlined.FolderOpen,
                 "文件管理",
                 "浏览 · 上传 · 删除（admin-file）",
                 onOpenFiles,
@@ -90,7 +90,7 @@ fun AdminHomeScreen(
             )
             AdminDivider()
             AdminEntry(
-                Icons.Filled.AccountCircle,
+                Icons.Outlined.AccountCircle,
                 "个人中心",
                 "站点资料 · 技能 · 作品 · MCP 密钥",
                 onOpenPersonal,
@@ -98,7 +98,7 @@ fun AdminHomeScreen(
             )
             AdminDivider()
             AdminEntry(
-                Icons.Filled.People,
+                Icons.Outlined.People,
                 "用户",
                 "编辑 · 权限 · 重置密码 · 删除",
                 onOpenUsers,

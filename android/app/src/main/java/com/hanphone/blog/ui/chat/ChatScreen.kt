@@ -25,9 +25,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.outlined.Send
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -450,7 +450,7 @@ private fun AdminThreadContent(
             else -> {
                 // 会话标题
                 Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "返回") }
+                    if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回") }
                     Avatar(url = resolvedPeerAvatar, name = peerName.firstOrNull()?.toString() ?: "友", size = 34.dp)
                     Text("  $peerName", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 }
@@ -664,7 +664,7 @@ private fun ChatInput(
         }
         IconButton(onClick = onSend, enabled = value.isNotBlank(), modifier = Modifier.padding(start = 2.dp).size(40.dp)) {
             Icon(
-                Icons.Filled.Send,
+                Icons.Outlined.Send,
                 "发送",
                 modifier = Modifier.size(20.dp),
                 tint = if (value.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline

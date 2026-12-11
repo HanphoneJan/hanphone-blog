@@ -24,7 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.outlined.QueueMusic
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
@@ -104,7 +104,7 @@ fun MusicScreen(onBack: () -> Unit, vm: MusicViewModel = hiltViewModel()) {
             onBack = onBack,
             actions = {
                 IconButton(onClick = { showPlaylist = true }) {
-                    Icon(Icons.Filled.QueueMusic, contentDescription = "播放列表")
+                    Icon(Icons.Outlined.QueueMusic, contentDescription = "播放列表")
                 }
             }
         )
