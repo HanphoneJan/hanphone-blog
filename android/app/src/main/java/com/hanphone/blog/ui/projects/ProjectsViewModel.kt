@@ -67,7 +67,8 @@ class ProjectsViewModel @Inject constructor(
         viewModelScope.launch {
             cache.seed()?.let { if (projects.isEmpty()) { projects = it; loading = false } }
         }
-        refresh()
+        // 首载走非下拉路径，避免进页面顶部闪一个转圈
+        refresh(fromPull = false)
     }
 
     fun setType(type: Int?) {

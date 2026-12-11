@@ -57,8 +57,8 @@ class ProfileViewModel @Inject constructor(
             val v = ContentStore.readVisitCount()
             if (v != null && visits == null) visits = v
         }
-        // 首次加载统计数据
-        refresh()
+        // 首次加载统计数据：走非下拉路径，顶部不弹转圈（首载静默，页面无骨架时不闪）
+        refresh(fromPull = false)
     }
 
     /** 站内通知未读数：只给「我的 → 通知」入口显示（不并入底部消息红点） */

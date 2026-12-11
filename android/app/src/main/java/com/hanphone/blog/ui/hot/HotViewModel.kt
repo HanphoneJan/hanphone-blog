@@ -164,8 +164,8 @@ class HotViewModel @Inject constructor(
             // 缓存已到位即撤掉首载骨架
             if (feeds.isNotEmpty() || overview != null) loading = false
         }
-        // 首次加载：必须由 VM 自己发起，否则永远停在骨架屏
-        refresh()
+        // 首次加载：必须由 VM 自己发起，否则永远停在骨架屏（非下拉，不显示指示器）
+        refresh(fromPull = false)
     }
 
     fun switchView(v: HotView) {

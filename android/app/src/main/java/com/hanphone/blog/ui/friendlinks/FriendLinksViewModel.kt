@@ -78,8 +78,8 @@ class FriendLinksViewModel @Inject constructor(
         viewModelScope.launch {
             enrichAttempts.putAll(ContentStore.readEnrichAttempts() ?: emptyMap())
         }
-        // 首次加载友链列表
-        refresh()
+        // 首次加载友链列表：走非下拉路径，不显示下拉指示器
+        refresh(fromPull = false)
     }
 
     override fun refresh() {
