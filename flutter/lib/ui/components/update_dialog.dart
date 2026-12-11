@@ -16,7 +16,8 @@ import 'markdown_view.dart';
 ///
 /// 与原生 `UpdateDialogs` 对齐：
 /// - 更新说明用 Markdown 渲染（Release 正文里的 changelog 标记块）
-/// - Android 走**应用内下载 + 系统安装器**，不跳浏览器；下载有进度、失败可重试
+/// - Android 走**应用内下载 + 系统安装器**，不跳浏览器
+/// - 下载中可以「后台下载」：弹窗关掉、下载继续，进度在通知栏，App 正常用
 /// - 其他平台（Linux/Windows）的资产是安装包，仍然打开下载页
 Future<void> showUpdateOffer(
   BuildContext context,
@@ -90,6 +91,8 @@ Future<void> showUpdateOffer(
     return;
   }
   if (!context.mounted) return;
+  // 后台下载的进度与「点此安装」都在通知栏，先把通知权限要下来
+  unawaited(apkUpdater.installer.ensureNotifications());
   await showDialog<void>(
     context: context,
     barrierDismissible: false,
@@ -99,13 +102,24 @@ Future<void> showUpdateOffer(
 
 enum _OfferAction { later, go }
 
-/// 下载 → 安装。安装确认仍由系统负责；首次需要「安装未知应用」授权，
-/// 从系统设置返回后自动继续安装（与原生一致）。
-class _ApkDownloadDialog extends StatefulWidget {
-  const _ApkDownloadDialog({required this.release, required this.target});
+/// 后台下载中从设置页把进度弹窗叫回来（不重新发起下载）。
+Future<void> showUpdateDownloadingDialog(BuildContext context) {
+  return showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => const _ApkDownloadDialog(),
+  );
+}
 
-  final AppRelease release;
-  final UpdateTarget target;
+/// 下载 → 安装。下载跑在 Kotlin 前台服务里（见 [ApkUpdater] 的注释），
+/// 所以「后台下载」只是把弹窗让位，任务本身不受影响。
+///
+/// [release]/[target] 为空时只做「显示已有进度」（从设置页叫回来）。
+class _ApkDownloadDialog extends StatefulWidget {
+  const _ApkDownloadDialog({this.release, this.target});
+
+  final AppRelease? release;
+  final UpdateTarget? target;
 
   @override
   State<_ApkDownloadDialog> createState() => _ApkDownloadDialogState();
@@ -113,30 +127,46 @@ class _ApkDownloadDialog extends StatefulWidget {
 
 class _ApkDownloadDialogState extends State<_ApkDownloadDialog>
     with WidgetsBindingObserver {
-  bool _started = false;
   bool _needPermission = false;
+  bool _started = false;
   bool _installing = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    apkUpdater.addListener(_onUpdater);
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    if (!_installing) apkUpdater.cancel();
+    apkUpdater.removeListener(_onUpdater);
+    // 注意：这里**不能** cancel —— 关掉弹窗（后台下载）后任务要继续。
+    // 取消只在用户点「取消」或通知栏的「取消」时发生。
     super.dispose();
   }
 
   Future<void> _start() async {
     if (_started) return;
     _started = true;
-    final file = await apkUpdater.download(widget.release, widget.target);
-    if (!mounted || file == null) return;
-    await _install(file);
+    final release = widget.release;
+    final target = widget.target;
+    if (release == null || target == null) return; // 只显示进度
+    if (apkUpdater.state.isDownloading) return; // 已经在下了（重开弹窗的情况）
+    await apkUpdater.download(release, target);
+  }
+
+  void _onUpdater() {
+    if (!mounted) return;
+    final state = apkUpdater.state;
+    if (state.phase == ApkUpdatePhase.ready && !_installing && !_needPermission) {
+      final file = state.file;
+      if (file != null) unawaited(_install(file));
+    } else {
+      setState(() {});
+    }
   }
 
   Future<void> _install(dynamic file) async {
@@ -145,25 +175,27 @@ class _ApkDownloadDialogState extends State<_ApkDownloadDialog>
       await apkUpdater.install(file as dynamic);
       if (!mounted) return;
       _installing = true;
+      apkUpdater.reset();
       Navigator.of(context).pop();
     } on InstallPermissionDenied {
       if (!mounted) return;
       setState(() => _needPermission = true);
     } on MissingPluginException {
       if (!mounted) return;
-      setState(() {
-        _needPermission = false;
-        _started = false;
-      });
+      _installing = true;
+      apkUpdater.reset();
+      Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(L10n.tr('无法启动系统安装器'))),
       );
     } catch (error) {
       if (!mounted) return;
+      _installing = true;
+      apkUpdater.reset();
+      Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(L10n.tr('无法启动系统安装器：{error}', {'error': '$error'}))),
       );
-      Navigator.of(context).pop();
     }
   }
 
@@ -186,98 +218,108 @@ class _ApkDownloadDialogState extends State<_ApkDownloadDialog>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return AnimatedBuilder(
-      animation: apkUpdater,
-      builder: (context, _) {
-        final st = apkUpdater.state;
-        if (_needPermission) {
-          return AlertDialog(
-            title: Text(L10n.tr('需要安装权限')),
-            content: Text(
-              L10n.tr('首次应用内更新需要在系统设置里允许「云林有风」安装应用，授权返回后会自动继续安装。'),
-            ),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(L10n.tr('取消')),
-              ),
-              FilledButton(
-                onPressed: () => apkUpdater.installer.openInstallSettings(),
-                child: Text(L10n.tr('去设置')),
-              ),
-            ],
-          );
-        }
-        if (st.phase == ApkUpdatePhase.failed) {
-          return AlertDialog(
-            title: Text(L10n.tr('下载失败')),
-            content: Text(st.error ?? L10n.tr('下载失败')),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () {
-                  apkUpdater.reset();
-                  Navigator.of(context).pop();
-                },
-                child: Text(L10n.tr('取消')),
-              ),
-              FilledButton(
-                onPressed: () {
-                  apkUpdater.reset();
-                  _started = false;
-                  unawaited(_start());
-                },
-                child: Text(L10n.tr('重试')),
-              ),
-            ],
-          );
-        }
-        final percent = (st.progress * 100).round();
-        return AlertDialog(
-          title: Text(
-            L10n.tr('正在下载 v{version}', <String, String>{
-              'version': widget.release.version,
-            }),
+    final st = apkUpdater.state;
+
+    if (_needPermission) {
+      return AlertDialog(
+        title: Text(L10n.tr('需要安装权限')),
+        content: Text(
+          L10n.tr('首次应用内更新需要在系统设置里允许「云林有风」安装应用，授权返回后会自动继续安装。'),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(L10n.tr('取消')),
           ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(value: st.total > 0 ? st.progress : null),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                _progressText(st, percent),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                L10n.tr('下载完成后会直接调起系统安装器，无需跳转浏览器。'),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.outline,
-                ),
-              ),
-            ],
+          FilledButton(
+            onPressed: () => apkUpdater.installer.openInstallSettings(),
+            child: Text(L10n.tr('去设置')),
           ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(L10n.tr('取消')),
+        ],
+      );
+    }
+
+    if (st.phase == ApkUpdatePhase.failed) {
+      return AlertDialog(
+        title: Text(L10n.tr('下载失败')),
+        content: Text(st.error ?? L10n.tr('下载失败')),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () {
+              apkUpdater.reset();
+              Navigator.of(context).pop();
+            },
+            child: Text(L10n.tr('取消')),
+          ),
+          FilledButton(
+            onPressed: () {
+              apkUpdater.reset();
+              unawaited(_start());
+            },
+            child: Text(L10n.tr('重试')),
+          ),
+        ],
+      );
+    }
+
+    return AlertDialog(
+      title: Text(
+        L10n.tr('正在下载 v{version}', <String, String>{
+          'version': apkUpdater.state.version.isEmpty
+              ? (widget.release?.version ?? '')
+              : apkUpdater.state.version,
+        }),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: st.total > 0 ? st.progress : null,
             ),
-          ],
-        );
-      },
+          ),
+          const SizedBox(height: 10),
+          Text(
+            _progressText(st),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            L10n.tr('后台下载时进度会显示在通知栏，可以继续使用 App。'),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.outline,
+            ),
+          ),
+        ],
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () {
+            unawaited(apkUpdater.cancel());
+            Navigator.of(context).pop();
+          },
+          child: Text(L10n.tr('取消')),
+        ),
+        TextButton(
+          onPressed: () {
+            unawaited(apkUpdater.sendToBackground());
+            Navigator.of(context).pop();
+          },
+          child: Text(L10n.tr('后台下载')),
+        ),
+      ],
     );
   }
 
-  String _progressText(ApkUpdateState st, int percent) {
+  String _progressText(ApkUpdateState st) {
     if (st.total <= 0) {
       return '${_size(st.received)} · ${L10n.tr('下载中…')}';
     }
-    return '$percent% · ${_size(st.received)} / ${_size(st.total)}';
+    return '${st.percent}% · ${_size(st.received)} / ${_size(st.total)}';
   }
 
   static String _size(int bytes) {

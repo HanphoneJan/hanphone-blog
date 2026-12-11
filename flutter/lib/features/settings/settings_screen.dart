@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +9,7 @@ import '../../core/config.dart';
 import '../../core/i18n/l10n.dart';
 import '../../core/platform/link_opener.dart';
 import '../../core/settings/app_settings.dart';
+import '../../core/update/apk_updater.dart';
 import '../../core/update/update_service.dart';
 import '../../ui/components/content_width.dart';
 import '../../ui/components/update_dialog.dart';
@@ -112,6 +115,37 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  /// 后台下载中点了「检查更新」：重开下载弹窗（不重新发起下载）
+  Future<void> _reopenDownloadDialog() async {
+    if (apkUpdater.state.phase != ApkUpdatePhase.downloading) return;
+    await showUpdateDownloadingDialog(context);
+  }
+
+  Future<void> _installDownloaded() async {
+    final file = apkUpdater.state.file;
+    if (file == null) return;
+    try {
+      await apkUpdater.install(file);
+      apkUpdater.reset();
+    } on InstallPermissionDenied {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.tr('需要允许安装应用')),
+          action: SnackBarAction(
+            label: context.tr('去设置'),
+            onPressed: () => apkUpdater.installer.openInstallSettings(),
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.tr('无法启动系统安装器：{error}', {'error': '$error'}))),
+      );
+    }
+  }
+
   Future<void> _openLink(String url) async {
     final opened = await ref.read(linkOpenerProvider).open(Uri.parse(url));
     if (!opened && mounted) {
@@ -170,14 +204,44 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ),
                       ],
                       _CardDivider(),
-                      _SettingsRow(
-                        title: context.tr('检查更新'),
-                        description: _checking
-                            ? context.tr('检查中…')
-                            : context.tr('当前 v{version}', {
-                                'version': AppConfig.version,
-                              }),
-                        onTap: _checking ? null : _checkUpdate,
+                      AnimatedBuilder(
+                        animation: apkUpdater,
+                        builder: (context, _) {
+                          final st = apkUpdater.state;
+                          final description = switch (st.phase) {
+                            ApkUpdatePhase.downloading => context.tr(
+                              '下载中 {percent}% · 点按查看',
+                              <String, String>{'percent': '${st.percent}'},
+                            ),
+                            ApkUpdatePhase.ready => context.tr(
+                              '已下载 v{version} · 点按安装',
+                              <String, String>{'version': st.version},
+                            ),
+                            ApkUpdatePhase.failed => context.tr('上次下载失败 · 点按重试'),
+                            ApkUpdatePhase.idle => _checking
+                                ? context.tr('检查中…')
+                                : context.tr('当前 v{version}', {
+                                    'version': AppConfig.version,
+                                  }),
+                          };
+                          return _SettingsRow(
+                            title: context.tr('检查更新'),
+                            description: description,
+                            onTap: () {
+                              switch (st.phase) {
+                                case ApkUpdatePhase.downloading:
+                                  // 后台下载中：叫回下载弹窗（进度 / 取消都在那儿）
+                                  apkUpdater.bringToForeground();
+                                  _reopenDownloadDialog();
+                                case ApkUpdatePhase.ready:
+                                  unawaited(_installDownloaded());
+                                case ApkUpdatePhase.failed:
+                                case ApkUpdatePhase.idle:
+                                  if (!_checking) _checkUpdate();
+                              }
+                            },
+                          );
+                        },
                       ),
                       _CardDivider(),
                       _SettingsSwitchRow(

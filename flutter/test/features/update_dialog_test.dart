@@ -70,8 +70,8 @@ void main() {
     // 让 urlFor 返回 null：os=ios 不会匹配任何 APK 后缀。
     const release = AppRelease(version: '9.9.9', tag: 'app-v9.9.9');
     const target = UpdateTarget(os: 'ios', arch: null, extension: 'ipa');
-    final file = await updater.download(release, target);
-    expect(file, isNull);
+    final started = await updater.download(release, target);
+    expect(started, isFalse);
     expect(updater.state.phase, ApkUpdatePhase.failed);
     updater.dispose();
   });

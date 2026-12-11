@@ -2,8 +2,12 @@
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- 应用内更新要拉起系统安装器（没有它 canRequestPackageInstalls 直接抛 SecurityException） -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <!-- 应用内更新的后台下载 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <application
         android:label="云林有风"
@@ -61,6 +65,18 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </receiver>
+        <!-- 后台下载：前台服务保活 + 通知栏进度；stopWithTask=false 让划掉任务也继续 -->
+        <service
+            android:name=".UpdateDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"
+            android:stopWithTask="false" />
+
+        <!-- 通知栏「取消」按钮 -->
+        <receiver
+            android:name=".UpdateActionReceiver"
+            android:exported="false" />
+
         <!-- 应用内更新：把缓存里的 APK 交给系统安装器（见 MainActivity 的 hanphone/updater 通道） -->
         <provider
             android:name="androidx.core.content.FileProvider"

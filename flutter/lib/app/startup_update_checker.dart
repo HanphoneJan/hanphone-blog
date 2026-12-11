@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/config.dart';
 import '../core/settings/app_settings.dart';
+import '../core/update/apk_updater.dart';
 import '../core/update/update_service.dart';
 import '../ui/components/update_dialog.dart';
 
@@ -31,6 +32,8 @@ class _StartupUpdateCheckerState extends ConsumerState<StartupUpdateChecker> {
   @override
   void initState() {
     super.initState();
+    // 先挂上下载状态流：上次没下完 / 正在后台下，进 App 就能在设置页看到进度
+    apkUpdater.ensureListening();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_check());
     });
