@@ -116,6 +116,13 @@ node web/scripts/music-archive.mjs --max-tracks 250     # 手动跑一轮（cron
 - **图标以线性为主**：`Icons.Outlined.X` / `Icons.x_outlined`。三类保留实心：≤16dp 的小图标、点赞/收藏与 `*Border` 配对的「已选中」态、播放控制（`PlayArrow`/`Pause`/`Skip*`/`Shuffle`/`Repeat`）。底部导航未选中线性、选中实心（Android `MainTab.iconSelected`、Flutter `_NavItem.selectedIcon`）。注意 Material 的 outlined 并不都是线稿：`Bookmark` / `MenuBook` 仍是实心，收藏用 `BookmarkBorder`、文档用 `AutoStories`。
 - **下拉刷新只跟随手势**：`ui/components/PullRefresh.kt` 里有手势闸门，VM 把 `refreshing` 别名成 `loading` 也不会进页面就转圈；首次加载走 `refresh(fromPull = false)` 或 `load()`，别再在 `init` 里调 `refresh()`（那是 `PullRefreshHost` 的下拉接口）。
 
+### 应用内更新（两端同构，2026-12）
+
+- 下载跑在**前台服务**里：原生 `data/update/UpdateDownloadService`、Flutter 端 `flutter/android/.../UpdateDownloadService.kt`（`foregroundServiceType=dataSync` + `stopWithTask=false`）。切后台、锁屏、从最近任务划掉都继续；Flutter 的下载**必须在 Kotlin 里**——Dart 的 dio 会随 Flutter 引擎（Activity 销毁）一起断。
+- 弹窗底部是 `[取消] [后台下载]`：后台模式只关弹窗，进度与安装入口在通知栏；**完成后不抢焦点自动装**，只有弹窗还开着时才自动拉起安装器。通知的 PendingIntent 直接带 FileProvider URI，进程被杀也能装。
+- 设置页「检查更新」行是状态行（下载中 x% / 已下载 · 点按安装 / 失败重试）。
+- 清单口径：Flutter 端必须有 `REQUEST_INSTALL_PACKAGES`（缺了 `canRequestPackageInstalls()` 直接抛 `SecurityException`）、`FOREGROUND_SERVICE_DATA_SYNC`；Android 13+ 下载前申请 `POST_NOTIFICATIONS`，否则后台下载的通知会被静默丢掉。
+
 ### Flutter 多端客户端 (flutter/)
 
 - 一套 Dart 代码覆盖 Linux / Windows / macOS / Android / iOS，与 `android/` 原生**并存**（不替代它）；应用 id `cn.hanphone.blog.app`，**不声明 App Links**，避免与原生 `com.hanphone.blog` 争抢深链。
