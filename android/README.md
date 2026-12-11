@@ -63,5 +63,5 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ## 版本
 
-当前 `versionName 1.4.4` / `versionCode 38`（2026-12-02 发布，骨架屏与真实内容对齐）：https://github.com/HanphoneJan/hanphone-blog/releases/tag/v1.4.4
+当前 `versionName 1.4.7` / `versionCode 41`（2026-12-11 发布，白日主题分层 + 图标线性化）：https://github.com/HanphoneJan/hanphone-blog/releases/tag/v1.4.7
 版本号与新 Release 等用户明确指定后再升，不要自行递增。
