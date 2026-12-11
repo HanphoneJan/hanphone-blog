@@ -6,10 +6,10 @@ import '../../core/auth/auth_controller.dart';
 import '../../core/config.dart';
 import '../../core/i18n/l10n.dart';
 import '../../core/platform/link_opener.dart';
-import '../../core/platform/platform_capabilities.dart';
 import '../../core/settings/app_settings.dart';
 import '../../core/update/update_service.dart';
 import '../../ui/components/content_width.dart';
+import '../../ui/components/update_dialog.dart';
 
 /// 设置页：入口列表（外观 / 数据管理 / 登录设备 / 检查更新 + 启动检查开关）+ 关于 + 退出登录。
 ///
@@ -101,46 +101,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         );
         return;
       }
-      final target = updateTargetFor(
-        PlatformCapabilities.forCurrent().platform,
-        currentAbiName(),
-      );
-      final url =
-          (target == null ? null : release.urlFor(target)) ?? release.htmlUrl;
-      await showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(
-            context.tr('发现新版本 v{version}', {'version': release.version}),
-          ),
-          content: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 360),
-            child: SingleChildScrollView(
-              child: Text(
-                releaseChangelog(release.body ?? '').isEmpty
-                    ? context.tr('暂无更新说明')
-                    : releaseChangelog(release.body ?? ''),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(context.tr('稍后')),
-            ),
-            FilledButton(
-              onPressed: () {
-                Navigator.of(context).pop();
-                if (url != null && url.isNotEmpty) {
-                  ref.read(linkOpenerProvider).open(Uri.parse(url));
-                }
-              },
-              child: Text(context.tr('前往下载')),
-            ),
-          ],
-        ),
-      );
+      await showUpdateOffer(context, ref, release);
     } catch (error) {
       if (!mounted) return;
       messenger.showSnackBar(

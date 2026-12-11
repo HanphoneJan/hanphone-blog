@@ -5,11 +5,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/config.dart';
-import '../core/i18n/l10n.dart';
-import '../core/platform/link_opener.dart';
-import '../core/platform/platform_capabilities.dart';
 import '../core/settings/app_settings.dart';
 import '../core/update/update_service.dart';
+import '../ui/components/update_dialog.dart';
 
 /// 启动时检查更新（对齐原生 `AppUpdateManager.checkOnStartup`）。
 ///
@@ -51,42 +49,7 @@ class _StartupUpdateCheckerState extends ConsumerState<StartupUpdateChecker> {
     if (!mounted || release == null) return;
     final context = widget.router.routerDelegate.navigatorKey.currentContext;
     if (context == null || !context.mounted) return;
-
-    final target = updateTargetFor(
-      PlatformCapabilities.forCurrent().platform,
-      currentAbiName(),
-    );
-    final url =
-        (target == null ? null : release.urlFor(target)) ?? release.htmlUrl;
-    final body = releaseChangelog(release.body ?? '');
-    final open = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(L10n.tr('发现新版本 v{version}', {'version': release!.version})),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 360),
-          child: SingleChildScrollView(
-            child: Text(
-              body.isEmpty ? L10n.tr('暂无更新说明') : body,
-              style: Theme.of(dialogContext).textTheme.bodySmall,
-            ),
-          ),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(L10n.tr('稍后')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(L10n.tr('前往下载')),
-          ),
-        ],
-      ),
-    );
-    if (open == true && url != null && url.isNotEmpty) {
-      await ref.read(linkOpenerProvider).open(Uri.parse(url));
-    }
+    await showUpdateOffer(context, ref, release);
   }
 
   @override

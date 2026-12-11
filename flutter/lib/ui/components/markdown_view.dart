@@ -13,9 +13,12 @@ import 'remote_image.dart';
 ///
 /// 排版对齐原生 `ui/Markdown.kt`：正文 16sp / 行高 27sp，h1–h6 显式字号。
 class MarkdownView extends ConsumerWidget {
-  const MarkdownView({super.key, required this.data});
+  const MarkdownView({super.key, required this.data, this.compact = false});
 
   final String data;
+
+  /// 弹窗里的紧凑排版：字号整体降一档、不放大标题，正文 14/22
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -32,14 +35,17 @@ class MarkdownView extends ConsumerWidget {
       );
     }
 
+    final bodySize = compact ? 14.0 : 16.0;
+    final bodyHeight = compact ? 22.0 : 27.0;
+
     return GptMarkdownTheme(
       gptThemeData: markdownTheme.copyWith(
-        h1: heading(26, 36, FontWeight.bold),
-        h2: heading(22, 31, FontWeight.w600),
-        h3: heading(19, 27, FontWeight.w600),
-        h4: heading(17, 24, FontWeight.w600),
-        h5: heading(16, 23, FontWeight.w600),
-        h6: heading(15, 22, FontWeight.w600),
+        h1: heading(compact ? 20 : 26, compact ? 28 : 36, FontWeight.bold),
+        h2: heading(compact ? 17 : 22, compact ? 24 : 31, FontWeight.w600),
+        h3: heading(compact ? 16 : 19, compact ? 23 : 27, FontWeight.w600),
+        h4: heading(compact ? 15 : 17, compact ? 22 : 24, FontWeight.w600),
+        h5: heading(compact ? 14 : 16, compact ? 21 : 23, FontWeight.w600),
+        h6: heading(compact ? 14 : 15, compact ? 21 : 22, FontWeight.w600),
         linkColor: scheme.primary,
         autoAddDividerLineAfterH1: false,
       ),
@@ -48,8 +54,8 @@ class MarkdownView extends ConsumerWidget {
           data,
           isStreaming: false,
           style: theme.textTheme.bodyMedium?.copyWith(
-            fontSize: 16,
-            height: 27 / 16,
+            fontSize: bodySize,
+            height: bodyHeight / bodySize,
             color: scheme.onSurface,
           ),
           onLinkTap: (url, title) {

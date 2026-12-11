@@ -1,7 +1,12 @@
 /// 运行期配置。所有地址都可用 `--dart-define` 覆盖，便于本地联调。
 abstract final class AppConfig {
   static const String appName = '云林有风';
-  static const String version = '1.1.4';
+  /// 展示与更新比较用的版本号。
+  ///
+  /// **必须与 pubspec.yaml 的 version 前两段保持一致**：这里是构建期常量，
+  /// 不会自动跟着 pubspec 走；不同步的后果是「刚更新完仍然提示有新版本」
+  /// （1.1.5 的包还自称 1.1.4 就是这样）。`test/core/version_test.dart` 会拦住。
+  static const String version = '1.1.5';
 
   /// 站点根地址（照片墙等站内页面、OAuth 中转页）。
   static const String siteBase = String.fromEnvironment(

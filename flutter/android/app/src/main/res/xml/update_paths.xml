@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 应用内更新只读缓存目录里的 APK（Dart 侧 getTemporaryDirectory() 落在 cacheDir） -->
+<paths>
+    <cache-path name="updates" path="updates/" />
+</paths>
