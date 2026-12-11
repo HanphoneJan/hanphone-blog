@@ -177,6 +177,8 @@ node web/scripts/music-archive.mjs --max-tracks 250     # 手动跑一轮（cron
 
 Three jobs on push/PR to main: server tests (Maven), web unit tests (Vitest) + `tsc --noEmit`, build verification (Gomoku + Photo Wall + Web). Web 测试不再 `|| true`，失败会让流水线红。See `.github/workflows/ci.yml`.
 
+**Flutter 发布构建的 Android 签名**：`flutter.yml` 的 `linux` job 在构建 APK 前会把 Secret `ANDROID_DEBUG_KEYSTORE_B64` 还原成 `~/.android/debug.keystore`（就是本机与原生 Android 端共用的那把 key，sha256 `0fa2ee10…`）。不还原的话每个临时 runner 都会新生成一份 key，**每发一版换一次证书**，装过旧版的设备升级时报「已安装了签名冲突的应用」。tag 构建缺 Secret 直接失败；换机器要重新 `gh secret set`。
+
 ## Key Documentation
 
 - [前端开发指南](web/README.md) / [前端技术文档](web/TECHNICAL_DOCUMENT.md)
