@@ -167,6 +167,8 @@ class _EssayDetailScreenState extends ConsumerState<EssayDetailScreen> {
     );
 
     return Scaffold(
+      // 正文页：画布是白的（列表页才用灰画布）
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: compact ? AppBar(title: const SizedBox.shrink()) : null,
       body: Stack(
         children: <Widget>[

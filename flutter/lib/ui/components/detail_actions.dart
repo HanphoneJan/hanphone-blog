@@ -40,7 +40,8 @@ class CommentInputBar extends StatelessWidget {
       children: <Widget>[
         Divider(color: scheme.outline.withValues(alpha: 0.15)),
         ColoredBox(
-          color: scheme.surfaceContainerLowest,
+          // 详情页是白底，操作条也跟着白，不要压一条灰带
+          color: scheme.surface,
           child: Padding(
             padding: EdgeInsets.only(bottom: bottomInset),
             child: Column(

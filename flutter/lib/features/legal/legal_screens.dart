@@ -106,6 +106,8 @@ class _LegalDocumentScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Scaffold(
+      // 长文阅读页：白底
+      backgroundColor: scheme.surface,
       appBar: AppBar(title: Text(title)),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),

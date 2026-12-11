@@ -247,6 +247,8 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
     );
 
     return Scaffold(
+      // 正文页：画布是白的，正文不落在灰底上（列表页才用灰画布）
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: compact
           ? AppBar(
               title: const SizedBox.shrink(),

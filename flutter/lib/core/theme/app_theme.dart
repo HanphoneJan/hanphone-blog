@@ -84,37 +84,42 @@ abstract final class AppTheme {
     );
   }
 
-  // ---- 白日（对齐 web :root）----
+  // ---- 白日（画布 / 卡片分层）----
+  //
+  // 不再逐值照搬 web 的 :root：那套是「纯白底 + 比底更暗的 #FAFBFD 卡片 + #E2E8F0 描边」，
+  // 白只占页面三分之一，卡片读起来像凹进去的格子。这里改成灰画布上放纯白卡片
+  // （与 android/.../ui/theme/Color.kt 同口径）：
+  // 画布 #F6F6F6（surfaceContainerLowest，scaffold 底色），卡片 #FFFFFF（surface）。
   static const ColorScheme _lightScheme = ColorScheme(
     brightness: Brightness.light,
-    primary: Color(0xFF2563EB),
+    primary: Color(0xFF0066FF),
     onPrimary: Color(0xFFFFFFFF),
-    primaryContainer: Color(0xFFEFF6FF),
-    onPrimaryContainer: Color(0xFF1D4ED8),
-    secondary: Color(0xFF64748B),
+    primaryContainer: Color(0xFFEDF2FF),
+    onPrimaryContainer: Color(0xFF0052CC),
+    secondary: Color(0xFF7B818F),
     onSecondary: Color(0xFFFFFFFF),
-    secondaryContainer: Color(0xFFF1F5F9),
-    onSecondaryContainer: Color(0xFF0F172A),
-    tertiary: Color(0xFF475569),
+    secondaryContainer: Color(0xFFF2F2F2),
+    onSecondaryContainer: Color(0xFF000000),
+    tertiary: Color(0xFF4E5461),
     onTertiary: Color(0xFFFFFFFF),
-    tertiaryContainer: Color(0xFFE2E8F0),
-    onTertiaryContainer: Color(0xFF0F172A),
+    tertiaryContainer: Color(0xFFEBEBEB),
+    onTertiaryContainer: Color(0xFF000000),
     error: Color(0xFFEF4444),
     onError: Color(0xFFFFFFFF),
     errorContainer: Color(0xFFFEE2E2),
     onErrorContainer: Color(0xFF7F1D1D),
-    surface: Color(0xFFFAFBFD),
-    onSurface: Color(0xFF0F172A),
-    surfaceDim: Color(0xFFF1F5F9),
+    surface: Color(0xFFFFFFFF),
+    onSurface: Color(0xFF000000),
+    surfaceDim: Color(0xFFF2F2F2),
     surfaceBright: Color(0xFFFFFFFF),
-    surfaceContainerLowest: Color(0xFFFFFFFF),
-    surfaceContainerLow: Color(0xFFFAFBFD),
-    surfaceContainer: Color(0xFFF8FAFC),
-    surfaceContainerHigh: Color(0xFFF1F5F9),
-    surfaceContainerHighest: Color(0xFFE2E8F0),
-    onSurfaceVariant: Color(0xFF64748B),
-    outline: Color(0xFF94A3B8),
-    outlineVariant: Color(0xFFE2E8F0),
+    surfaceContainerLowest: Color(0xFFF6F6F6),
+    surfaceContainerLow: Color(0xFFFFFFFF),
+    surfaceContainer: Color(0xFFFAFAFA),
+    surfaceContainerHigh: Color(0xFFF2F2F2),
+    surfaceContainerHighest: Color(0xFFEBEBEB),
+    onSurfaceVariant: Color(0xFF7B818F),
+    outline: Color(0xFFA8AEB8),
+    outlineVariant: Color(0xFFEBEBEB),
     shadow: Color(0xFF000000),
     scrim: Color(0xFF000000),
     inverseSurface: Color(0xFF0F172A),
@@ -203,7 +208,9 @@ abstract final class AppTheme {
       textTheme: textTheme,
       scaffoldBackgroundColor: scheme.surfaceContainerLowest,
       appBarTheme: AppBarThemeData(
-        backgroundColor: scheme.surfaceContainerLowest,
+        // 透明：页面自己决定底色（卡片页是灰画布，阅读页是白），顶栏跟着走，
+        // 不用为两种页面各配一套 AppBar 主题
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         foregroundColor: scheme.onSurface,
         elevation: 0,
@@ -222,18 +229,20 @@ abstract final class AppTheme {
         ),
       ),
       dividerTheme: DividerThemeData(
-        color: scheme.outlineVariant.withValues(alpha: 0.7),
+        // 发丝线：不再叠 alpha，否则在 #EBEBEB 上再淡一档，列表分栏会看不见
+        color: scheme.outlineVariant,
         thickness: 0.5,
         space: 1,
       ),
       cardTheme: CardThemeData(
-        elevation: 1,
+        // 卡片是「灰画布上的白纸」：边界靠面差，不靠投影与描边
+        elevation: 0,
         shadowColor: scheme.shadow.withValues(alpha: 0.18),
         surfaceTintColor: Colors.transparent,
         color: scheme.surface,
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: scheme.primary),
       textSelectionTheme: TextSelectionThemeData(

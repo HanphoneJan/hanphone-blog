@@ -728,6 +728,8 @@ class ChatConversationScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // 会话页：白底，气泡才是「浮在纸上」
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: SafeArea(
         top: true,
         bottom: false,

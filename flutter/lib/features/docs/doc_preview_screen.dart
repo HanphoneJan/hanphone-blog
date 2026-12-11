@@ -57,6 +57,8 @@ class _DocPreviewScreenState extends ConsumerState<DocPreviewScreen> {
   Widget build(BuildContext context) {
     final async = ref.watch(docPreviewProvider(_key));
     return Scaffold(
+      // 正文页：白底
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
         title: Text(
           widget.title.isEmpty ? context.tr('文档') : widget.title,
