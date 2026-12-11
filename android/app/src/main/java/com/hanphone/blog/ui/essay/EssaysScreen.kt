@@ -513,7 +513,7 @@ fun EssayDetailScreen(essayId: Long, onBack: () -> Unit, onLogin: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         AppBackBar(title = "", onBack = onBack)
         when {
             loading && essay == null -> Box(Modifier.weight(1f).fillMaxWidth()) { EssayDetailSkeleton() }

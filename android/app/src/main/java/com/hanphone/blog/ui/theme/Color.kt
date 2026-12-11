@@ -3,44 +3,50 @@ package com.hanphone.blog.ui.theme
 import androidx.compose.ui.graphics.Color
 
 /**
- * Material 3 双主题色板 —— 逐一映射 web 端 globals.css 的 CSS 变量：
+ * Material 3 双主题色板。
  *
- * 白日（:root）：--bg #FFFFFF、--card #FAFBFD、--border #E2E8F0、
- *              --text #0F172A、--text-muted #64748B、--primary #2563EB、--danger #EF4444
+ * 白日**不再逐值对齐 web 端的 :root**：web 那套是「纯白底 + 比底更暗的 #FAFBFD 卡片 +
+ * #E2E8F0 描边」，在手机上读起来是「白纸上挖了几块灰格子」——卡片没有浮起来，
+ * 反而像凹陷的输入框（实测整页纯白只占 35%，大面积是灰白卡片）。
+ * 现在按「画布 / 卡片」分层：灰画布上放纯白卡片，边界靠面差而不是线，
+ * 文字用纯黑，彩色只留给主色。黑夜沿用原色板。
+ *
+ * 白日：--canvas #F6F6F6、--surface #FFFFFF、--line #EBEBEB、
+ *       --text #000000、--text-muted #7B818F、--primary #0066FF
  * 黑夜（.dark）：--bg #020617、--card #0F172A(80%)、--border #253A60(40%)、
- *              --text #F1F5F9、--text-muted #94A3B8、--primary #3B82F6
+ *       --text #F1F5F9、--text-muted #94A3B8、--primary #3B82F6
  */
 
-// ---- 白日（对齐 web :root）----
-val LightPrimary = Color(0xFF2563EB)             // --primary (blue-600)
+// ---- 白日（画布 / 卡片分层）----
+val LightPrimary = Color(0xFF0066FF)             // 品牌蓝（原 blue-600 #2563EB 偏暗一档）
 val LightOnPrimary = Color(0xFFFFFFFF)
-val LightPrimaryContainer = Color(0xFFEFF6FF)    // --hover (blue-50)
-val LightOnPrimaryContainer = Color(0xFF1D4ED8)  // --primary-hover (blue-700)
+val LightPrimaryContainer = Color(0xFFEDF2FF)    // 淡蓝底：徽标、选中项
+val LightOnPrimaryContainer = Color(0xFF0052CC)
 
-val LightSecondary = Color(0xFF64748B)           // --text-muted (slate-500)
+val LightSecondary = Color(0xFF7B818F)           // 二级文字（冷灰，不是中性灰）
 val LightOnSecondary = Color(0xFFFFFFFF)
-val LightSecondaryContainer = Color(0xFFF1F5F9)  // slate-100
-val LightOnSecondaryContainer = Color(0xFF0F172A)
+val LightSecondaryContainer = Color(0xFFF2F2F2)
+val LightOnSecondaryContainer = Color(0xFF000000)
 
-val LightTertiary = Color(0xFF475569)            // slate-600（web 无 tertiary，取 slate 系保持统一）
+val LightTertiary = Color(0xFF4E5461)            // 深冷灰：压在灰底上的文字
 val LightOnTertiary = Color(0xFFFFFFFF)
-val LightTertiaryContainer = Color(0xFFE2E8F0)   // slate-200
-val LightOnTertiaryContainer = Color(0xFF0F172A)
+val LightTertiaryContainer = Color(0xFFEBEBEB)
+val LightOnTertiaryContainer = Color(0xFF000000)
 
-val LightBackground = Color(0xFFFFFFFF)          // --bg
-val LightOnBackground = Color(0xFF0F172A)        // --text (slate-900)
-val LightSurface = Color(0xFFFAFBFD)             // --card
-val LightOnSurface = Color(0xFF0F172A)
-val LightSurfaceVariant = Color(0xFFF1F5F9)      // slate-100（≈ --code-bg）
-val LightOnSurfaceVariant = Color(0xFF64748B)    // --text-muted
-val LightOutline = Color(0xFF94A3B8)             // slate-400
-val LightOutlineVariant = Color(0xFFE2E8F0)      // --border
+val LightBackground = Color(0xFFF6F6F6)          // 画布（灰）
+val LightOnBackground = Color(0xFF000000)        // 正文纯黑
+val LightSurface = Color(0xFFFFFFFF)             // 卡片（白）
+val LightOnSurface = Color(0xFF000000)
+val LightSurfaceVariant = Color(0xFFF2F2F2)      // 输入框 / 代码块 / 灰标签底
+val LightOnSurfaceVariant = Color(0xFF7B818F)    // 二级文字
+val LightOutline = Color(0xFFA8AEB8)             // 输入框边框、箭头
+val LightOutlineVariant = Color(0xFFEBEBEB)      // 发丝分隔线
 
 val LightSurfaceContainerLowest = Color(0xFFFFFFFF)
-val LightSurfaceContainerLow = Color(0xFFFAFBFD)    // --card
-val LightSurfaceContainer = Color(0xFFF8FAFC)       // --code-bg (slate-50)
-val LightSurfaceContainerHigh = Color(0xFFF1F5F9)   // slate-100
-val LightSurfaceContainerHighest = Color(0xFFE2E8F0) // slate-200
+val LightSurfaceContainerLow = Color(0xFFFFFFFF)    // 卡片
+val LightSurfaceContainer = Color(0xFFFAFAFA)       // 比卡片低一档：浮层、分组底
+val LightSurfaceContainerHigh = Color(0xFFF2F2F2)
+val LightSurfaceContainerHighest = Color(0xFFEBEBEB)
 
 val LightError = Color(0xFFEF4444)               // --danger
 val LightOnError = Color(0xFFFFFFFF)

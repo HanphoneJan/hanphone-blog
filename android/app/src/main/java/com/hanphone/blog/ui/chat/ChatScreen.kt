@@ -118,7 +118,7 @@ fun ChatScreen(onLogin: () -> Unit) {
         onDispose { ChatSocket.chatUiVisible = false }
     }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         // ===== 头部（紧凑） =====
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("消息", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)

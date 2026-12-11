@@ -75,7 +75,7 @@ fun HomeEntryGrid(onOpen: (HomeEntry) -> Unit, modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(Modifier.padding(vertical = 8.dp)) {
             HomeEntry.entries.chunked(3).forEach { row ->
@@ -167,7 +167,7 @@ private fun EssayPreviewCard(essay: Essay, onClick: () -> Unit) {
         modifier = Modifier.width(220.dp).height(208.dp),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(Modifier.fillMaxSize()) {
             if (image != null) {

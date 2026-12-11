@@ -2,6 +2,7 @@ package com.hanphone.blog.ui.detail
 
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -192,7 +193,7 @@ fun ArticleDetailScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         // 紧凑头部：44dp 行（Scaffold 的 innerPadding 已含状态栏高度，这里无需再加）
         Row(
             Modifier

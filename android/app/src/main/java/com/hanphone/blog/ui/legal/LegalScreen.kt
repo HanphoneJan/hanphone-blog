@@ -1,5 +1,6 @@
 package com.hanphone.blog.ui.legal
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -132,7 +133,7 @@ private fun LegalDocumentScreen(
     sections: List<LegalSection>,
     onBack: () -> Unit
 ) {
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         AppBackBar(title = title, onBack = onBack)
         LazyColumn(
             Modifier.fillMaxSize().padding(horizontal = 20.dp),

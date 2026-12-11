@@ -1,5 +1,6 @@
 package com.hanphone.blog.ui.docs
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -86,7 +87,7 @@ fun DocMarkdownScreen(url: String, title: String, onBack: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         AppBackBar(
             title = title.ifBlank { "文档" },
             onBack = onBack,
