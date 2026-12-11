@@ -10,9 +10,11 @@ void main() {
     const prefs = ThemePreferences();
     final light = AppTheme.resolve(prefs, Brightness.light);
     final dark = AppTheme.resolve(prefs, Brightness.dark);
-    expect(light.colorScheme.primary, const Color(0xFF2563EB));
+    expect(light.colorScheme.primary, const Color(0xFF0066FF));
     expect(dark.colorScheme.primary, const Color(0xFF3B82F6));
-    expect(light.scaffoldBackgroundColor, const Color(0xFFFFFFFF));
+    // 白日画布是灰的（#F6F6F6），卡片才是纯白；见 app_theme.dart 顶部说明
+    expect(light.scaffoldBackgroundColor, const Color(0xFFF6F6F6));
+    expect(light.colorScheme.surface, const Color(0xFFFFFFFF));
   });
 
   test('自定义主色与配色风格生效，纯黑压暗背景', () {
@@ -23,7 +25,7 @@ void main() {
     );
     final light = AppTheme.resolve(prefs, Brightness.light);
     final dark = AppTheme.resolve(prefs, Brightness.dark);
-    expect(light.colorScheme.primary, isNot(const Color(0xFF2563EB)));
+    expect(light.colorScheme.primary, isNot(const Color(0xFF0066FF)));
     expect(dark.colorScheme.surface, Colors.black);
     expect(dark.scaffoldBackgroundColor, Colors.black);
   });
@@ -31,8 +33,8 @@ void main() {
   test('纯黑模式只影响深色主题', () {
     const prefs = ThemePreferences(pureBlack: true);
     final light = AppTheme.resolve(prefs, Brightness.light);
-    expect(light.colorScheme.primary, const Color(0xFF2563EB));
-    expect(light.colorScheme.surface, const Color(0xFFFAFBFD));
+    expect(light.colorScheme.primary, const Color(0xFF0066FF));
+    expect(light.colorScheme.surface, const Color(0xFFFFFFFF));
   });
 
   test('主题偏好 JSON 往返与旧配置迁移', () {
