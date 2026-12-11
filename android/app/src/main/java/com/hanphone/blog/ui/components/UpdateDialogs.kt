@@ -42,6 +42,7 @@ fun UpdateDialogs() {
     val toast = rememberToast()
     val offer by AppUpdateManager.offer.collectAsState()
     val state by AppUpdateManager.state.collectAsState()
+    val backgrounded by AppUpdateManager.backgrounded.collectAsState()
 
     // 「失败 → 重试」需要知道是哪个版本/地址（此时弹窗已关，offer 已消费）
     var lastOffer by remember { mutableStateOf<AppUpdateManager.UpdateInfo?>(null) }
@@ -61,8 +62,10 @@ fun UpdateDialogs() {
         }
     }
 
-    // 下载完成且已有权限：自动拉起系统安装器（安装确认仍由系统负责）
-    LaunchedEffect(state) {
+    // 下载完成且已有权限：自动拉起系统安装器（安装确认仍由系统负责）。
+    // 后台模式下不抢焦点 —— 用户可能正在别处做事，交给通知栏的「点此安装」。
+    LaunchedEffect(state, backgrounded) {
+        if (backgrounded) return@LaunchedEffect
         val ready = state as? AppUpdateManager.State.Ready ?: return@LaunchedEffect
         if (AppUpdateManager.canInstall(context)) {
             runCatching { AppUpdateManager.install(context, ready.file) }
@@ -115,7 +118,7 @@ fun UpdateDialogs() {
 
     // ===== 下载 / 安装 =====
     when (val st = state) {
-        is AppUpdateManager.State.Downloading -> {
+        is AppUpdateManager.State.Downloading -> if (!backgrounded) {
             AlertDialog(
                 onDismissRequest = { AppUpdateManager.cancel() },
                 title = { Text("正在下载 ${st.version}") },
@@ -136,21 +139,26 @@ fun UpdateDialogs() {
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            "下载完成后会直接调起系统安装器，无需跳转浏览器。",
+                            "后台下载时进度会显示在通知栏，可以继续使用 App。",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.outline
                         )
                     }
                 },
-                confirmButton = {
+                dismissButton = {
                     TextButton(onClick = { AppUpdateManager.cancel() }) { Text("取消") }
+                },
+                confirmButton = {
+                    TextButton(onClick = { AppUpdateManager.sendToBackground(context) }) {
+                        Text("后台下载")
+                    }
                 }
             )
         }
 
         is AppUpdateManager.State.Ready -> {
             // 已有权限时由 LaunchedEffect 直接安装；没有权限时引导去系统设置
-            if (!AppUpdateManager.canInstall(context)) {
+            if (!backgrounded && !AppUpdateManager.canInstall(context)) {
                 AlertDialog(
                     onDismissRequest = { AppUpdateManager.reset() },
                     title = { Text("需要安装权限") },

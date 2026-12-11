@@ -105,6 +105,7 @@ fun SettingsScreen(
     // ===== 检查更新（GitHub Release）=====
     var checking by remember { mutableStateOf(false) }
     val autoCheck by context.autoCheckUpdate.collectAsState(initial = true)
+    val updateState by AppUpdateManager.state.collectAsState()
 
     fun checkUpdate() {
         if (checking) return
@@ -142,7 +143,27 @@ fun SettingsScreen(
                         SettingsRow("登录设备", onClick = onOpenSessions)
                     }
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
-                    SettingsRow("检查更新", if (checking) "检查中…" else "当前 v${BuildConfig.VERSION_NAME}", onClick = ::checkUpdate)
+                    SettingsRow(
+                        "检查更新",
+                        when (val st = updateState) {
+                            is AppUpdateManager.State.Downloading -> "下载中 ${st.percent}% · 点按查看"
+                            is AppUpdateManager.State.Ready -> "已下载 ${st.version} · 点按安装"
+                            is AppUpdateManager.State.Failed -> "上次下载失败 · 点按重试"
+                            else -> if (checking) "检查中…" else "当前 v${BuildConfig.VERSION_NAME}"
+                        },
+                        onClick = {
+                            when (val st = updateState) {
+                                // 后台下载中：把弹窗叫回来（进度 / 取消都在那儿）
+                                is AppUpdateManager.State.Downloading ->
+                                    AppUpdateManager.bringToForeground()
+                                is AppUpdateManager.State.Ready -> {
+                                    AppUpdateManager.install(context, st.file)
+                                    AppUpdateManager.reset()
+                                }
+                                else -> checkUpdate()
+                            }
+                        }
+                    )
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
                     SettingsSwitchRow(
                         title = "启动时检查更新",

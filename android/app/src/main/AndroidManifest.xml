@@ -10,6 +10,8 @@
     <!-- 音乐库后台播放：前台服务（媒体播放类型）+ 息屏保持 CPU 唤醒 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- 应用内更新：后台下载 APK（前台服务 dataSync） -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application
@@ -88,6 +90,19 @@
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
+
+        <!-- 应用内更新的后台下载：前台服务保活 + 通知栏进度。
+             stopWithTask=false：用户从最近任务划掉 App 后下载仍继续，不会半路断掉。 -->
+        <service
+            android:name=".data.update.UpdateDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"
+            android:stopWithTask="false" />
+
+        <!-- 通知栏「取消」按钮（服务停掉之后仍要能清通知与半截文件） -->
+        <receiver
+            android:name=".data.update.UpdateActionReceiver"
+            android:exported="false" />
 
         <!-- FCM 推送：前台/数据消息由 onMessageReceived 处理；后台通知消息由系统按默认渠道展示 -->
         <service

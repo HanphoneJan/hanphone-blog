@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.hanphone.blog.BuildConfig
 import com.hanphone.blog.core.autoCheckUpdate
@@ -95,6 +96,13 @@ object AppUpdateManager {
 
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state.asStateFlow()
+
+    /**
+     * 下载是否已经「转入后台」：true 时下载弹窗不再渲染、完成后也不自动拉起安装器，
+     * 进度与安装入口交给通知栏（[UpdateDownloadService]）。
+     */
+    private val _backgrounded = MutableStateFlow(false)
+    val backgrounded: StateFlow<Boolean> = _backgrounded.asStateFlow()
 
     /** 待提示的新版本（手动检查或启动检查发现后由根界面弹窗消费） */
     private val _offer = MutableStateFlow<UpdateInfo?>(null)
@@ -196,7 +204,11 @@ object AppUpdateManager {
         // 每次下载一个代号：旧任务（被取消/被替换）的收尾结果不能再改 UI 状态
         val gen = ++generation
         val app = context.applicationContext
+        _backgrounded.value = false
         _state.value = State.Downloading(version, 0, 0, 0)
+        // 一起手就用前台服务兜住：用户不点「后台下载」也可能直接按 Home 键离开，
+        // 没有前台服务的话下载会被系统回收。
+        startDownloadService(app)
         job = scope.launch {
             try {
                 val file = downloadInternal(app, url, version)
@@ -213,17 +225,48 @@ object AppUpdateManager {
         }
     }
 
+    /** 「后台下载」：保留下载、把进度交给通知栏，App 内弹窗让位给正常使用 */
+    fun sendToBackground(context: Context) {
+        _backgrounded.value = true
+        startDownloadService(context.applicationContext)
+    }
+
+    /** 从设置页重新打开下载弹窗 */
+    fun bringToForeground() {
+        _backgrounded.value = false
+    }
+
     fun cancel() {
         generation++
         job?.cancel()
         job = null
         activeCall?.cancel()
         activeCall = null
+        _backgrounded.value = false
         _state.value = State.Idle
     }
 
     fun reset() {
+        _backgrounded.value = false
         _state.value = State.Idle
+    }
+
+    private fun startDownloadService(context: Context) {
+        runCatching {
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, UpdateDownloadService::class.java)
+            )
+        }
+    }
+
+    /** 停掉前台服务并清掉进度通知（取消 / 回到 App 内安装时用） */
+    fun stopDownloadService(context: Context) {
+        context.applicationContext.stopService(
+            Intent(context.applicationContext, UpdateDownloadService::class.java)
+        )
+        androidx.core.app.NotificationManagerCompat.from(context.applicationContext)
+            .cancel(UpdateNotifications.NOTIFICATION_PROGRESS)
     }
 
     /** 系统是否允许本应用安装 APK（Android 8+ 需要用户授权） */
@@ -242,19 +285,23 @@ object AppUpdateManager {
         runCatching { context.startActivity(installPermissionIntent(context)) }
     }
 
-    /** 调起系统安装器（安装确认仍是系统 UI，这是 Android 的安全要求） */
-    fun install(context: Context, file: File) {
-        if (!file.exists()) return
+    /** 安装器的 Intent（通知栏的 PendingIntent 也要用同一份，所以抽出来） */
+    fun installIntent(context: Context, file: File): Intent {
         val uri = FileProvider.getUriForFile(
             context,
             "${context.packageName}.fileprovider",
             file
         )
-        val intent = Intent(Intent.ACTION_VIEW).apply {
+        return Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(intent)
+    }
+
+    /** 调起系统安装器（安装确认仍是系统 UI，这是 Android 的安全要求） */
+    fun install(context: Context, file: File) {
+        if (!file.exists()) return
+        context.startActivity(installIntent(context, file))
     }
 
     private suspend fun downloadInternal(context: Context, url: String, version: String): File {
