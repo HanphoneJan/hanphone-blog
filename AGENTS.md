@@ -177,7 +177,7 @@ node web/scripts/music-archive.mjs --max-tracks 250     # 手动跑一轮（cron
 
 Three jobs on push/PR to main: server tests (Maven), web unit tests (Vitest) + `tsc --noEmit`, build verification (Gomoku + Photo Wall + Web). Web 测试不再 `|| true`，失败会让流水线红。See `.github/workflows/ci.yml`.
 
-**Flutter 发布构建的 Android 签名**：`flutter.yml` 的 `linux` job 在构建 APK 前会把 Secret `ANDROID_DEBUG_KEYSTORE_B64` 还原成 `~/.android/debug.keystore`（就是本机与原生 Android 端共用的那把 key，sha256 `0fa2ee10…`）。不还原的话每个临时 runner 都会新生成一份 key，**每发一版换一次证书**，装过旧版的设备升级时报「已安装了签名冲突的应用」。tag 构建缺 Secret 直接失败；换机器要重新 `gh secret set`。
+**Flutter 发布构建的 Android 签名**：`flutter.yml` 的 `linux` job 在构建 APK 前会把 Secret `ANDROID_DEBUG_KEYSTORE_B64` 还原成 `~/.android/debug.keystore`（就是本机与原生 Android 端共用的那把 key，sha256 `0fa2ee10…`）。不还原的话每个临时 runner 都会新生成一份 key，**每发一版换一次证书**，装过旧版的设备升级时报「已安装了签名冲突的应用」。tag 构建缺 Secret 直接失败；换机器要重新 `gh secret set`。签名配置在 `flutter/android/app/build.gradle.kts` 里**显式**指向 `$HOME/.android/debug.keystore`（走 AGP 默认 debug 配置时，CI 上还原好的 key 会被忽略，实测产出了另一把证书）；`tool/package_android.sh` 在打包后逐个 APK 校验证书指纹，不一致直接失败。
 
 ## Key Documentation
 

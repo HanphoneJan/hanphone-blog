@@ -29,11 +29,27 @@ android {
         versionName = flutter.versionName
     }
 
+    // 自分发的固定签名：**不要**用 signingConfigs.getByName("debug")。
+    // 走默认 debug 配置时，AGP 自己去猜 ~/.android/debug.keystore 的位置，
+    // CI 里把文件还原到 $HOME/.android 之后实测仍被忽略（还原了 key，
+    // 产出的 APK 却是另一把证书 → 装不上旧版本）。这里把路径写死成同一个文件：
+    //   本机：$HOME/.android/debug.keystore
+    //   CI  ：构建前把仓库 Secret 还原到同一位置
+    // 于是本机与每个 runner 出的包证书一致，旧版本才能覆盖升级。
+    signingConfigs {
+        create("release") {
+            val keystore = System.getenv("HANPHONE_KEYSTORE")
+                ?: "${System.getProperty("user.home")}/.android/debug.keystore"
+            storeFile = file(keystore)
+            storePassword = System.getenv("HANPHONE_KEYSTORE_PASSWORD") ?: "android"
+            keyAlias = System.getenv("HANPHONE_KEY_ALIAS") ?: "androiddebugkey"
+            keyPassword = System.getenv("HANPHONE_KEY_PASSWORD") ?: "android"
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }

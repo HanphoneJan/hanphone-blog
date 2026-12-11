@@ -20,6 +20,35 @@ cp "$SRC/app-arm64-v8a-release.apk" "$OUT/hanphone-blog_${VERSION}_android-armv8
 cp "$SRC/app-armeabi-v7a-release.apk" "$OUT/hanphone-blog_${VERSION}_android-armv7.apk"
 cp "$SRC/app-x86_64-release.apk" "$OUT/hanphone-blog_${VERSION}_android-amd64.apk"
 
+# 证书必须与本机/原生端那把 key 一致，否则装过旧版本的设备升级时报「签名冲突」。
+# （AGP 的默认 debug 配置在 CI 上并不可靠：把 key 还原到 $HOME/.android 后仍被忽略，
+#  详见 android/app/build.gradle.kts 里的 release signingConfig。）
+EXPECTED_CERT="0fa2ee10d94a859d0af2d0fbf150e0c4a25892b9b356c5cd174b979198f2a45a"
+SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+APKSIGNER="$(ls -1 "$SDK_DIR"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1 || true)"
+if [[ -z "$APKSIGNER" ]]; then
+  echo "找不到 apksigner（ANDROID_HOME=$SDK_DIR），无法校验签名" >&2
+  exit 1
+fi
+for apk in "$OUT/hanphone-blog_${VERSION}_android-armv8.apk" \
+           "$OUT/hanphone-blog_${VERSION}_android-armv7.apk" \
+           "$OUT/hanphone-blog_${VERSION}_android-amd64.apk"; do
+  # APK 是 v2/v3 签名，keytool -printcert -jarfile 会报「不是已签名的 jar」，必须用 apksigner
+  info="$("$APKSIGNER" verify --print-certs "$apk" 2>/dev/null || true)"
+  # 输出格式随 build-tools 版本变（旧版 "Signer #1 certificate SHA-256 digest: ..."，
+  # 新版 "V2 Signer: certificate SHA-256 digest: ..."），只认 "SHA-256 digest:" 之后的串
+  digests="$(printf '%s\n' "$info" | sed -n 's/.*SHA-256 digest: //p' | tr -d ' ')"
+  cert="${digests%%$'\n'*}"
+  cert="${cert//:/}"
+  cert="${cert,,}"
+  if [[ "$cert" != "$EXPECTED_CERT" ]]; then
+    echo "签名证书不对：$(basename "$apk") -> ${cert:-未知}" >&2
+    echo "期望 $EXPECTED_CERT；这样发出去安装会报「已安装了签名冲突的应用」。" >&2
+    exit 1
+  fi
+done
+echo "✓ 三架构 APK 签名与固定证书一致"
+
 ls -lh "$OUT/hanphone-blog_${VERSION}_android-armv8.apk" \
   "$OUT/hanphone-blog_${VERSION}_android-armv7.apk" \
   "$OUT/hanphone-blog_${VERSION}_android-amd64.apk"
