@@ -6,7 +6,7 @@ abstract final class AppConfig {
   /// **必须与 pubspec.yaml 的 version 前两段保持一致**：这里是构建期常量，
   /// 不会自动跟着 pubspec 走；不同步的后果是「刚更新完仍然提示有新版本」
   /// （1.1.5 的包还自称 1.1.4 就是这样）。`test/core/version_test.dart` 会拦住。
-  static const String version = '1.1.6';
+  static const String version = '1.1.7';
 
   /// 站点根地址（照片墙等站内页面、OAuth 中转页）。
   static const String siteBase = String.fromEnvironment(
