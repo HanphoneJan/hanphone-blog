@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.hanphone.blog.ui.components.PullRefresh
+import com.hanphone.blog.ui.components.cardBorder
 import com.hanphone.blog.ui.components.RecommendStar
 import com.hanphone.blog.ui.components.AppBackBar
 import com.hanphone.blog.data.cache.ImageCaches
@@ -164,7 +166,7 @@ fun ProjectsScreen(onBack: () -> Unit, onOpenUrl: (url: String, title: String) -
 /** 完整项目大卡片：图片左置 + 标题/描述/技术栈 */
 @Composable
 private fun LargeProjectCard(project: Project, onClick: () -> Unit) {
-    Card(
+    OutlinedCard(border = cardBorder(),
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -211,7 +213,7 @@ private fun LargeProjectCard(project: Project, onClick: () -> Unit) {
 /** 小卡片（工具箱/小游戏/小练习）：图片上置 + 内容下置 */
 @Composable
 private fun SmallProjectCard(project: Project, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Card(
+    OutlinedCard(border = cardBorder(),
         onClick = onClick,
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
@@ -306,7 +308,7 @@ private fun ProjectGridSkeleton(modifier: Modifier = Modifier) {
     ) {
         SkeletonBox(Modifier.width(96.dp).height(18.dp), RoundedCornerShape(4.dp))
         repeat(2) {
-            Card(
+            OutlinedCard(border = cardBorder(),
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),

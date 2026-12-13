@@ -1,35 +1,22 @@
 package com.hanphone.blog.ui.login
 
 import android.widget.Toast
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,31 +27,28 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.hanphone.blog.R
-import com.hanphone.blog.ui.components.rememberToast
-import com.hanphone.blog.ui.components.AppBackBar
-import com.hanphone.blog.ui.components.imeLiftAboveKeyboard
 import com.hanphone.blog.core.applyLogin
 import com.hanphone.blog.data.repo.BlogRepository
+import com.hanphone.blog.ui.components.AppBackBar
+import com.hanphone.blog.ui.components.FormCard
+import com.hanphone.blog.ui.components.FormDivider
+import com.hanphone.blog.ui.components.FormField
+import com.hanphone.blog.ui.components.imeLiftAboveKeyboard
+import com.hanphone.blog.ui.components.rememberToast
+import com.hanphone.blog.util.passwordError
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import com.hanphone.blog.util.passwordError
-
-private val PASSWORD_PATTERN = Regex("^(?=.*[A-Za-z])(?=.*\\d).+$")
 
 /**
  * 注册页：用户名/昵称/邮箱 + 邮箱验证码 + 密码。
  * 注册成功后后端直接返回 token，自动登录并返回。
+ *
+ * 版式与登录页同一套：无品牌区、行式表单卡；验证码按钮留在邮箱行右侧（不挪位置）。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RegisterScreen(onBack: () -> Unit, onSuccess: () -> Unit) {
     val context = LocalContext.current
@@ -127,29 +111,77 @@ fun RegisterScreen(onBack: () -> Unit, onSuccess: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         AppBackBar(title = "", onBack = onBack)
         Column(
-            Modifier.fillMaxSize().imeLiftAboveKeyboard().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            Modifier
+                .fillMaxSize()
+                .imeLiftAboveKeyboard()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Image(
-                painter = painterResource(R.drawable.ic_blog),
-                contentDescription = "云林有风",
-                modifier = Modifier.size(68.dp).clip(CircleShape).align(Alignment.CenterHorizontally),
-                contentScale = ContentScale.Crop
-            )
-            Text("注册云林有风", style = MaterialTheme.typography.titleLarge, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp))
-
-            OutlinedTextField(username, { username = it }, label = { Text("用户名") }, singleLine = true, modifier = Modifier.fillMaxWidth(), textStyle = MaterialTheme.typography.bodyMedium)
-            OutlinedTextField(nickname, { nickname = it }, label = { Text("昵称（可选）") }, singleLine = true, modifier = Modifier.fillMaxWidth(), textStyle = MaterialTheme.typography.bodyMedium)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(email, { email = it }, label = { Text("邮箱") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.weight(1f), textStyle = MaterialTheme.typography.bodyMedium)
-                OutlinedButton(onClick = { sendCaptcha() }, enabled = countdown == 0, modifier = Modifier.height(56.dp)) {
-                    Text(if (countdown > 0) "${countdown}s" else "获取验证码")
-                }
+            FormCard {
+                FormField(
+                    value = username,
+                    onValueChange = { username = it },
+                    label = "用户名",
+                    placeholder = "请输入用户名",
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+                )
+                FormDivider()
+                FormField(
+                    value = nickname,
+                    onValueChange = { nickname = it },
+                    label = "昵称",
+                    placeholder = "选填",
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+                )
+                FormDivider()
+                FormField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = "邮箱",
+                    placeholder = "请输入邮箱",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                    trailing = {
+                        OutlinedButton(
+                            onClick = { sendCaptcha() },
+                            enabled = countdown == 0,
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
+                            modifier = Modifier.height(32.dp)
+                        ) {
+                            Text(
+                                if (countdown > 0) "${countdown}s" else "获取验证码",
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    }
+                )
+                FormDivider()
+                FormField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = "密码",
+                    placeholder = "字母 + 数字",
+                    mask = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next)
+                )
+                FormDivider()
+                FormField(
+                    value = captcha,
+                    onValueChange = { captcha = it },
+                    label = "验证码",
+                    placeholder = "邮箱验证码",
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { if (!sending) doRegister() })
+                )
             }
-            OutlinedTextField(password, { password = it }, label = { Text("密码") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { doRegister() }), modifier = Modifier.fillMaxWidth(), textStyle = MaterialTheme.typography.bodyMedium)
-            OutlinedTextField(captcha, { captcha = it }, label = { Text("邮箱验证码") }, singleLine = true, modifier = Modifier.fillMaxWidth(), textStyle = MaterialTheme.typography.bodyMedium)
 
-            Button(onClick = { doRegister() }, enabled = !sending, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            Button(
+                onClick = { doRegister() },
+                enabled = !sending,
+                modifier = Modifier.fillMaxWidth().height(40.dp),
+                shape = RoundedCornerShape(10.dp)
+            ) {
                 Text(if (sending) "注册中…" else "注册并登录")
             }
             TextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterHorizontally)) {

@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/breakpoints.dart';
 import '../../core/auth/auth_controller.dart';
 import '../../core/config.dart';
 import '../../core/i18n/l10n.dart';
@@ -14,7 +13,6 @@ import '../../ui/components/content_width.dart';
 import '../../ui/components/section_header.dart';
 import '../../ui/components/user_widgets.dart';
 import '../notification/notification_provider.dart';
-import 'profile_edit_dialog.dart';
 
 /// 我的：布局对齐原生 `ProfileScreen` —— 居中身份区 + 站点统计卡片 + 账号入口卡片，
 /// 页面顶部不再重复「我的」标题（底部导航已经说明了当前页面）。
@@ -55,18 +53,8 @@ class ProfileScreen extends ConsumerWidget {
                     ? _GuestIdentity(onLogin: () => context.push('/login'))
                     : _UserIdentity(
                         user: user,
-                        onEdit: () {
-                          // 窄屏（原生手机）点头像直接弹「编辑资料」；
-                          // 桌面保持整页编辑。
-                          final compact = breakpointOf(
-                            MediaQuery.sizeOf(context).width,
-                          ).isCompact;
-                          if (compact) {
-                            showProfileEditDialog(context, user);
-                          } else {
-                            context.push('/me/edit');
-                          }
-                        },
+                        // 一律整页编辑：弹窗装不下行式表单（见 showProfileEditDialog 注释）
+                        onEdit: () => context.push('/me/edit'),
                       ),
                 const SizedBox(height: 20),
                 _StatsCard(stats: stats, visits: visits),

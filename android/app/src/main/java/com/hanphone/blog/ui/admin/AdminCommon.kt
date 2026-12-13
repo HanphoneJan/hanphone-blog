@@ -37,7 +37,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -63,6 +62,8 @@ import com.hanphone.blog.util.resolveImageUrl
 import com.hanphone.blog.ui.components.AppBackBar
 import com.hanphone.blog.ui.components.PullRefresh
 import com.hanphone.blog.ui.components.PullRefreshHost
+import com.hanphone.blog.ui.components.FormField
+import com.hanphone.blog.ui.components.FormSwitchRow
 import com.hanphone.blog.ui.theme.RecommendGold
 
 /**
@@ -259,7 +260,12 @@ fun AdminChip(text: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** 后台表单输入框：统一 48dp 紧凑高度 */
+/**
+ * 后台表单输入框：行式（label 左列 84dp、52dp 行、16sp 值、空值 #B0B6C3）。
+ *
+ * 与登录/注册/友链申请同一套口径（见 `ui/components/FormField.kt`）。
+ * 多行文本改用 `stacked`（label 在上），避免 84dp 列把值挤窄。
+ */
 @Composable
 fun AdminField(
     value: String,
@@ -272,42 +278,24 @@ fun AdminField(
     keyboardType: androidx.compose.ui.text.input.KeyboardType = androidx.compose.ui.text.input.KeyboardType.Text,
     password: Boolean = false
 ) {
-    OutlinedTextField(
+    FormField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label) },
-        placeholder = placeholder?.let { { Text(it) } },
+        label = label,
+        modifier = modifier,
+        placeholder = placeholder,
         singleLine = singleLine,
         minLines = minLines,
-        visualTransformation = if (password) {
-            androidx.compose.ui.text.input.PasswordVisualTransformation()
-        } else {
-            androidx.compose.ui.text.input.VisualTransformation.None
-        },
-        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = keyboardType),
-        modifier = modifier.fillMaxWidth()
+        mask = password,
+        stacked = !singleLine || minLines > 1,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = keyboardType)
     )
 }
 
 /** 开关行 */
 @Composable
 fun AdminSwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, subtitle: String = "") {
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium)
-            if (subtitle.isNotBlank()) {
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        Switch(checked = checked, onCheckedChange = onChange)
-    }
+    FormSwitchRow(label = title, checked = checked, onCheckedChange = onChange, subtitle = subtitle)
 }
 
 /** 下拉选择（分类、flag、项目类型等） */

@@ -135,6 +135,33 @@ class BlogRepository(private val api: BlogApi = ApiClient.api) {
     suspend fun search(query: String, type: String? = null, limit: Int = 20): ApiResult<List<SearchResultItem>> =
         withContext(Dispatchers.IO) { api.search(query, type, limit) }
 
+    /** 猜你想搜：热搜词（失败/为空由调用方整块不显示，不弹错） */
+    suspend fun hotSearchKeywords(limit: Int = 8): ApiResult<List<String>> =
+        withContext(Dispatchers.IO) { api.searchHot(limit) }
+
+    /**
+     * 「猜你想搜」的取值（一处收敛兜底，页面只读结果）：
+     * 1. `/search/hot?limit=` 热搜词（后端已带「热门标签」兜底）；
+     * 2. 失败（非 200 / `flag=false` / 空列表）→ 用已有的 `/getFullTagList` 取前 [limit] 个标签名；
+     * 3. 都失败 → 空列表，调用方整块不显示、不提示。
+     */
+    suspend fun suggestKeywords(limit: Int = 8): List<String> {
+        val hot = runCatching { hotSearchKeywords(limit) }.getOrNull()
+        if (hot != null && hot.flag) {
+            val words = hot.data.orEmpty().map { it.trim() }.filter { it.isNotEmpty() }.take(limit)
+            if (words.isNotEmpty()) return words
+        }
+        val tags = runCatching { fullTags() }.getOrNull()
+        if (tags?.flag == true) {
+            return tags.data.orEmpty().map { it.name.trim() }.filter { it.isNotEmpty() }.take(limit)
+        }
+        return emptyList()
+    }
+
+    /** 搜索关键词旁路统计：服务端永远成功；调用方 fire-and-forget，不要 await、失败不提示 */
+    suspend fun recordSearchKeyword(word: String): ApiResult<Boolean> =
+        withContext(Dispatchers.IO) { api.recordSearchKeyword(mapOf("keyword" to word)) }
+
     /** 全部公开项目（type 可为 null 拉全量，前端分组筛选） */
     suspend fun projects(type: Int? = null): ApiResult<List<Project>> =
         withContext(Dispatchers.IO) { api.projects(type) }

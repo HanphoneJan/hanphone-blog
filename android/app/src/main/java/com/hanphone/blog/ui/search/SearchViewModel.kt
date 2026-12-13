@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.hanphone.blog.data.SearchHistoryStore
 import com.hanphone.blog.data.cache.MemoryCache
 import com.hanphone.blog.data.model.SearchResultItem
 import com.hanphone.blog.ui.components.PullRefreshHost
@@ -13,6 +14,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -48,6 +52,22 @@ class SearchViewModel @Inject constructor(
 
     override var refreshing by mutableStateOf(false)
         private set
+
+    /** 猜你想搜：进入页面请求一次（热搜 → 标签兜底，都失败就空 → 页面整块不显示） */
+    var hotWords by mutableStateOf<List<String>>(emptyList())
+        private set
+
+    /** 本机搜索记录（DataStore，最近优先、最多 10 条） */
+    val history: StateFlow<List<String>> = SearchHistoryStore.history
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    init {
+        // 兜底链只在 repo.suggestKeywords 里维护一份（/search/hot → /getFullTagList → 空）
+        viewModelScope.launch {
+            val words = runCatching { repo.suggestKeywords(8) }.getOrDefault(emptyList())
+            if (words.isNotEmpty()) hotWords = words
+        }
+    }
 
     private var debounceJob: Job? = null
 
@@ -90,6 +110,43 @@ class SearchViewModel @Inject constructor(
     }
 
     fun submit() = doSearch(force = false)
+
+    /**
+     * 用户「提交搜索」（回车 / 软键盘搜索键）：先记本机历史 + 上报旁路统计，再照常搜索。
+     * 防抖自动搜不记历史（那只是输入停顿），只有明确提交才算一次搜索。
+     */
+    fun submitByUser() {
+        rememberKeyword(query)
+        submit()
+    }
+
+    /** 点历史词 / 热词：填入搜索框并立即搜索（跳过 350ms 防抖） */
+    fun searchKeyword(word: String) {
+        val w = word.trim()
+        if (w.isEmpty()) return
+        onQueryChange(w)      // 同步 query 并作废在飞的旧词请求
+        debounceJob?.cancel() // 点了词条就不再等防抖
+        rememberKeyword(w)
+        doSearch(force = false)
+    }
+
+    /** 删除一条搜索记录 */
+    fun removeHistory(word: String) {
+        viewModelScope.launch { runCatching { SearchHistoryStore.remove(word) } }
+    }
+
+    /** 清空搜索记录 */
+    fun clearHistory() {
+        viewModelScope.launch { runCatching { SearchHistoryStore.clear() } }
+    }
+
+    /** 提交搜索的副作用：本机历史 + 服务端关键词统计。都不 await、失败不提示（纯旁路） */
+    private fun rememberKeyword(word: String) {
+        val w = word.trim()
+        if (w.isEmpty()) return
+        viewModelScope.launch { runCatching { SearchHistoryStore.add(w) } }
+        viewModelScope.launch { runCatching { repo.recordSearchKeyword(w) } }
+    }
 
     /** 下拉刷新：作废「该词 + 该类型」的缓存、强制走网络；用 refreshing 走顶部指示器（不闪骨架屏） */
     override fun refresh() = doSearch(force = true)

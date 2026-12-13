@@ -5,6 +5,7 @@ import com.hanphone.blog.core.AuthData
 import com.hanphone.blog.core.saveAuth
 import com.hanphone.blog.data.auth.TokenStore
 import com.hanphone.blog.data.cache.ContentStore
+import com.hanphone.blog.data.SearchHistoryStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -45,6 +46,8 @@ class BlogApplication : Application() {
             }
         }
         ContentStore.init(this)
+        // 搜索记录只存本机（DataStore）；清理缓存不应该清掉它
+        SearchHistoryStore.init(this)
         ImageCaches.init(this)
         PushNotifications.init(this)
         // 音乐播放通知渠道（前台服务通知；服务里也会幂等再建一次）

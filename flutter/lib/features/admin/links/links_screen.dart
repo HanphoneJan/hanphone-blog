@@ -326,163 +326,123 @@ class _LinkDialogState extends State<_LinkDialog> {
   @override
   Widget build(BuildContext context) {
     final apply = widget.initial?.applyText ?? '';
-    return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760, maxHeight: 760),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Text(
-                widget.initial == null
-                    ? context.tr('新增友链')
-                    : context.tr('编辑友链'),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 12),
-              Flexible(
-                child: SingleChildScrollView(
+    return AdminFormPage(
+      title: widget.initial == null
+          ? context.tr('新增友链')
+          : context.tr('编辑友链'),
+      onSave: _save,
+      saving: _saving,
+      children: <Widget>[
+              if (apply.isNotEmpty) ...<Widget>[
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest
+                        .withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      if (apply.isNotEmpty) ...<Widget>[
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .surfaceContainerHighest
-                                .withValues(alpha: 0.5),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text(context.tr('申请原文')),
-                              const SizedBox(height: 4),
-                              Text(
-                                apply,
-                                maxLines: 4,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                              TextButton(
-                                onPressed: _applyParsed,
-                                child: Text(context.tr('解析文本填入表单')),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-                      AdminField(controller: _name, label: context.tr('名称')),
-                      const SizedBox(height: 10),
-                      AdminField(
-                        controller: _url,
-                        label: context.tr('链接'),
-                        hint: 'https://',
+                      Text(context.tr('申请原文')),
+                      const SizedBox(height: 4),
+                      Text(
+                        apply,
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
-                      const SizedBox(height: 10),
-                      AdminField(
-                        controller: _linkUrl,
-                        label: context.tr('回访链接'),
-                        hint: context.tr('可留空'),
+                      TextButton(
+                        onPressed: _applyParsed,
+                        child: Text(context.tr('解析文本填入表单')),
                       ),
-                      const SizedBox(height: 10),
-                      AdminField(
-                        controller: _description,
-                        label: context.tr('简介'),
-                        maxLines: 2,
-                        minLines: 2,
-                      ),
-                      const SizedBox(height: 10),
-                      ImageInputField(
-                        value: _avatar,
-                        onChanged: (value) => setState(() => _avatar = value),
-                        label: context.tr('头像'),
-                        uploading: _uploadingAvatar,
-                        onPick: _pickAvatar,
-                        round: true,
-                      ),
-                      const SizedBox(height: 10),
-                      ImageInputField(
-                        value: _siteshot,
-                        onChanged: (value) => setState(() => _siteshot = value),
-                        label: context.tr('站点截图'),
-                        uploading: _uploadingSiteshot,
-                        onPick: _pickSiteshot,
-                      ),
-                      const SizedBox(height: 10),
-                      AdminField(
-                        controller: _rss,
-                        label: context.tr('RSS 地址'),
-                        hint: context.tr('可留空'),
-                      ),
-                      const SizedBox(height: 10),
-                      AdminField(
-                        controller: _nickname,
-                        label: context.tr('站长昵称'),
-                        hint: context.tr('可留空'),
-                      ),
-                      const SizedBox(height: 10),
-                      AdminField(
-                        controller: _color,
-                        label: context.tr('主题颜色'),
-                        hint: context.tr('可留空，如 #1890ff'),
-                      ),
-                      const SizedBox(height: 8),
-                      AdminSwitchRow(
-                        context.tr('上线（审核通过）'),
-                        value: _published,
-                        onChanged: (value) =>
-                            setState(() => _published = value),
-                      ),
-                      AdminSwitchRow(
-                        context.tr('推荐'),
-                        value: _recommend,
-                        onChanged: (value) =>
-                            setState(() => _recommend = value),
-                      ),
-                      if (_error != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Text(
-                            _error!,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                          ),
-                        ),
                     ],
                   ),
                 ),
+                const SizedBox(height: 10),
+              ],
+              AdminField(controller: _name, label: context.tr('名称')),
+              const SizedBox(height: 10),
+              AdminField(
+                controller: _url,
+                label: context.tr('链接'),
+                hint: 'https://',
+              ),
+              const SizedBox(height: 10),
+              AdminField(
+                controller: _linkUrl,
+                label: context.tr('回访链接'),
+                hint: context.tr('可留空'),
+              ),
+              const SizedBox(height: 10),
+              AdminField(
+                controller: _description,
+                label: context.tr('简介'),
+                maxLines: 2,
+                minLines: 2,
+              ),
+              const SizedBox(height: 10),
+              ImageInputField(
+                value: _avatar,
+                onChanged: (value) => setState(() => _avatar = value),
+                label: context.tr('头像'),
+                uploading: _uploadingAvatar,
+                onPick: _pickAvatar,
+                round: true,
+              ),
+              const SizedBox(height: 10),
+              ImageInputField(
+                value: _siteshot,
+                onChanged: (value) => setState(() => _siteshot = value),
+                label: context.tr('站点截图'),
+                uploading: _uploadingSiteshot,
+                onPick: _pickSiteshot,
+              ),
+              const SizedBox(height: 10),
+              AdminField(
+                controller: _rss,
+                label: context.tr('RSS 地址'),
+                hint: context.tr('可留空'),
+              ),
+              const SizedBox(height: 10),
+              AdminField(
+                controller: _nickname,
+                label: context.tr('站长昵称'),
+                hint: context.tr('可留空'),
+              ),
+              const SizedBox(height: 10),
+              AdminField(
+                controller: _color,
+                label: context.tr('主题颜色'),
+                hint: context.tr('可留空，如 #1890ff'),
               ),
               const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: <Widget>[
-                  TextButton(
-                    onPressed: _saving
-                        ? null
-                        : () => Navigator.of(context).pop(),
-                    child: Text(context.tr('取消')),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: _saving ? null : _save,
-                    child: Text(
-                      _saving ? context.tr('保存中…') : context.tr('保存'),
+              AdminSwitchRow(
+                context.tr('上线（审核通过）'),
+                value: _published,
+                onChanged: (value) =>
+                    setState(() => _published = value),
+              ),
+              AdminSwitchRow(
+                context.tr('推荐'),
+                value: _recommend,
+                onChanged: (value) =>
+                    setState(() => _recommend = value),
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
                     ),
                   ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+                ),
+],
     );
   }
 }

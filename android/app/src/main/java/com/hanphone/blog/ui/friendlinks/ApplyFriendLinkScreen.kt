@@ -41,6 +41,9 @@ import com.hanphone.blog.data.api.ApiClient
 import com.hanphone.blog.data.repo.BlogRepository
 import com.hanphone.blog.data.repo.FileRepository
 import com.hanphone.blog.ui.components.AppBackBar
+import com.hanphone.blog.ui.components.FormCard
+import com.hanphone.blog.ui.components.FormDivider
+import com.hanphone.blog.ui.components.FormField
 import com.hanphone.blog.ui.components.imeLiftAboveKeyboard
 import com.hanphone.blog.ui.components.rememberToast
 import com.hanphone.blog.util.MediaPicker
@@ -192,118 +195,103 @@ fun ApplyFriendLinkScreen(onBack: () -> Unit, onDone: () -> Unit = onBack) {
             }
 
             if (mode == ApplyMode.FORM) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("网站名称") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    textStyle = MaterialTheme.typography.bodyMedium
-                )
-                OutlinedTextField(
-                    value = url,
-                    onValueChange = { url = it },
-                    label = { Text("网站地址") },
-                    placeholder = { Text("https://example.com") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
-                    modifier = Modifier.fillMaxWidth(),
-                    textStyle = MaterialTheme.typography.bodyMedium
-                )
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text("网站描述") },
-                    minLines = 2,
-                    maxLines = 4,
-                    modifier = Modifier.fillMaxWidth(),
-                    textStyle = MaterialTheme.typography.bodyMedium
-                )
-                OutlinedTextField(
-                    value = nickname,
-                    onValueChange = { nickname = it },
-                    label = { Text("站长昵称（可选）") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    textStyle = MaterialTheme.typography.bodyMedium
-                )
-                OutlinedTextField(
-                    value = avatar,
-                    onValueChange = { avatar = it },
-                    label = { Text("头像地址（可选）") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    modifier = Modifier.fillMaxWidth(),
-                    textStyle = MaterialTheme.typography.bodyMedium
-                )
-                ImageUploadRow(
-                    url = avatar,
-                    uploading = uploadingAvatar,
-                    label = "可从相册上传头像",
-                    onPick = { avatarPicker.launch("image/*") }
-                )
-                OutlinedTextField(
-                    value = siteshot,
-                    onValueChange = { siteshot = it },
-                    label = { Text("站点截图（可选）") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    modifier = Modifier.fillMaxWidth(),
-                    textStyle = MaterialTheme.typography.bodyMedium
-                )
-                ImageUploadRow(
-                    url = siteshot,
-                    uploading = uploadingSiteshot,
-                    label = "可从相册上传站点截图",
-                    onPick = { siteshotPicker.launch("image/*") }
-                )
-                OutlinedTextField(
-                    value = rss,
-                    onValueChange = { rss = it },
-                    label = { Text("RSS 地址（可选）") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    modifier = Modifier.fillMaxWidth(),
-                    textStyle = MaterialTheme.typography.bodyMedium
-                )
-                OutlinedTextField(
-                    value = color,
-                    onValueChange = { color = it },
-                    label = { Text("主题颜色（可选）") },
-                    placeholder = { Text("#1890ff") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    textStyle = MaterialTheme.typography.bodyMedium
-                )
-            } else {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                        Text(
-                            "粘贴 JSON / YAML / 中文键值对均可，例如：",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            "名称: 云林有风\n链接: https://example.com\n描述: 一句话介绍\n头像 / 截图 / RSS / 昵称 / 颜色（可选）",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
-                    }
+                FormCard {
+                    FormField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = "网站名称",
+                        placeholder = "请输入网站名称"
+                    )
+                    FormDivider()
+                    FormField(
+                        value = url,
+                        onValueChange = { url = it },
+                        label = "网站地址",
+                        placeholder = "https://example.com",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next)
+                    )
+                    FormDivider()
+                    FormField(
+                        value = description,
+                        onValueChange = { description = it },
+                        label = "网站描述",
+                        placeholder = "一句话介绍",
+                        singleLine = false,
+                        minLines = 2
+                    )
                 }
-                OutlinedTextField(
-                    value = applyText,
-                    onValueChange = { applyText = it },
-                    label = { Text("站点信息") },
-                    placeholder = { Text("直接粘贴网站友链代码或键值文本") },
-                    minLines = 8,
-                    modifier = Modifier.fillMaxWidth(),
-                    textStyle = MaterialTheme.typography.bodyMedium
+
+                FormCard {
+                    FormField(
+                        value = nickname,
+                        onValueChange = { nickname = it },
+                        label = "昵称",
+                        placeholder = "站长昵称（选填）"
+                    )
+                    FormDivider()
+                    FormField(
+                        value = avatar,
+                        onValueChange = { avatar = it },
+                        label = "头像",
+                        placeholder = "图片地址（选填）",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
+                    )
+                    ImageUploadRow(
+                        url = avatar,
+                        uploading = uploadingAvatar,
+                        label = "可从相册上传头像",
+                        onPick = { avatarPicker.launch("image/*") }
+                    )
+                }
+
+                FormCard {
+                    FormField(
+                        value = siteshot,
+                        onValueChange = { siteshot = it },
+                        label = "截图",
+                        placeholder = "站点截图地址（选填）",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
+                    )
+                    ImageUploadRow(
+                        url = siteshot,
+                        uploading = uploadingSiteshot,
+                        label = "可从相册上传站点截图",
+                        onPick = { siteshotPicker.launch("image/*") }
+                    )
+                    FormDivider()
+                    FormField(
+                        value = rss,
+                        onValueChange = { rss = it },
+                        label = "RSS",
+                        placeholder = "RSS 地址（选填）",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
+                    )
+                    FormDivider()
+                    FormField(
+                        value = color,
+                        onValueChange = { color = it },
+                        label = "颜色",
+                        placeholder = "#1890ff（选填）"
+                    )
+                }
+            } else {
+                Text(
+                    "粘贴 JSON / YAML / 中文键值对均可，例如：\n名称: 云林有风 · 链接: https://example.com · 描述: 一句话介绍\n头像 / 截图 / RSS / 昵称 / 颜色（可选）",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp)
                 )
+                FormCard {
+                    FormField(
+                        value = applyText,
+                        onValueChange = { applyText = it },
+                        label = "站点信息",
+                        placeholder = "直接粘贴网站友链代码或键值文本",
+                        singleLine = false,
+                        minLines = 8,
+                        stacked = true
+                    )
+                }
             }
 
             Button(

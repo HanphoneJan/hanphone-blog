@@ -69,10 +69,12 @@ class AdminProjectsScreen extends ConsumerWidget {
     AdminProjectsController controller,
     Project? project,
   ) {
-    return showDialog<void>(
-      context: context,
-      builder: (context) =>
-          _ProjectDialog(initial: project, controller: controller),
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (context) =>
+            _ProjectDialog(initial: project, controller: controller),
+      ),
     );
   }
 }
@@ -250,122 +252,82 @@ class _ProjectDialogState extends State<_ProjectDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720, maxHeight: 720),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Text(
-                widget.initial == null
-                    ? context.tr('新增项目')
-                    : context.tr('编辑项目'),
-                style: Theme.of(context).textTheme.titleMedium,
+    return AdminFormPage(
+      title: widget.initial == null
+          ? context.tr('新增项目')
+          : context.tr('编辑项目'),
+      onSave: _save,
+      saving: _saving,
+      children: <Widget>[
+              AdminField(controller: _title, label: context.tr('标题')),
+              const SizedBox(height: 10),
+              AdminField(
+                controller: _content,
+                label: context.tr('简介'),
+                maxLines: 3,
+                minLines: 3,
               ),
-              const SizedBox(height: 12),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: Column(
-                    children: <Widget>[
-                      AdminField(controller: _title, label: context.tr('标题')),
-                      const SizedBox(height: 10),
-                      AdminField(
-                        controller: _content,
-                        label: context.tr('简介'),
-                        maxLines: 3,
-                        minLines: 3,
-                      ),
-                      const SizedBox(height: 10),
-                      AdminField(
-                        controller: _url,
-                        label: context.tr('链接'),
-                        hint: 'https://',
-                      ),
-                      const SizedBox(height: 10),
-                      AdminField(
-                        controller: _techs,
-                        label: context.tr('技术栈'),
-                        hint: context.tr('逗号分隔，如：Vue3, Vite'),
-                      ),
-                      const SizedBox(height: 10),
-                      ImageInputField(
-                        value: _picUrl,
-                        onChanged: (value) => setState(() => _picUrl = value),
-                        label: context.tr('项目封面'),
-                        uploading: _uploading,
-                        onPick: _pick,
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        children: <Widget>[
-                          for (final entry in <int, String>{
-                            1: context.tr('完整项目'),
-                            2: context.tr('工具箱'),
-                            3: context.tr('小游戏'),
-                            4: context.tr('小练习'),
-                          }.entries)
-                            AdminChip(
-                              entry.value,
-                              selected: _type == entry.key,
-                              onTap: () => setState(() => _type = entry.key),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      AdminSwitchRow(
-                        context.tr('发布'),
-                        value: _published,
-                        onChanged: (value) =>
-                            setState(() => _published = value),
-                      ),
-                      AdminSwitchRow(
-                        context.tr('推荐'),
-                        value: _recommend,
-                        onChanged: (value) =>
-                            setState(() => _recommend = value),
-                      ),
-                      if (_error != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Text(
-                            _error!,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+              const SizedBox(height: 10),
+              AdminField(
+                controller: _url,
+                label: context.tr('链接'),
+                hint: 'https://',
               ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              const SizedBox(height: 10),
+              AdminField(
+                controller: _techs,
+                label: context.tr('技术栈'),
+                hint: context.tr('逗号分隔，如：Vue3, Vite'),
+              ),
+              const SizedBox(height: 10),
+              ImageInputField(
+                value: _picUrl,
+                onChanged: (value) => setState(() => _picUrl = value),
+                label: context.tr('项目封面'),
+                uploading: _uploading,
+                onPick: _pick,
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
                 children: <Widget>[
-                  TextButton(
-                    onPressed: _saving
-                        ? null
-                        : () => Navigator.of(context).pop(),
-                    child: Text(context.tr('取消')),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: _saving ? null : _save,
-                    child: Text(
-                      _saving ? context.tr('保存中…') : context.tr('保存'),
+                  for (final entry in <int, String>{
+                    1: context.tr('完整项目'),
+                    2: context.tr('工具箱'),
+                    3: context.tr('小游戏'),
+                    4: context.tr('小练习'),
+                  }.entries)
+                    AdminChip(
+                      entry.value,
+                      selected: _type == entry.key,
+                      onTap: () => setState(() => _type = entry.key),
                     ),
-                  ),
                 ],
               ),
-            ],
-          ),
-        ),
-      ),
+              const SizedBox(height: 8),
+              AdminSwitchRow(
+                context.tr('发布'),
+                value: _published,
+                onChanged: (value) =>
+                    setState(() => _published = value),
+              ),
+              AdminSwitchRow(
+                context.tr('推荐'),
+                value: _recommend,
+                onChanged: (value) =>
+                    setState(() => _recommend = value),
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+],
     );
   }
 }

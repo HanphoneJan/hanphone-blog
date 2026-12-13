@@ -91,7 +91,7 @@ fun AdminTagsScreen(
     }
 
     if (creating || editing != null) {
-        AdminFormDialog(
+        AdminFormPage(
             title = if (creating) "新增标签" else "重命名标签",
             onDismiss = { creating = false; editing = null },
             onSave = {
@@ -176,7 +176,7 @@ fun AdminTypesScreen(
     }
 
     if (creating || editing != null) {
-        AdminFormDialog(
+        AdminFormPage(
             title = if (creating) "新增分类" else "编辑分类",
             onDismiss = { creating = false; editing = null },
             onSave = {

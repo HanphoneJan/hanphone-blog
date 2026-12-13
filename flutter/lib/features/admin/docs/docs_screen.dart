@@ -72,12 +72,14 @@ class AdminDocsScreen extends ConsumerWidget {
     AdminDocsController controller,
     Doc? doc,
   ) {
-    return showDialog<void>(
-      context: context,
-      builder: (context) => _DocDialog(
-        initial: doc,
-        controller: controller,
-        repository: ref.read(adminRepositoryProvider),
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (context) => _DocDialog(
+          initial: doc,
+          controller: controller,
+          repository: ref.read(adminRepositoryProvider),
+        ),
       ),
     );
   }
@@ -303,120 +305,80 @@ class _DocDialogState extends State<_DocDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720, maxHeight: 620),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Text(
-                widget.initial == null
-                    ? context.tr('新增文库文件')
-                    : context.tr('编辑文库文件'),
-                style: Theme.of(context).textTheme.titleMedium,
+    return AdminFormPage(
+      title: widget.initial == null
+          ? context.tr('新增文库文件')
+          : context.tr('编辑文库文件'),
+      onSave: _save,
+      saving: _saving,
+      children: <Widget>[
+              AdminField(controller: _title, label: context.tr('标题')),
+              const SizedBox(height: 10),
+              AdminField(
+                controller: _description,
+                label: context.tr('简介'),
+                maxLines: 2,
+                minLines: 2,
               ),
-              const SizedBox(height: 12),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: Column(
-                    children: <Widget>[
-                      AdminField(controller: _title, label: context.tr('标题')),
-                      const SizedBox(height: 10),
-                      AdminField(
-                        controller: _description,
-                        label: context.tr('简介'),
-                        maxLines: 2,
-                        minLines: 2,
-                      ),
-                      const SizedBox(height: 10),
-                      AdminField(
-                        controller: _namespace,
-                        label: context.tr('命名空间'),
-                        hint: 'blog/docs',
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: <Widget>[
-                          OutlinedButton.icon(
-                            onPressed: _uploading ? null : _pickFile,
-                            icon: const Icon(Icons.upload_file_outlined),
-                            label: Text(
-                              _uploading
-                                  ? context.tr('上传中…')
-                                  : context.tr('选择并上传文件'),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          _filename.isEmpty
-                              ? context.tr('尚未选择文件')
-                              : '$_filename（${_fileType.isEmpty ? '?' : _fileType}）',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                              ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      AdminSwitchRow(
-                        context.tr('发布'),
-                        value: _published,
-                        onChanged: (value) =>
-                            setState(() => _published = value),
-                      ),
-                      AdminSwitchRow(
-                        context.tr('推荐'),
-                        value: _recommend,
-                        onChanged: (value) =>
-                            setState(() => _recommend = value),
-                      ),
-                      if (_error != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Text(
-                            _error!,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+              const SizedBox(height: 10),
+              AdminField(
+                controller: _namespace,
+                label: context.tr('命名空间'),
+                hint: 'blog/docs',
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Row(
-                mainAxisAlignment: MainAxisAlignment.end,
                 children: <Widget>[
-                  TextButton(
-                    onPressed: _saving
-                        ? null
-                        : () => Navigator.of(context).pop(),
-                    child: Text(context.tr('取消')),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: _saving || _uploading ? null : _save,
-                    child: Text(
-                      _saving ? context.tr('保存中…') : context.tr('保存'),
+                  OutlinedButton.icon(
+                    onPressed: _uploading ? null : _pickFile,
+                    icon: const Icon(Icons.upload_file_outlined),
+                    label: Text(
+                      _uploading
+                          ? context.tr('上传中…')
+                          : context.tr('选择并上传文件'),
                     ),
                   ),
                 ],
               ),
-            ],
-          ),
-        ),
-      ),
+              const SizedBox(height: 4),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _filename.isEmpty
+                      ? context.tr('尚未选择文件')
+                      : '$_filename（${_fileType.isEmpty ? '?' : _fileType}）',
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurfaceVariant,
+                      ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              AdminSwitchRow(
+                context.tr('发布'),
+                value: _published,
+                onChanged: (value) =>
+                    setState(() => _published = value),
+              ),
+              AdminSwitchRow(
+                context.tr('推荐'),
+                value: _recommend,
+                onChanged: (value) =>
+                    setState(() => _recommend = value),
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+],
     );
   }
 }

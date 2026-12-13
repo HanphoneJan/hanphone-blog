@@ -76,9 +76,9 @@ private val DarkColors = darkColorScheme(
 )
 
 /**
- * 卡片圆角 24.dp：M3 默认 shapes.medium 是 12dp，直角感偏硬；白日改成「灰画布 + 白卡」
- * 之后，12dp 的白卡看着像输入框，24dp 才是一块「纸」。单行卡（52dp 高）正好成胶囊。
- * 其余角色保持 M3 默认，弹窗（extraLarge）不受影响。
+ * 卡片圆角 24.dp：M3 默认 shapes.medium 是 12dp，直角感偏硬；白日是「白画布 + 白卡」，
+ * 两者靠 1px #EBEBEB 描边分界（Card 换成 OutlinedCard）。24dp 才是一块「纸」。
+ * 单行卡（52dp 高）正好成胶囊。其余角色保持 M3 默认，弹窗（extraLarge）不受影响。
  */
 private val BlogShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),

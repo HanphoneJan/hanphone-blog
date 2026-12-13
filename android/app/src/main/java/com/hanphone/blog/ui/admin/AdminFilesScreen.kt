@@ -266,7 +266,7 @@ private fun CreateDirectoryDialog(
     val toast = rememberToast()
     var name by remember { mutableStateOf("") }
 
-    AdminFormDialog(
+    AdminFormPage(
         title = "新建文件夹",
         onDismiss = onDismiss,
         saving = vm.creating,

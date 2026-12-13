@@ -123,4 +123,43 @@ class SearchRepository {
   Future<List<SearchResultItem>> search(String query, {String? type}) {
     return api.search(query, type: type);
   }
+
+  /// 「猜你想搜」的取值（一处收敛兜底，页面只读结果）：
+  /// 1. `/search/hot` 热搜词；2. 失败/为空 → `/getFullTagList` 前 [limit] 个标签名；
+  /// 3. 都失败 → 空列表，调用方整块不显示、不提示。
+  Future<List<String>> suggestKeywords({int limit = 8}) async {
+    try {
+      final hot = await api.searchHot(limit: limit);
+      final words = hot
+          .map((word) => word.trim())
+          .where((word) => word.isNotEmpty)
+          .take(limit)
+          .toList(growable: false);
+      if (words.isNotEmpty) return words;
+    } catch (error) {
+      AppLog.w('search hot failed, fallback to tags: $error');
+    }
+    try {
+      final tags = await api.tags();
+      return tags
+          .map((tag) => tag.name.trim())
+          .where((name) => name.isNotEmpty)
+          .take(limit)
+          .toList(growable: false);
+    } catch (error) {
+      AppLog.w('search suggest fallback failed: $error');
+      return const <String>[];
+    }
+  }
+
+  /// 旁路统计：失败不抛错、不提示
+  Future<void> recordKeyword(String word) async {
+    final trimmed = word.trim();
+    if (trimmed.isEmpty) return;
+    try {
+      await api.recordSearchKeyword(trimmed);
+    } catch (error) {
+      AppLog.w('record search keyword failed: $error');
+    }
+  }
 }

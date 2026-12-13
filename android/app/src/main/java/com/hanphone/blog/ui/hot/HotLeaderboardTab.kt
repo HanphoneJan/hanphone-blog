@@ -35,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -70,6 +71,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hanphone.blog.data.model.BenchmarkMeta
+import com.hanphone.blog.ui.components.cardBorder
 import com.hanphone.blog.data.model.HotFeedItem
 import com.hanphone.blog.data.model.LeaderboardTrend
 import com.hanphone.blog.data.model.ModelBenchmarkRow
@@ -320,7 +322,7 @@ private fun LineChart(trend: LeaderboardTrend, modifier: Modifier = Modifier) {
 private fun LeaderboardSkeleton() {
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         repeat(5) {
-            Card(
+            OutlinedCard(border = cardBorder(),
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),

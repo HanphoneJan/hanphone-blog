@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/i18n/l10n.dart';
+import '../../ui/components/form_field.dart';
 import '../../core/net/api_client_provider.dart';
 import '../../core/net/api_exception.dart';
 import '../../core/net/api_result.dart';
@@ -251,109 +252,114 @@ class _ApplyFriendLinkScreenState extends ConsumerState<ApplyFriendLinkScreen> {
                 ),
                 const SizedBox(height: 10),
                 if (_mode == _ApplyMode.form) ...<Widget>[
-                  _field(controller: _name, label: '网站名称'),
-                  const SizedBox(height: 10),
-                  _field(
-                    controller: _url,
-                    label: '网站地址',
-                    hint: 'https://example.com',
-                    keyboardType: TextInputType.url,
-                    textInputAction: TextInputAction.next,
+                  FormCard(
+                    children: <Widget>[
+                      FormRow(
+                        controller: _name,
+                        label: context.tr('网站名称'),
+                        placeholder: context.tr('请输入网站名称'),
+                      ),
+                      const FormDivider(),
+                      FormRow(
+                        controller: _url,
+                        label: context.tr('网站地址'),
+                        placeholder: 'https://example.com',
+                        keyboardType: TextInputType.url,
+                        textInputAction: TextInputAction.next,
+                      ),
+                      const FormDivider(),
+                      FormRow(
+                        controller: _description,
+                        label: context.tr('网站描述'),
+                        placeholder: context.tr('一句话介绍'),
+                        multiLine: true,
+                        minLines: 2,
+                        maxLines: 4,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 10),
-                  _field(
-                    controller: _description,
-                    label: '网站描述',
-                    minLines: 2,
-                    maxLines: 4,
+                  const SizedBox(height: 12),
+                  FormCard(
+                    children: <Widget>[
+                      FormRow(
+                        controller: _nickname,
+                        label: context.tr('昵称'),
+                        placeholder: context.tr('站长昵称（选填）'),
+                      ),
+                      const FormDivider(),
+                      FormRow(
+                        controller: _avatar,
+                        label: context.tr('头像'),
+                        placeholder: context.tr('图片地址（选填）'),
+                        keyboardType: TextInputType.url,
+                      ),
+                      ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _avatar,
+                        builder: (context, value, child) => _ImageUploadRow(
+                          url: value.text,
+                          uploading: _uploadingAvatar,
+                          hint: '可从相册上传头像',
+                          onPick: () => _pickAndUpload(_avatar, avatar: true),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 10),
-                  _field(controller: _nickname, label: '站长昵称（可选）'),
-                  const SizedBox(height: 10),
-                  _field(
-                    controller: _avatar,
-                    label: '头像地址（可选）',
-                    keyboardType: TextInputType.url,
-                  ),
-                  const SizedBox(height: 10),
-                  ValueListenableBuilder<TextEditingValue>(
-                    valueListenable: _avatar,
-                    builder: (context, value, child) => _ImageUploadRow(
-                      url: value.text,
-                      uploading: _uploadingAvatar,
-                      hint: '可从相册上传头像',
-                      onPick: () => _pickAndUpload(_avatar, avatar: true),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  _field(
-                    controller: _siteshot,
-                    label: '站点截图（可选）',
-                    keyboardType: TextInputType.url,
-                  ),
-                  const SizedBox(height: 10),
-                  ValueListenableBuilder<TextEditingValue>(
-                    valueListenable: _siteshot,
-                    builder: (context, value, child) => _ImageUploadRow(
-                      url: value.text,
-                      uploading: _uploadingSiteshot,
-                      hint: '可从相册上传站点截图',
-                      onPick: () => _pickAndUpload(_siteshot, avatar: false),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  _field(
-                    controller: _rss,
-                    label: 'RSS 地址（可选）',
-                    keyboardType: TextInputType.url,
-                  ),
-                  const SizedBox(height: 10),
-                  _field(
-                    controller: _color,
-                    label: '主题颜色（可选）',
-                    hint: '#1890ff',
+                  const SizedBox(height: 12),
+                  FormCard(
+                    children: <Widget>[
+                      FormRow(
+                        controller: _siteshot,
+                        label: context.tr('截图'),
+                        placeholder: context.tr('站点截图地址（选填）'),
+                        keyboardType: TextInputType.url,
+                      ),
+                      ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _siteshot,
+                        builder: (context, value, child) => _ImageUploadRow(
+                          url: value.text,
+                          uploading: _uploadingSiteshot,
+                          hint: '可从相册上传站点截图',
+                          onPick: () => _pickAndUpload(_siteshot, avatar: false),
+                        ),
+                      ),
+                      const FormDivider(),
+                      FormRow(
+                        controller: _rss,
+                        label: 'RSS',
+                        placeholder: context.tr('RSS 地址（选填）'),
+                        keyboardType: TextInputType.url,
+                      ),
+                      const FormDivider(),
+                      FormRow(
+                        controller: _color,
+                        label: context.tr('颜色'),
+                        placeholder: '#1890ff（选填）',
+                      ),
+                    ],
                   ),
                 ] else ...<Widget>[
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
+                  Text(
+                    context.tr(
+                      '粘贴 JSON / YAML / 中文键值对均可，例如：\n名称: 云林有风 · 链接: https://example.com · 描述: 一句话介绍\n头像 / 截图 / RSS / 昵称 / 颜色（可选）',
                     ),
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHighest.withValues(
-                        alpha: 0.5,
-                      ),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          context.tr('粘贴 JSON / YAML / 中文键值对均可，例如：'),
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          context.tr(
-                            '名称: 云林有风\n链接: https://example.com\n描述: 一句话介绍\n头像 / 截图 / RSS / 昵称 / 颜色（可选）',
-                          ),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            height: 1.5,
-                          ),
-                        ),
-                      ],
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      height: 1.5,
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  _field(
-                    controller: _applyText,
-                    label: '站点信息',
-                    hint: '直接粘贴网站友链代码或键值文本',
-                    minLines: 8,
-                    maxLines: 12,
+                  const SizedBox(height: 12),
+                  FormCard(
+                    children: <Widget>[
+                      FormRow(
+                        controller: _applyText,
+                        label: context.tr('站点信息'),
+                        placeholder: context.tr('直接粘贴网站友链代码或键值文本'),
+                        multiLine: true,
+                        stacked: true,
+                        minLines: 8,
+                        maxLines: 12,
+                      ),
+                    ],
                   ),
                 ],
                 if (_error != null) ...<Widget>[
@@ -398,30 +404,6 @@ class _ApplyFriendLinkScreenState extends ConsumerState<ApplyFriendLinkScreen> {
     );
   }
 
-  Widget _field({
-    required TextEditingController controller,
-    required String label,
-    String? hint,
-    TextInputType? keyboardType,
-    TextInputAction? textInputAction,
-    int minLines = 1,
-    int maxLines = 1,
-  }) {
-    return TextField(
-      controller: controller,
-      keyboardType: keyboardType,
-      textInputAction: textInputAction,
-      minLines: minLines,
-      maxLines: maxLines,
-      style: Theme.of(context).textTheme.bodyMedium,
-      decoration: InputDecoration(
-        labelText: context.tr(label),
-        hintText: hint == null ? null : context.tr(hint),
-        border: const OutlineInputBorder(),
-        isDense: true,
-      ),
-    );
-  }
 }
 
 /// 友链表单里的图片地址行：56dp 预览 + 相册上传。

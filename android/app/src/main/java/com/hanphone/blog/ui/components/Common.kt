@@ -3,6 +3,7 @@ package com.hanphone.blog.ui.components
 import android.content.Context
 import android.view.View
 import android.view.inputmethod.InputMethodManager
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,7 +53,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -63,6 +66,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.hanphone.blog.data.cache.ImageCaches
 import com.hanphone.blog.ui.theme.RecommendGold
@@ -242,8 +246,15 @@ fun AppBackBar(
 }
 
 /**
- * 紧凑搜索条：替代 M3 OutlinedTextField（默认高 56dp 偏大）的 40dp 胶囊。
- * 统一首页外各页搜索体验；跨页面复用（项目/文库/搜索页）。
+ * 搜索胶囊：腾讯会议「搜索/历史会议」同款（2026-12 实测 com.tencent.wemeet.app）。
+ *
+ * 实测口径：44dp 高、全圆角 22、左右内边距 16dp、无聚焦框；图标 20dp（墨迹 16.4dp，
+ * 描边 1.5dp）、颜色 #4E5461；占位 15sp #7B818F 全不透明。
+ * 底色取白、与页面用 1px #EBEBEB 发丝线分界（腾讯用「填充低一档 + 柔和阴影」，
+ * 我们是 0 投影体系，改用发丝线，两者在纯白页上观感一致）。
+ *
+ * [readOnly] + [onClick]：首页那种「点了进搜索页」的入口，视觉与可输入版完全一致。
+ * [trailing]：右侧附加控件（首页的筛选按钮），给了就不再显示清除按钮。
  */
 @Composable
 fun SearchField(
@@ -251,43 +262,77 @@ fun SearchField(
     onValueChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
+    readOnly: Boolean = false,
+    onClick: (() -> Unit)? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    keyboardActions: KeyboardActions = KeyboardActions.Default
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    trailing: (@Composable RowScope.() -> Unit)? = null
 ) {
+    var focused by remember { mutableStateOf(false) }
+    val textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp)
+    val hintStyle = textStyle.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // 白画布：白底 + 发丝边；深色沿用原来的 surfaceVariant 底色、无描边
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+
     Surface(
-        modifier = modifier.fillMaxWidth().height(40.dp),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+        modifier = modifier.fillMaxWidth().height(44.dp),
+        shape = RoundedCornerShape(22.dp),
+        color = if (dark) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        border = if (dark) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Search, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Box(Modifier.weight(1f).padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    keyboardOptions = keyboardOptions,
-                    keyboardActions = keyboardActions
-                )
-                if (value.isEmpty()) {
-                    Text(
-                        placeholder,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+        Row(
+            Modifier
+                .fillMaxSize()
+                .padding(start = 16.dp, end = if (trailing != null) 6.dp else 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Outlined.Search,
+                null,
+                Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.tertiary
+            )
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier
+                    .weight(1f)
+                    .then(
+                        if (readOnly && onClick != null) Modifier.clickable(onClick = onClick)
+                        else Modifier
+                    ),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (readOnly) {
+                    Text(placeholder, style = hintStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                } else {
+                    BasicTextField(
+                        value = value,
+                        onValueChange = onValueChange,
+                        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+                        singleLine = true,
+                        textStyle = textStyle.copy(color = MaterialTheme.colorScheme.onSurface),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        keyboardOptions = keyboardOptions,
+                        keyboardActions = keyboardActions
+                    )
+                    // 聚焦时隐藏占位：否则光标与占位文字叠在一起（文库页实测过）
+                    if (value.isEmpty() && !focused) {
+                        Text(placeholder, style = hintStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+            if (!readOnly && value.isNotEmpty()) {
+                IconButton(onClick = { onValueChange("") }, modifier = Modifier.size(28.dp)) {
+                    Icon(
+                        Icons.Filled.Close,
+                        "清除搜索",
+                        Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
-            if (value.isNotEmpty()) {
-                IconButton(onClick = { onValueChange("") }, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Filled.Close, "清除搜索", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+            trailing?.invoke(this)
         }
     }
 }
@@ -438,3 +483,15 @@ fun RecommendStar(
         modifier = modifier.size(size)
     )
 }
+
+/**
+ * 卡片描边：白画布下用 1dp #EBEBEB 与页面分界；深色主题保持原来的无描边（深色不用动）。
+ */
+@Composable
+fun cardBorder(): BorderStroke =
+    if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
+        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    } else {
+        // 深色卡片保持原来的无描边：透明 1dp 不占布局、也看不见
+        BorderStroke(1.dp, Color.Transparent)
+    }

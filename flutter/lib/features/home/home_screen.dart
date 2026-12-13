@@ -14,6 +14,7 @@ import '../../ui/components/app_state_views.dart';
 import '../../ui/components/content_width.dart';
 import '../../ui/components/list_footer.dart';
 import '../../ui/components/remote_image.dart';
+import '../../ui/components/search_field.dart';
 import '../../ui/components/section_header.dart';
 import 'home_controller.dart';
 import 'home_data.dart';
@@ -419,70 +420,43 @@ class _SearchEntry extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Material(
-      color: scheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(20),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          height: 40,
-          child: Row(
-            children: <Widget>[
-              const SizedBox(width: 14),
-              Icon(Icons.search_outlined, size: 18, color: scheme.onSurfaceVariant),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  context.tr('搜索博客、随笔、文档…'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: SizedBox(
-                  width: 32,
-                  height: 32,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: <Widget>[
-                      IconButton(
-                        onPressed: onFilter,
-                        tooltip: context.tr('筛选'),
-                        padding: EdgeInsets.zero,
-                        iconSize: 20,
-                        splashRadius: 18,
-                        icon: Icon(
-                          Icons.format_list_bulleted_outlined,
-                          color: filterActive
-                              ? scheme.primary
-                              : scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      if (filterActive)
-                        Positioned(
-                          right: 4,
-                          top: 4,
-                          child: Container(
-                            width: 7,
-                            height: 7,
-                            decoration: BoxDecoration(
-                              color: scheme.primary,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+    return SearchField(
+      placeholder: context.tr('搜索博客、随笔、文档…'),
+      readOnly: true,
+      onTap: onTap,
+      trailing: Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          IconButton(
+            onPressed: onFilter,
+            tooltip: context.tr('筛选'),
+            padding: EdgeInsets.zero,
+            iconSize: 20,
+            constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+            style: IconButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(40, 40),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            icon: Icon(
+              Icons.format_list_bulleted_outlined,
+              color: filterActive ? scheme.primary : scheme.onSurfaceVariant,
+            ),
           ),
-        ),
+          if (filterActive)
+            Positioned(
+              right: 7,
+              top: 7,
+              child: Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  color: scheme.primary,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

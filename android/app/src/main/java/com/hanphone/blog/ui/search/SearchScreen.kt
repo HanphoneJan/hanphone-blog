@@ -1,20 +1,28 @@
 package com.hanphone.blog.ui.search
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -22,7 +30,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +40,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hanphone.blog.data.model.SearchResultItem
 import com.hanphone.blog.ui.components.PullRefresh
 import com.hanphone.blog.ui.components.EmptyBox
@@ -79,6 +90,8 @@ fun SearchScreen(
     val loading = vm.loading
     val error = vm.error
     val searched = vm.searched
+    val history by vm.history.collectAsStateWithLifecycle()
+    val hotWords = vm.hotWords
 
     fun open(item: SearchResultItem) {
         when (item.contentType) {
@@ -95,7 +108,7 @@ fun SearchScreen(
 
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
@@ -108,7 +121,7 @@ fun SearchScreen(
                 placeholder = "搜索博客 / 随笔 / 文档…",
                 modifier = Modifier.weight(1f),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { vm.submit() })
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { vm.submitByUser() })
             )
         }
 
@@ -133,7 +146,13 @@ fun SearchScreen(
             when {
                 loading -> RowListSkeleton(count = 8, leading = null, contentPadding = 16.dp)
                 error != null -> ErrorBox(error!!, onRetry = { vm.submit() })
-                !searched -> EmptyBox("输入关键词，按回车搜索")
+                !searched -> SearchDiscovery(
+                    history = history,
+                    hot = hotWords,
+                    onPick = { vm.searchKeyword(it) },
+                    onRemoveHistory = { vm.removeHistory(it) },
+                    onClearHistory = { vm.clearHistory() }
+                )
                 results.isEmpty() -> EmptyBox(emptyLabel(type))
                 else -> LazyColumn(
                     Modifier.fillMaxSize(),
@@ -175,6 +194,103 @@ fun SearchScreen(
                             }
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+                    }
+                }
+            }
+        }
+    }
+}
+/**
+ * 未输入关键词时的发现区：搜索记录（本机）+ 猜你想搜（真热搜）。
+ *
+ * - 记录为空就整块不显示；热搜取不到（接口 404 / 网络失败）也整块不显示，不弹错。
+ * - 记录可单条删（chips 里的 ✕）与清空（标题右侧）。
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SearchDiscovery(
+    history: List<String>,
+    hot: List<String>,
+    onPick: (String) -> Unit,
+    onRemoveHistory: (String) -> Unit,
+    onClearHistory: () -> Unit
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        if (history.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "搜索记录",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                )
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onClearHistory, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+                    Text("清空", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            WordChips(words = history, onPick = onPick, onRemove = onRemoveHistory)
+            Spacer(Modifier.height(20.dp))
+        }
+        if (hot.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "猜你想搜",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                )
+            }
+            WordChips(words = hot, onPick = onPick, onRemove = null)
+        }
+        if (history.isEmpty() && hot.isEmpty()) {
+            Text(
+                "输入关键词，按回车搜索",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WordChips(words: List<String>, onPick: (String) -> Unit, onRemove: ((String) -> Unit)?) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        words.forEach { word ->
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.height(32.dp)
+            ) {
+                Row(
+                    Modifier
+                        .clickable { onPick(word) }
+                        .padding(start = 12.dp, end = if (onRemove == null) 12.dp else 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(word, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                    if (onRemove != null) {
+                        IconButton(
+                            onClick = { onRemove(word) },
+                            modifier = Modifier.size(24.dp)
+                        ) {
+                            Icon(
+                                Icons.Filled.Close,
+                                "删除这条搜索记录",
+                                Modifier.size(13.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }

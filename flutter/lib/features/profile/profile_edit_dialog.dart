@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_controller.dart';
@@ -9,41 +10,15 @@ import '../../core/utils/validation.dart';
 import '../../data/model/user.dart';
 import '../../data/repo/account_repository.dart';
 import '../../data/repo/file_repository.dart';
+import '../../ui/components/form_field.dart';
 import '../../ui/components/user_widgets.dart';
 
-/// 打开「编辑资料」对话框（原生 `ProfileEditDialog` 的 Flutter 版）。
+/// 打开「编辑资料」整页（原生 `ProfileEditPage` 的 Flutter 版）。
 ///
-/// 窄屏（手机）用弹窗，内容可滚动、最大高度约 62% 屏高；桌面仍走整页
-/// [ProfileEditScreen]（见 `profile_screen.dart`）。
+/// 2026-12 起手机也走整页：254dp 宽的弹窗里 84dp 的 label 列会把「新密码」折行、
+/// 值被截断，用户判定比整页更丑。
 Future<void> showProfileEditDialog(BuildContext context, User profile) {
-  final messenger = ScaffoldMessenger.of(context);
-  return showDialog<void>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: Text(dialogContext.tr('编辑资料')),
-      contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-      content: SizedBox(
-        width: 340,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.62,
-          ),
-          child: SingleChildScrollView(
-            child: ProfileEditForm(
-              profile: profile,
-              onSaved: (user) {
-                Navigator.of(dialogContext).pop();
-                messenger.showSnackBar(
-                  SnackBar(content: Text(L10n.tr('资料已更新'))),
-                );
-              },
-              onCancel: () => Navigator.of(dialogContext).pop(),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
+  return context.push('/me/edit');
 }
 
 /// 编辑资料表单：头像（上传 / 填地址）+ 昵称 + 邮箱（改邮箱需验证码）+ 新密码。
@@ -278,102 +253,90 @@ class _ProfileEditFormState extends ConsumerState<ProfileEditForm> {
         ),
         const SizedBox(height: 6),
         Text(
-          context.tr('点击头像从相册更换，或直接填头像地址'),
+          context.tr('点击头像从相册更换，或填写下方头像地址'),
           textAlign: TextAlign.center,
           style: hintStyle,
         ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _nickname,
-          textInputAction: TextInputAction.next,
-          onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
-            labelText: context.tr('昵称'),
-            border: const OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: 10),
-        TextField(
-          controller: _avatarInput,
-          textInputAction: TextInputAction.next,
-          onChanged: _onAvatarInputChanged,
-          keyboardType: TextInputType.url,
-          decoration: InputDecoration(
-            labelText: context.tr('头像地址'),
-            hintText: 'https://example.com/avatar.jpg',
-            border: const OutlineInputBorder(),
-            isDense: true,
-            errorText: _avatarInvalid
-                ? context.tr('需为 http:// 或 https:// 开头的完整地址')
-                : null,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        const SizedBox(height: 16),
+        FormCard(
           children: <Widget>[
-            Expanded(
-              child: TextField(
-                controller: _email,
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-                onChanged: (value) => setState(() {
-                  if (value.trim() != (widget.profile.email ?? '').trim()) {
-                    _captcha.clear();
-                  }
-                }),
-                decoration: InputDecoration(
-                  labelText: context.tr('邮箱'),
-                  border: const OutlineInputBorder(),
-                  isDense: true,
-                ),
-              ),
+            FormRow(
+              controller: _avatarInput,
+              label: context.tr('头像'),
+              placeholder: 'https://example.com/avatar.jpg',
+              keyboardType: TextInputType.url,
+              textInputAction: TextInputAction.next,
+              onChanged: _onAvatarInputChanged,
+              error: _avatarInvalid
+                  ? context.tr('需为 http:// 或 https:// 开头的完整地址')
+                  : null,
             ),
-            const SizedBox(width: 4),
-            SizedBox(
-              height: 48,
-              child: TextButton(
+            const FormDivider(),
+            FormRow(
+              controller: _nickname,
+              label: context.tr('昵称'),
+              placeholder: context.tr('请输入昵称'),
+              textInputAction: TextInputAction.next,
+              onChanged: (_) => setState(() {}),
+            ),
+            const FormDivider(),
+            FormRow(
+              controller: _email,
+              label: context.tr('邮箱'),
+              placeholder: context.tr('登录邮箱'),
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              onChanged: (value) => setState(() {
+                if (value.trim() != (widget.profile.email ?? '').trim()) {
+                  _captcha.clear();
+                }
+              }),
+              trailing: TextButton(
                 onPressed: _emailChanged && !busy ? _sendCaptcha : null,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
                 child: Text(
                   _countdown > 0
-                      ? context.tr('重新发送({seconds}s)', {'seconds': _countdown})
+                      ? context.tr('重发({seconds}s)', {'seconds': _countdown})
                       : (_emailChanged
                             ? context.tr('获取验证码')
                             : context.tr('未修改')),
+                  style: theme.textTheme.labelMedium,
                 ),
               ),
             ),
+            if (_needCaptcha) ...<Widget>[
+              const FormDivider(),
+              FormRow(
+                controller: _captcha,
+                label: context.tr('验证码'),
+                placeholder: context.tr('已发送到新邮箱'),
+                keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.next,
+              ),
+            ],
+            const FormDivider(),
+            FormRow(
+              controller: _password,
+              label: context.tr('新密码'),
+              placeholder: context.tr('留空不改'),
+              mask: true,
+              textInputAction: TextInputAction.done,
+            ),
           ],
         ),
-        const SizedBox(height: 10),
-        TextField(
-          controller: _captcha,
-          keyboardType: TextInputType.number,
-          textInputAction: TextInputAction.next,
-          decoration: InputDecoration(
-            labelText: context.tr('邮箱验证码'),
-            border: const OutlineInputBorder(),
-            isDense: true,
-          ),
+        const SizedBox(height: 12),
+        Text(
+          _needCaptcha
+              ? context.tr('修改邮箱需向新邮箱发送验证码；密码留空则不改（至少 6 位且含字母和数字）。')
+              : (widget.profile.isAdmin
+                    ? context.tr('管理员修改邮箱免验证码；密码留空则不改（至少 6 位且含字母和数字）。')
+                    : context.tr('密码留空则不改；至少 6 位且含字母和数字。')),
+          style: hintStyle,
         ),
-        if (!_needCaptcha && !widget.profile.isAdmin)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(context.tr('修改邮箱时需向新邮箱发送验证码'), style: hintStyle),
-          ),
-        const SizedBox(height: 10),
-        TextField(
-          controller: _password,
-          obscureText: true,
-          textInputAction: TextInputAction.done,
-          decoration: InputDecoration(
-            labelText: context.tr('新密码（可选）'),
-            border: const OutlineInputBorder(),
-            isDense: true,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(context.tr('密码留空则不改；至少 6 位且含字母和数字'), style: hintStyle),
         if (_error != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -382,7 +345,7 @@ class _ProfileEditFormState extends ConsumerState<ProfileEditForm> {
               style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
             ),
           ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 16),
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: <Widget>[
@@ -390,7 +353,8 @@ class _ProfileEditFormState extends ConsumerState<ProfileEditForm> {
               onPressed: busy ? null : widget.onCancel,
               child: Text(context.tr('取消')),
             ),
-            TextButton(
+            const SizedBox(width: 8),
+            FilledButton(
               onPressed: busy ? null : _save,
               child: Text(_saving ? context.tr('保存中…') : context.tr('保存')),
             ),

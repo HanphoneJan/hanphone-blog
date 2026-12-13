@@ -65,6 +65,7 @@ import com.hanphone.blog.ui.components.ListFooter
 import com.hanphone.blog.ui.components.RecentEssaysSkeleton
 import com.hanphone.blog.ui.components.RowListSkeleton
 import com.hanphone.blog.ui.components.SectionTitle
+import com.hanphone.blog.ui.components.SearchField
 import com.hanphone.blog.util.formatDate
 import com.hanphone.blog.util.parseHexColor
 
@@ -130,27 +131,21 @@ fun HomeScreen(
     Box(Modifier.fillMaxSize()) {
         // ===== 内容层 =====
         Column(Modifier.fillMaxSize()) {
-            // 顶部筛选行：搜索 + 漏斗（有激活筛选时主色高亮 + 圆点）
+            // 顶部筛选行：搜索胶囊 + 漏斗（有激活筛选时主色高亮 + 圆点）
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)) {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth().height(40.dp)
-                ) {
-                    Row(Modifier.padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Search, null, Modifier.size(18.dp))
-                        Row(
-                            Modifier.weight(1f).padding(horizontal = 8.dp).clickable { onSearch() },
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("搜索博客、随笔、文档…", style = MaterialTheme.typography.bodyMedium)
-                        }
+                SearchField(
+                    value = "",
+                    onValueChange = {},
+                    placeholder = "搜索博客、随笔、文档…",
+                    readOnly = true,
+                    onClick = onSearch,
+                    trailing = {
                         Box {
-                            IconButton(onClick = { showFilter = !showFilter }, modifier = Modifier.size(32.dp)) {
+                            IconButton(onClick = { showFilter = !showFilter }, modifier = Modifier.size(36.dp)) {
                                 Icon(
                                     Icons.AutoMirrored.Outlined.List,
                                     "筛选",
+                                    Modifier.size(20.dp),
                                     tint = if (hasFilter) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -163,7 +158,7 @@ fun HomeScreen(
                             }
                         }
                     }
-                }
+                )
             }
 
             // 已选筛选 chips（原分类栏位置；无筛选时不占位）

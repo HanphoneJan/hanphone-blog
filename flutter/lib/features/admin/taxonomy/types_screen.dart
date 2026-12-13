@@ -109,9 +109,11 @@ class AdminTypesScreen extends ConsumerWidget {
     AdminTypesController controller,
     BlogType? type,
   ) {
-    return showDialog<void>(
-      context: context,
-      builder: (context) => _TypeDialog(type: type, controller: controller),
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (context) => _TypeDialog(type: type, controller: controller),
+      ),
     );
   }
 }
@@ -182,65 +184,29 @@ class _TypeDialogState extends State<_TypeDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Text(
-                  widget.type == null ? context.tr('新增分类') : context.tr('编辑分类'),
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 12),
-                AdminField(controller: _name, label: context.tr('分类名')),
-                const SizedBox(height: 10),
-                ImageInputField(
-                  value: _picUrl,
-                  onChanged: (value) => setState(() => _picUrl = value),
-                  label: context.tr('分类图'),
-                  uploading: _uploading,
-                  onPick: _pick,
-                ),
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      _error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: <Widget>[
-                    TextButton(
-                      onPressed: _saving
-                          ? null
-                          : () => Navigator.of(context).pop(),
-                      child: Text(context.tr('取消')),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      onPressed: _saving ? null : _save,
-                      child: Text(
-                        _saving ? context.tr('保存中…') : context.tr('保存'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+    return AdminFormPage(
+      title: widget.type == null ? context.tr('新增分类') : context.tr('编辑分类'),
+      onSave: _save,
+      saving: _saving,
+      children: <Widget>[
+        AdminField(controller: _name, label: context.tr('分类名')),
+        const SizedBox(height: 10),
+        ImageInputField(
+          value: _picUrl,
+          onChanged: (value) => setState(() => _picUrl = value),
+          label: context.tr('分类图'),
+          uploading: _uploading,
+          onPick: _pick,
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ),
-        ),
-      ),
+      ],
     );
   }
 }

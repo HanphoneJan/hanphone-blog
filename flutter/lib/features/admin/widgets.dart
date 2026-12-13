@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/i18n/l10n.dart';
+import '../../ui/components/form_field.dart';
 
 class AdminBadge extends StatelessWidget {
   const AdminBadge(this.text, {super.key, this.color});
@@ -209,20 +210,19 @@ class AdminField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
+    final multiLine = !obscure && (maxLines > 1 || (minLines ?? 1) > 1);
+    return FormRow(
       controller: controller,
-      maxLines: obscure ? 1 : maxLines,
-      minLines: minLines,
-      obscureText: obscure,
+      label: label,
+      placeholder: hint,
+      mask: obscure,
       enabled: enabled,
       keyboardType: keyboardType,
       textInputAction: textInputAction,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        border: const OutlineInputBorder(),
-        isDense: true,
-      ),
+      multiLine: multiLine,
+      minLines: minLines,
+      maxLines: obscure ? 1 : maxLines,
+      stacked: multiLine,
     );
   }
 }
@@ -243,29 +243,11 @@ class AdminSwitchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(title, style: theme.textTheme.bodyMedium),
-                if (subtitle != null && subtitle!.isNotEmpty)
-                  Text(
-                    subtitle!,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Switch(value: value, onChanged: onChanged),
-        ],
-      ),
+    return FormSwitchRow(
+      label: title,
+      subtitle: subtitle,
+      value: value,
+      onChanged: onChanged,
     );
   }
 }
@@ -351,7 +333,10 @@ class AdminDropdown<T> extends StatelessWidget {
   }
 }
 
-/// 受限宽度的表单对话框；返回 true 表示保存成功并由调用方关闭。
+/// 后台表单页：整页表单（标题 + 返回 + 右侧保存），不再用弹窗。
+///
+/// 弹窗只留给「破坏性确认」这类一两个字决定；新增/编辑要填一堆字段，
+/// 整页才装得下 84dp 的 label 列与 52dp 的行（窄弹窗会折行、截断）。
 Future<void> showAdminFormDialog(
   BuildContext context, {
   required String title,
@@ -359,19 +344,21 @@ Future<void> showAdminFormDialog(
   required Future<bool> Function() onSave,
   String? saveText,
 }) {
-  return showDialog<void>(
-    context: context,
-    builder: (context) => _AdminFormDialog(
-      title: title,
-      saveText: saveText ?? context.tr('保存'),
-      onSave: onSave,
-      children: children,
+  return Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (context) => _AdminFormPage(
+        title: title,
+        saveText: saveText ?? context.tr('保存'),
+        onSave: onSave,
+        children: children,
+      ),
     ),
   );
 }
 
-class _AdminFormDialog extends StatefulWidget {
-  const _AdminFormDialog({
+class _AdminFormPage extends StatefulWidget {
+  const _AdminFormPage({
     required this.title,
     required this.children,
     required this.onSave,
@@ -384,10 +371,10 @@ class _AdminFormDialog extends StatefulWidget {
   final String saveText;
 
   @override
-  State<_AdminFormDialog> createState() => _AdminFormDialogState();
+  State<_AdminFormPage> createState() => _AdminFormPageState();
 }
 
-class _AdminFormDialogState extends State<_AdminFormDialog> {
+class _AdminFormPageState extends State<_AdminFormPage> {
   bool _saving = false;
   String? _error;
 
@@ -400,9 +387,7 @@ class _AdminFormDialogState extends State<_AdminFormDialog> {
     try {
       final ok = await widget.onSave();
       if (!mounted) return;
-      if (ok) {
-        Navigator.of(context).pop();
-      }
+      if (ok) Navigator.of(context).pop();
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
@@ -412,73 +397,82 @@ class _AdminFormDialogState extends State<_AdminFormDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
-    final width = size.width < 960 ? size.width - 32 : 920.0;
-    return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: width,
-          maxHeight: size.height * 0.86,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Text(
-                widget.title,
-                style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 12),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      for (final child in widget.children) ...<Widget>[
-                        child,
-                        const SizedBox(height: 10),
-                      ],
-                      if (_error != null)
-                        Text(
-                          _error!,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: <Widget>[
-                  TextButton(
-                    onPressed: _saving
-                        ? null
-                        : () => Navigator.of(context).pop(),
-                    child: Text(context.tr('取消')),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: _saving ? null : _save,
-                    child: _saving
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(widget.saveText),
-                  ),
-                ],
-              ),
-            ],
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.title),
+        actions: <Widget>[
+          TextButton(
+            onPressed: _saving ? null : _save,
+            child: _saving
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(widget.saveText),
           ),
-        ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        children: <Widget>[
+          for (final child in widget.children) ...<Widget>[
+            child,
+            const SizedBox(height: 12),
+          ],
+          if (_error != null)
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 后台表单页骨架：标题 + 返回 + 右侧保存，内容整页可滚动。
+///
+/// 弹窗只留给「破坏性确认」这类一两个字决定；新增/编辑要填字段，整页才装得下。
+class AdminFormPage extends StatelessWidget {
+  const AdminFormPage({
+    super.key,
+    required this.title,
+    required this.children,
+    required this.onSave,
+    this.saving = false,
+    this.saveText,
+  });
+
+  final String title;
+  final List<Widget> children;
+  final VoidCallback onSave;
+  final bool saving;
+  final String? saveText;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(title),
+        actions: <Widget>[
+          TextButton(
+            onPressed: saving ? null : onSave,
+            child: saving
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(saveText ?? context.tr('保存')),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        children: children,
       ),
     );
   }

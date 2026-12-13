@@ -212,7 +212,7 @@ private fun UserEditDialog(
         if (email.trim() != originalEmail.trim()) confirmEmail = true else save()
     }
 
-    AdminFormDialog(
+    AdminFormPage(
         title = "编辑用户",
         onDismiss = onDismiss,
         saving = vm.busy,
@@ -290,7 +290,7 @@ private fun UserPasswordDialog(
         vm.resetPassword(user, password) { onDismiss() }
     }
 
-    AdminFormDialog(
+    AdminFormPage(
         title = "重置密码",
         onDismiss = onDismiss,
         saving = vm.busy,

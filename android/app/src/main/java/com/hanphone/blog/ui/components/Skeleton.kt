@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -86,7 +87,7 @@ private fun rememberShimmerProgress(): State<Float> {
 /** 首页文章卡片骨架（对应 ArticleCard：封面 16:9 + 标题两行 + 简介 + 徽章行） */
 @Composable
 fun ArticleCardSkeleton(showPicture: Boolean = true, modifier: Modifier = Modifier) {
-    Card(
+    OutlinedCard(border = cardBorder(),
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),

@@ -13,7 +13,7 @@ void main() {
     expect(light.colorScheme.primary, const Color(0xFF0066FF));
     expect(dark.colorScheme.primary, const Color(0xFF3B82F6));
     // 白日画布是灰的（#F6F6F6），卡片才是纯白；见 app_theme.dart 顶部说明
-    expect(light.scaffoldBackgroundColor, const Color(0xFFF6F6F6));
+    expect(light.scaffoldBackgroundColor, const Color(0xFFFFFFFF));
     expect(light.colorScheme.surface, const Color(0xFFFFFFFF));
   });
 

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.hanphone.blog.data.cache.ImageCaches
+import com.hanphone.blog.ui.components.cardBorder
 import com.hanphone.blog.data.model.Essay
 import com.hanphone.blog.ui.components.SectionTitle
 import com.hanphone.blog.util.formatDate
@@ -71,7 +73,7 @@ enum class HomeEntry(val label: String, val icon: ImageVector) {
 /** 功能宫格：3 列 2 行（图标 + 4 字以内标签），点击进入对应页面 */
 @Composable
 fun HomeEntryGrid(onOpen: (HomeEntry) -> Unit, modifier: Modifier = Modifier) {
-    Card(
+    OutlinedCard(border = cardBorder(),
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -162,7 +164,7 @@ private fun EssayPreviewCard(essay: Essay, onClick: () -> Unit) {
         (essay.essayFileUrls.firstOrNull { !it.urlType.equals("video", ignoreCase = true) }?.displayUrl()
             ?: essay.image)?.let { resolveImageUrl(it) }
     }
-    Card(
+    OutlinedCard(border = cardBorder(),
         onClick = onClick,
         modifier = Modifier.width(220.dp).height(208.dp),
         shape = RoundedCornerShape(12.dp),

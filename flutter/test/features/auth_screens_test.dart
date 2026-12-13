@@ -19,7 +19,8 @@ void main() {
   testWidgets('登录页布局与原生字段一致', (tester) async {
     await _pump(tester, const LoginScreen());
 
-    expect(find.text('登录云林有风'), findsOneWidget);
+    // 2026-12：登录页不再有品牌区，整块表单居中
+    expect(find.text('登录云林有风'), findsNothing);
     expect(find.text('用户名'), findsOneWidget);
     expect(find.text('密码'), findsOneWidget);
     expect(find.text('登录'), findsOneWidget);
@@ -31,19 +32,19 @@ void main() {
   testWidgets('注册页字段顺序与原生一致', (tester) async {
     await _pump(tester, const RegisterScreen());
 
-    expect(find.text('注册云林有风'), findsOneWidget);
+    // 2026-12：行式表单（label 左列、占位写选填），无品牌区
+    expect(find.text('注册云林有风'), findsNothing);
     expect(find.text('用户名'), findsOneWidget);
-    expect(find.text('昵称（可选）'), findsOneWidget);
+    expect(find.text('昵称'), findsOneWidget);
     expect(find.text('邮箱'), findsOneWidget);
     expect(find.text('密码'), findsOneWidget);
-    expect(find.text('邮箱验证码'), findsOneWidget);
+    expect(find.text('验证码'), findsOneWidget);
     expect(find.text('注册并登录'), findsOneWidget);
   });
 
   testWidgets('找回密码页渲染原生布局', (tester) async {
     await _pump(tester, const ForgotPasswordScreen());
 
-    expect(find.text('找回密码'), findsWidgets);
     expect(find.text('邮箱'), findsOneWidget);
     expect(find.text('验证码'), findsOneWidget);
     expect(find.text('新密码'), findsOneWidget);

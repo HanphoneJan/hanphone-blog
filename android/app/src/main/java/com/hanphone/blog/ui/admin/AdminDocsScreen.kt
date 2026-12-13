@@ -195,7 +195,7 @@ private fun DocDialog(
         }
     }
 
-    AdminFormDialog(
+    AdminFormPage(
         title = if (initial == null) "新增文库文件" else "编辑文库文件",
         onDismiss = onDismiss,
         saving = uploading,

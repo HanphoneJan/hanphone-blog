@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -50,6 +51,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.hanphone.blog.BuildConfig
+import com.hanphone.blog.ui.components.cardBorder
 import com.hanphone.blog.R
 import com.hanphone.blog.core.autoCheckUpdate
 import com.hanphone.blog.core.setAutoCheckUpdate
@@ -128,7 +130,7 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             // ===== 设置项入口 =====
-            Card(
+            OutlinedCard(border = cardBorder(),
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
@@ -176,7 +178,7 @@ fun SettingsScreen(
 
             // ===== 关于 =====
             SectionTitle("关于")
-            Card(
+            OutlinedCard(border = cardBorder(),
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)

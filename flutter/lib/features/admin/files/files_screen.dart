@@ -149,46 +149,14 @@ class _AdminFilesScreenState extends ConsumerState<AdminFilesScreen> {
   }
 
   Future<void> _createDirectory(AdminFilesController controller) async {
-    final text = TextEditingController();
-    final created = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('新建文件夹')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            AdminField(
-              controller: text,
-              label: context.tr('文件夹名称'),
-              hint: context.tr('例如：essay-2026'),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              ref.read(adminFilesProvider).path == null
-                  ? context.tr('将创建在根目录下')
-                  : context.tr('将创建在 {path} 下', {
-                      'path': ref.read(adminFilesProvider).path,
-                    }),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('取消')),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final ok = await controller.createDirectory(text.text);
-              if (context.mounted) Navigator.of(context).pop(ok);
-            },
-            child: Text(context.tr('创建')),
-          ),
-        ],
+    final path = ref.read(adminFilesProvider).path;
+    final created = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        fullscreenDialog: true,
+        builder: (context) =>
+            _CreateDirectoryPage(controller: controller, path: path),
       ),
     );
-    text.dispose();
     if (created != true && mounted) {
       final message = ref.read(adminFilesProvider).message;
       if (message != null && message.isNotEmpty) {
@@ -332,5 +300,63 @@ class _FileRow extends StatelessWidget {
     return unit == 0
         ? '$bytes Bytes'
         : '${value.toStringAsFixed(2)} ${units[unit]}';
+  }
+}
+
+/// 新建文件夹：整页（原先是弹窗，只有一个字段也要和后台其它表单一致）。
+class _CreateDirectoryPage extends StatefulWidget {
+  const _CreateDirectoryPage({required this.controller, required this.path});
+
+  final AdminFilesController controller;
+  final String? path;
+
+  @override
+  State<_CreateDirectoryPage> createState() => _CreateDirectoryPageState();
+}
+
+class _CreateDirectoryPageState extends State<_CreateDirectoryPage> {
+  final TextEditingController _name = TextEditingController();
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving || _name.text.trim().isEmpty) return;
+    setState(() => _saving = true);
+    final ok = await widget.controller.createDirectory(_name.text);
+    if (!mounted) return;
+    if (ok) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    setState(() => _saving = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AdminFormPage(
+      title: context.tr('新建文件夹'),
+      onSave: _save,
+      saving: _saving,
+      saveText: context.tr('创建'),
+      children: <Widget>[
+        AdminField(
+          controller: _name,
+          label: context.tr('文件夹名称'),
+          hint: context.tr('例如：essay-2026'),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          widget.path == null
+              ? context.tr('将创建在根目录下')
+              : context.tr('将创建在 {path} 下', {'path': widget.path!}),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+    );
   }
 }

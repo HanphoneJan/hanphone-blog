@@ -419,12 +419,12 @@ private fun PersonItemDialog(
     // 与网页表单一致：只有「作品 / 爱好」有配图字段，技能与评价不显示
     val showPic = vm.tab == PersonalTab.WORK || vm.tab == PersonalTab.HOBBY
 
-    AdminFormDialog(
+    AdminFormPage(
         title = if (initial.id == null) "新增${vm.tab.label}" else "编辑${vm.tab.label}",
         onDismiss = onDismiss,
         saving = vm.busy,
         onSave = {
-            if (name.isBlank()) { toast("名称不能为空"); return@AdminFormDialog }
+            if (name.isBlank()) { toast("名称不能为空"); return@AdminFormPage }
             vm.saveItem(
                 initial.copy(
                     name = name.trim(),
@@ -534,7 +534,7 @@ private fun CreateMcpKeyDialog(
     onCreated: () -> Unit
 ) {
     var name by remember { mutableStateOf("") }
-    AdminFormDialog(
+    AdminFormPage(
         title = "新建 MCP 密钥",
         onDismiss = onDismiss,
         saving = vm.busy,
@@ -569,7 +569,7 @@ private fun ChangePasswordDialog(
         vm.changePassword(password) { onDismiss() }
     }
 
-    AdminFormDialog(
+    AdminFormPage(
         title = "修改密码",
         onDismiss = onDismiss,
         saving = vm.busy,

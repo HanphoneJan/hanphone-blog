@@ -265,7 +265,7 @@ private fun FriendLinkDialog(
         toast("已填入解析结果，请核对后保存")
     }
 
-    AdminFormDialog(
+    AdminFormPage(
         title = if (initial == null) "新增友链" else "编辑友链",
         onDismiss = onDismiss,
         onSave = {
@@ -462,7 +462,7 @@ private fun ProjectDialog(
         }
     }
 
-    AdminFormDialog(
+    AdminFormPage(
         title = if (initial == null) "新增项目" else "编辑项目",
         onDismiss = onDismiss,
         onSave = {

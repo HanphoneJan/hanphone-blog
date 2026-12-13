@@ -264,6 +264,26 @@ class BlogApi {
     );
   }
 
+  /// 猜你想搜：后端热搜词（已带「热门标签」兜底）
+  Future<List<String>> searchHot({int limit = 8}) async {
+    final response = await _client.blog.get<dynamic>(
+      'search/hot',
+      queryParameters: <String, Object?>{'limit': limit},
+    );
+    return unwrapResult<List<String>>(
+      response,
+      (data) => asList(data, (item) => item.toString()).toList(growable: false),
+    );
+  }
+
+  /// 搜索关键词旁路统计：服务端永远返回成功；调用方 fire-and-forget，失败不提示
+  Future<void> recordSearchKeyword(String word) async {
+    await _client.blog.post<dynamic>(
+      'search/keyword',
+      data: <String, Object?>{'keyword': word},
+    );
+  }
+
   Future<List<Project>> projects({int? type}) async {
     final response = await _client.blog.get<dynamic>(
       'projects',

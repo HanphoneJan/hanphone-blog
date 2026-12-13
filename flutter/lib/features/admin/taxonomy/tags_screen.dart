@@ -92,9 +92,11 @@ class AdminTagsScreen extends ConsumerWidget {
     AdminTagsController controller,
     TagBlogCount? tag,
   ) {
-    return showDialog<void>(
-      context: context,
-      builder: (context) => _TagDialog(tag: tag, controller: controller),
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (context) => _TagDialog(tag: tag, controller: controller),
+      ),
     );
   }
 }
@@ -144,37 +146,24 @@ class _TagDialogState extends State<_TagDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(
-        widget.tag == null ? context.tr('新增标签') : context.tr('重命名标签'),
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          AdminField(
-            controller: _name,
-            label: context.tr('标签名'),
-            hint: context.tr('例如：Kotlin'),
-          ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
+    return AdminFormPage(
+      title: widget.tag == null ? context.tr('新增标签') : context.tr('重命名标签'),
+      onSave: _save,
+      saving: _saving,
+      children: <Widget>[
+        AdminField(
+          controller: _name,
+          label: context.tr('标签名'),
+          hint: context.tr('例如：Kotlin'),
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
-        ],
-      ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: _saving ? null : () => Navigator.of(context).pop(),
-          child: Text(context.tr('取消')),
-        ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: Text(_saving ? context.tr('保存中…') : context.tr('保存')),
-        ),
+          ),
       ],
     );
   }

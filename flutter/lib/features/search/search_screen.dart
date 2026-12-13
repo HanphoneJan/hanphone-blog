@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/i18n/l10n.dart';
+import '../../core/search/search_history_store.dart';
 import '../../core/platform/link_opener.dart';
 import '../../core/utils/url.dart';
 import '../../data/model/search_result.dart';
@@ -39,6 +40,11 @@ final searchProvider = FutureProvider.autoDispose
           );
     });
 
+/// 猜你想搜：热搜 → 热门标签 → 空（三段兜底在仓库里）
+final searchHotProvider = FutureProvider.autoDispose<List<String>>((ref) {
+  return ref.watch(searchRepositoryProvider).suggestKeywords();
+});
+
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
 
@@ -61,10 +67,25 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    // 搜索记录只存本机（ApplicationSupport 目录，不在 cache/ 下）
+    SearchHistoryStore.instance.load();
+  }
+
+  @override
   void dispose() {
     _debounce?.cancel();
     _controller.dispose();
     super.dispose();
+  }
+
+  /// 提交搜索（回车 / 点词条）才记历史 + 上报统计；防抖自动搜不算一次「搜索」
+  void _remember(String word) {
+    final trimmed = word.trim();
+    if (trimmed.isEmpty) return;
+    SearchHistoryStore.instance.add(trimmed);
+    ref.read(searchRepositoryProvider).recordKeyword(trimmed);
   }
 
   void _onChanged(String value) {
@@ -83,7 +104,18 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   void _submit() {
     _debounce?.cancel();
     final trimmed = _controller.text.trim();
+    if (trimmed.isEmpty) return;
+    _remember(trimmed);
     setState(() => _query = trimmed);
+  }
+
+  /// 点历史词 / 热词：填入搜索框并立即搜索
+  void _pickWord(String word) {
+    _debounce?.cancel();
+    _controller.text = word;
+    _controller.selection = TextSelection.collapsed(offset: word.length);
+    _remember(word);
+    setState(() => _query = word);
   }
 
   void _openResult(SearchResultItem item) {
@@ -149,28 +181,44 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       ),
       body: Column(
         children: <Widget>[
+          // 48 高、上下各留 8：32dp 的 chip 在 32dp 槽位里按自身高度居中。
+          // chip 必须 shrinkWrap + 标准密度 + 只留横向 padding，否则默认点按区域
+          // 会把 32dp 内容挤进更矮的槽位，文字出现「上 13 / 下 4」的下沉。
           SizedBox(
-            height: 44,
+            height: 48,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               itemCount: _types.length,
               separatorBuilder: (context, index) => const SizedBox(width: 8),
               itemBuilder: (context, index) {
                 final type = _types[index];
-                return FilterChip(
-                  label: Text(context.tr(type.$2)),
-                  selected: _type == type.$1,
-                  onSelected: (_) => setState(() => _type = type.$1),
+                return Center(
+                  child: FilterChip(
+                    label: Text(context.tr(type.$2)),
+                    selected: _type == type.$1,
+                    onSelected: (_) => setState(() => _type = type.$1),
+                    // 关闭选中勾：勾会把 chip 撑高变宽，5 个类型在 360dp 宽上排不下
+                    showCheckmark: false,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      side: BorderSide(
+                        color: _type == type.$1
+                            ? Colors.transparent
+                            : Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                    ),
+                    padding: const EdgeInsets.fromLTRB(10, 0, 10, 3),
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.standard,
+                  ),
                 );
               },
             ),
           ),
           Expanded(
             child: async == null
-                ? Center(
-                    child: AppEmptyView(message: context.tr('输入关键词，按回车搜索')),
-                  )
+                ? _SearchDiscovery(onPick: _pickWord)
                 : async.when(
                     loading: () => const _SearchSkeleton(),
                     error: (error, stackTrace) => RefreshIndicator(
@@ -367,6 +415,146 @@ class _SearchSkeleton extends StatelessWidget {
             ],
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// 未输入关键词时的发现区：搜索记录（本机）+ 猜你想搜（真热搜）。
+///
+/// 记录为空整块不显示；热搜取不到（404 / 网络失败 / 空）整块不显示，不弹错。
+class _SearchDiscovery extends ConsumerWidget {
+  const _SearchDiscovery({required this.onPick});
+
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final hot = ref.watch(searchHotProvider);
+    return ValueListenableBuilder<List<String>>(
+      valueListenable: SearchHistoryStore.instance.words,
+      builder: (context, history, child) {
+        final hotWords = hot.maybeWhen(
+          data: (words) => words,
+          orElse: () => const <String>[],
+        );
+        if (history.isEmpty && hotWords.isEmpty) {
+          return Center(
+            child: AppEmptyView(message: context.tr('输入关键词，按回车搜索')),
+          );
+        }
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          children: <Widget>[
+            if (history.isNotEmpty) ...<Widget>[
+              Row(
+                children: <Widget>[
+                  Text(
+                    context.tr('搜索记录'),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: () => SearchHistoryStore.instance.clear(),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      context.tr('清空'),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              _WordChips(
+                words: history,
+                onPick: onPick,
+                onRemove: (word) => SearchHistoryStore.instance.remove(word),
+              ),
+              const SizedBox(height: 24),
+            ],
+            if (hotWords.isNotEmpty) ...<Widget>[
+              Text(
+                context.tr('猜你想搜'),
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 10),
+              _WordChips(words: hotWords, onPick: onPick),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// 词条 chips：32dp 高、圆角 16、灰底；[onRemove] 非空时带 ✕（搜索记录可单条删）。
+class _WordChips extends StatelessWidget {
+  const _WordChips({required this.words, required this.onPick, this.onRemove});
+
+  final List<String> words;
+  final ValueChanged<String> onPick;
+  final ValueChanged<String>? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: <Widget>[
+        for (final word in words)
+          Material(
+            color: scheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(16),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => onPick(word),
+              child: SizedBox(
+                height: 32,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Padding(
+                      padding: EdgeInsets.only(
+                        left: 12,
+                        right: onRemove == null ? 12 : 4,
+                      ),
+                      child: Text(
+                        word,
+                        maxLines: 1,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                    if (onRemove != null)
+                      InkResponse(
+                        onTap: () => onRemove!(word),
+                        radius: 14,
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 6, left: 2),
+                          child: Icon(
+                            Icons.close_outlined,
+                            size: 14,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

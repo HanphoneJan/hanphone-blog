@@ -4,7 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -12,15 +15,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.hanphone.blog.ui.components.AppBackBar
 
 /**
  * 后台列表的三态（骨架 / 空态 / 列表）统一入口。
@@ -91,11 +98,13 @@ fun AdminLoadMoreFooter(
 }
 
 /**
- * 后台表单弹窗骨架：标题 + 可滚动的字段区 + 保存/取消。
- * 字段用 [AdminField] / [AdminSwitchRow] 等放在 content 里。
+ * 后台表单页：整页表单（标题 + 返回 + 右侧保存），不再用弹窗。
+ *
+ * 弹窗只留给「破坏性确认」这类一两个字的决定；新增/编辑要填一堆字段，
+ * 整页才装得下 84dp label 列与 52dp 行（254dp 宽的弹窗把 label 和值都挤变形了）。
  */
 @Composable
-fun AdminFormDialog(
+fun AdminFormPage(
     title: String,
     onDismiss: () -> Unit,
     onSave: () -> Unit,
@@ -104,26 +113,32 @@ fun AdminFormDialog(
     saveText: String = "保存",
     content: @Composable ColumnScope.() -> Unit
 ) {
-    AlertDialog(
+    Dialog(
         onDismissRequest = { if (!saving) onDismiss() },
-        title = { Text(title) },
-        text = {
-            Column(
-                // 顺序：heightIn 在外限制视口、verticalScroll 在内负责滚动（反过来滚不动）
-                Modifier
-                    .heightIn(max = minOf(420.dp, LocalConfiguration.current.screenHeightDp.dp * 0.6f))
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                content = content
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = onSave, enabled = enabled && !saving) {
-                Text(if (saving) "保存中…" else saveText)
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                AppBackBar(
+                    title = title,
+                    onBack = onDismiss,
+                    actions = {
+                        TextButton(onClick = onSave, enabled = enabled && !saving) {
+                            Text(if (saving) "保存中…" else saveText)
+                        }
+                    }
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    content = content
+                )
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !saving) { Text("取消") }
         }
-    )
+    }
 }

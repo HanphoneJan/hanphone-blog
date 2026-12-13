@@ -8,6 +8,7 @@ import '../../core/auth/auth_controller.dart';
 import '../../core/i18n/l10n.dart';
 import '../../core/utils/validation.dart';
 import '../../data/repo/account_repository.dart';
+import '../../ui/components/form_field.dart';
 
 /// 注册页：对齐原生 `RegisterScreen.kt`。
 ///
@@ -142,133 +143,111 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
     return Scaffold(
       appBar: AppBar(),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Center(
-                    child: ClipOval(
-                      child: Image.asset(
-                        'assets/tray_icon.png',
-                        width: 68,
-                        height: 68,
-                        fit: BoxFit.cover,
-                      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                FormCard(
+                  children: <Widget>[
+                    FormRow(
+                      controller: _username,
+                      label: context.tr('用户名'),
+                      placeholder: context.tr('请输入用户名'),
+                      textInputAction: TextInputAction.next,
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    context.tr('注册云林有风'),
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 20),
-                  TextField(
-                    controller: _username,
-                    textInputAction: TextInputAction.next,
-                    decoration: InputDecoration(
-                      labelText: context.tr('用户名'),
-                      border: const OutlineInputBorder(),
+                    const FormDivider(),
+                    FormRow(
+                      controller: _nickname,
+                      label: context.tr('昵称'),
+                      placeholder: context.tr('选填'),
+                      textInputAction: TextInputAction.next,
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _nickname,
-                    textInputAction: TextInputAction.next,
-                    decoration: InputDecoration(
-                      labelText: context.tr('昵称（可选）'),
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Expanded(
-                        child: TextField(
-                          controller: _email,
-                          keyboardType: TextInputType.emailAddress,
-                          textInputAction: TextInputAction.next,
-                          decoration: InputDecoration(
-                            labelText: context.tr('邮箱'),
-                            border: const OutlineInputBorder(),
+                    const FormDivider(),
+                    FormRow(
+                      controller: _email,
+                      label: context.tr('邮箱'),
+                      placeholder: context.tr('请输入邮箱'),
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      trailing: OutlinedButton(
+                        onPressed: _countdown > 0 || _sendingCaptcha
+                            ? null
+                            : _sendCaptcha,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 32),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      SizedBox(
-                        height: 56,
-                        child: OutlinedButton(
-                          onPressed: _countdown > 0 || _sendingCaptcha
-                              ? null
-                              : _sendCaptcha,
-                          child: Text(
-                            _countdown > 0
-                                ? '${_countdown}s'
-                                : (_sendingCaptcha
-                                      ? context.tr('发送中')
-                                      : context.tr('获取验证码')),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _password,
-                    obscureText: true,
-                    textInputAction: TextInputAction.next,
-                    decoration: InputDecoration(
-                      labelText: context.tr('密码'),
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _captcha,
-                    textInputAction: TextInputAction.done,
-                    onSubmitted: (_) {
-                      if (!_submitting) _submit();
-                    },
-                    decoration: InputDecoration(
-                      labelText: context.tr('邮箱验证码'),
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                  if (_error != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Text(
-                        _error!,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.error,
+                        child: Text(
+                          _countdown > 0
+                              ? '${_countdown}s'
+                              : (_sendingCaptcha
+                                    ? context.tr('发送中')
+                                    : context.tr('获取验证码')),
+                          style: theme.textTheme.labelMedium,
                         ),
                       ),
                     ),
-                  const SizedBox(height: 20),
-                  SizedBox(
-                    height: 44,
-                    child: FilledButton(
-                      onPressed: _submitting ? null : _submit,
-                      child: Text(
-                        _submitting ? context.tr('注册中…') : context.tr('注册并登录'),
+                    const FormDivider(),
+                    FormRow(
+                      controller: _password,
+                      label: context.tr('密码'),
+                      placeholder: context.tr('字母 + 数字'),
+                      mask: true,
+                      textInputAction: TextInputAction.next,
+                    ),
+                    const FormDivider(),
+                    FormRow(
+                      controller: _captcha,
+                      label: context.tr('验证码'),
+                      placeholder: context.tr('邮箱验证码'),
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) {
+                        if (!_submitting) _submit();
+                      },
+                    ),
+                  ],
+                ),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      _error!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.error,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Center(
-                    child: TextButton(
-                      onPressed: _submitting ? null : () => context.pop(),
-                      child: Text(context.tr('已有账号？去登录')),
+                const SizedBox(height: 16),
+                SizedBox(
+                  height: 40,
+                  child: FilledButton(
+                    onPressed: _submitting ? null : _submit,
+                    style: FilledButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: Text(
+                      _submitting ? context.tr('注册中…') : context.tr('注册并登录'),
                     ),
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 4),
+                Center(
+                  child: TextButton(
+                    onPressed: _submitting ? null : () => context.pop(),
+                    child: Text(context.tr('已有账号？去登录')),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

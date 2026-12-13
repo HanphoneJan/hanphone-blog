@@ -111,14 +111,16 @@ class AdminPersonalScreen extends ConsumerWidget {
     AdminPersonalState state,
     PersonInfo? item,
   ) {
-    return showDialog<void>(
-      context: context,
-      builder: (context) => _PersonItemDialog(
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (context) => _PersonItemDialog(
         initial: item ?? PersonInfo(category: state.tab.category ?? ''),
         tab: state.tab,
         controller: controller,
-        uploadImage: controller.uploadPersonImage,
-        uploading: state.uploadingPic,
+          uploadImage: controller.uploadPersonImage,
+          uploading: state.uploadingPic,
+        ),
       ),
     );
   }
@@ -127,9 +129,11 @@ class AdminPersonalScreen extends ConsumerWidget {
     BuildContext context,
     AdminPersonalController controller,
   ) {
-    return showDialog<void>(
-      context: context,
-      builder: (context) => _CreateKeyDialog(controller: controller),
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (context) => _CreateKeyDialog(controller: controller),
+      ),
     );
   }
 
@@ -596,100 +600,59 @@ class _PersonItemDialogState extends State<_PersonItemDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720, maxHeight: 720),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Text(
-                widget.initial.id == null
-                    ? context.tr('新增{tab}', {
-                        'tab': context.tr(widget.tab.label),
-                      })
-                    : context.tr('编辑{tab}', {
-                        'tab': context.tr(widget.tab.label),
-                      }),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 12),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: Column(
-                    children: <Widget>[
-                      AdminField(controller: _name, label: context.tr('名称')),
-                      const SizedBox(height: 10),
-                      AdminField(
-                        controller: _description,
-                        label: context.tr('描述'),
-                        maxLines: 3,
-                        minLines: 3,
-                      ),
-                      const SizedBox(height: 10),
-                      AdminField(
-                        controller: _url,
-                        label: context.tr('链接'),
-                        hint: context.tr('https://，可留空'),
-                      ),
-                      const SizedBox(height: 10),
-                      AdminField(
-                        controller: _icon,
-                        label: context.tr('图标类型'),
-                        hint: context.tr('如 music / video / sport / code，可留空'),
-                      ),
-                      if (_showPic) ...<Widget>[
-                        const SizedBox(height: 10),
-                        ImageInputField(
-                          value: _picUrl,
-                          onChanged: (value) => setState(() => _picUrl = value),
-                          label: context.tr('配图'),
-                          uploading: _uploading,
-                          onPick: _pick,
-                        ),
-                      ],
-                      const SizedBox(height: 10),
-                      AdminField(
-                        controller: _rank,
-                        label: context.tr('排序（越小越靠前）'),
-                        keyboardType: TextInputType.number,
-                      ),
-                      if (_error != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Text(
-                            _error!,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: <Widget>[
-                  TextButton(
-                    onPressed: _busy ? null : () => Navigator.of(context).pop(),
-                    child: Text(context.tr('取消')),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: _busy ? null : _save,
-                    child: Text(_busy ? context.tr('保存中…') : context.tr('保存')),
-                  ),
-                ],
-              ),
-            ],
-          ),
+    return AdminFormPage(
+      title: widget.initial.id == null
+          ? context.tr('新增{tab}', {'tab': context.tr(widget.tab.label)})
+          : context.tr('编辑{tab}', {'tab': context.tr(widget.tab.label)}),
+      onSave: _save,
+      saving: _busy,
+      children: <Widget>[
+        AdminField(controller: _name, label: context.tr('名称')),
+        const SizedBox(height: 10),
+        AdminField(
+          controller: _description,
+          label: context.tr('描述'),
+          maxLines: 3,
+          minLines: 3,
         ),
-      ),
+        const SizedBox(height: 10),
+        AdminField(
+          controller: _url,
+          label: context.tr('链接'),
+          hint: context.tr('https://，可留空'),
+        ),
+        const SizedBox(height: 10),
+        AdminField(
+          controller: _icon,
+          label: context.tr('图标'),
+          hint: context.tr('music / video / sport / code，可留空'),
+        ),
+        if (_showPic) ...<Widget>[
+          const SizedBox(height: 10),
+          ImageInputField(
+            value: _picUrl,
+            onChanged: (value) => setState(() => _picUrl = value),
+            label: context.tr('配图'),
+            uploading: _uploading,
+            onPick: _pick,
+          ),
+        ],
+        const SizedBox(height: 10),
+        AdminField(
+          controller: _rank,
+          label: context.tr('排序'),
+          hint: context.tr('越小越靠前'),
+          keyboardType: TextInputType.number,
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -735,40 +698,30 @@ class _CreateKeyDialogState extends State<_CreateKeyDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(context.tr('新建 MCP 密钥')),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          AdminField(
-            controller: _name,
-            label: context.tr('名称'),
-            hint: context.tr('如：Claude Desktop / 我的脚本'),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            context.tr('创建后会立即显示一次完整密钥，请复制保存；列表里只保留前缀。'),
-            style: Theme.of(context).textTheme.labelSmall,
-          ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
+    return AdminFormPage(
+      title: context.tr('新建 MCP 密钥'),
+      onSave: _create,
+      saving: _busy,
+      saveText: context.tr('创建'),
+      children: <Widget>[
+        AdminField(
+          controller: _name,
+          label: context.tr('名称'),
+          hint: context.tr('如：Claude Desktop / 我的脚本'),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          context.tr('创建后会立即显示一次完整密钥，请复制保存；列表里只保留前缀。'),
+          style: Theme.of(context).textTheme.labelSmall,
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
-        ],
-      ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          child: Text(context.tr('取消')),
-        ),
-        FilledButton(
-          onPressed: _busy ? null : _create,
-          child: Text(_busy ? context.tr('创建中…') : context.tr('创建')),
-        ),
+          ),
       ],
     );
   }
@@ -822,47 +775,37 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(context.tr('修改密码')),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          AdminField(
-            controller: _password,
-            label: context.tr('新密码'),
-            obscure: true,
-          ),
-          const SizedBox(height: 10),
-          AdminField(
-            controller: _confirm,
-            label: context.tr('确认新密码'),
-            obscure: true,
-          ),
-          const SizedBox(height: 6),
-          Text(
-            context.tr('修改后所有设备（含当前设备）都会退出登录。'),
-            style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(color: Theme.of(context).colorScheme.error),
-          ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
+    return AdminFormPage(
+      title: context.tr('修改密码'),
+      onSave: _submit,
+      saving: _busy,
+      saveText: context.tr('修改'),
+      children: <Widget>[
+        AdminField(
+          controller: _password,
+          label: context.tr('新密码'),
+          obscure: true,
+        ),
+        const SizedBox(height: 10),
+        AdminField(
+          controller: _confirm,
+          label: context.tr('确认新密码'),
+          obscure: true,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          context.tr('修改后所有设备（含当前设备）都会退出登录。'),
+          style: Theme.of(context).textTheme.labelSmall
+              ?.copyWith(color: Theme.of(context).colorScheme.error),
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
-        ],
-      ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          child: Text(context.tr('取消')),
-        ),
-        FilledButton(
-          onPressed: _busy ? null : _submit,
-          child: Text(_busy ? context.tr('修改中…') : context.tr('修改')),
-        ),
+          ),
       ],
     );
   }

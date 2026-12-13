@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,6 +33,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,6 +44,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -68,12 +72,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hanphone.blog.R
+import com.hanphone.blog.ui.components.cardBorder
 import com.hanphone.blog.data.auth.TokenStore
 import com.hanphone.blog.data.cache.ImageCaches
 import com.hanphone.blog.data.cache.NotificationBadge
 import com.hanphone.blog.data.model.User
+import com.hanphone.blog.ui.components.AppBackBar
+import com.hanphone.blog.ui.components.FormCard
+import com.hanphone.blog.ui.components.FormDivider
+import com.hanphone.blog.ui.components.FormField
+import com.hanphone.blog.ui.components.imeLiftAboveKeyboard
 import com.hanphone.blog.ui.components.rememberToast
 import com.hanphone.blog.ui.components.PullRefresh
 import com.hanphone.blog.ui.components.Avatar
@@ -197,7 +209,7 @@ fun ProfileScreen(
         }
 
         // ===== 站点统计 =====
-        Card(
+        OutlinedCard(border = cardBorder(),
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
@@ -221,7 +233,7 @@ fun ProfileScreen(
         // ===== 账号相关入口 =====
         // 只有「跟着账号走」的才留在这一页：通知、收藏、友链、设置。
         // 内容/工具型入口（热点/项目/文库/音乐库/照片墙/留言板）在首页宫格。
-        Card(
+        OutlinedCard(border = cardBorder(),
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
@@ -249,7 +261,7 @@ fun ProfileScreen(
         // ===== 管理入口（仅管理员）=====
         if (userType == "1") {
             SectionTitle("管理")
-            Card(
+            OutlinedCard(border = cardBorder(),
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
@@ -262,7 +274,7 @@ fun ProfileScreen(
 
     // ===== 编辑资料对话框 =====
     if (showEditProfile) {
-        ProfileEditDialog(
+        ProfileEditPage(
             current = vm.profile,
             fallbackName = displayName,
             fallbackAvatar = displayAvatar,
@@ -299,9 +311,12 @@ private fun StatItem(value: String, label: String) {
 }
 
 /** 编辑个人资料（对齐网页 UserInfoForm）：头像/昵称 + 邮箱（改邮箱需验证码）+ 密码（md5 传输）
- *  → POST /user/current/update；管理员改邮箱免验证码。 */
+ *  → POST /user/current/update；管理员改邮箱免验证码。
+ *
+ * 整页表单，不再塞进 254dp 宽的弹窗：那里 84dp 的 label 列会把「新密码（可选）」折成两行、
+ * 值被截断（如 https://hanphone.t）。 */
 @Composable
-private fun ProfileEditDialog(
+private fun ProfileEditPage(
     current: User?,
     fallbackName: String,
     fallbackAvatar: String?,
@@ -310,7 +325,6 @@ private fun ProfileEditDialog(
     onDismiss: () -> Unit,
     onSaved: (User) -> Unit
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var nickname by remember { mutableStateOf(current?.nickname ?: fallbackName) }
     var avatarUrl by remember { mutableStateOf(current?.avatar ?: fallbackAvatar ?: "") }
@@ -370,136 +384,169 @@ private fun ProfileEditDialog(
         }
     }
 
-    AlertDialog(
-        onDismissRequest = { if (!saving && !uploading && !sendingCaptcha) onDismiss() },
-        title = { Text("编辑资料") },
-        text = {
-            Column(
-                // 顺序不能反：heightIn 在外限制视口，verticalScroll 在内负责滚动。
-                // 之前写反了，滚动内容被钉死在 480dp，编辑资料弹窗内容看不全。
-                Modifier
-                    .heightIn(max = minOf(480.dp, LocalConfiguration.current.screenHeightDp.dp * 0.62f))
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Box(
-                    Modifier.clickable(enabled = !uploading) { picker.launch("image/*") },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Avatar(url = avatarUrl.ifBlank { null }, name = nickname.ifBlank { "友" }, size = 72.dp, feature = ImageCaches.Feature.PROFILE)
-                    if (uploading) CircularProgressIndicator(Modifier.size(72.dp))
-                }
-                Text("点击头像从相册更换，或直接填头像地址", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
-
-                val avatarInvalid = avatarTouched && avatarInput.isNotBlank() && !UrlRules.isHttpUrl(avatarInput)
-                OutlinedTextField(
-                    value = avatarInput,
-                    onValueChange = {
-                        avatarTouched = true
-                        avatarInput = it
-                        avatarUrl = when {
-                            it.isBlank() -> ""
-                            UrlRules.isHttpUrl(it) -> UrlRules.normalize(it)
-                            else -> avatarUrl
-                        }
-                    },
-                    label = { Text("头像 URL（可选）") },
-                    placeholder = { Text("https://example.com/avatar.jpg") },
-                    singleLine = true,
-                    isError = avatarInvalid,
-                    supportingText = if (avatarInvalid) {
-                        { Text("需为 http:// 或 https:// 开头的完整地址") }
-                    } else null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = nickname,
-                    onValueChange = { nickname = it },
-                    label = { Text("昵称") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = email,
-                        onValueChange = { email = it; captcha = "" },
-                        label = { Text("邮箱") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(
-                        onClick = { requestCaptcha() },
-                        enabled = emailChanged && !isAdmin && !sendingCaptcha
-                    ) { Text(if (countdown > 0) "重新发送(${countdown}s)" else if (emailChanged) "获取验证码" else "未修改") }
-                }
-                if (needCaptcha) {
-                    OutlinedTextField(
-                        value = captcha,
-                        onValueChange = { captcha = it },
-                        label = { Text("邮箱验证码（已发送到新邮箱）") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                } else if (!isAdmin) {
-                    Text("修改邮箱需向新邮箱发送验证码", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
-                }
-
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text("新密码（可选）") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = confirmPassword,
-                    onValueChange = { confirmPassword = it },
-                    label = { Text("确认新密码") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text("密码留空则不改；至少 6 位且含字母和数字", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = !saving && !uploading && !sendingCaptcha && nickname.isNotBlank(),
-                onClick = {
-                    val pwd = password
-                    if (pwd.isNotBlank()) {
-                        passwordError(pwd)?.let { toast(it); return@TextButton }
-                        if (pwd != confirmPassword) { toast("两次输入的密码不一致"); return@TextButton }
-                    }
-                    emailError(email)?.let { toast(it); return@TextButton }
-                    if (needCaptcha && captcha.isBlank()) {
-                        toast("修改邮箱需要填写验证码"); return@TextButton
-                    }
-                    val uid = TokenStore.userId.value
-                    if (uid == null) {
-                        toast("登录态已失效，请重新登录")
-                        onDismiss()
-                        return@TextButton
-                    }
-                    saving = true
-                    val user = mutableMapOf("nickname" to nickname.trim(), "avatar" to avatarUrl)
-                    if (emailChanged) user["email"] = email.trim()
-                    vm.saveAccount(uid, user, if (needCaptcha) captcha.trim() else null, password = pwd) { saved ->
-                        saving = false
-                        if (saved != null) {
-                            onSaved(saved)
-                            onDismiss()
-                        } else toast("保存失败，请稍后再试")
-                    }
-                }
-            ) { Text(if (saving) "保存中…" else "保存") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !saving && !uploading && !sendingCaptcha) { Text("取消") }
+    fun submit() {
+        val pwd = password
+        if (pwd.isNotBlank()) {
+            passwordError(pwd)?.let { toast(it); return }
+            if (pwd != confirmPassword) { toast("两次输入的密码不一致"); return }
         }
-    )
+        emailError(email)?.let { toast(it); return }
+        if (needCaptcha && captcha.isBlank()) {
+            toast("修改邮箱需要填写验证码"); return
+        }
+        val uid = TokenStore.userId.value
+        if (uid == null) {
+            toast("登录态已失效，请重新登录")
+            onDismiss()
+            return
+        }
+        saving = true
+        val user = mutableMapOf("nickname" to nickname.trim(), "avatar" to avatarUrl)
+        if (emailChanged) user["email"] = email.trim()
+        vm.saveAccount(uid, user, if (needCaptcha) captcha.trim() else null, password = pwd) { saved ->
+            saving = false
+            if (saved != null) {
+                onSaved(saved)
+                onDismiss()
+            } else toast("保存失败，请稍后再试")
+        }
+    }
+
+    Dialog(
+        onDismissRequest = { if (!saving && !uploading && !sendingCaptcha) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                AppBackBar(
+                    title = "编辑资料",
+                    onBack = { if (!saving) onDismiss() },
+                    actions = {
+                        TextButton(
+                            enabled = !saving && !uploading && !sendingCaptcha && nickname.isNotBlank(),
+                            onClick = { submit() }
+                        ) { Text(if (saving) "保存中…" else "保存") }
+                    }
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .imeLiftAboveKeyboard()
+                        .verticalScroll(rememberScrollState())
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            Modifier.clickable(enabled = !uploading) { picker.launch("image/*") },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Avatar(
+                                url = avatarUrl.ifBlank { null },
+                                name = nickname.ifBlank { "友" },
+                                size = 72.dp,
+                                feature = ImageCaches.Feature.PROFILE
+                            )
+                            if (uploading) CircularProgressIndicator(Modifier.size(72.dp))
+                        }
+                        Text(
+                            "点击头像从相册更换，或填写下方头像地址",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+
+                    val avatarInvalid = avatarTouched && avatarInput.isNotBlank() && !UrlRules.isHttpUrl(avatarInput)
+                    FormCard {
+                        FormField(
+                            value = avatarInput,
+                            onValueChange = {
+                                avatarTouched = true
+                                avatarInput = it
+                                avatarUrl = when {
+                                    it.isBlank() -> ""
+                                    UrlRules.isHttpUrl(it) -> UrlRules.normalize(it)
+                                    else -> avatarUrl
+                                }
+                            },
+                            label = "头像",
+                            placeholder = "https://example.com/avatar.jpg",
+                            error = if (avatarInvalid) "需为 http:// 或 https:// 开头的完整地址" else null,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
+                        )
+                        FormDivider()
+                        FormField(
+                            value = nickname,
+                            onValueChange = { nickname = it },
+                            label = "昵称",
+                            placeholder = "请输入昵称"
+                        )
+                        FormDivider()
+                        FormField(
+                            value = email,
+                            onValueChange = { email = it; captcha = "" },
+                            label = "邮箱",
+                            placeholder = "登录邮箱",
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                            trailing = {
+                                TextButton(
+                                    onClick = { requestCaptcha() },
+                                    enabled = emailChanged && !isAdmin && !sendingCaptcha
+                                ) {
+                                    Text(
+                                        if (countdown > 0) "重发(${countdown}s)"
+                                        else if (emailChanged) "获取验证码"
+                                        else "未修改",
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                }
+                            }
+                        )
+                        if (needCaptcha) {
+                            FormDivider()
+                            FormField(
+                                value = captcha,
+                                onValueChange = { captcha = it },
+                                label = "验证码",
+                                placeholder = "已发送到新邮箱"
+                            )
+                        }
+                        FormDivider()
+                        FormField(
+                            value = password,
+                            onValueChange = { password = it },
+                            label = "新密码",
+                            placeholder = "留空不改",
+                            mask = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                        )
+                        FormDivider()
+                        FormField(
+                            value = confirmPassword,
+                            onValueChange = { confirmPassword = it },
+                            label = "确认密码",
+                            placeholder = "再输一次",
+                            mask = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                        )
+                    }
+
+                    Text(
+                        when {
+                            needCaptcha -> "修改邮箱需向新邮箱发送验证码；密码留空则不改（至少 6 位且含字母和数字）。"
+                            isAdmin -> "管理员修改邮箱免验证码；密码留空则不改（至少 6 位且含字母和数字）。"
+                            else -> "密码留空则不改；至少 6 位且含字母和数字。"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                }
+            }
+        }
+    }
 }

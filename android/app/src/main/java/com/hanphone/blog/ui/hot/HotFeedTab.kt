@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -75,6 +76,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hanphone.blog.data.model.BenchmarkMeta
+import com.hanphone.blog.ui.components.cardBorder
 import com.hanphone.blog.data.model.HotFeedItem
 import com.hanphone.blog.data.model.LeaderboardTrend
 import com.hanphone.blog.data.model.ModelBenchmarkRow
@@ -193,7 +195,7 @@ private fun categoryIcon(category: String) = when (category) {
 
 @Composable
 private fun HotItemCard(item: HotFeedItem, onClick: () -> Unit) {
-    Card(
+    OutlinedCard(border = cardBorder(),
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -289,7 +291,7 @@ private fun HotFeedSkeleton(modifier: Modifier = Modifier) {
     ) {
         SkeletonBox(Modifier.width(120.dp).height(18.dp), RoundedCornerShape(4.dp))
         repeat(4) {
-            Card(
+            OutlinedCard(border = cardBorder(),
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),

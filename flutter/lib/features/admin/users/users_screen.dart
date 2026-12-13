@@ -116,9 +116,12 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     AdminUsersController controller,
     User user,
   ) {
-    return showDialog<void>(
-      context: context,
-      builder: (context) => _UserEditDialog(user: user, controller: controller),
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (context) =>
+            _UserEditDialog(user: user, controller: controller),
+      ),
     );
   }
 
@@ -127,10 +130,12 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     AdminUsersController controller,
     User user,
   ) {
-    return showDialog<void>(
-      context: context,
-      builder: (context) =>
-          _ResetPasswordDialog(user: user, controller: controller),
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (context) =>
+            _ResetPasswordDialog(user: user, controller: controller),
+      ),
     );
   }
 }
@@ -307,87 +312,45 @@ class _UserEditDialogState extends State<_UserEditDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640, maxHeight: 700),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Text(context.tr('编辑用户')),
-              const SizedBox(height: 10),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: Column(
-                    children: <Widget>[
-                      Text(
-                        context.tr('用户名 {username}（不可修改）', {
-                          'username': widget.user.username ?? '—',
-                        }),
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: Theme.of(context).colorScheme.outline,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      ImageInputField(
-                        value: _avatar,
-                        onChanged: (value) => setState(() => _avatar = value),
-                        label: context.tr('头像'),
-                        uploading: _uploading,
-                        round: true,
-                        onPick: _pick,
-                      ),
-                      const SizedBox(height: 10),
-                      AdminField(
-                        controller: _nickname,
-                        label: context.tr('昵称'),
-                      ),
-                      const SizedBox(height: 10),
-                      AdminField(
-                        controller: _email,
-                        label: context.tr('邮箱'),
-                        keyboardType: TextInputType.emailAddress,
-                      ),
-                      if (_error != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Text(
-                            _error!,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: <Widget>[
-                  TextButton(
-                    onPressed: _saving
-                        ? null
-                        : () => Navigator.of(context).pop(),
-                    child: Text(context.tr('取消')),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: _saving ? null : _save,
-                    child: Text(
-                      _saving ? context.tr('保存中…') : context.tr('保存'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+    return AdminFormPage(
+      title: context.tr('编辑用户'),
+      onSave: _save,
+      saving: _saving,
+      children: <Widget>[
+        Text(
+          context.tr('用户名 {username}（不可修改）', {
+            'username': widget.user.username ?? '—',
+          }),
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: Theme.of(context).colorScheme.outline,
           ),
         ),
-      ),
+        const SizedBox(height: 8),
+        ImageInputField(
+          value: _avatar,
+          onChanged: (value) => setState(() => _avatar = value),
+          label: context.tr('头像'),
+          uploading: _uploading,
+          round: true,
+          onPick: _pick,
+        ),
+        const SizedBox(height: 10),
+        AdminField(controller: _nickname, label: context.tr('昵称')),
+        const SizedBox(height: 10),
+        AdminField(
+          controller: _email,
+          label: context.tr('邮箱'),
+          keyboardType: TextInputType.emailAddress,
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -440,48 +403,38 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(context.tr('重置密码')),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Text(
-            context.tr('为「{name}」设置新密码，重置后该用户所有设备需重新登录。', {
-              'name': widget.user.nickname ?? widget.user.username ?? '',
-            }),
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 10),
-          AdminField(
-            controller: _password,
-            label: context.tr('新密码'),
-            obscure: true,
-          ),
-          const SizedBox(height: 10),
-          AdminField(
-            controller: _confirm,
-            label: context.tr('确认新密码'),
-            obscure: true,
-          ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
+    return AdminFormPage(
+      title: context.tr('重置密码'),
+      onSave: _submit,
+      saving: _busy,
+      saveText: context.tr('重置'),
+      children: <Widget>[
+        Text(
+          context.tr('为「{name}」设置新密码，重置后该用户所有设备需重新登录。', {
+            'name': widget.user.nickname ?? widget.user.username ?? '',
+          }),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 10),
+        AdminField(
+          controller: _password,
+          label: context.tr('新密码'),
+          obscure: true,
+        ),
+        const SizedBox(height: 10),
+        AdminField(
+          controller: _confirm,
+          label: context.tr('确认新密码'),
+          obscure: true,
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
-        ],
-      ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          child: Text(context.tr('取消')),
-        ),
-        FilledButton(
-          onPressed: _busy ? null : _submit,
-          child: Text(_busy ? context.tr('重置中…') : context.tr('重置')),
-        ),
+          ),
       ],
     );
   }

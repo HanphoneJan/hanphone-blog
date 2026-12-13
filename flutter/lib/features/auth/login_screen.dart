@@ -10,11 +10,13 @@ import '../../core/platform/link_opener.dart';
 import '../../core/platform/platform_capabilities.dart';
 import '../../app/breakpoints.dart';
 import '../../ui/components/desktop_back_button.dart';
+import '../../ui/components/form_field.dart';
 
 /// 登录页：对齐原生 `LoginScreen.kt`。
 ///
-/// 顶栏只保留返回（标题由页面里的品牌区承担），四组内容等距铺满整屏：
-/// 品牌 / 账号密码 / 第三方 / 注册入口。
+/// 版式（2026-12）：**没有品牌区**，整块表单垂直居中、组间固定 24dp；
+/// 账号密码是行式表单卡（腾讯会议「加入会议」同款），不再用描边输入框。
+/// 键盘弹出时「居中容器 + 可滚动」两者兼得：内容比视口短就居中，长了就滚动，不会被压扁。
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -92,7 +94,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final oauth = ref.watch(oauthServiceProvider);
     final compact = breakpointOf(MediaQuery.sizeOf(context).width).isCompact;
 
-    final content = LayoutBuilder(
+    return Scaffold(
+      appBar: compact ? AppBar() : null,
+      body: Stack(
+        children: <Widget>[
+          Positioned.fill(child: _form(context, theme, scheme, oauth)),
+          if (!compact)
+            const Positioned(top: 12, left: 12, child: DesktopBackButton()),
+        ],
+      ),
+    );
+  }
+
+  Widget _form(
+    BuildContext context,
+    ThemeData theme,
+    ColorScheme scheme,
+    OAuthService oauth,
+  ) {
+    return LayoutBuilder(
       builder: (context, viewport) {
         Widget capped(Widget child) => Center(
           child: ConstrainedBox(
@@ -102,103 +122,87 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         );
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
           child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: viewport.maxHeight - 16),
+            constraints: BoxConstraints(minHeight: viewport.maxHeight - 48),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
-                // ===== 品牌 =====
+                // ===== 账号密码（行式表单卡）=====
                 capped(
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
+                  FormCard(
                     children: <Widget>[
-                      ClipOval(
-                        child: Image.asset(
-                          'assets/tray_icon.png',
-                          width: 60,
-                          height: 60,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        context.tr('登录云林有风'),
-                        style: theme.textTheme.titleLarge,
-                      ),
-                    ],
-                  ),
-                ),
-
-                // ===== 账号密码 =====
-                capped(
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      TextField(
+                      FormRow(
                         controller: _username,
+                        label: context.tr('用户名'),
+                        placeholder: context.tr('请输入用户名'),
                         textInputAction: TextInputAction.next,
-                        decoration: InputDecoration(
-                          labelText: context.tr('用户名'),
-                          border: const OutlineInputBorder(),
-                        ),
                       ),
-                      const SizedBox(height: 10),
-                      TextField(
+                      const FormDivider(),
+                      FormRow(
                         controller: _password,
-                        obscureText: true,
+                        label: context.tr('密码'),
+                        placeholder: context.tr('请输入密码'),
+                        mask: true,
                         textInputAction: TextInputAction.done,
                         onSubmitted: (_) {
                           if (!_submitting) _submit();
                         },
-                        decoration: InputDecoration(
-                          labelText: context.tr('密码'),
-                          border: const OutlineInputBorder(),
-                        ),
-                      ),
-                      // 忘记密码入口：右对齐紧跟密码框，不把登录按钮顶开。
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton(
-                          onPressed: _submitting
-                              ? null
-                              : () => context.push('/forgot'),
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          child: Text(
-                            context.tr('忘记密码？'),
-                            style: theme.textTheme.bodySmall,
-                          ),
-                        ),
-                      ),
-                      if (_error != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4, bottom: 4),
-                          child: Text(
-                            _error!,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.error,
-                            ),
-                          ),
-                        ),
-                      SizedBox(
-                        height: 44,
-                        child: FilledButton(
-                          onPressed: _submitting ? null : _submit,
-                          child: Text(
-                            _submitting ? context.tr('登录中…') : context.tr('登录'),
-                          ),
-                        ),
                       ),
                     ],
                   ),
                 ),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      _error!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.error,
+                      ),
+                    ),
+                  ),
+
+                // 忘记密码：右对齐，紧跟表单卡，不把登录按钮顶开
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: _submitting ? null : () => context.push('/forgot'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      context.tr('忘记密码？'),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+
+                capped(
+                  SizedBox(
+                    width: double.infinity,
+                    height: 40,
+                    child: FilledButton(
+                      onPressed: _submitting ? null : _submit,
+                      style: FilledButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      child: Text(
+                        _submitting ? context.tr('登录中…') : context.tr('登录'),
+                      ),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 24),
 
                 // ===== 第三方登录 =====
                 capped(
@@ -271,7 +275,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                 ),
 
-                if (PlatformCapabilities.forCurrent().isDesktop)
+                if (PlatformCapabilities.forCurrent().isDesktop) ...<Widget>[
+                  const SizedBox(height: 16),
                   capped(
                     Column(
                       mainAxisSize: MainAxisSize.min,
@@ -292,6 +297,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ],
                     ),
                   ),
+                ],
+
+                const SizedBox(height: 24),
 
                 // ===== 注册入口 =====
                 capped(
@@ -305,17 +313,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ),
         );
       },
-    );
-
-    return Scaffold(
-      appBar: compact ? AppBar() : null,
-      body: Stack(
-        children: <Widget>[
-          Positioned.fill(child: content),
-          if (!compact)
-            const Positioned(top: 12, left: 12, child: DesktopBackButton()),
-        ],
-      ),
     );
   }
 }

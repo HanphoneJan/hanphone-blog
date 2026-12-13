@@ -10,6 +10,11 @@ import '../settings/theme_preferences.dart';
 abstract final class AppTones {
   static const Color primary = Color(0xFF2563EB);
   static const Color recommend = Color(0xFFFBBF24);
+
+  /// 三级文字（腾讯会议实测 #B0B6C3）：表单空值/占位、禁用态文字。
+  /// M3 ColorScheme 没有对应角色；暗色取 #64748B（与原 outline 同量级）。
+  static const Color lightTextTertiary = Color(0xFFB0B6C3);
+  static const Color darkTextTertiary = Color(0xFF64748B);
   static const Color lightBackground = Color(0xFFFFFFFF);
   static const Color darkBackground = Color(0xFF020617);
   static const Color darkSurface = Color(0xFF0F172A);
@@ -84,12 +89,12 @@ abstract final class AppTheme {
     );
   }
 
-  // ---- 白日（画布 / 卡片分层）----
+  // ---- 白日（白画布 + 发丝边分卡）----
   //
-  // 不再逐值照搬 web 的 :root：那套是「纯白底 + 比底更暗的 #FAFBFD 卡片 + #E2E8F0 描边」，
-  // 白只占页面三分之一，卡片读起来像凹进去的格子。这里改成灰画布上放纯白卡片
-  // （与 android/.../ui/theme/Color.kt 同口径）：
-  // 画布 #F6F6F6（surfaceContainerLowest，scaffold 底色），卡片 #FFFFFF（surface）。
+  // 2026-12 改口径：页面纯白，卡片也纯白，两者靠 1dp #EBEBEB 描边分界，不用投影
+  // （与 android/.../ui/theme/Color.kt 同口径）。上一版「灰画布 + 无描边白卡」实测
+  // 首页纯白只占 43.7%、随笔 8.3%、文库 1.7%，整屏读起来偏灰；腾讯会议的内容页
+  // （消息 93.4%、历史会议 94.6%）都是整页白 + 发丝线。
   static const ColorScheme _lightScheme = ColorScheme(
     brightness: Brightness.light,
     primary: Color(0xFF0066FF),
@@ -112,7 +117,7 @@ abstract final class AppTheme {
     onSurface: Color(0xFF000000),
     surfaceDim: Color(0xFFF2F2F2),
     surfaceBright: Color(0xFFFFFFFF),
-    surfaceContainerLowest: Color(0xFFF6F6F6),
+    surfaceContainerLowest: Color(0xFFFFFFFF),
     surfaceContainerLow: Color(0xFFFFFFFF),
     surfaceContainer: Color(0xFFFAFAFA),
     surfaceContainerHigh: Color(0xFFF2F2F2),
@@ -235,14 +240,20 @@ abstract final class AppTheme {
         space: 1,
       ),
       cardTheme: CardThemeData(
-        // 卡片是「灰画布上的白纸」：边界靠面差，不靠投影与描边
+        // 白画布上的白卡：边界靠 1dp #EBEBEB 发丝线，不用投影
         elevation: 0,
         shadowColor: scheme.shadow.withValues(alpha: 0.18),
         surfaceTintColor: Colors.transparent,
         color: scheme.surface,
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          // 白画布下靠发丝边与页面分界；深色保持原来的无描边
+          side: scheme.brightness == Brightness.dark
+              ? BorderSide.none
+              : BorderSide(color: scheme.outlineVariant),
+        ),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: scheme.primary),
       textSelectionTheme: TextSelectionThemeData(

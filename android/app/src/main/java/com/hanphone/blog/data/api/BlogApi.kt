@@ -121,6 +121,16 @@ interface BlogApi {
         @Query("limit") limit: Int = 20
     ): ApiResult<List<SearchResultItem>>
 
+    /** 猜你想搜：后端热搜词（已带「热门标签」兜底，正常不会为空） */
+    @GET("search/hot")
+    suspend fun searchHot(@Query("limit") limit: Int = 8): ApiResult<List<String>>
+
+    /** 搜索关键词旁路统计：仅记录用，服务端永远返回成功；客户端不要 await 结果、失败也不提示 */
+    @POST("search/keyword")
+    suspend fun recordSearchKeyword(
+        @Body body: Map<String, String>
+    ): ApiResult<Boolean>
+
     // ===== 项目 =====
     /** 全部公开项目（type 查询可选，App 端一次拉全、前端按 type 分组筛选，与 web ProjectClient 一致） */
     @GET("projects")

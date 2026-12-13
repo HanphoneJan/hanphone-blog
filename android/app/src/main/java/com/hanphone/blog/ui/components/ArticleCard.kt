@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.hanphone.blog.data.cache.ImageCaches
+import com.hanphone.blog.ui.components.cardBorder
 import com.hanphone.blog.data.model.Blog
 import com.hanphone.blog.util.formatDate
 import com.hanphone.blog.util.resolveImageUrl
@@ -43,7 +45,7 @@ fun ArticleCard(
     showPicture: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    Card(
+    OutlinedCard(border = cardBorder(),
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
