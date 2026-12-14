@@ -38,7 +38,8 @@ class AccountRepository {
     return authApi.resetPassword(
       email: email,
       captcha: captcha,
-      newPassword: md5Hex(newPassword),
+      newPassword: newPassword,
+      passwordMd5: md5Hex(newPassword),
     );
   }
 
@@ -59,7 +60,8 @@ class AccountRepository {
     };
     if (email != null && email.isNotEmpty) user['email'] = email;
     if (password != null && password.isNotEmpty) {
-      user['password'] = md5Hex(password);
+      user['password'] = password;
+      user['passwordMd5'] = md5Hex(password);
     }
     return blogApi.updateCurrentUser(
       userId: userId,

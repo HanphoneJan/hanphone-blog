@@ -341,11 +341,15 @@ class AdminRepository(
     suspend fun saveUser(fields: Map<String, Any?>): ApiResult<User> =
         withContext(Dispatchers.IO) { api.saveUser(mapOf("user" to fields)) }
 
-    /** 重置密码：入参明文，这里统一 md5（后端再 bcrypt） */
+    /** 重置密码：明文 + md5 标记（服务端 Argon2id） */
     suspend fun resetUserPassword(userId: Long, password: String): ApiResult<Any?> =
         withContext(Dispatchers.IO) {
             api.resetUserPassword(
-                mapOf("userId" to userId.toString(), "newPassword" to md5Hex(password))
+                mapOf(
+                    "userId" to userId.toString(),
+                    "newPassword" to password,
+                    "passwordMd5" to md5Hex(password)
+                )
             )
         }
 

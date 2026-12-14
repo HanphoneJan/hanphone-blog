@@ -18,8 +18,10 @@ public interface UserRepository extends JpaRepository<User,Long> {
     User findByGithubId(String githubId);
     User findByGoogleId(String googleId);
     @Modifying
-    @Query("UPDATE User e SET e.password = :hashedPassword WHERE e.id = :userId")
-    int resetPassword(@Param("userId") Long id, @Param("hashedPassword") String hashedPassword);
+    @Query("UPDATE User e SET e.password = :hashedPassword, e.passwordLegacy = :legacy WHERE e.id = :userId")
+    int resetPassword(@Param("userId") Long id,
+                      @Param("hashedPassword") String hashedPassword,
+                      @Param("legacy") String legacy);
     /** 密码版本 +1（改密码时调用，令旧 access token 失效） */
     @Modifying
     @Query("UPDATE User u SET u.passwordVersion = coalesce(u.passwordVersion, 0) + 1 WHERE u.id = :userId")

@@ -242,10 +242,19 @@ class BlogRepository(private val api: BlogApi = ApiClient.api) {
     suspend fun revokeSession(sid: String): ApiResult<Any?> =
         withContext(Dispatchers.IO) { api.revokeSession(sid) }
 
-    /** 登录：入参是明文密码，这里统一做 md5（后端存的是 bcrypt(md5)） */
+    /**
+     * 登录：明文走 TLS，服务端用 Argon2id 存；md5 只作为「password 是明文」的标记
+     * （老服务端仍按 md5 校验，兼容期两端都能跑）。
+     */
     suspend fun login(username: String, password: String): ApiResult<LoginData> =
         withContext(Dispatchers.IO) {
-            api.login(mapOf("username" to username, "password" to md5Hex(password)))
+            api.login(
+                mapOf(
+                    "username" to username,
+                    "password" to password,
+                    "passwordMd5" to md5Hex(password)
+                )
+            )
         }
 
     /** 第三方登录：一次性 code 换会话并落盘（保存逻辑在 core/LoginSession.applyLogin） */
@@ -279,14 +288,15 @@ class BlogRepository(private val api: BlogApi = ApiClient.api) {
     suspend fun sendGeneralCaptcha(email: String): ApiResult<Any?> =
         withContext(Dispatchers.IO) { api.sendCaptcha(mapOf("email" to email)) }
 
-    /** 重置密码：明文密码在仓库层统一 md5（后端存 bcrypt(md5)） */
+    /** 重置密码：明文 + md5 标记（服务端 Argon2id，见 PasswordHasher） */
     suspend fun resetPassword(email: String, captcha: String, newPassword: String): ApiResult<Any?> =
         withContext(Dispatchers.IO) {
             api.resetPassword(
                 mapOf(
                     "email" to email,
                     "captcha" to captcha,
-                    "newPassword" to md5Hex(newPassword)
+                    "newPassword" to newPassword,
+                    "passwordMd5" to md5Hex(newPassword)
                 )
             )
         }
@@ -350,7 +360,8 @@ class BlogRepository(private val api: BlogApi = ApiClient.api) {
                 "username" to username,
                 "nickname" to nickname,
                 "email" to email,
-                "password" to md5Hex(password),
+                "password" to password,
+                "passwordMd5" to md5Hex(password),
                 "avatar" to avatar,
                 "captcha" to captcha
             )

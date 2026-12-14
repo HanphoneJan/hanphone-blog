@@ -8,7 +8,7 @@ import com.example.blog.service.AuthSessionService;
 import com.example.blog.service.EmailCaptchaService;
 import com.example.blog.service.LoginThrottleService;
 import com.example.blog.service.UserService;
-import com.example.blog.util.BcryptUtils;
+import com.example.blog.util.PasswordHasher;
 import com.example.blog.util.ClientIpUtil;
 import com.example.blog.util.DeviceNameUtil;
 import com.example.blog.util.TokenUtil;
@@ -62,7 +62,9 @@ public class UserController {
             log.warn("登录失败次数过多，已锁定 username={} ip={}", u.getUsername(), ClientIpUtil.getClientIp(request));
             return new Result<>(false, StatusCode.ERROR, "尝试过于频繁，请 15 分钟后再试", null);
         }
-        User user = userService.checkUser(u.getUsername(), u.getPassword());
+        // 新客户端会把明文放进 password，并附带 passwordMd5 说明这一点（老客户端只发明文 md5）
+        boolean credentialIsPlaintext = u.getPasswordMd5() != null;
+        User user = userService.checkUser(u.getUsername(), u.getPassword(), credentialIsPlaintext);
         if (user != null) {
             loginThrottleService.reset(u.getUsername());
             // 长期登录：access（短）+ refresh（长，可吊销）
@@ -111,12 +113,17 @@ public class UserController {
                 return new Result<>(false, StatusCode.ERROR, "用户名、密码和邮箱不能为空", null);
             }
 
-            // 密码复杂度校验
-            if (password.length() < minPasswordLength) {
-                return new Result<>(false, StatusCode.ERROR, "密码长度不能少于" + minPasswordLength + "位", null);
-            }
-            if (!PASSWORD_PATTERN.matcher(password).matches()) {
-                return new Result<>(false, StatusCode.ERROR, "密码必须包含字母和数字", null);
+            // 密码复杂度校验：只对明文生效。
+            // 老客户端发的是 32 位十六进制 md5，对它做「长度/字母数字」校验毫无意义
+            // （永远通过），所以那种形态直接跳过（2026-12 评估 I-02）。
+            boolean plainPassword = para.get("passwordMd5") != null || !PasswordHasher.looksLikeMd5(password);
+            if (plainPassword) {
+                if (password.length() < minPasswordLength) {
+                    return new Result<>(false, StatusCode.ERROR, "密码长度不能少于" + minPasswordLength + "位", null);
+                }
+                if (!PASSWORD_PATTERN.matcher(password).matches()) {
+                    return new Result<>(false, StatusCode.ERROR, "密码必须包含字母和数字", null);
+                }
             }
 
             // 邮箱验证码校验（注册专用场景，防跨场景复用）
@@ -141,7 +148,9 @@ public class UserController {
             u.setEmail(email);
             u.setNickname(nickname);
             u.setAvatar(avatar);
-            u.setPassword(BcryptUtils.encrypt(password));
+            PasswordHasher.Stored stored = PasswordHasher.store(password);
+            u.setPassword(stored.password());
+            u.setPasswordLegacy(stored.legacy());
             u.setType(UserType.NORMAL.getCode());
             User user = userService.save(u);
             userService.clearSensitiveFields(user);
@@ -172,10 +181,12 @@ public class UserController {
             String newPassword = para.get("newPassword");
             String captcha = para.get("captcha");
             String email = para.get("email");
+            boolean plainPassword = para.get("passwordMd5") != null
+                    || !PasswordHasher.looksLikeMd5(newPassword == null ? "" : newPassword);
             if (newPassword == null || newPassword.length() < minPasswordLength) {
                 return new Result<>(false, StatusCode.ERROR, "密码长度不能少于" + minPasswordLength + "位", null);
             }
-            if (!PASSWORD_PATTERN.matcher(newPassword).matches()) {
+            if (plainPassword && !PASSWORD_PATTERN.matcher(newPassword).matches()) {
                 return new Result<>(false, StatusCode.ERROR, "密码必须包含字母和数字", null);
             }
             if(emailCaptchaService.validateCaptcha(email,captcha)){

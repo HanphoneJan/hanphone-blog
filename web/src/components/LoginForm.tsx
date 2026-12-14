@@ -257,9 +257,11 @@ const AuthForm: React.FC<AuthFormProps> = ({ visible, onClose }) => {
     }
 
     try {
+      // 明文走 TLS，md5 只作为「这是明文」的标记（老服务端仍能校验 md5 形态）
       const requestPayload = {
         username: loginData.username,
-        password: md5(loginData.password),
+        password: loginData.password,
+        passwordMd5: md5(loginData.password),
         ...loginLocation
       }
 

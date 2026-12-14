@@ -66,7 +66,9 @@ export function PasswordReset({ userId, loading, setLoading, onClose }: Password
         method: 'POST',
         data: {
           userId,
-          newPassword: md5(newPassword)
+          newPassword,
+          // 标记「这是明文」；服务端用 Argon2id 存，同时保留兼容哈希
+          passwordMd5: md5(newPassword)
         }
       })
 

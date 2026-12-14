@@ -6,7 +6,13 @@ import java.util.List;
 import java.util.Map;
 
 public interface UserService {
-    User checkUser(String username, String password);
+    /** 按凭据形态（明文 / 老客户端的 md5）校验；成功时可能顺手把老哈希升级成 Argon2id */
+    User checkUser(String username, String credential, boolean credentialIsPlaintext);
+
+    /** 老调用方：按启发式判断凭据是明文还是 md5 */
+    default User checkUser(String username, String credential) {
+        return checkUser(username, credential, false);
+    }
     boolean isUserExists(String username, String email);
     boolean isEmailExists(String email, Long excludeUserId);
     User findUserById(Long id);

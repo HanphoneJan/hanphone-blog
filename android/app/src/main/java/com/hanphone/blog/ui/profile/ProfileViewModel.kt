@@ -190,7 +190,8 @@ class ProfileViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             try {
-                val body = if (password.isNullOrBlank()) user else user + ("password" to md5Hex(password))
+                val body = if (password.isNullOrBlank()) user
+                else user + mapOf("password" to password, "passwordMd5" to md5Hex(password))
                 val res = repo.updateCurrentUserFull(userId, body, captcha)
                 if (res.flag && res.data != null) {
                     profile = res.data

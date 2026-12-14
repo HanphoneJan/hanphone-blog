@@ -55,6 +55,21 @@ public class User {
     @Column(name = "password_version")
     private Integer passwordVersion = 0;
 
+    /**
+     * 兼容哈希：bcrypt(md5(明文))。
+     *
+     * 迁移期专用（2026-12 评估 I-02）：新口令用 Argon2id 存在 `password`，
+     * 还没升级的老客户端只发 md5，靠这一列继续登录；一两个版本后删除。
+     */
+    @JsonIgnore
+    @Column(name = "password_legacy")
+    private String passwordLegacy;
+
+    /** 客户端送来的 md5（新客户端与明文一起发，用来告诉服务端「password 是明文」），不落库 */
+    @Transient
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private String passwordMd5;
+
     private String githubId;
     private String googleId;
     private String oauthProvider;

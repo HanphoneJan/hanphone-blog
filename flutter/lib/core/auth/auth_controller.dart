@@ -75,14 +75,15 @@ class AuthController extends Notifier<AuthSession?> {
     state = session;
   }
 
-  /// 用户名 + 密码登录（密码先 md5，与 web / 原生一致）。
+  /// 用户名 + 密码登录：明文走 TLS（服务端 Argon2id），md5 只作为「这是明文」的标记。
   Future<void> signInWithPassword({
     required String username,
     required String password,
   }) async {
     final session = await _api.login(
       username: username,
-      password: md5Hex(password),
+      password: password,
+      passwordMd5: md5Hex(password),
     );
     await signIn(session);
   }
@@ -99,7 +100,8 @@ class AuthController extends Notifier<AuthSession?> {
       username: username,
       nickname: nickname,
       email: email,
-      password: md5Hex(password),
+      password: password,
+      passwordMd5: md5Hex(password),
       captcha: captcha,
     );
     await signIn(session);

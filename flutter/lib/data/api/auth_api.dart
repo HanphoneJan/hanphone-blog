@@ -15,10 +15,15 @@ class AuthApi {
   Future<AuthSession> login({
     required String username,
     required String password,
+    String? passwordMd5,
   }) async {
     final response = await _dio.post<dynamic>(
       'login',
-      data: <String, String>{'username': username, 'password': password},
+      data: <String, String>{
+        'username': username,
+        'password': password,
+        'passwordMd5': ?passwordMd5,
+      },
     );
     return unwrapResult<AuthSession>(
       response,
@@ -33,6 +38,7 @@ class AuthApi {
     required String email,
     required String password,
     required String captcha,
+    String? passwordMd5,
     String avatar = '',
   }) async {
     final response = await _dio.post<dynamic>(
@@ -42,6 +48,7 @@ class AuthApi {
         'nickname': nickname,
         'email': email,
         'password': password,
+        'passwordMd5': ?passwordMd5,
         'captcha': captcha,
         'avatar': avatar,
       },
@@ -70,6 +77,7 @@ class AuthApi {
     required String email,
     required String captcha,
     required String newPassword,
+    String? passwordMd5,
   }) async {
     final response = await _dio.post<dynamic>(
       'user/resetPassword',
@@ -77,6 +85,7 @@ class AuthApi {
         'email': email,
         'captcha': captcha,
         'newPassword': newPassword,
+        'passwordMd5': ?passwordMd5,
       },
     );
     requireCodeOk(response, fallbackMessage: '重置密码失败');

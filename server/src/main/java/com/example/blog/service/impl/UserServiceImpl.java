@@ -6,7 +6,7 @@ import com.example.blog.enums.UserType;
 import com.example.blog.po.User;
 import com.example.blog.service.AuthSessionService;
 import com.example.blog.service.UserService;
-import com.example.blog.util.BcryptUtils;
+import com.example.blog.util.PasswordHasher;
 import com.example.blog.util.MyBeanUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
@@ -34,9 +34,9 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public User checkUser(String username, String password) {
+    public User checkUser(String username, String credential, boolean credentialIsPlaintext) {
         Objects.requireNonNull(username, "username must not be null");
-        Objects.requireNonNull(password, "password must not be null");
+        Objects.requireNonNull(credential, "credential must not be null");
 
         try {
             // 第一步：先通过用户名查询用户
@@ -53,11 +53,19 @@ public class UserServiceImpl implements UserService {
             }
 
             // 第四步：验证密码（无论通过用户名还是邮箱查到，均验证密码）
-            String hashedPassword = user.getPassword();
-            if (BcryptUtils.verify(password, hashedPassword)) {
-                return user;
+            if (!PasswordHasher.verify(credential, user.getPassword(), user.getPasswordLegacy(),
+                    credentialIsPlaintext)) {
+                return null;
             }
-            return null;
+
+            // 第五步：老哈希 + 这次拿到了明文 → 就地升级成 Argon2id（I-02 迁移）
+            if (PasswordHasher.shouldUpgrade(credential, user.getPassword(), credentialIsPlaintext)) {
+                PasswordHasher.Stored upgraded = PasswordHasher.store(credential);
+                user.setPassword(upgraded.password());
+                user.setPasswordLegacy(upgraded.legacy());
+                userRepository.save(user);
+            }
+            return user;
         } catch (Exception e) {
             throw new RuntimeException("Failed to check user", e);
         }
@@ -154,8 +162,9 @@ public class UserServiceImpl implements UserService {
             // - isOnline 是默认 false 的在线标记，编辑资料时被写成 false 会让在线用户显示成离线。
             BeanUtils.copyProperties(admin, u, MyBeanUtils.getNullPropertyNames(admin, "passwordVersion", "isOnline"));
             if (admin.getPassword() != null && !admin.getPassword().isEmpty()) {
-                String hashedPassword = BcryptUtils.encrypt(admin.getPassword());
-                u.setPassword(hashedPassword);
+                PasswordHasher.Stored stored = PasswordHasher.store(admin.getPassword());
+                u.setPassword(stored.password());
+                u.setPasswordLegacy(stored.legacy());
             }
             u.setUpdateTime(new Date()); // 确保更新时间被刷新
             return userRepository.save(u);
@@ -195,8 +204,8 @@ public class UserServiceImpl implements UserService {
             User user = userRepository.findByEmail(email);
             Objects.requireNonNull(user, "User not found with email: " + email);
 
-            String hashedPassword = BcryptUtils.encrypt(newPassword);
-            int affectedRows = userRepository.resetPassword(user.getId(), hashedPassword);
+            PasswordHasher.Stored stored = PasswordHasher.store(newPassword);
+            int affectedRows = userRepository.resetPassword(user.getId(), stored.password(), stored.legacy());
             if (affectedRows > 0) {
                 // 改密码 = 全端下线（旧 access 因 pwdv 变化立即失效）
                 authSessionService.onPasswordChanged(user.getId(), null);
@@ -214,8 +223,8 @@ public class UserServiceImpl implements UserService {
         Objects.requireNonNull(newPassword, "newPassword must not be null");
 
         try {
-            String hashedPassword = BcryptUtils.encrypt(newPassword);
-            int affectedRows = userRepository.resetPassword(userId, hashedPassword);
+            PasswordHasher.Stored stored = PasswordHasher.store(newPassword);
+            int affectedRows = userRepository.resetPassword(userId, stored.password(), stored.legacy());
             if (affectedRows > 0) {
                 authSessionService.onPasswordChanged(userId, null);
             }
@@ -264,8 +273,9 @@ public class UserServiceImpl implements UserService {
             }
             boolean passwordChanged = false;
             if (user.getPassword() != null && !user.getPassword().isEmpty()) {
-                String hashedPassword = BcryptUtils.encrypt(user.getPassword());
-                existingUser.setPassword(hashedPassword);
+                PasswordHasher.Stored stored = PasswordHasher.store(user.getPassword());
+                existingUser.setPassword(stored.password());
+                existingUser.setPasswordLegacy(stored.legacy());
                 passwordChanged = true;
             }
             if (user.getAvatar() != null) {
@@ -292,6 +302,7 @@ public class UserServiceImpl implements UserService {
             return null;
         }
         user.setPassword(null);
+        user.setPasswordLegacy(null);
         user.setLoginLat(null);
         user.setLoginLng(null);
         return user;

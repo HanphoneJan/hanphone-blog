@@ -22,6 +22,8 @@ interface User {
   avatar: string
   email: string
   password: string
+  /** md5(密码)，只用来说明 password 是明文（服务端做 Argon2id） */
+  passwordMd5?: string
   captcha?: string
   type: number
   loginProvince?: string
@@ -248,10 +250,11 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ visible, onClose }) => {
     if (!validateForm()) return
 
     try {
-      const encryptedPassword = md5(formData.password)
       const user: User = {
         ...formData,
-        password: encryptedPassword,
+        // 明文交给服务端做 Argon2id；passwordMd5 只是标记「这是明文」
+        password: formData.password,
+        passwordMd5: md5(formData.password),
         avatar: avatarUrl,
         type: USER_TYPE.NORMAL
       }

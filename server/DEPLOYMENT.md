@@ -304,7 +304,14 @@ add_header Referrer-Policy no-referrer-when-downgrade always;
 | 同上 | `/search/keyword` 15/分钟/IP | 搜索词长度上限 64、控制字符直接丢弃 |
 | `judge-server` | 提交/运行另有队列与每分钟/每日配额 | 见 `judge-server/README.md` |
 
-### 6. 回归测试
+### 6. 口令哈希迁移（Argon2id，2026-12 起）
+
+- 新口令用 Argon2id 存在 `t_user.password`，同时写 `t_user.password_legacy`（bcrypt(md5)）供老客户端登录。列由 `ddl-auto=update` 自动创建。
+- 登录拿到明文且命中老哈希时会就地升级；老客户端继续发 md5 也能通过。
+- 收口时（1–2 个版本后）：删 `password_legacy`、删 md5 分支、拒绝 32 位 hex 形态的 `password`。
+- 复杂度校验只对明文生效 —— 之前它校验的是 md5，规则等于不存在。
+
+### 7. 回归测试
 
 ```bash
 cd server && mvn test                 # 含令牌校验、adopt、限流、评论邮箱等安全用例

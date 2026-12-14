@@ -99,6 +99,12 @@
             <artifactId>jbcrypt</artifactId>
             <version>0.4</version>
         </dependency>
+        <!-- Argon2id：新口令的哈希算法（2026-12 评估 I-02）。bcrypt 保留用于老账号兼容。 -->
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcprov-jdk18on</artifactId>
+            <version>1.78.1</version>
+        </dependency>
 
 
         <dependency>

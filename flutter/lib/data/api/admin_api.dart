@@ -437,10 +437,14 @@ class AdminApi {
     );
   }
 
-  Future<void> resetUserPassword(int userId, String md5Password) async {
+  Future<void> resetUserPassword(int userId, String newPassword, {String? passwordMd5}) async {
     final response = await _dio.post<dynamic>(
       'admin/user/resetPassword',
-      data: <String, String>{'userId': '$userId', 'newPassword': md5Password},
+      data: <String, String>{
+        'userId': '$userId',
+        'newPassword': newPassword,
+        'passwordMd5': ?passwordMd5,
+      },
     );
     requireAdminOk(response, fallbackMessage: '重置密码失败');
   }

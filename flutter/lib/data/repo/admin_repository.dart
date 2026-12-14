@@ -226,7 +226,7 @@ class AdminRepository {
   Future<User> saveUser(Map<String, Object?> fields) => api.saveUser(fields);
 
   Future<void> resetUserPassword(int userId, String password) =>
-      api.resetUserPassword(userId, md5Hex(password));
+      api.resetUserPassword(userId, password, passwordMd5: md5Hex(password));
 
   Future<void> deleteUser(int id) => api.deleteUser(id);
 
