@@ -21,7 +21,7 @@ import java.io.File
  *
  * 通道 `hanphone/updater`：
  * - canInstall / openInstallSettings / install   安装权限与安装器（原有）
- * - startDownload(url, version, name)            「后台下载」：起前台服务
+ * - startDownload(url, version, name, sha256)    「后台下载」：起前台服务（sha256 用于下载后校验）
  * - cancelDownload                               取消下载并清通知
  *
  * 通道 `hanphone/updater/progress`（EventChannel）：下载状态流，
@@ -64,11 +64,12 @@ class MainActivity : AudioServiceActivity() {
                         val url = call.argument<String>("url")
                         val version = call.argument<String>("version").orEmpty()
                         val name = call.argument<String>("name").orEmpty()
+                        val sha256 = call.argument<String>("sha256").orEmpty()
                         if (url.isNullOrBlank()) {
                             result.error("bad_args", "url 为空", null)
                         } else {
                             try {
-                                startDownload(url, version, name)
+                                startDownload(url, version, name, sha256)
                                 result.success(true)
                             } catch (t: Throwable) {
                                 result.error("start_failed", t.message, null)
@@ -114,13 +115,14 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
-    private fun startDownload(url: String, version: String, name: String) {
+    private fun startDownload(url: String, version: String, name: String, sha256: String) {
         UpdateDownloadService.ensureChannels(this)
         val intent = Intent(this, UpdateDownloadService::class.java).apply {
             action = UpdateDownloadService.ACTION_START
             putExtra(UpdateDownloadService.EXTRA_URL, url)
             putExtra(UpdateDownloadService.EXTRA_VERSION, version)
             putExtra(UpdateDownloadService.EXTRA_NAME, name)
+            putExtra(UpdateDownloadService.EXTRA_SHA256, sha256)
         }
         ContextCompat.startForegroundService(this, intent)
     }

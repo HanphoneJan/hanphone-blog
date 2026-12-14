@@ -25,6 +25,7 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 /**
@@ -355,12 +356,61 @@ object AppUpdateManager {
             tmp.delete()
             throw IOException("安装包不完整（${tmp.length()} 字节）")
         }
+
+        // 校验：Release 里的 SHA256SUMS-<版本>.txt 必须能对上。
+        // 拿不到清单或摘要不一致都删包 —— 不给用户一个可能被替换过的安装包（M-08）。
+        val fileName = url.substringAfterLast('/')
+        val expected = runCatching { fetchExpectedSha256(url, version, fileName) }.getOrNull()
+        if (expected == null) {
+            tmp.delete()
+            throw IOException("缺少安装包校验和，已拒绝安装")
+        }
+        if (!sha256Hex(tmp).equals(expected, ignoreCase = true)) {
+            tmp.delete()
+            throw IOException("安装包校验失败（SHA-256 不一致），已删除")
+        }
+
         if (target.exists()) target.delete()
         if (!tmp.renameTo(target)) {
             tmp.copyTo(target, overwrite = true)
             tmp.delete()
         }
         return target
+    }
+
+    /** 从 `SHA256SUMS-<版本>.txt` 里取指定 APK 的摘要；拿不到返回 null */
+    private fun fetchExpectedSha256(apkUrl: String, version: String, fileName: String): String? {
+        val sumsUrl = apkUrl.substringBeforeLast('/') + "/SHA256SUMS-$version.txt"
+        val request = Request.Builder()
+            .url(sumsUrl)
+            .header("User-Agent", "hanphone-blog-android/$version")
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return null
+            val body = response.body?.string() ?: return null
+            return body.lineSequence()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() && !it.startsWith("#") }
+                .mapNotNull { line ->
+                    val match = Regex("^([0-9a-fA-F]{64})\\s+\\*?(.+)$").find(line) ?: return@mapNotNull null
+                    match.groupValues[1].lowercase() to match.groupValues[2].trim()
+                }
+                .firstOrNull { it.second == fileName }
+                ?.first
+        }
+    }
+
+    private fun sha256Hex(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun cleanup(context: Context, version: String) {

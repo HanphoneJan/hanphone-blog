@@ -103,6 +103,26 @@ class ApkUpdater extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+    final name = target.canonicalName(release.version);
+
+    // 先取官方校验和：拿不到就拒绝安装（宁可让用户手动去 Release 页面，也不装一个没校验的包）
+    String? expected;
+    try {
+      expected = await fetchReleaseSha256(release, name);
+    } catch (error) {
+      AppLog.w('update: fetch checksum failed $error');
+      expected = null;
+    }
+    if (expected == null || expected.isEmpty) {
+      _state = ApkUpdateState(
+        phase: ApkUpdatePhase.failed,
+        version: release.version,
+        error: '取不到 SHA256SUMS-${release.version}.txt，已拒绝安装（可到 Release 页面手动下载）',
+      );
+      notifyListeners();
+      return false;
+    }
+
     _backgrounded = false;
     _state = ApkUpdateState(phase: ApkUpdatePhase.downloading, version: release.version);
     notifyListeners();
@@ -110,7 +130,8 @@ class ApkUpdater extends ChangeNotifier {
       await installer.startDownload(
         url: url,
         version: release.version,
-        name: target.canonicalName(release.version),
+        name: name,
+        sha256: expected,
       );
       return true;
     } catch (error) {

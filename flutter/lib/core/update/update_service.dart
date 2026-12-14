@@ -145,6 +145,9 @@ class AppRelease {
   String downloadUrl(String name) =>
       'https://github.com/$releaseRepo/releases/download/$tag/$name';
 
+  /// 校验和清单地址：`SHA256SUMS-<版本>.txt`（与 `tool/release_manifest.dart` 生成的一致）
+  String checksumUrl() => downloadUrl('SHA256SUMS-$version.txt');
+
   /// 按当前进程的 CPU 架构优先选择资产；没有架构后缀时回退到第一个匹配项。
   String? assetUrlFor({required String suffix, String? arch}) {
     final matching = <ReleaseAsset>[
@@ -337,4 +340,36 @@ String? currentAbiName() {
     Abi.androidIA32 || Abi.linuxIA32 || Abi.windowsIA32 => 'ia32',
     _ => null,
   };
+}
+
+/// 解析 `SHA256SUMS-<版本>.txt`（与 `sha256sum` 输出兼容）里某个文件名的摘要。
+///
+/// 支持两种行格式：`<hash>  <name>` 与 `<hash> *<name>`（二进制模式标记）。
+/// 找不到该文件名返回 null —— 调用方必须把 null 当成「拒绝安装」，不能放行。
+String? parseSha256Sums(String text, String fileName) {
+  final wanted = fileName.trim();
+  if (wanted.isEmpty) return null;
+  for (final raw in text.split('\n')) {
+    final line = raw.trim();
+    if (line.isEmpty || line.startsWith('#')) continue;
+    final match = RegExp(r'^([0-9a-fA-F]{64})\s+\*?(.+)$').firstMatch(line);
+    if (match == null) continue;
+    if (match.group(2)!.trim() == wanted) return match.group(1)!.toLowerCase();
+  }
+  return null;
+}
+
+/// 从 GitHub Release 取校验和清单，返回指定安装包的 SHA-256（缺失返回 null）。
+Future<String?> fetchReleaseSha256(AppRelease release, String fileName) async {
+  final dio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 10),
+      receiveTimeout: const Duration(seconds: 15),
+    ),
+  );
+  final response = await dio.get<String>(
+    release.checksumUrl(),
+    options: Options(responseType: ResponseType.plain),
+  );
+  return parseSha256Sums(response.data ?? '', fileName);
 }

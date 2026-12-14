@@ -91,15 +91,20 @@ class ApkInstaller {
   }
 
   /// 起前台服务下载（切后台、锁屏、划掉任务都会继续）
+  ///
+  /// [sha256] 是 Release 里 `SHA256SUMS-<版本>.txt` 给出的摘要；Kotlin 下载完必须核对，
+  /// 不一致就删包并置失败状态（不给用户一个可能被替换过的安装包）。
   Future<void> startDownload({
     required String url,
     required String version,
     required String name,
+    required String sha256,
   }) async {
     await _channel.invokeMethod<bool>('startDownload', <String, Object?>{
       'url': url,
       'version': version,
       'name': name,
+      'sha256': sha256,
     });
   }
 

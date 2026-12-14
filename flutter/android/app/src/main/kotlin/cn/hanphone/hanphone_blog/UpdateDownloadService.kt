@@ -87,6 +87,7 @@ class UpdateDownloadService : Service() {
         const val EXTRA_URL = "url"
         const val EXTRA_VERSION = "version"
         const val EXTRA_NAME = "name"
+        const val EXTRA_SHA256 = "sha256"
 
         const val CHANNEL_PROGRESS = "update_progress"
         const val CHANNEL_DONE = "update_done"
@@ -149,6 +150,7 @@ class UpdateDownloadService : Service() {
         val url = intent?.getStringExtra(EXTRA_URL)
         val version = intent?.getStringExtra(EXTRA_VERSION).orEmpty()
         val name = intent?.getStringExtra(EXTRA_NAME).orEmpty()
+        val expectedSha = intent?.getStringExtra(EXTRA_SHA256).orEmpty()
         if (url.isNullOrBlank()) {
             stopSelf()
             return START_NOT_STICKY
@@ -156,12 +158,12 @@ class UpdateDownloadService : Service() {
         startForegroundCompat(progressNotification(0, 0, 0, version))
         if (worker == null) {
             cancelled = false
-            worker = Thread({ download(url, version, name) }, "update-download").apply { start() }
+            worker = Thread({ download(url, version, name, expectedSha) }, "update-download").apply { start() }
         }
         return START_NOT_STICKY
     }
 
-    private fun download(url: String, version: String, name: String) {
+    private fun download(url: String, version: String, name: String, expectedSha: String) {
         val dir = File(cacheDir, "updates").apply { mkdirs() }
         val safeName = name.ifBlank { "hanphone-$version.apk" }
         val target = File(dir, safeName)
@@ -209,6 +211,18 @@ class UpdateDownloadService : Service() {
                     }
                 }
             }
+            // 校验：Release 的 SHA256SUMS-<版本>.txt 给了摘要就必须一致；
+            // 没给摘要同样拒绝（宁可让用户去 Release 页面手动下载）。
+            if (expectedSha.isBlank()) {
+                part.delete()
+                throw IllegalStateException("缺少安装包校验和，已拒绝安装")
+            }
+            val actual = sha256Hex(part)
+            if (!actual.equals(expectedSha.trim(), ignoreCase = true)) {
+                part.delete()
+                throw IllegalStateException("安装包校验失败（SHA-256 不一致），已删除")
+            }
+
             if (target.exists()) target.delete()
             part.renameTo(target)
             UpdateDownloadState.phase = "ready"
@@ -229,6 +243,19 @@ class UpdateDownloadService : Service() {
             connection = null
             main.post { stopSelf() }
         }
+    }
+
+    private fun sha256Hex(file: File): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun broadcast() {
