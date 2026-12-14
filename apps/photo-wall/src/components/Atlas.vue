@@ -25,6 +25,10 @@
       <el-icon class="is-loading"><Loading /></el-icon>
       <span>正在加载照片...</span>
     </div>
+    <div v-else-if="loadError" class="atlas-error">
+      <span>{{ loadError }}</span>
+      <button class="atlas-retry-btn" @click="retryLoad">重新加载</button>
+    </div>
     <div v-else-if="filteredAtlasData.length === 0" class="atlas-empty">没有符合筛选条件的照片，换个标签试试吧</div>
     <div class="masonry-columns">
       <div
@@ -115,6 +119,10 @@
     <div v-if="isLoading" class="atlas-loading">
       <el-icon class="is-loading"><Loading /></el-icon>
       <span>正在加载照片...</span>
+    </div>
+    <div v-else-if="loadError" class="atlas-error">
+      <span>{{ loadError }}</span>
+      <button class="atlas-retry-btn" @click="retryLoad">重新加载</button>
     </div>
     <div v-else-if="filteredAtlasData.length === 0" class="atlas-empty">没有符合筛选条件的照片，换个标签试试吧</div>
     <div class="sticky-notes-area">
@@ -209,6 +217,10 @@
     <div v-if="isLoading" class="atlas-loading">
       <el-icon class="is-loading"><Loading /></el-icon>
       <span>正在加载照片...</span>
+    </div>
+    <div v-else-if="loadError" class="atlas-error">
+      <span>{{ loadError }}</span>
+      <button class="atlas-retry-btn" @click="retryLoad">重新加载</button>
     </div>
     <div v-else-if="filteredAtlasData.length === 0" class="atlas-empty">没有符合筛选条件的照片，换个标签试试吧</div>
     <div class="timeline">
@@ -322,6 +334,8 @@ const atlasData = ref<AtlasItem[]>([]);
  * 欢迎页被跳过，接口冷启动实测要 2.3s，这段时间就会露出空态。
  */
 const isLoading = ref(true);
+// 加载失败与「确实没有照片」必须分开显示：接口超时/返回异常时不能再伪装成空态
+const loadError = ref('');
 const selectedTags = ref<number[]>([]);
 const showWelcome = ref(true);
 const imageRefMap = new Map<number, any>();
@@ -497,10 +511,12 @@ const startReadTimeout = () => {
 
 const atlasShow = async () => {
   isLoading.value = true;
+  loadError.value = '';
   try {
     const response = await api.get(ENDPOINTS.SHOW);
-    if (response.data.status === 830) {
-      atlasData.value = response.data.data.map((item: AtlasItem) => ({
+    const body = response.data;
+    if (body && body.status === 830 && Array.isArray(body.data)) {
+      atlasData.value = body.data.map((item: AtlasItem) => ({
         ...item,
         isLiked: item.isLiked ?? false,
         // 老数据没有缩略图/宽高字段，统一归一化成 null，由 displaySrc / aspectRatio 回退到原图
@@ -508,13 +524,27 @@ const atlasShow = async () => {
         height: Number(item.height) > 0 ? Number(item.height) : null,
         thumb_path: item.thumb_path || null,
       }));
+    } else if (body && body.status === 0 && Array.isArray(body.data)) {
+      // 服务端明确表示「没有数据」：这是真正的空态
+      atlasData.value = [];
+    } else {
+      throw new Error('接口返回格式异常');
     }
   } catch (error: any) {
-    console.error('获取图集数据失败：', error.message);
+    console.error('获取图集数据失败：', error?.message || error);
+    const status = error?.response?.status;
+    loadError.value = status
+      ? `照片加载失败（HTTP ${status}），请检查网络后重试`
+      : '照片加载失败，请检查网络后重试';
   } finally {
     // 无论成功失败都要结束加载态，否则失败时页面会一直转圈
     isLoading.value = false;
   }
+};
+
+const retryLoad = () => {
+  getTag();
+  atlasShow();
 };
 
 const getTag = async () => {
@@ -866,6 +896,39 @@ watchEffect(() => {
   letter-spacing: 2px;
   color: #6c757d;
   font-family: "Noto Serif SC", "Songti SC", SimSun, "STSong", "Times New Roman", serif;
+}
+
+.atlas-error {
+  position: relative;
+  z-index: 1;
+  padding: 80px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  text-align: center;
+  font-size: 18px;
+  letter-spacing: 2px;
+  color: #6c757d;
+  font-family: "Noto Serif SC", "Songti SC", SimSun, "STSong", "Times New Roman", serif;
+}
+
+.atlas-retry-btn {
+  padding: 10px 28px;
+  border: 3px solid #0a0a0a;
+  background: #ffe066;
+  color: #0a0a0a;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  cursor: pointer;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.25);
+  font-family: inherit;
+}
+
+.atlas-retry-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.25);
 }
 
 /* 加载态：与空态明确区分，避免数据到达前闪出「没有符合筛选条件的照片」。

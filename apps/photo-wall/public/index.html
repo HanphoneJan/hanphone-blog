@@ -20,6 +20,39 @@
       } catch (e) {}
     })();
   </script>
+  <script>
+    // 照片墙已移除 PWA：清掉旧版本注册过的 Service Worker 与 Cache Storage，
+    // 否则旧 SW 仍会拦截 /atlas/ 的页面、接口和图片请求（只处理 /atlas/ 作用域，不动站点其他 SW）。
+    (function () {
+      try {
+        if (!('serviceWorker' in navigator)) return;
+        var reloadKey = 'atlasSwCleanupReloaded';
+        navigator.serviceWorker.getRegistrations().then(function (regs) {
+          var targets = regs.filter(function (r) {
+            return (r.scope || '').indexOf('/atlas/') !== -1;
+          });
+          var clearCaches = ('caches' in window)
+            ? caches.keys().then(function (keys) {
+                return Promise.all(keys.filter(function (k) {
+                  return k.indexOf('atlas-') === 0;
+                }).map(function (k) { return caches.delete(k); }));
+              }).catch(function () {})
+            : Promise.resolve();
+          if (!targets.length) return clearCaches;
+          return Promise.all(targets.map(function (r) { return r.unregister(); })).then(function () {
+            return clearCaches;
+          }).then(function () {
+            try {
+              if (!sessionStorage.getItem(reloadKey)) {
+                sessionStorage.setItem(reloadKey, '1');
+                window.location.reload();
+              }
+            } catch (e) {}
+          });
+        }).catch(function () {});
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body style="margin: 0;">
 <div id="app"></div>

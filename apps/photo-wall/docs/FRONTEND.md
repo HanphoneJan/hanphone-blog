@@ -434,50 +434,13 @@ const toggleViewMode = () => {
 - 创建标签
 - 删除标签
 
-## PWA配置
+## 缓存策略（无 PWA）
 
-### Vite PWA配置
-
-```typescript
-// vite.config.ts
-VitePWA({
-  scope: '/atlas/',
-  registerType: 'autoUpdate',
-  manifest: {
-    name: '寒枫的照片墙',
-    short_name: '照片墙',
-    icons: [
-      {
-        src: 'https://hanphone.top/blog/atlas/icon.png',
-        sizes: '144x144'
-      }
-    ]
-  },
-  workbox: {
-    cacheId: 'atlas-cache',
-    runtimeCaching: [
-      {
-        urlPattern: /\.(?:png|jpg|jpeg|gif|svg)$/,
-        handler: 'CacheFirst',
-        options: {
-          cacheName: 'atlas-image-cache',
-          expiration: {
-            maxEntries: 100,
-            maxAgeSeconds: 60 * 60 * 24 * 3
-          }
-        }
-      }
-    ]
-  }
-})
-```
-
-### PWA特性
-
-- **离线访问**：缓存核心资源
-- **自动更新**：Service Worker自动更新
-- **图片缓存**：智能图片缓存策略
-- **添加到桌面**：支持安装为桌面应用
+照片墙**不再注册 Service Worker**（已移除 `vite-plugin-pwa`）：接口与页面始终直接走网络，
+图片只依赖浏览器 HTTP 缓存。`public/index.html` 里的内联脚本会在页面加载时注销 `/atlas/`
+作用域下的旧 Service Worker 并删除 `atlas-*` Cache Storage，避免历史缓存继续拦截请求。
+不要再加回 PWA / Workbox：它曾造成旧包被缓存和接口空响应被缓存，App WebView 里表现为
+「没有符合筛选条件的照片」且偶发恢复。
 
 ## 构建部署
 
@@ -513,8 +476,7 @@ atlas/                         # 输出目录
 ├── assets/
 │   ├── js/                   # JS文件
 │   └── [name].[ext]          # 静态资源
-├── index.html
-└── manifest.webmanifest      # PWA清单
+└── index.html
 ```
 
 ### 部署配置

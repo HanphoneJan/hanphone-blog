@@ -99,8 +99,10 @@ location ^~ /atlas/assets/ {
     add_header Cache-Control "public, max-age=31536000, immutable";
 }
 location = /atlas/index.html { alias /home/hanphone/html/atlas/index.html; add_header Cache-Control "no-cache, must-revalidate"; }
-location = /atlas/sw.js     { alias /home/hanphone/html/atlas/sw.js;     add_header Cache-Control "no-cache, must-revalidate"; }
 ```
+
+照片墙已移除 PWA / Service Worker，不再产出 `sw*.js` 和 `manifest.webmanifest`；
+页面入口的内联脚本会清理旧注册和 `atlas-*` 缓存。
 
 ## Android WebView：`vh` 被算成 0
 
