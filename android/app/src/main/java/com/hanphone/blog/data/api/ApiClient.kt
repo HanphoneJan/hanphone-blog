@@ -88,9 +88,25 @@ object ApiClient {
         }
     }
 
+
+/**
+ * 给每个请求打上客户端版本与平台。
+ *
+ * 服务端据此可以判断「这个请求来自哪个版本」，将来要做版本闸门（低于最低可用版本直接
+ * 返回 426）时不需要再改客户端。注意：1.5.0 之前的历史版本没有这个头，认不出来。
+ */
+private fun OkHttpClient.Builder.withAppHeaders(): OkHttpClient.Builder = addInterceptor { chain ->
+    val req = chain.request().newBuilder()
+        .header("X-App-Version", BuildConfig.VERSION_NAME)
+        .header("X-App-Platform", "android")
+        .build()
+    chain.proceed(req)
+}
+
     /** 博客 API（hanphone.cn/api，自动注入 Token 头） */
     private val apiRetrofit: Retrofit by lazy {
         val client = OkHttpClient.Builder()
+            .withAppHeaders()
             .addInterceptor { chain ->
                 val req = chain.request()
                 val token = TokenStore.token.value
@@ -146,6 +162,7 @@ object ApiClient {
     /** 文件服务 API（hanphone.top，上传等；无需博客 Token） */
     val fileApi: FileApi by lazy {
         val client = OkHttpClient.Builder()
+            .withAppHeaders()
             .addInterceptor(logging)
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(90, TimeUnit.SECONDS)
@@ -165,6 +182,7 @@ object ApiClient {
      */
     val adminFileApi: AdminFileApi by lazy {
         val client = OkHttpClient.Builder()
+            .withAppHeaders()
             .addInterceptor { chain ->
                 val token = TokenStore.token.value
                 if (token != null) {

@@ -89,7 +89,12 @@ class ApiClient {
         connectTimeout: connectTimeout ?? AppConfig.connectTimeout,
         sendTimeout: sendTimeout,
         receiveTimeout: receiveTimeout ?? AppConfig.receiveTimeout,
-        headers: const <String, Object>{'Accept': 'application/json'},
+        headers: <String, Object>{
+          'Accept': 'application/json',
+          // 版本/平台标识：服务端将来做版本闸门时用（1.2.0 之前的历史版本没有）
+          'X-App-Version': AppConfig.version,
+          'X-App-Platform': 'flutter',
+        },
       ),
     );
     final interceptor = AuthInterceptor(
