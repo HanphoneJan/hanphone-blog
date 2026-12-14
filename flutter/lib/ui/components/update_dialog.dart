@@ -33,11 +33,17 @@ Future<void> showUpdateOffer(
 
   final action = await showDialog<_OfferAction>(
     context: context,
+    // 强制更新：点遮罩/返回键都关不掉，必须走「立即更新」
+    barrierDismissible: !release.force,
     builder: (dialogContext) => AlertDialog(
       title: Text(
-        L10n.tr('发现新版本 v{version}', <String, String>{
-          'version': release.version,
-        }),
+        release.force
+            ? L10n.tr('需要更新到 v{version}', <String, String>{
+                'version': release.version,
+              })
+            : L10n.tr('发现新版本 v{version}', <String, String>{
+                'version': release.version,
+              }),
       ),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: 380),
@@ -47,12 +53,27 @@ Future<void> showUpdateOffer(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Text(
-                L10n.tr('当前版本 v{current}，可升级到 v{version}', <String, String>{
-                  'current': AppConfig.version,
-                  'version': release.version,
-                }),
+                release.force
+                    ? L10n.tr('当前版本 v{current} 已停止支持，请更新到 v{version} 后继续使用', <String, String>{
+                        'current': AppConfig.version,
+                        'version': release.version,
+                      })
+                    : L10n.tr('当前版本 v{current}，可升级到 v{version}', <String, String>{
+                        'current': AppConfig.version,
+                        'version': release.version,
+                      }),
                 style: Theme.of(dialogContext).textTheme.bodySmall,
               ),
+              if (release.force) ...<Widget>[
+                const SizedBox(height: 8),
+                // 签名迁移版：覆盖安装会报「签名冲突」，必须卸载后重装
+                Text(
+                  L10n.tr('若安装时提示「签名冲突 / 应用未安装」，请先卸载旧版本再重新安装'),
+                  style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(dialogContext).colorScheme.error,
+                  ),
+                ),
+              ],
               const SizedBox(height: 10),
               if (body.isEmpty)
                 Text(
@@ -68,10 +89,11 @@ Future<void> showUpdateOffer(
         ),
       ),
       actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(_OfferAction.later),
-          child: Text(L10n.tr('稍后')),
-        ),
+        if (!release.force)
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(_OfferAction.later),
+            child: Text(L10n.tr('稍后')),
+          ),
         FilledButton(
           onPressed: () => Navigator.of(dialogContext).pop(_OfferAction.go),
           child: Text(

@@ -39,8 +39,17 @@ import java.util.concurrent.TimeUnit
  */
 object AppUpdateManager {
 
-    /** 一次「有新版」的检查结果：版本号（如 v1.3.0）、Release 说明、APK 直链 */
-    data class UpdateInfo(val version: String, val body: String, val apkUrl: String)
+    /**
+     * 一次「有新版」的检查结果：版本号（如 v1.3.0）、Release 说明、APK 直链。
+     *
+     * [force] 来自站点的 `update-policy.json`：当前版本低于 `minVersion` 时弹窗不可关闭。
+     */
+    data class UpdateInfo(
+        val version: String,
+        val body: String,
+        val apkUrl: String,
+        val force: Boolean = false
+    )
 
     /** Release 正文里的更新说明区间：正文还包含自动生成的下载表，弹窗只展示 changelog。 */
     fun releaseChangelog(body: String): String {
@@ -177,10 +186,38 @@ object AppUpdateManager {
                 }
             }
         }
-        return if (tag.isBlank() || apkUrl.isBlank() || !isNewerVersion(tag, BuildConfig.VERSION_NAME)) {
-            null
-        } else {
-            UpdateInfo(version = tag, body = body, apkUrl = apkUrl)
+        if (tag.isBlank() || apkUrl.isBlank() || !isNewerVersion(tag, BuildConfig.VERSION_NAME)) {
+            return null
+        }
+        return UpdateInfo(
+            version = tag,
+            body = body,
+            apkUrl = apkUrl,
+            force = forceUpdateRequired()
+        )
+    }
+
+    /**
+     * 读站点的 `update-policy.json`，判断当前版本是否已低于最低可用版本。
+     *
+     * 读不到一律返回 false（网络问题不该把用户锁在弹窗里）；只有明确
+     * `android.minVersion` 高于当前版本时才强制。
+     */
+    private fun forceUpdateRequired(): Boolean {
+        return try {
+            val request = Request.Builder()
+                .url(UPDATE_POLICY)
+                .header("User-Agent", "hanphone-blog-android/${BuildConfig.VERSION_NAME}")
+                .build()
+            val body = client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return false
+                response.body?.string() ?: return false
+            }
+            val minVersion = JSONObject(body).optJSONObject("android")?.optString("minVersion", "")
+                ?: ""
+            minVersion.isNotBlank() && isNewerVersion(minVersion, BuildConfig.VERSION_NAME)
+        } catch (e: Exception) {
+            false
         }
     }
 
@@ -428,6 +465,9 @@ private const val RELEASE_API = "https://api.github.com/repos/$REPO/releases/lat
 
 /** 网页版 latest 的 302 跳转；API 限流或索引异常时的兜底 */
 private const val LATEST_PAGE = "https://github.com/$REPO/releases/latest"
+
+/** 站点下发的最低可用版本（强制更新开关） */
+private const val UPDATE_POLICY = "https://hanphone.cn/update-policy.json"
 
 /** 原生 APK 的固定命名：hanphone-<版本>-android.apk */
 internal fun nativeApkName(tag: String): String =

@@ -77,8 +77,11 @@ fun UpdateDialogs() {
     // ===== 发现新版本 =====
     offer?.let { info ->
         AlertDialog(
-            onDismissRequest = { AppUpdateManager.dismissOffer() },
-            title = { Text("发现新版本 ${info.version}") },
+            // 强制更新时点外部/返回键不关闭：必须升到最低可用版本
+            onDismissRequest = { if (!info.force) AppUpdateManager.dismissOffer() },
+            title = {
+                Text(if (info.force) "需要更新到 ${info.version}" else "发现新版本 ${info.version}")
+            },
             text = {
                 // 注意修饰符顺序：heightIn 在外、verticalScroll 在内。
                 // 反过来（先 scroll 再 heightIn）会把滚动内容的测量高度钉死在 420dp，
@@ -90,9 +93,21 @@ fun UpdateDialogs() {
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        "当前版本 v${BuildConfig.VERSION_NAME}，可升级到 ${info.version}。",
+                        if (info.force) {
+                            "当前版本 v${BuildConfig.VERSION_NAME} 已停止支持，请更新到 ${info.version} 后继续使用。"
+                        } else {
+                            "当前版本 v${BuildConfig.VERSION_NAME}，可升级到 ${info.version}。"
+                        },
                         style = MaterialTheme.typography.bodyMedium
                     )
+                    if (info.force) {
+                        // 1.5.0 是签名迁移版：覆盖安装会报「签名冲突」，必须卸载后重装
+                        Text(
+                            "若安装时提示「签名冲突 / 应用未安装」，请先在系统设置里卸载旧版本，再重新安装。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                     if (info.body.isNotBlank()) {
                         MarkdownContent(AppUpdateManager.releaseChangelog(info.body))
                     } else {
@@ -110,8 +125,10 @@ fun UpdateDialogs() {
                     AppUpdateManager.download(context, info.apkUrl, info.version)
                 }) { Text("立即更新") }
             },
-            dismissButton = {
-                TextButton(onClick = { AppUpdateManager.dismissOffer() }) { Text("稍后") }
+            dismissButton = if (info.force) {
+                null
+            } else {
+                { TextButton(onClick = { AppUpdateManager.dismissOffer() }) { Text("稍后") } }
             }
         )
     }

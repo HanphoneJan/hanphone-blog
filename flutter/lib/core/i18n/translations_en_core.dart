@@ -205,6 +205,11 @@ const Map<String, String> enCoreTranslations = <String, String>{
   '已退出登录': 'Signed out',
   '已是最新版本 v{version}': 'You are on the latest version v{version}',
   '发现新版本 v{version}': 'New version v{version} available',
+  '需要更新到 v{version}': 'Update required to v{version}',
+  '当前版本 v{current} 已停止支持，请更新到 v{version} 后继续使用':
+      'v{current} is no longer supported. Please update to v{version} to continue.',
+  '若安装时提示「签名冲突 / 应用未安装」，请先卸载旧版本再重新安装':
+      'If the installer reports a signature conflict, uninstall the old version first.',
   '暂无更新说明': 'No release notes',
   '稍后': 'Later',
   '前往下载': 'Download',

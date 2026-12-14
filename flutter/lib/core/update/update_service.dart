@@ -111,7 +111,21 @@ class AppRelease {
     this.body,
     this.htmlUrl,
     this.assets = const <ReleaseAsset>[],
+    this.force = false,
   });
+
+  /// 当前版本低于站点 `update-policy.json` 的 `minVersion` 时为 true：弹窗不可关闭。
+  AppRelease copyWithForce(bool value) => AppRelease(
+    version: version,
+    tag: tag,
+    name: name,
+    body: body,
+    htmlUrl: htmlUrl,
+    assets: assets,
+    force: value,
+  );
+
+  final bool force;
 
   final String version;
   final String tag;
@@ -232,8 +246,30 @@ class UpdateService {
       AppLog.w('update list api failed, falling back to atom', error);
     }
     best ??= await _fromAtom(dio, currentVersion);
-    AppLog.d('update check: current=$currentVersion latest=${best?.version}');
+    if (best != null) {
+      final forced = await _forceRequired(dio, currentVersion);
+      if (forced) best = best.copyWithForce(true);
+    }
+    AppLog.d('update check: current=$currentVersion latest=${best?.version} force=${best?.force}');
     return best;
+  }
+
+  /// 读站点的 `update-policy.json`：当前版本低于 `flutter.minVersion` 就要求强制更新。
+  /// 读不到一律返回 false —— 网络问题不该把用户锁在弹窗里。
+  Future<bool> _forceRequired(Dio dio, String currentVersion) async {
+    try {
+      final response = await dio.get<dynamic>(
+        'https://hanphone.cn/update-policy.json',
+        options: Options(responseType: ResponseType.json),
+      );
+      final policy = asMap(response.data);
+      final flutterPolicy = asMap(policy['flutter']);
+      final minVersion = asString(flutterPolicy['minVersion']) ?? '';
+      return minVersion.isNotEmpty && isNewerVersion(minVersion, currentVersion);
+    } catch (error) {
+      AppLog.w('update policy fetch failed', error);
+      return false;
+    }
   }
 
   Future<AppRelease?> _fromApi(Dio dio, String currentVersion) async {
