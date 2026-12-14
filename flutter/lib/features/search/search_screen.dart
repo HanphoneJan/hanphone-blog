@@ -447,6 +447,7 @@ class _SearchDiscovery extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: <Widget>[
             if (history.isNotEmpty) ...<Widget>[
+              // 标题行 28dp：清空改成图标按钮，不再用会撑高的文字按钮
               Row(
                 children: <Widget>[
                   Text(
@@ -456,18 +457,25 @@ class _SearchDiscovery extends ConsumerWidget {
                     ),
                   ),
                   const Spacer(),
-                  TextButton(
-                    onPressed: () => SearchHistoryStore.instance.clear(),
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: Text(
-                      context.tr('清空'),
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                  SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: IconButton(
+                      onPressed: () => SearchHistoryStore.instance.clear(),
+                      tooltip: context.tr('清空搜索记录'),
+                      padding: EdgeInsets.zero,
+                      iconSize: 18,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 28,
+                        height: 28,
                       ),
+                      style: IconButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(28, 28),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        foregroundColor: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      icon: const Icon(Icons.delete_sweep_outlined),
                     ),
                   ),
                 ],

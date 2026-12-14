@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -223,18 +224,28 @@ private fun SearchDiscovery(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 8.dp)
     ) {
         if (history.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // 标题行固定 28dp：之前「清空」用 TextButton（M3 最小 40dp）把整行撑高，
+            // 标题上下各多出 10dp 留白，读起来像空了半行。清空态改用 18dp 图标按钮。
+            Row(
+                Modifier.fillMaxWidth().height(28.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
                     "搜索记录",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
                 )
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onClearHistory, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
-                    Text("清空", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                IconButton(onClick = onClearHistory, modifier = Modifier.size(28.dp)) {
+                    Icon(
+                        Icons.Outlined.DeleteSweep,
+                        "清空搜索记录",
+                        Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
             WordChips(words = history, onPick = onPick, onRemove = onRemoveHistory)
