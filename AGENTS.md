@@ -138,10 +138,10 @@ node web/scripts/music-archive.mjs --max-tracks 250     # 手动跑一轮（cron
 - 分层：`app/`（路由与断点外壳）→ `features/`（页面 + Riverpod ViewModel）→ `data/repo` → `data/api`；平台差异只在 `core/platform/`，feature 之间不互相 import。
 - **Flutter 3.50 起 Material 移出 framework**：一律 `import 'package:material_ui/material_ui.dart';`，`package:flutter/material.dart` 已弃用。只依赖旧 Material 的第三方包（gpt_markdown 除外，它已用 material_ui）由根部的 `MaterialUiCompatibilityBridge` 兜底，别再手写一套 Theme 桥。
 - Markdown 用 `gpt_markdown`（依赖 material_ui）；**不要**换回 `flutter_markdown` / `flutter_markdown_plus`，它们的 `ThemeData` 与 `material_ui` 不是同一类型。
-- 接口约定照搬原生：密码先 `md5`；博客 `Token` 头、聊天 `Bearer`；`Result<T>` 解包；分页 0/1 基准走 `ApiPaging`；refresh 单飞且 `/login`、`/auth/*`、`/oauth/*` 不触发；日期走 `parseApiDate`。
+- 接口约定照搬原生：口令按「明文 + `passwordMd5` 标记」发（见「口令哈希」）；博客 `Token` 头、聊天 `Bearer`；`Result<T>` 解包；分页 0/1 基准走 `ApiPaging`；refresh 单飞且 `/login`、`/auth/*`、`/oauth/*` 不触发；日期走 `parseApiDate`。
 - 缓存三层（内存 → 磁盘 → 网络），首页冷启动先读磁盘再静默刷新；模型手写 `fromJson`，不引 freezed / build_runner。
 - 桌面降级：Linux 无内置 WebView（照片墙/HTML 文库走系统浏览器）、桌面无推送（前台轮询未读数）。
-- 构建产物：`flutter/build/package/` 下有 Android release APK（`cn.hanphone.blog.app`，debug 签名，可覆盖升级）、Linux deb/AppImage、Windows zip（CI 下载）。Android 已在真机 realme 验证；Windows 仅 CI 编译验证。
+- 构建产物：`flutter/build/package/` 下有 Android release APK（`cn.hanphone.blog.app`，自管 release keystore 签名，见 CI 小节）、Linux deb/AppImage、Windows zip（CI 下载）。Android 已在真机 realme 验证；Windows 仅 CI 编译验证。
 - CI：`.github/workflows/flutter.yml` 在任意分支改 `flutter/` 时触发；Linux 跑 analyze/test/打包+debug APK，Windows 出 zip；Apple 任务仅手动 `apple=true` 时跑（无签名，无 Apple 账号不分发）。
 - 音频：`media_kit` + `audio_service`（移动端后台/通知，桌面托盘控制）；Android 前台服务与 iOS 后台模式已配置。
 - 聊天 Socket：`socket_io_client` **3.1.x 在 native 端只实现了 WebSocket**，但默认 transports 以 `polling` 开头，会生成 `transport=polling` 的 WebSocket 握手并被服务端挂起。`flutter/lib/data/chat/chat_socket.dart` 必须显式 `.setTransports(['websocket'])`；不要改回默认 transports。
@@ -158,7 +158,7 @@ node web/scripts/music-archive.mjs --max-tracks 250     # 手动跑一轮（cron
 - **管理中心（M8，2026-12）**：`flutter/lib/features/admin/` + `data/api/admin_api.dart`、`admin_file_api.dart`、`data/repo/admin_repository.dart`、`admin_payloads.dart`。入口仅在「我的」页 `User.isAdmin`；`AdminGate` 先判权限，非管理员不创建 provider、不发请求。14 个模块与原生 `ui/admin/` 对齐，接口坑见 `flutter/README.md`「接口约定」。
   - 博客更新必须回传全部 boolean 与完整 tags；新建不带 id；清空封面/简介传空字符串（`null` 会被忽略）。
   - 随笔保存不读 `published/recommend`：新建后单独调发布接口，修改不改发布状态；空附件列表会清空并回收物理文件。
-  - 友链同时回传 `url` / `linkUrl`，更新省略 `applyText`；PersonInfo 的可选字段传空串（库是 NOT NULL）；重置密码前端先 md5。
+  - 友链同时回传 `url` / `linkUrl`，更新省略 `applyText`；PersonInfo 的可选字段传空串（库是 NOT NULL）；重置密码按新口令协议发（明文 + `passwordMd5`，见「口令哈希」）。
   - admin-file 使用独立 Dio（Token + 180s），**过期 Token 返回 403**（不是 401），上传/删除/目录接口必须同时按 401/403 续期一次。
   - 图片命名空间沿用生产目录：`blog/blogs`、`blog/docs`、`blog/essay/<标题>`、`blog/friendlink`、`blog/project`、`blog/type`、`blog/personal`；头像走公共 `upload/avatar`。
   - `AppConfig.fileBase` 本身没有结尾斜杠；`ApiClient._build` 统一补 `/`。Dio 是直接拼接 baseUrl+path，漏掉会得到 `https://hanphone.topfiles`，真机表现为「无法连接服务器」，上传/目录全部失败。
@@ -176,6 +176,12 @@ node web/scripts/music-archive.mjs --max-tracks 250     # 手动跑一轮（cron
   - 点赞/评论/上传等身份一律取自 token，**不认 body 里的 `userId`，更不认 `x-user-id` 请求头**；路由鉴权挂在 router 上（`app.use('/admin', requireAdmin, routes)`），不要用 `req.path.startsWith('/admin/')` 这种字符串判断——Express 路由匹配大小写不敏感，`/Admin/` 会绕过去。
   - 真实 IP 必须由 nginx 用 `real_ip_header CF-Connecting-IP` 解出后**覆盖** `X-Forwarded-For`（`$remote_addr`，不要 `$proxy_add_x_forwarded_for`），否则按 IP 的限流会退化成全站共享额度。生产已装 `/etc/nginx/conf.d/00-cloudflare-realip.conf`（模板见 `server/nginx/`）。
   - `location /` 里的 `add_header` **不会继承**到 `try_files` 回落的 named location（如 `@backend`），兜底位置要单独写一遍安全头。
+- **口令哈希（2026-12 起，评估 I-02）**：新口令用 **Argon2id**（`PasswordHasher`，m=19456/t=2/p=1，`bcrypt+jbcrypt` 只用于老账号），**客户端不再只发 md5**。
+  - 协议：`password` 放明文，另带 `passwordMd5` 说明「这是明文」；只有 `passwordMd5` 缺失且 `password` 长得像 32 位 hex 时才按老客户端处理。
+  - 兼容：`t_user` 新增 `password_legacy`（bcrypt(md5)），迁移期双写 —— 否则「新客户端登录一次、老版本就登不上」。
+  - 登录命中老哈希且拿到明文时**就地升级**为 Argon2id；复杂度校验只对明文生效（以前校验的是 md5，规则等于没有）。
+  - 收口：一两个版本后删 `password_legacy` 与 md5 分支，同时拒绝 32 位 hex 形态的 `password`。
+- **CSP（2026-12 起）**：`web/middleware.ts` 全站只上零风险子集（`frame-ancestors/base-uri/form-action/object-src`，不含 `script-src`，不影响内联脚本与 ISR）；`/admin` 额外上带 nonce 的严格策略，**目前是 `Content-Security-Policy-Report-Only`** + `report-uri /next-api/csp-report/`（只记日志）。观察期确认没有正常脚本被拦后，才把 header 名改成 `Content-Security-Policy`。
 - **Two query layers**: JPA repositories in `dao/` for most queries, MyBatis-Plus for some complex ones
 - **站内通知与收藏（2026-11）**：`t_notification`（博客/随笔评论回复；收件人=父评论作者，匿名父评论回退内容作者；**独立 `REQUIRES_NEW` 事务**，写失败只记日志，不影响评论）与 `t_bookmark`（唯一约束 `user_id+content_type+content_key`，DOC 的 key 是 `docId`）；接口 `/notifications/*`、`/bookmarks/*`。全局搜索改为 SQL 侧评分 + `LIMIT`，`SearchIndexInitializer` 启动时尽力创建 `pg_trgm` GIN 索引（`SEARCH_TRGM_ENABLED`，无权限/失败只告警，不阻断启动）。
 - **搜索热度与搜索记录（2026-12）**：`POST /search/keyword`（body `{"keyword":"…"}`，旁路统计，永远返回成功、不记用户/IP）与 `GET /search/hot?limit=8`（`t_search_keyword` 按 `cnt desc, last_at desc`；行数不足时用热门标签补齐）。表由 `ddl-auto=update` 自动建，无需手工迁移。客户端搜索页空态显示「搜索记录」与「猜你想搜」：记录只存本机（Android DataStore、Flutter `getApplicationSupportDirectory()/search-history.json`，**不要放 cache 目录**，最多 10 条、去重、可单条删/清空），热搜三段兜底 `/search/hot → /getFullTagList → 整块隐藏`，失败不弹错。**热搜不能每次进页面都现拉**：服务端只要 3ms，但手机经 CDN 单程实测 1.5–2s，实测「猜你想搜延迟一下才出来」就是这段网络等待。客户端用进程内缓存 6h（`SearchSuggestCache`）+ 首页/启动预取，请求没回来时显示占位胶囊而不是空着，避免版式先空后蹦。
@@ -205,6 +211,8 @@ Three jobs on push/PR to main: server tests (Maven), web unit tests (Vitest) + `
 - 本机 release 构建：直接读 `~/.hanphone-keys/`；CI：`flutter.yml` 从 Secret `ANDROID_RELEASE_KEYSTORE_B64` 还原到 `$RUNNER_TEMP`，并通过 `HANPHONE_KEYSTORE{,_PASSWORD}` / `HANPHONE_KEY_ALIAS` / `HANPHONE_KEY_PASSWORD` 注入（四个 Secret 已配好）。**没有 keystore 时 release 任务直接失败**（两个 gradle 里都有 `taskGraph.whenReady` 守卫），不会悄悄出一个 debug 签名的包。
 - `tool/package_android.sh` 打包后逐个 APK 校验指纹，必须等于上面的 `a8b9fec9…`。
 - 换签名 = 老用户必须卸载重装：`web/public/.well-known/assetlinks.json` 过渡期要**同时列新旧指纹**，迁移完成后才删旧的 `0fa2ee10…`。
+- **换机器构建**：把 keystore + 口令复制过去，**绝不重新生成**（新 key = 新 App 身份，装过的设备全部签名冲突）。放到 `~/.hanphone-keys/` 后跑 `scripts/setup-signing.sh` 校验指纹；CI 构建不需要本机密钥（走 4 个 Secret）。
+- GitHub 的 Secret **值读不回来**，所以 keystore 与口令必须另做离线备份：`gpg -c --cipher-algo AES256 hanphone-release.jks`，口令放进密码管理器，备份文件放另一处（两份异地）。
 
 ## Key Documentation
 

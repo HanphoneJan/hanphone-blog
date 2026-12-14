@@ -1,0 +1,114 @@
+name: Android (native) release
+
+# 原生 Android 端的 release APK 以前只能本机出包（`./gradlew :app:assembleRelease`），
+# 换机器就得带 keystore。这个 workflow 把它也搬到 CI：推 `v*` tag 或手动触发即可，
+# 本机不再需要任何签名材料。
+#
+# 与 flutter.yml 的区别：那条管 Flutter 多端（app-v* tag、包含桌面端）；
+# 这条只管 android/ 这个原生包（包名 com.hanphone.blog）。
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: '要构建的 ref（分支或 tag，默认当前）'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Build signed release APK
+    runs-on: ubuntu-latest
+    # 需要写权限才能在 tag 构建时把 APK 附到 Release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      # 签名材料从 Secret 还原到 $RUNNER_TEMP；不打印、不进缓存。
+      # 缺 Secret 时：tag 构建直接失败，手动构建给出警告并跳过出包。
+      - name: Restore release signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+              echo "::error::缺少 ANDROID_RELEASE_KEYSTORE_B64，无法产出正式签名 APK"
+              exit 1
+            fi
+            echo "::warning::未配置 ANDROID_RELEASE_KEYSTORE_B64，跳过 release 出包"
+            exit 0
+          fi
+          KS="$RUNNER_TEMP/hanphone-release.jks"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$KS"
+          chmod 600 "$KS"
+          {
+            echo "HANPHONE_KEYSTORE=$KS"
+            echo "HANPHONE_KEYSTORE_PASSWORD=$STORE_PASSWORD"
+            echo "HANPHONE_KEY_PASSWORD=$KEY_PASSWORD"
+            echo "HANPHONE_KEY_ALIAS=$KEY_ALIAS"
+          } >> "$GITHUB_ENV"
+
+      - name: Verify signing material
+        run: bash scripts/setup-signing.sh
+
+      - name: Build release APK
+        working-directory: ./android
+        run: ./gradlew :app:assembleRelease --no-daemon
+
+      # 证书指纹必须与 assetlinks.json 里那条一致，否则装过旧版的设备报「签名冲突」
+      - name: Verify APK signature
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+          APKSIGNER="$(ls -1 "$SDK_DIR"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::找不到 apksigner"
+            exit 1
+          fi
+          APK="$(ls android/app/build/outputs/apk/release/*.apk | head -1)"
+          FP="$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*SHA-256 digest: //p' | head -1 | tr -d ' :')"
+          EXPECTED="a8b9fec93a27b50af4d323560da55345ea742d4df9de6f2cb8be8a47dcd43c37"
+          echo "APK: $APK"
+          echo "签名指纹: $FP"
+          if [ "$FP" != "$EXPECTED" ]; then
+            echo "::error::签名指纹不一致，期望 $EXPECTED"
+            exit 1
+          fi
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: hanphone-blog-android-native-release
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      # tag 构建时附带上传到对应 Release（不新建 Release，避免和 flutter.yml 抢）
+      - name: Attach to release (tag builds)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="$(grep -E '^ *versionName' android/app/build.gradle.kts | head -1 | sed 's/.*"\(.*\)".*/\1/')"
+          APK="$(ls android/app/build/outputs/apk/release/*.apk | head -1)"
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            && gh release upload "$GITHUB_REF_NAME" "$APK#hanphone-${VERSION}-android.apk" --clobber \
+            || echo "Release $GITHUB_REF_NAME 不存在，跳过上传（产物见 Artifacts）"
