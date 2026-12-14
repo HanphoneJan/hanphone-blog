@@ -94,11 +94,22 @@ jobs:
             exit 1
           fi
 
+      # 资产名要符合约定 `hanphone-<版本>-android.apk`：客户端的兜底下载地址是按这个名字拼的
+      - name: Name APK by convention
+        id: apk
+        run: |
+          VERSION="$(grep -E '^ *versionName' android/app/build.gradle.kts | head -1 | sed 's/.*"\(.*\)".*/\1/')"
+          SRC="$(ls android/app/build/outputs/apk/release/*.apk | head -1)"
+          OUT="android/app/build/outputs/apk/release/hanphone-${VERSION}-android.apk"
+          mv "$SRC" "$OUT"
+          echo "path=$OUT" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Upload APK
         uses: actions/upload-artifact@v6
         with:
           name: hanphone-blog-android-native-release
-          path: android/app/build/outputs/apk/release/*.apk
+          path: ${{ steps.apk.outputs.path }}
           if-no-files-found: error
 
       # tag 构建时附带上传到对应 Release（不新建 Release，避免和 flutter.yml 抢）
@@ -107,8 +118,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VERSION="$(grep -E '^ *versionName' android/app/build.gradle.kts | head -1 | sed 's/.*"\(.*\)".*/\1/')"
-          APK="$(ls android/app/build/outputs/apk/release/*.apk | head -1)"
+          APK="${{ steps.apk.outputs.path }}"
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
-            && gh release upload "$GITHUB_REF_NAME" "$APK#hanphone-${VERSION}-android.apk" --clobber \
+            && gh release upload "$GITHUB_REF_NAME" "$APK" --clobber \
             || echo "Release $GITHUB_REF_NAME 不存在，跳过上传（产物见 Artifacts）"
