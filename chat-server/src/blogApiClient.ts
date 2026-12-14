@@ -115,6 +115,21 @@ export async function getUserById(userId: number): Promise<User | null> {
 }
 
 /**
+ * 取用户当前密码版本（blog 内部接口，只回版本号）。
+ *
+ * 用于校验 access token 的 `pwdv`：改密后 blog 会把版本 +1，chat 这里就能立刻拒绝旧令牌，
+ * 而不是等它自然过期（2026-12 安全评估 L-04）。
+ * 取不到（旧版后端 / 网络问题）返回 null，由调用方决定是否放行。
+ */
+export async function getPasswordVersion(userId: number): Promise<number | null> {
+  const data = await blogApiFetch<{ passwordVersion: number }>(
+    `/api/user/${userId}/password-version`,
+  );
+  if (!data || typeof data.passwordVersion !== 'number') return null;
+  return data.passwordVersion;
+}
+
+/**
  * 获取所有用户列表
  */
 export async function getAllUsers(): Promise<User[]> {

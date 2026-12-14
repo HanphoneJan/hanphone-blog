@@ -55,6 +55,28 @@ public class InternalApiController {
     }
 
     /**
+     * 查用户的当前密码版本（JWT 的 `pwdv` claim）。
+     *
+     * 供 hanphone-chat 校验「改密后旧 access 是否应立即失效」用（2026-12 安全评估 L-04）：
+     * chat 只验签名的话，改密后旧令牌还能连 30 分钟。`User.passwordVersion` 是 @JsonIgnore，
+     * 所以单独开一个内部接口，且只回版本号，不回用户信息。
+     */
+    @GetMapping("/user/{id}/password-version")
+    public Result<Map<String, Object>> getPasswordVersion(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-Internal-Key", defaultValue = "") String key) {
+        if (!verifyKey(key)) {
+            return unauthorized();
+        }
+        User user = userService.findUserById(id);
+        if (user == null) {
+            return new Result<>(false, StatusCode.ERROR, "用户不存在", null);
+        }
+        int version = user.getPasswordVersion() == null ? 0 : user.getPasswordVersion();
+        return new Result<>(true, StatusCode.OK, "查询成功", Map.of("passwordVersion", version));
+    }
+
+    /**
      * 根据用户名查询用户
      */
     @GetMapping("/user/username/{username}")

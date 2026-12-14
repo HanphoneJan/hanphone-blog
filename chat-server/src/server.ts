@@ -278,7 +278,7 @@ async function authenticateUser(req: Request, res: Response, next: Function) {
       return res.status(401).json({ success: false, message: '缺少认证令牌' });
     }
     
-    const payload = AuthService.verifyToken(token);
+    const payload = await AuthService.verifyTokenStrict(token);
     if (!payload) {
       return res.status(401).json({ success: false, message: '无效的认证令牌' });
     }
@@ -431,7 +431,7 @@ app.get('/chat-api/api/user/admin', authenticateUser, async (req: Request, res: 
 async function optionalUserId(req: Request): Promise<number | null> {
   const token = req.headers.authorization?.replace('Bearer ', '');
   if (!token) return null;
-  const payload = AuthService.verifyToken(token);
+  const payload = await AuthService.verifyTokenStrict(token);
   if (!payload) return null;
   const userId = parseInt(payload.userId, 10);
   return isNaN(userId) ? null : userId;
@@ -552,7 +552,7 @@ io.on('connection', (socket) => {
         console.log(`[Socket.IO:authenticate] 清理用户 ${socket.id} 之前的认证状态`);
       }
 
-      const payload = AuthService.verifyToken(token);
+      const payload = await AuthService.verifyTokenStrict(token);
       if (!payload) {
         console.log(`[Socket.IO:authenticate] 用户 ${socket.id} 认证失败: 无效的令牌`);
         socket.emit('notification', '认证失败，无效的令牌');
