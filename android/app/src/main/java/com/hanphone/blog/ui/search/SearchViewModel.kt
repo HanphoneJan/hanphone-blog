@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hanphone.blog.data.SearchHistoryStore
+import com.hanphone.blog.data.cache.SearchSuggestCache
 import com.hanphone.blog.data.cache.MemoryCache
 import com.hanphone.blog.data.model.SearchResultItem
 import com.hanphone.blog.ui.components.PullRefreshHost
@@ -53,8 +54,12 @@ class SearchViewModel @Inject constructor(
     override var refreshing by mutableStateOf(false)
         private set
 
-    /** 猜你想搜：进入页面请求一次（热搜 → 标签兜底，都失败就空 → 页面整块不显示） */
-    var hotWords by mutableStateOf<List<String>>(emptyList())
+    /** 猜你想搜：先用进程缓存（有就直接出），过期或空才请求（热搜 → 标签兜底，都失败就空） */
+    var hotWords by mutableStateOf(SearchSuggestCache.words)
+        private set
+
+    /** 热搜还在路上：页面显示占位胶囊，避免「先空一下再蹦出来」 */
+    var hotLoading by mutableStateOf(!SearchSuggestCache.isFresh())
         private set
 
     /** 本机搜索记录（DataStore，最近优先、最多 10 条） */
@@ -62,10 +67,19 @@ class SearchViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
-        // 兜底链只在 repo.suggestKeywords 里维护一份（/search/hot → /getFullTagList → 空）
-        viewModelScope.launch {
-            val words = runCatching { repo.suggestKeywords(8) }.getOrDefault(emptyList())
-            if (words.isNotEmpty()) hotWords = words
+        // 兜底链只在 repo.suggestKeywords 里维护一份（/search/hot → /getFullTagList → 空）。
+        // 缓存新鲜时不再发请求：接口经 CDN 单程 1.5–2s，别每次进页面都等。
+        if (SearchSuggestCache.isFresh()) {
+            hotLoading = false
+        } else {
+            viewModelScope.launch {
+                val words = runCatching { repo.suggestKeywords(8) }.getOrDefault(emptyList())
+                if (words.isNotEmpty()) {
+                    SearchSuggestCache.put(words)
+                    hotWords = SearchSuggestCache.words
+                }
+                hotLoading = false
+            }
         }
     }
 

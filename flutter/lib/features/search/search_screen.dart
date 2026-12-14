@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/i18n/l10n.dart';
 import '../../core/search/search_history_store.dart';
+import '../../core/search/search_suggest_cache.dart';
 import '../../core/platform/link_opener.dart';
 import '../../core/utils/url.dart';
 import '../../data/model/search_result.dart';
@@ -39,11 +40,6 @@ final searchProvider = FutureProvider.autoDispose
             type: query.type.isEmpty ? null : query.type,
           );
     });
-
-/// 猜你想搜：热搜 → 热门标签 → 空（三段兜底在仓库里）
-final searchHotProvider = FutureProvider.autoDispose<List<String>>((ref) {
-  return ref.watch(searchRepositoryProvider).suggestKeywords();
-});
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
@@ -437,9 +433,12 @@ class _SearchDiscovery extends ConsumerWidget {
       builder: (context, history, child) {
         final hotWords = hot.maybeWhen(
           data: (words) => words,
-          orElse: () => const <String>[],
+          orElse: () => SearchSuggestCache.isFresh
+              ? SearchSuggestCache.words
+              : const <String>[],
         );
-        if (history.isEmpty && hotWords.isEmpty) {
+        final hotLoading = hot.isLoading && hotWords.isEmpty;
+        if (history.isEmpty && hotWords.isEmpty && !hotLoading) {
           return Center(
             child: AppEmptyView(message: context.tr('输入关键词，按回车搜索')),
           );
@@ -490,6 +489,25 @@ class _SearchDiscovery extends ConsumerWidget {
               ),
               const SizedBox(height: 10),
               _WordChips(words: hotWords, onPick: onPick),
+            ] else if (hotLoading) ...<Widget>[
+              // 占位胶囊：热搜在路上时先把版式撑住，避免「空白一下再蹦出来」
+              Text(
+                context.tr('猜你想搜'),
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 10),
+              const Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  SkeletonBox(width: 52, height: 32, radius: 16),
+                  SkeletonBox(width: 64, height: 32, radius: 16),
+                  SkeletonBox(width: 78, height: 32, radius: 16),
+                  SkeletonBox(width: 56, height: 32, radius: 16),
+                ],
+              ),
             ],
           ],
         );

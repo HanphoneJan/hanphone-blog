@@ -6,6 +6,8 @@ import com.hanphone.blog.core.saveAuth
 import com.hanphone.blog.data.auth.TokenStore
 import com.hanphone.blog.data.cache.ContentStore
 import com.hanphone.blog.data.SearchHistoryStore
+import com.hanphone.blog.data.cache.SearchSuggestCache
+import com.hanphone.blog.data.repo.BlogRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -52,5 +54,14 @@ class BlogApplication : Application() {
         PushNotifications.init(this)
         // 音乐播放通知渠道（前台服务通知；服务里也会幂等再建一次）
         MusicNotifications.ensureChannel(this)
+        // 预取「猜你想搜」：接口经 CDN 单程 1.5–2s，冷启动先拿一次，进搜索页时直接命中缓存
+        if (!SearchSuggestCache.isFresh()) {
+            appScope.launch {
+                runCatching {
+                    val words = BlogRepository().suggestKeywords(8)
+                    SearchSuggestCache.put(words)
+                }
+            }
+        }
     }
 }

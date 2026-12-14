@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -46,6 +47,7 @@ import com.hanphone.blog.ui.components.PullRefresh
 import com.hanphone.blog.ui.components.EmptyBox
 import com.hanphone.blog.ui.components.ErrorBox
 import com.hanphone.blog.ui.components.RowListSkeleton
+import com.hanphone.blog.ui.components.SkeletonBox
 import com.hanphone.blog.ui.components.SearchField
 
 private fun typeLabel(t: String): String = when (t) {
@@ -149,6 +151,7 @@ fun SearchScreen(
                 !searched -> SearchDiscovery(
                     history = history,
                     hot = hotWords,
+                    hotLoading = vm.hotLoading,
                     onPick = { vm.searchKeyword(it) },
                     onRemoveHistory = { vm.removeHistory(it) },
                     onClearHistory = { vm.clearHistory() }
@@ -211,6 +214,7 @@ fun SearchScreen(
 private fun SearchDiscovery(
     history: List<String>,
     hot: List<String>,
+    hotLoading: Boolean,
     onPick: (String) -> Unit,
     onRemoveHistory: (String) -> Unit,
     onClearHistory: () -> Unit
@@ -245,8 +249,28 @@ private fun SearchDiscovery(
                 )
             }
             WordChips(words = hot, onPick = onPick, onRemove = null)
+        } else if (hotLoading) {
+            // 占位胶囊：热搜在路上时先把版式撑住，避免「空白一下再蹦出来」
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "猜你想搜",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                )
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(52.dp, 64.dp, 78.dp, 56.dp).forEach { w ->
+                    SkeletonBox(
+                        modifier = Modifier.width(w).height(32.dp),
+                        shape = RoundedCornerShape(16.dp)
+                    )
+                }
+            }
         }
-        if (history.isEmpty() && hot.isEmpty()) {
+        if (history.isEmpty() && hot.isEmpty() && !hotLoading) {
             Text(
                 "输入关键词，按回车搜索",
                 style = MaterialTheme.typography.bodyMedium,

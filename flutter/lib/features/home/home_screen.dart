@@ -15,6 +15,7 @@ import '../../ui/components/content_width.dart';
 import '../../ui/components/list_footer.dart';
 import '../../ui/components/remote_image.dart';
 import '../../ui/components/search_field.dart';
+import '../../core/search/search_suggest_cache.dart';
 import '../../ui/components/section_header.dart';
 import 'home_controller.dart';
 import 'home_data.dart';
@@ -36,6 +37,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    // 预取「猜你想搜」：接口经 CDN 单程 1.5–2s，首页先拿一次，进搜索页时直接命中缓存
+    unawaited(ref.read(searchHotProvider.future));
     _scrollController.addListener(_onScroll);
   }
 
