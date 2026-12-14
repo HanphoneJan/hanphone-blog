@@ -181,6 +181,8 @@ node web/scripts/music-archive.mjs --max-tracks 250     # 手动跑一轮（cron
   - 兼容：`t_user` 新增 `password_legacy`（bcrypt(md5)），迁移期双写 —— 否则「新客户端登录一次、老版本就登不上」。
   - 登录命中老哈希且拿到明文时**就地升级**为 Argon2id；复杂度校验只对明文生效（以前校验的是 md5，规则等于没有）。
   - 收口：一两个版本后删 `password_legacy` 与 md5 分支，同时拒绝 32 位 hex 形态的 `password`。
+- **强制更新与版本标识（2026-12 起）**：站点 `GET /update-policy.json` 下发 `{android:{minVersion}, flutter:{minVersion}}`；客户端检查更新时读它，低于 minVersion 就弹**不可关闭**的更新框（只留「立即更新」）。读不到一律按「不强制」处理。客户端每个 API 请求都带 `X-App-Version` / `X-App-Platform`（1.5.0 / 1.2.0 起），留给服务端做版本闸门；**更早的版本没有这个头，认不出来**，所以强制更新对历史版本无效。
+  - 换签名那一版（1.5.0 / 1.2.0）不要指望强制：老客户端没有策略代码，而且覆盖安装会报签名冲突，只能靠公告 + 应用内说明推动手动卸载重装；真正的强制从下一个版本开始。
 - **CSP（2026-12 起）**：`web/middleware.ts` 全站只上零风险子集（`frame-ancestors/base-uri/form-action/object-src`，不含 `script-src`，不影响内联脚本与 ISR）；`/admin` 额外上带 nonce 的严格策略，**目前是 `Content-Security-Policy-Report-Only`** + `report-uri /next-api/csp-report/`（只记日志）。观察期确认没有正常脚本被拦后，才把 header 名改成 `Content-Security-Policy`。
 - **Two query layers**: JPA repositories in `dao/` for most queries, MyBatis-Plus for some complex ones
 - **站内通知与收藏（2026-11）**：`t_notification`（博客/随笔评论回复；收件人=父评论作者，匿名父评论回退内容作者；**独立 `REQUIRES_NEW` 事务**，写失败只记日志，不影响评论）与 `t_bookmark`（唯一约束 `user_id+content_type+content_key`，DOC 的 key 是 `docId`）；接口 `/notifications/*`、`/bookmarks/*`。全局搜索改为 SQL 侧评分 + `LIMIT`，`SearchIndexInitializer` 启动时尽力创建 `pg_trgm` GIN 索引（`SEARCH_TRGM_ENABLED`，无权限/失败只告警，不阻断启动）。
