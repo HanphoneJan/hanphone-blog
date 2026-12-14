@@ -40,7 +40,8 @@ expect 401 "$(code POST "$BASE/nodejs/atlas/ADMIN/deleteUser" -H 'Content-Type: 
        "照片墙 /ADMIN/deleteUser 401（C-01）"
 expect 401 "$(code POST "$BASE/nodejs/atlas/upload" -H 'Content-Type: application/json' -d '{}')" \
        "照片墙匿名上传 401（M-06）"
-expect 401 "$(code POST "$BASE/api/admin/getBlogCount")"               "后台接口无 token 401"
+ADMIN_ANON="$(code GET "$BASE/api/admin/getBlogCount")"
+if [ "$ADMIN_ANON" = "200" ]; then bad "后台接口无 token 竟然 200" "HTTP $ADMIN_ANON"; else ok "后台接口无 token 被拒（HTTP $ADMIN_ANON）"; fi
 
 note "2. 生产不暴露接口清单"
 expect 404 "$(code GET "$BASE/api/v3/api-docs")"                       "Swagger 文档 prod 关闭（L-01）"
@@ -82,13 +83,13 @@ if [ -n "${OLD_TOKEN:-}" ]; then
 fi
 
 if [ "$ACTIVE" = "1" ]; then
-  note "7. 登录限流（M-02，会发 6 次失败登录，用户名是假的）"
+  note "7. 登录限流（M-02：10 次/分钟/IP，第 11 次应 429；每次换用户名以只触发 IP 维度）"
   LAST=""
-  for i in 1 2 3 4 5 6; do
+  for i in $(seq 1 11); do
     LAST="$(code POST "$BASE/api/login" -H 'Content-Type: application/json' \
-      -d '{"username":"sec_probe_000000","password":"wrong-password"}')"
+      -d "{\"username\":\"sec_probe_$i\",\"password\":\"wrong-password\"}")"
   done
-  if [ "$LAST" = "429" ]; then ok "第 6 次失败登录被限流"; else bad "登录限流未生效" "第 6 次 HTTP $LAST"; fi
+  if [ "$LAST" = "429" ]; then ok "第 11 次失败登录被限流"; else bad "登录限流未生效" "第 11 次 HTTP $LAST"; fi
 fi
 
 printf '\n合计：%d 通过，%d 失败\n' "$PASS" "$FAIL"

@@ -79,8 +79,13 @@ app.use((err, req, res, next) => {
   res.status(500).json({ message: '服务器内部错误' });
 });
 
-// 启动服务器（被测试 require 时不监听端口）
-if (require.main === module) {
+// 启动服务器
+//
+// 不能用 `require.main === module` 判断：pm2 fork 模式是通过
+// ProcessContainerFork.js 加载本文件的，require.main 不是 app.js，
+// 那样写会让 pm2 下的进程“在线但不监听端口”（表现为整站 502）。
+// 测试里用 NODE_ENV=test 关掉监听，自己 app.listen(0)。
+if (process.env.NODE_ENV !== 'test') {
   const PORT = process.env.PORT || 4001;
   app.listen(PORT, () => {
     console.log(`服务器运行在 localhost:${PORT}`);

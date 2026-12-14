@@ -90,6 +90,8 @@ node web/scripts/music-archive.mjs --max-tracks 250     # 手动跑一轮（cron
 - **重建前必须删 `web/.next/cache`**：Next 的 `fetch` 默认 `force-cache`，响应存在 `.next/cache/fetch-cache` 里跨构建复用。只跑 `next build` 会把上一次构建拿到的旧正文再塞进产物（这次实测：正文更新后重建，56 个文件里一个 `持续更新版` 都没有，删掉缓存重建才出现）。部署只上传 `.next` 是对的，但**构建前**要清。
 - File uploads go to `admin-file` Express service on separate domain (`hanphone.top`)
 - Photo wall has its own Express backend (`photo-wall-server`) on port 4001
+  - **PM2 fork 模式下 `require.main === module` 恒为 false**（pm2 通过 `ProcessContainerFork.js` 加载脚本），用它包住 `app.listen` 会让进程「在线但不监听端口」，整站表现为 502。要按 `NODE_ENV !== 'test'` 判断，测试自己 `app.listen(0)`。2026-12 已踩过。
+  - 管理员鉴权挂在 router 上（`app.use('/admin', requireAdmin, adminRoutes)`），且 `req.path` 判断要小写归一 —— Express 路由匹配大小写不敏感，`/Admin/` 会绕过 `startsWith('/admin/')`。
 - Backend uses PostgreSQL (primary DB) + Redis (rate limiting, sessions, captcha); hot public reads (tags/types/site-stats) cached in-process via Caffeine (TTL 300s, evicted on writes)
 - JWT-based auth: TokenInterceptor validates tokens on admin endpoints (`/admin/**`); public endpoints use IndexController/UserController etc.
 - **登录用户接口（2026-11）**：`CurrentUserService` 统一解析 `token`（JWT 签名 + `pwdv`），`UserAuthInterceptor` 保护 `/bookmarks/**`、`/notifications/**`（未登录 401）。`DELETE /comments/{id}`、`/essays/comments/{id}` 要求本人或管理员（匿名评论仅管理员），`DELETE /messages/{id}` 仅管理员；评论/随笔评论的身份以 token 为准，**忽略 body 里的 `userId`**（避免冒充触发错误通知）。
@@ -172,7 +174,8 @@ node web/scripts/music-archive.mjs --max-tracks 250     # 手动跑一轮（cron
   - JWT 密钥由 **四处共用**（`server` TOKEN_SECRET / `admin-file` SECRET_KEY / `chat-server` JWT_SECRET / `photo-wall-server` SECRET_KEY）。轮换用 `scripts/rotate-jwt.sh`，**轮换后必须吊销全部 `t_user_session`**（refresh 是随机串哈希，换密钥杀不掉已建立的会话；顺序不能反）。密钥 <32 字符后端直接拒绝启动。
   - access token 的 `pwdv` 是**必填 claim**，缺失即 401；`iat` 由 `TokenUtil.sign` 显式写入——`/auth/adopt` 依赖它把「刚签发的 access + 有效 sid」作为补建长期会话的前提。
   - 点赞/评论/上传等身份一律取自 token，**不认 body 里的 `userId`，更不认 `x-user-id` 请求头**；路由鉴权挂在 router 上（`app.use('/admin', requireAdmin, routes)`），不要用 `req.path.startsWith('/admin/')` 这种字符串判断——Express 路由匹配大小写不敏感，`/Admin/` 会绕过去。
-  - 真实 IP 必须由 nginx 用 `real_ip_header CF-Connecting-IP` 解出后**覆盖** `X-Forwarded-For`（`$remote_addr`，不要 `$proxy_add_x_forwarded_for`），否则按 IP 的限流会退化成全站共享额度。
+  - 真实 IP 必须由 nginx 用 `real_ip_header CF-Connecting-IP` 解出后**覆盖** `X-Forwarded-For`（`$remote_addr`，不要 `$proxy_add_x_forwarded_for`），否则按 IP 的限流会退化成全站共享额度。生产已装 `/etc/nginx/conf.d/00-cloudflare-realip.conf`（模板见 `server/nginx/`）。
+  - `location /` 里的 `add_header` **不会继承**到 `try_files` 回落的 named location（如 `@backend`），兜底位置要单独写一遍安全头。
 - **Two query layers**: JPA repositories in `dao/` for most queries, MyBatis-Plus for some complex ones
 - **站内通知与收藏（2026-11）**：`t_notification`（博客/随笔评论回复；收件人=父评论作者，匿名父评论回退内容作者；**独立 `REQUIRES_NEW` 事务**，写失败只记日志，不影响评论）与 `t_bookmark`（唯一约束 `user_id+content_type+content_key`，DOC 的 key 是 `docId`）；接口 `/notifications/*`、`/bookmarks/*`。全局搜索改为 SQL 侧评分 + `LIMIT`，`SearchIndexInitializer` 启动时尽力创建 `pg_trgm` GIN 索引（`SEARCH_TRGM_ENABLED`，无权限/失败只告警，不阻断启动）。
 - **搜索热度与搜索记录（2026-12）**：`POST /search/keyword`（body `{"keyword":"…"}`，旁路统计，永远返回成功、不记用户/IP）与 `GET /search/hot?limit=8`（`t_search_keyword` 按 `cnt desc, last_at desc`；行数不足时用热门标签补齐）。表由 `ddl-auto=update` 自动建，无需手工迁移。客户端搜索页空态显示「搜索记录」与「猜你想搜」：记录只存本机（Android DataStore、Flutter `getApplicationSupportDirectory()/search-history.json`，**不要放 cache 目录**，最多 10 条、去重、可单条删/清空），热搜三段兜底 `/search/hot → /getFullTagList → 整块隐藏`，失败不弹错。**热搜不能每次进页面都现拉**：服务端只要 3ms，但手机经 CDN 单程实测 1.5–2s，实测「猜你想搜延迟一下才出来」就是这段网络等待。客户端用进程内缓存 6h（`SearchSuggestCache`）+ 首页/启动预取，请求没回来时显示占位胶囊而不是空着，避免版式先空后蹦。

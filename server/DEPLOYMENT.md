@@ -275,6 +275,8 @@ proxy_set_header X-Real-IP $remote_addr;
 proxy_set_header X-Forwarded-For $remote_addr;
 ```
 
+完整回源段列表见仓库 `server/nginx/00-cloudflare-realip.conf`（2026-12 已安装到生产 `/etc/nginx/conf.d/`，改完 `nginx -t` 再 reload）。
+
 `$proxy_add_x_forwarded_for` 会把客户端自己写的 XFF 一起带下去；`admin-file` 的 `app.set("trust proxy", 1)` 只信任最近一跳，于是 `req.ip` 变成边缘节点 IP —— 表现就是「每 IP 的 10 次/小时上传额度变成全站共享」。
 
 ### 3. 安全响应头

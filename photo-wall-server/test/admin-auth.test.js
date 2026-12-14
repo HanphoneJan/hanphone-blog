@@ -9,6 +9,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
+process.env.NODE_ENV = 'test';
 process.env.SECRET_KEY = process.env.SECRET_KEY || 'photo-wall-test-secret-0123456789abcdef';
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'photo-wall-test-session-secret';
 
