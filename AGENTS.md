@@ -27,7 +27,7 @@ cd server && mvn clean package -DskipTests  # Build JAR
 # === Android (android/) ===
 cd android && ./gradlew :app:assembleDebug       # debug APK
 cd android && ./gradlew :app:testDebugUnitTest   # JVM 单测（30 例）
-cd android && ./gradlew :app:assembleRelease     # release APK（debug 密钥签名）
+cd android && ./gradlew :app:assembleRelease     # release APK（正式 keystore，缺 key 直接失败）
 
 # === Flutter 多端客户端 (flutter/) ===
 cd flutter && flutter run -d linux               # 桌面调试（Flutter 3.50.1）
@@ -199,7 +199,12 @@ node web/scripts/music-archive.mjs --max-tracks 250     # 手动跑一轮（cron
 
 Three jobs on push/PR to main: server tests (Maven), web unit tests (Vitest) + `tsc --noEmit`, build verification (Gomoku + Photo Wall + Web). Web 测试不再 `|| true`，失败会让流水线红。See `.github/workflows/ci.yml`.
 
-**Flutter 发布构建的 Android 签名**：`flutter.yml` 的 `linux` job 在构建 APK 前会把 Secret `ANDROID_DEBUG_KEYSTORE_B64` 还原成 `~/.android/debug.keystore`（就是本机与原生 Android 端共用的那把 key，sha256 `0fa2ee10…`）。不还原的话每个临时 runner 都会新生成一份 key，**每发一版换一次证书**，装过旧版的设备升级时报「已安装了签名冲突的应用」。tag 构建缺 Secret 直接失败；换机器要重新 `gh secret set`。签名配置在 `flutter/android/app/build.gradle.kts` 里**显式**指向 `$HOME/.android/debug.keystore`（走 AGP 默认 debug 配置时，CI 上还原好的 key 会被忽略，实测产出了另一把证书）；`tool/package_android.sh` 在打包后逐个 APK 校验证书指纹，不一致直接失败。
+**Android 正式签名（2026-12 起，自管 offline release keystore）**：
+- keystore 是 `~/.hanphone-keys/hanphone-release.jks`（RSA 4096 / 30 年，别名 `hanphone`），口令同目录 `password.txt`（600）。**绝不用 debug key 签正式包** —— 那把 key 口令是公开的 `android`、文件同机可读，谁拿到机器谁就能发「官方更新」。
+- 两个包（原生 `com.hanphone.blog`、Flutter `cn.hanphone.blog.app`）共用这一把，证书 SHA-256 `a8b9fec9…3c37`。
+- 本机 release 构建：直接读 `~/.hanphone-keys/`；CI：`flutter.yml` 从 Secret `ANDROID_RELEASE_KEYSTORE_B64` 还原到 `$RUNNER_TEMP`，并通过 `HANPHONE_KEYSTORE{,_PASSWORD}` / `HANPHONE_KEY_ALIAS` / `HANPHONE_KEY_PASSWORD` 注入（四个 Secret 已配好）。**没有 keystore 时 release 任务直接失败**（两个 gradle 里都有 `taskGraph.whenReady` 守卫），不会悄悄出一个 debug 签名的包。
+- `tool/package_android.sh` 打包后逐个 APK 校验指纹，必须等于上面的 `a8b9fec9…`。
+- 换签名 = 老用户必须卸载重装：`web/public/.well-known/assetlinks.json` 过渡期要**同时列新旧指纹**，迁移完成后才删旧的 `0fa2ee10…`。
 
 ## Key Documentation
 

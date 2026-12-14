@@ -1,8 +1,26 @@
+import java.io.File
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// 正式签名（自管离线 keystore）——顶层声明：末尾的 taskGraph 检查也要用。
+//
+// 优先级：环境变量 HANPHONE_KEYSTORE → 本机 ~/.hanphone-keys/。CI 里由 workflow
+// 从 Secret 还原并注入环境变量。**不给 debug keystore 兜底**：那把 key 口令是公开的
+// android、文件同机可读，用它签正式包等于把「谁能发更新」交出去（2026-12 评估 M-07）。
+val releaseKeystore: File? = run {
+    val fromEnv = System.getenv("HANPHONE_KEYSTORE")?.let { File(it) }
+    val fallback = File(System.getProperty("user.home"), ".hanphone-keys/hanphone-release.jks")
+    listOfNotNull(fromEnv, fallback).firstOrNull { it.exists() }
+}
+
+fun signingValue(env: String, fileName: String): String? =
+    System.getenv(env)
+        ?: File(System.getProperty("user.home"), ".hanphone-keys/$fileName")
+            .takeIf { it.exists() }?.readText()?.trim()
 
 android {
     namespace = "cn.hanphone.hanphone_blog"
@@ -29,27 +47,20 @@ android {
         versionName = flutter.versionName
     }
 
-    // 自分发的固定签名：**不要**用 signingConfigs.getByName("debug")。
-    // 走默认 debug 配置时，AGP 自己去猜 ~/.android/debug.keystore 的位置，
-    // CI 里把文件还原到 $HOME/.android 之后实测仍被忽略（还原了 key，
-    // 产出的 APK 却是另一把证书 → 装不上旧版本）。这里把路径写死成同一个文件：
-    //   本机：$HOME/.android/debug.keystore
-    //   CI  ：构建前把仓库 Secret 还原到同一位置
-    // 于是本机与每个 runner 出的包证书一致，旧版本才能覆盖升级。
     signingConfigs {
         create("release") {
-            val keystore = System.getenv("HANPHONE_KEYSTORE")
-                ?: "${System.getProperty("user.home")}/.android/debug.keystore"
-            storeFile = file(keystore)
-            storePassword = System.getenv("HANPHONE_KEYSTORE_PASSWORD") ?: "android"
-            keyAlias = System.getenv("HANPHONE_KEY_ALIAS") ?: "androiddebugkey"
-            keyPassword = System.getenv("HANPHONE_KEY_PASSWORD") ?: "android"
+            if (releaseKeystore != null) {
+                storeFile = releaseKeystore
+                storePassword = signingValue("HANPHONE_KEYSTORE_PASSWORD", "password.txt")
+                keyAlias = System.getenv("HANPHONE_KEY_ALIAS") ?: "hanphone"
+                keyPassword = signingValue("HANPHONE_KEY_PASSWORD", "password.txt")
+            }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = releaseKeystore?.let { signingConfigs.getByName("release") }
         }
     }
 }
@@ -62,4 +73,14 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+// 只在真的要出 release 包时才报错，debug 构建不受影响
+gradle.taskGraph.whenReady {
+    val wantsRelease = allTasks.any { it.name.matches(Regex("^(assemble|bundle|package).*Release.*")) }
+    if (wantsRelease && releaseKeystore == null) {
+        throw GradleException(
+            "缺少正式签名 keystore：设置 HANPHONE_KEYSTORE 指向 .jks，或放到 ~/.hanphone-keys/hanphone-release.jks"
+        )
+    }
 }

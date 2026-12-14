@@ -1,3 +1,5 @@
+import java.io.File
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -14,6 +16,25 @@ plugins {
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
+
+
+// ---- 正式签名（自管离线 keystore）----
+//
+// 优先级：环境变量 HANPHONE_KEYSTORE → 本机 ~/.hanphone-keys/。CI 里由 workflow 还原并注入。
+// **绝不回退到 debug keystore**：debug key 口令是公开的 android、文件同机可读，
+// 用它签正式包等于把「谁能发更新」交给任何拿到那台机器的人（2026-12 安全评估 M-07）。
+// 没有 keystore 时 release 任务直接失败，宁可不出包，也不出一个证书不对的包。
+val releaseKeystore: File? = run {
+    val fromEnv = System.getenv("HANPHONE_KEYSTORE")?.let { File(it) }
+    val fallback = File(System.getProperty("user.home"), ".hanphone-keys/hanphone-release.jks")
+    listOfNotNull(fromEnv, fallback).firstOrNull { it.exists() }
+}
+
+fun signingValue(env: String, fileName: String, default: String? = null): String? =
+    System.getenv(env)
+        ?: File(System.getProperty("user.home"), ".hanphone-keys/$fileName")
+            .takeIf { it.exists() }?.readText()?.trim()
+        ?: default
 
 android {
     namespace = "com.hanphone.blog"
@@ -34,6 +55,17 @@ android {
         buildConfig = true
     }
 
+    signingConfigs {
+        create("release") {
+            if (releaseKeystore != null) {
+                storeFile = releaseKeystore
+                storePassword = signingValue("HANPHONE_KEYSTORE_PASSWORD", "password.txt")
+                keyAlias = System.getenv("HANPHONE_KEY_ALIAS") ?: "hanphone"
+                keyPassword = signingValue("HANPHONE_KEY_PASSWORD", "password.txt")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             buildConfigField("String", "API_BASE_URL", "\"https://hanphone.cn/api/\"")
@@ -43,8 +75,7 @@ android {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             buildConfigField("String", "API_BASE_URL", "\"https://hanphone.cn/api/\"")
-            // 自分发：用 debug 密钥签名，便于直接安装/升级（正式商店签名留作 S5）
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = releaseKeystore?.let { signingConfigs.getByName("release") }
         }
     }
 
@@ -107,4 +138,13 @@ dependencies {
 
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
+}
+// 只在真的要出 release 包时才报错，debug 构建不受影响
+gradle.taskGraph.whenReady {
+    val wantsRelease = allTasks.any { it.name.matches(Regex("^(assemble|bundle|package).*Release.*")) }
+    if (wantsRelease && releaseKeystore == null) {
+        throw GradleException(
+            "缺少正式签名 keystore：设置 HANPHONE_KEYSTORE 指向 .jks，或放到 ~/.hanphone-keys/hanphone-release.jks"
+        )
+    }
 }

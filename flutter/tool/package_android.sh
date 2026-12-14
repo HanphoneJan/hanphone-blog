@@ -20,10 +20,10 @@ cp "$SRC/app-arm64-v8a-release.apk" "$OUT/hanphone-blog_${VERSION}_android-armv8
 cp "$SRC/app-armeabi-v7a-release.apk" "$OUT/hanphone-blog_${VERSION}_android-armv7.apk"
 cp "$SRC/app-x86_64-release.apk" "$OUT/hanphone-blog_${VERSION}_android-amd64.apk"
 
-# 证书必须与本机/原生端那把 key 一致，否则装过旧版本的设备升级时报「签名冲突」。
-# （AGP 的默认 debug 配置在 CI 上并不可靠：把 key 还原到 $HOME/.android 后仍被忽略，
-#  详见 android/app/build.gradle.kts 里的 release signingConfig。）
-EXPECTED_CERT="0fa2ee10d94a859d0af2d0fbf150e0c4a25892b9b356c5cd174b979198f2a45a"
+# 证书必须与正式 release keystore 一致（2026-12 起不再用 debug key 签正式包），
+# 否则装过旧版本的设备升级时报「签名冲突」，App Links 指纹也对不上。
+# keystore 由 HANPHONE_KEYSTORE 指向，CI 里从 Secret 还原；本机在 ~/.hanphone-keys/。
+EXPECTED_CERT="a8b9fec93a27b50af4d323560da55345ea742d4df9de6f2cb8be8a47dcd43c37"
 SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
 APKSIGNER="$(ls -1 "$SDK_DIR"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1 || true)"
 if [[ -z "$APKSIGNER" ]]; then
