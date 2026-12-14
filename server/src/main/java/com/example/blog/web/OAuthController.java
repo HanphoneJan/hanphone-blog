@@ -139,24 +139,25 @@ public class OAuthController {
                 return;
             }
 
-            String token = TokenUtil.sign(user).getToken();
-
-            Long userId = TokenUtil.getUserId(token);
-            if (userId == null) {
-                logger.error("Failed to extract userId from OAuth token");
-                redirectBack(response, false, "error=server_error");
-                return;
-            }
-
+            // 网页流程：与 App 一样先建完整会话，URL 里只放一枚 2 分钟、一次性的 code。
+            // 之前是把 access token 直接拼进回跳 URL（2026-12 安全评估 M-04）：它会留在
+            // 浏览器历史、Referer、代理日志里，30 分钟内被拿到就能直接接管账号。
+            AuthSessionService.TokenBundle bundle = authSessionService.create(
+                    user,
+                    DeviceNameUtil.resolve(request),
+                    request.getHeader("User-Agent"),
+                    ClientIpUtil.getClientIp(request)
+            );
             userService.clearSensitiveFields(user);
             String userInfoJson = objectMapper.writeValueAsString(user);
             String userInfoEncoded = java.net.URLEncoder.encode(userInfoJson, StandardCharsets.UTF_8);
 
             String providerId = p.getProviderId(user);
             String providerIdParam = providerId != null ? "&providerId=" + providerId : "";
+            String webCode = exchangeCodes.issue(user, bundle);
 
             redirectBack(response, false,
-                    "token=" + token
+                    "code=" + webCode
                             + "&userInfo=" + userInfoEncoded
                             + "&provider=" + provider
                             + providerIdParam);

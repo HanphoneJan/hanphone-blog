@@ -129,6 +129,23 @@ cd android
 ./gradlew :app:testDebugUnitTest --tests "com.hanphone.blog.BasicsTest"
 ```
 
+### 照片墙 (photo-wall-server) 测试
+
+用 Node 内置 `node:test`，无需额外依赖。用例盯的是鉴权回归（管理员路由大小写绕过、匿名写入、`x-user-id` 伪造），全部走的拒绝路径，不需要本地 PostgreSQL：
+
+```bash
+cd photo-wall-server
+pnpm test
+```
+
+### 判题服务 (judge-server)
+
+```bash
+cd judge-server
+npx tsc --noEmit     # 类型检查（CI 同款）
+pnpm test            # 单测
+```
+
 ### admin-file (Express.js) 测试
 
 目前 admin-file 模块暂未配置独立的测试框架。需要时可引入 [Jest](https://jestjs.io/) 或 [Vitest](https://vitest.dev/) 并编写接口测试：

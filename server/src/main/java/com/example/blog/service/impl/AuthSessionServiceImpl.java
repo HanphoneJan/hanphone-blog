@@ -100,16 +100,27 @@ public class AuthSessionServiceImpl implements AuthSessionService {
             }
 
             String newToken = newRefreshToken();
-            session.setPrevHash(hash);
-            session.setRefreshHash(sha256(newToken));
-            session.setLastUsedAt(now);
-            if (userAgent != null) {
-                session.setUserAgent(cut(userAgent, 300));
+            String newHash = sha256(newToken);
+
+            // 条件更新：`where refresh_hash = 旧值` 保证并发两个请求只有一个能改成功。
+            // 之前是 findFirst + save，两个并发 refresh 会都成功，等于把一次泄露的
+            // refresh 变成两条长期会话（2026-12 安全评估 §4.1）。
+            int rotated = sessionRepository.rotateRefresh(
+                    hash,
+                    newHash,
+                    now,
+                    userAgent == null ? session.getUserAgent() : cut(userAgent, 300),
+                    ip == null ? session.getIp() : cut(ip, 64));
+            if (rotated == 0) {
+                // 抢输了：对方已经把这枚 refresh 换走，本请求手里的就是已被轮换的旧值。
+                // 按既有“重放即吊销”策略，把整条会话作废。
+                UserSession target = sessionRepository.findFirstByRefreshHash(newHash).orElse(session);
+                revokeEntity(target, "refresh_reused");
+                sessionRepository.save(target);
+                logger.warn("refresh 并发/重放，已吊销会话 sid={} userId={} ip={}",
+                        target.getSid(), target.getUserId(), ip);
+                throw new RefreshException("REFRESH_REUSED");
             }
-            if (ip != null) {
-                session.setIp(cut(ip, 64));
-            }
-            sessionRepository.save(session);
 
             TokenUtil.TokenInfo access = TokenUtil.sign(user, session.getSid(), pwdVersionOf(user));
             return new TokenBundle(access.getToken(), access.getExpireTime(), newToken, session.getExpiresAt(), session.getSid());
@@ -149,6 +160,18 @@ public class AuthSessionServiceImpl implements AuthSessionService {
     @Override
     public List<UserSession> listSessions(Long userId) {
         return sessionRepository.findByUserIdOrderByLastUsedAtDescCreatedAtDesc(userId);
+    }
+
+    @Override
+    public boolean isActiveSession(Long userId, String sid) {
+        if (userId == null || sid == null || sid.isBlank()) {
+            return false;
+        }
+        return sessionRepository.findFirstBySid(sid)
+                .filter(s -> userId.equals(s.getUserId()))
+                .filter(s -> s.getRevokedAt() == null)
+                .filter(s -> s.getExpiresAt() != null && s.getExpiresAt().after(new Date()))
+                .isPresent();
     }
 
     @Override

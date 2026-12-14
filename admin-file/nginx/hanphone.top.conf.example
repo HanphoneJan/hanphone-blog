@@ -34,6 +34,13 @@ server {
     listen 80;
     server_name hanphone.top www.hanphone.top;
 
+    # 安全响应头（2026-12 安全评估 L-02）：文件域会被浏览器当同源内容打开，
+    # 缺 nosniff / XFO 时 SVG、HTML 之类的“图片”有机会在文件域里执行脚本。
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy no-referrer-when-downgrade always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
     # 上传最大 1GB
     client_max_body_size 1024m;
 
@@ -131,6 +138,17 @@ server {
 #   proxy_http_version 1.1;
 #   proxy_set_header Host $host;
 #   proxy_set_header X-Real-IP $remote_addr;
-#   proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+#   proxy_set_header X-Forwarded-For $remote_addr;
 #   proxy_set_header X-Forwarded-Proto $scheme;
 #   proxy_set_header Connection "";
+#
+# 注意 X-Forwarded-For 用 $remote_addr 覆盖，不要用 $proxy_add_x_forwarded_for：
+# 追加会把客户端自己写的 XFF 一起带给 Node，而 admin-file 的 `app.set("trust proxy", 1)`
+# 只信任最近一跳，结果 req.ip 取到的是代理/边缘 IP —— 表现为“每 IP 上传限流”变成全站共享
+# （2026-12 安全评估 §4.3：13 次匿名上传都没触发 10 次/小时的上限）。
+#
+# 站点在最外层还挂了 Cloudflare 时，先让 nginx 认识真实客户端 IP：
+#
+#   set_real_ip_from 173.245.48.0/20;   # 以及 Cloudflare 其它回源段
+#   real_ip_header CF-Connecting-IP;
+#   # 之后 $remote_addr 就是真实客户端，上面两行 proxy_set_header 才有意义

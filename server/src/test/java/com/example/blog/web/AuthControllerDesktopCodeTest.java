@@ -32,7 +32,7 @@ import static org.mockito.Mockito.when;
  */
 class AuthControllerDesktopCodeTest {
 
-    private static final String SECRET = "unit-test-secret-for-desktop-sso";
+    private static final String SECRET = "unit-test-secret-for-desktop-sso-0123456789";
 
     private UserService userService;
     private AuthSessionService sessions;
@@ -111,6 +111,32 @@ class AuthControllerDesktopCodeTest {
         assertEquals("desktop-access", payload.bundle().getAccessToken());
         assertEquals("desktop-refresh", payload.bundle().getRefreshToken());
         assertNull(codes.consume(code), "同一枚 code 不能兑换第二次");
+    }
+
+    @Test
+    void adoptRequiresSessionBoundAndFreshAccess() {
+        // M-04：没有 sid 的令牌（例如用泄露密钥手工签出来的）不能补建长期会话
+        Result<Map<String, Object>> noSid = controller.adopt(Map.of(), request(accessToken()));
+        assertFalse(noSid.isFlag());
+        assertEquals("登录状态无效，请重新登录", noSid.getMessage());
+
+        // 有 sid 但会话已被吊销/不存在，同样拒绝
+        User user = new User();
+        user.setId(7L);
+        user.setType("2");
+        user.setPasswordVersion(0);
+        String sid = "sid-web";
+        String access = TokenUtil.sign(user, sid, 0).getToken();
+        when(sessions.isActiveSession(7L, sid)).thenReturn(false);
+        Result<Map<String, Object>> revoked = controller.adopt(Map.of(), request(access));
+        assertFalse(revoked.isFlag());
+        assertEquals("登录状态无效，请重新登录", revoked.getMessage());
+
+        // 正常路径：刚签发 + sid 有效
+        when(sessions.isActiveSession(7L, sid)).thenReturn(true);
+        Result<Map<String, Object>> ok = controller.adopt(Map.of(), request(access));
+        assertTrue(ok.isFlag());
+        assertEquals("desktop-access", ok.getData().get("token"));
     }
 
     @Test

@@ -137,6 +137,20 @@ class OAuthControllerAppFlowTest {
     }
 
     @Test
+    void webFlowUsesOneTimeCodeInsteadOfTokenInUrl() throws Exception {
+        // M-04：网页回调曾经把 access token 直接拼进 URL，现在只放一次性 code
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        controller.callback("github", "gh-code", null, null, new MockHttpServletRequest(), response);
+
+        String location = response.getRedirectedUrl();
+        assertNotNull(location);
+        assertTrue(location.startsWith("https://hanphone.cn/oauth/callback?code="), location);
+        assertFalse(location.contains("token="), "URL 里不能出现 access token：" + location);
+        assertTrue(location.contains("&userInfo="), "用户信息仍随回跳带给页面");
+        assertTrue(location.contains("&provider=github"), location);
+    }
+
+    @Test
     void webFlowStillRedirectsToFrontendCallback() throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();
         controller.callback("github", null, null, "access_denied", new MockHttpServletRequest(), response);

@@ -42,9 +42,14 @@ public class CurrentUserService {
             return null;
         }
 
-        // 密码版本校验：改过密码后，旧 access token 立即失效（老 token 无该 claim，兼容期内放行）
+        // 密码版本校验：改过密码后，旧 access token 立即失效。
+        // pwdv 必填：缺失即视为无效令牌（与 TokenInterceptor 同一条规则）
         Integer tokenPwdv = TokenUtil.getPasswordVersion(token);
-        if (tokenPwdv != null && passwordVersionService.current(userId) != tokenPwdv) {
+        if (tokenPwdv == null) {
+            return null;
+        }
+        Integer currentPwdv = passwordVersionService.current(userId);
+        if (currentPwdv == null || !currentPwdv.equals(tokenPwdv)) {
             return null;
         }
 

@@ -47,10 +47,8 @@ public class OAuthExchangeCodeStore {
         if (code == null || code.isBlank()) {
             return null;
         }
-        Payload payload = codes.getIfPresent(code);
-        if (payload != null) {
-            codes.invalidate(code);
-        }
-        return payload;
+        // 必须用 asMap().remove 完成「取出即作废」：getIfPresent + invalidate 两步之间
+        // 两个并发请求都能拿到同一枚 code（2026-12 安全评估 §4.2）。
+        return codes.asMap().remove(code);
     }
 }

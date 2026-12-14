@@ -20,6 +20,12 @@ export const env = {
    */
   pythonBin: process.env.PYTHON_BIN ?? 'python3',
   adminToken: process.env.ADMIN_TOKEN ?? '',
+  /**
+   * /v1/health 是否回显判题器版本、队列长度等细节。
+   * 默认关闭：这些信息省不了攻击者多少事，但能把「用的是哪个版本、有没有已知漏洞」
+   * 直接告诉对方（2026-12 安全评估 I-01）。需要排障时临时设 HEALTH_DETAIL=true。
+   */
+  healthDetail: (process.env.HEALTH_DETAIL ?? 'false').toLowerCase() === 'true',
   allowedOrigins: (process.env.ALLOWED_ORIGINS ?? 'http://localhost:3001')
     .split(',')
     .map((s) => s.trim())

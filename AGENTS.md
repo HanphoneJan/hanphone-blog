@@ -52,6 +52,7 @@ pnpm --filter judge-server test
 # === File services ===
 pnpm --filter admin-file start     # Express file service (port 4000)
 # photo-wall-server: node app.js (port 4001)
+cd photo-wall-server && pnpm test  # 管理员路由大小写绕过 / 匿名写入回归
 
 # === Backend security regression tests ===
 cd server && python3 test.py       # 39 security test cases；注册/找回密码用例需本地 Redis + redis-py（从 Redis 读取验证码）
@@ -164,9 +165,14 @@ node web/scripts/music-archive.mjs --max-tracks 250     # 手动跑一轮（cron
 ### Backend Architecture (server/src/main/java/com/example/blog/)
 
 - **Layered**: `web/` (controllers) → `service/impl/` → `dao/` (JPA repositories)
-- **Security filters**: `XssFilter` (**只设安全响应头，不改写请求**；输入侧不再做 HTML 转义——库里/JSON 出参一律原值，转义由渲染层负责), `RequestValidationFilter` (URL length limits, recursive path blocking)
+- **Security filters**: `XssFilter` (**只设安全响应头，不改写请求**；输入侧不再做 HTML 转义——库里/JSON 出参一律原值，转义由渲染层负责), `RequestValidationFilter` (URL length limits, recursive path blocking), `PublicWriteRateLimitFilter`（**默认限流**：公开 POST/DELETE 一律按 IP 限流，敏感接口再收紧；不要把新接口加进"白名单"——白名单式限流等于新接口默认裸奔）
 - **JWT interceptor**: `TokenInterceptor` protects `/admin/**` routes
-- **Swagger**: SpringDoc OpenAPI 3 at `/swagger-ui/index.html`; public and admin controllers separated
+- **Swagger**: SpringDoc OpenAPI 3 at `/swagger-ui/index.html`; public and admin controllers separated；**prod 由 `application-prod.properties` 关闭**（`springdoc.api-docs.enabled=false`），只有 dev 可用
+- **安全基线（2026-12 渗透测试后，改动前先读 `server/DEPLOYMENT.md` §安全基线）**：
+  - JWT 密钥由 **四处共用**（`server` TOKEN_SECRET / `admin-file` SECRET_KEY / `chat-server` JWT_SECRET / `photo-wall-server` SECRET_KEY）。轮换用 `scripts/rotate-jwt.sh`，**轮换后必须吊销全部 `t_user_session`**（refresh 是随机串哈希，换密钥杀不掉已建立的会话；顺序不能反）。密钥 <32 字符后端直接拒绝启动。
+  - access token 的 `pwdv` 是**必填 claim**，缺失即 401；`iat` 由 `TokenUtil.sign` 显式写入——`/auth/adopt` 依赖它把「刚签发的 access + 有效 sid」作为补建长期会话的前提。
+  - 点赞/评论/上传等身份一律取自 token，**不认 body 里的 `userId`，更不认 `x-user-id` 请求头**；路由鉴权挂在 router 上（`app.use('/admin', requireAdmin, routes)`），不要用 `req.path.startsWith('/admin/')` 这种字符串判断——Express 路由匹配大小写不敏感，`/Admin/` 会绕过去。
+  - 真实 IP 必须由 nginx 用 `real_ip_header CF-Connecting-IP` 解出后**覆盖** `X-Forwarded-For`（`$remote_addr`，不要 `$proxy_add_x_forwarded_for`），否则按 IP 的限流会退化成全站共享额度。
 - **Two query layers**: JPA repositories in `dao/` for most queries, MyBatis-Plus for some complex ones
 - **站内通知与收藏（2026-11）**：`t_notification`（博客/随笔评论回复；收件人=父评论作者，匿名父评论回退内容作者；**独立 `REQUIRES_NEW` 事务**，写失败只记日志，不影响评论）与 `t_bookmark`（唯一约束 `user_id+content_type+content_key`，DOC 的 key 是 `docId`）；接口 `/notifications/*`、`/bookmarks/*`。全局搜索改为 SQL 侧评分 + `LIMIT`，`SearchIndexInitializer` 启动时尽力创建 `pg_trgm` GIN 索引（`SEARCH_TRGM_ENABLED`，无权限/失败只告警，不阻断启动）。
 - **搜索热度与搜索记录（2026-12）**：`POST /search/keyword`（body `{"keyword":"…"}`，旁路统计，永远返回成功、不记用户/IP）与 `GET /search/hot?limit=8`（`t_search_keyword` 按 `cnt desc, last_at desc`；行数不足时用热门标签补齐）。表由 `ddl-auto=update` 自动建，无需手工迁移。客户端搜索页空态显示「搜索记录」与「猜你想搜」：记录只存本机（Android DataStore、Flutter `getApplicationSupportDirectory()/search-history.json`，**不要放 cache 目录**，最多 10 条、去重、可单条删/清空），热搜三段兜底 `/search/hot → /getFullTagList → 整块隐藏`，失败不弹错。**热搜不能每次进页面都现拉**：服务端只要 3ms，但手机经 CDN 单程实测 1.5–2s，实测「猜你想搜延迟一下才出来」就是这段网络等待。客户端用进程内缓存 6h（`SearchSuggestCache`）+ 首页/启动预取，请求没回来时显示占位胶囊而不是空着，避免版式先空后蹦。

@@ -99,8 +99,14 @@ export function createApp(): express.Express {
     } catch {
       dbOk = false;
     }
-    res.status(sandboxOk && dbOk ? 200 : 503).json({
-      ok: sandboxOk && dbOk,
+    const ok = sandboxOk && dbOk;
+    if (!env.healthDetail) {
+      // 对外只报“活着/没活着”，版本与队列细节只在内网排障时打开（I-01）
+      res.status(ok ? 200 : 503).json({ok});
+      return;
+    }
+    res.status(ok ? 200 : 503).json({
+      ok,
       db: dbOk,
       sandbox,
       // 3.9 是文档站声明的下限；健康检查里直接给出实际版本，避免

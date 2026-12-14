@@ -32,10 +32,21 @@ public class SearchShowController {
         this.keywordService = keywordService;
     }
 
+    /** 搜索词长度上限：热词榜只展示短词，超长串没有统计价值 */
+    private static final int MAX_KEYWORD_LENGTH = 64;
+
     @PostMapping("/keyword")
-    public Result<Boolean> record(@RequestBody Map<String, String> body) {
+    public Result<Boolean> record(@RequestBody(required = false) Map<String, String> body) {
         // 旁路统计：无论成功与否都返回 true，客户端不需要重试，也不该因此报错
-        keywordService.record(body == null ? null : body.get("keyword"));
+        String keyword = body == null ? null : body.get("keyword");
+        if (keyword != null) {
+            // 收窄输入：去空白/控制字符，超长直接丢弃（L-06 刷量同样靠限流兜底）
+            keyword = keyword.replaceAll("[\\p{Cntrl}]", "").trim();
+            if (keyword.isEmpty() || keyword.length() > MAX_KEYWORD_LENGTH) {
+                return new Result<>(true, 200, "ok", true);
+            }
+        }
+        keywordService.record(keyword);
         return new Result<>(true, 200, "ok", true);
     }
 

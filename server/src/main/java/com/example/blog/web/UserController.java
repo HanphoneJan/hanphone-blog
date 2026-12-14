@@ -6,6 +6,7 @@ import com.example.blog.po.StatusCode;
 import com.example.blog.po.User;
 import com.example.blog.service.AuthSessionService;
 import com.example.blog.service.EmailCaptchaService;
+import com.example.blog.service.LoginThrottleService;
 import com.example.blog.service.UserService;
 import com.example.blog.util.BcryptUtils;
 import com.example.blog.util.ClientIpUtil;
@@ -33,6 +34,7 @@ public class UserController {
     private final UserService userService;
     private final EmailCaptchaService emailCaptchaService;
     private final AuthSessionService authSessionService;
+    private final LoginThrottleService loginThrottleService;
 
     @Value("${password.min-length:8}")
     private int minPasswordLength;
@@ -42,10 +44,12 @@ public class UserController {
 
     public UserController(UserService userService,
                           EmailCaptchaService emailCaptchaService,
-                          AuthSessionService authSessionService) {
+                          AuthSessionService authSessionService,
+                          LoginThrottleService loginThrottleService) {
         this.userService = userService;
         this.authSessionService = authSessionService;
         this.emailCaptchaService = emailCaptchaService;
+        this.loginThrottleService = loginThrottleService;
     }
 
     @PostMapping(value = "/login")
@@ -53,8 +57,14 @@ public class UserController {
         if (u == null || u.getUsername() == null || u.getPassword() == null) {
             return new Result<>(false, StatusCode.ERROR, "用户名和密码不能为空", null);
         }
+        // 用户名维度节流：IP 限流由 PublicWriteRateLimitFilter 兜底，这里防“换 IP 撞同一个账号”
+        if (loginThrottleService.isBlocked(u.getUsername())) {
+            log.warn("登录失败次数过多，已锁定 username={} ip={}", u.getUsername(), ClientIpUtil.getClientIp(request));
+            return new Result<>(false, StatusCode.ERROR, "尝试过于频繁，请 15 分钟后再试", null);
+        }
         User user = userService.checkUser(u.getUsername(), u.getPassword());
         if (user != null) {
+            loginThrottleService.reset(u.getUsername());
             // 长期登录：access（短）+ refresh（长，可吊销）
             AuthSessionService.TokenBundle bundle = authSessionService.create(
                     user,
@@ -79,6 +89,7 @@ public class UserController {
 
             return new Result<>(true, StatusCode.OK, "登录成功", info);
         } else {
+            loginThrottleService.recordFailure(u.getUsername());
             return new Result<>(true, StatusCode.ERROR, "登录失败", null);
         }
     }

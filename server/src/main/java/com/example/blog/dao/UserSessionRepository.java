@@ -25,6 +25,17 @@ public interface UserSessionRepository extends JpaRepository<UserSession, Long> 
 
     List<UserSession> findByUserIdAndRevokedAtIsNullAndExpiresAtAfter(Long userId, Date now);
 
+    /** 原子轮换：只有 refreshHash 仍是旧值、未吊销、未过期时才能改成功（防并发双花） */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update UserSession s set s.prevHash = :oldHash, s.refreshHash = :newHash, " +
+            "s.lastUsedAt = :now, s.userAgent = :userAgent, s.ip = :ip " +
+            "where s.refreshHash = :oldHash and s.revokedAt is null and s.expiresAt > :now")
+    int rotateRefresh(@Param("oldHash") String oldHash,
+                      @Param("newHash") String newHash,
+                      @Param("now") Date now,
+                      @Param("userAgent") String userAgent,
+                      @Param("ip") String ip);
+
     @Modifying
     @Query("update UserSession s set s.revokedAt = :at, s.revokedReason = :reason " +
             "where s.userId = :userId and s.revokedAt is null")

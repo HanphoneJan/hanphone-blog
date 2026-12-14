@@ -1,5 +1,10 @@
 name: Flutter CI
 
+# 默认只读：发布 job 自己声明 contents: write。
+# 签名密钥（ANDROID_DEBUG_KEYSTORE_B64）只在 Linux 构建 job 里用，别让别的 job 有机会读。
+permissions:
+  contents: read
+
 on:
   push:
     branches: ['**']

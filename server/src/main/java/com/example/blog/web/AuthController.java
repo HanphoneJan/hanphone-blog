@@ -33,6 +33,9 @@ public class AuthController {
 
     private static final Logger logger = LoggerFactory.getLogger(AuthController.class);
 
+    /** adopt 只接受签发不超过 5 分钟的 access（配合 sid 校验，杜绝用旧令牌补建长期会话） */
+    private static final long ADOPT_MAX_AGE_MS = 5 * 60 * 1000L;
+
     private final AuthSessionService authSessionService;
     private final UserService userService;
     private final OAuthExchangeCodeStore exchangeCodes;
@@ -81,6 +84,17 @@ public class AuthController {
         if (userId == null) {
             return new Result<>(false, StatusCode.ERROR, "登录状态无效", null);
         }
+
+        // 收紧（2026-12 安全评估 M-04）：adopt 只能用「刚签发、且落在某条有效会话上的 access」，
+        // 否则拿着任意一枚仍有效的 access（含被伪造/重放的）都能补建一条 90 天 refresh 会话。
+        String sid = TokenUtil.getSid(token);
+        Date issuedAt = TokenUtil.getIssuedAt(token);
+        boolean fresh = issuedAt != null
+                && System.currentTimeMillis() - issuedAt.getTime() <= ADOPT_MAX_AGE_MS;
+        if (sid == null || !fresh || !authSessionService.isActiveSession(userId, sid)) {
+            return new Result<>(false, StatusCode.ERROR, "登录状态无效，请重新登录", null);
+        }
+
         User user = new User();
         user.setId(userId);
         user.setType(TokenUtil.getUserType(token));
@@ -211,6 +225,10 @@ public class AuthController {
 
     private Long requireUserId(String token) {
         if (token == null || !TokenUtil.verify(token)) {
+            return null;
+        }
+        // pwdv 必填：没有密码版本的令牌一律不认（与 TokenInterceptor 同一条规则）
+        if (TokenUtil.getPasswordVersion(token) == null) {
             return null;
         }
         return TokenUtil.getUserId(token);

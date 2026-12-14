@@ -87,10 +87,15 @@ public class EssayShowController {
      * 接收包含userId、essayId和isLike字段的JSON数据
      */
     @PostMapping("/essays/{id}/like")
-    public Result<Void> handleLike(@RequestBody Map<String, Object> requestData, @PathVariable String id) {
+    public Result<Void> handleLike(@RequestBody Map<String, Object> requestData, @PathVariable String id,
+                                   HttpServletRequest request) {
         try {
-            // 从请求数据中提取参数
-            Long userId = Long.valueOf(requestData.get("userId").toString());
+            // 身份只取 token：曾信任 body 里的 userId，可替任意用户点赞/取消（L-03）
+            CurrentUser current = currentUserService.resolve(request);
+            if (current == null) {
+                return new Result<>(false, StatusCode.ERROR, "请先登录", null);
+            }
+            Long userId = current.id();
             Long essayId = Long.valueOf(requestData.get("essayId").toString());
             boolean isLike = (Boolean) requestData.get("isLike");
             Essay e = essayService.updateLikes(userId, essayId, isLike);

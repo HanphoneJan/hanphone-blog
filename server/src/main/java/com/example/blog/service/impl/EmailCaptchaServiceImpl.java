@@ -37,6 +37,10 @@ public class EmailCaptchaServiceImpl implements EmailCaptchaService {
     @Value("${captcha.max-attempts:5}")
     private int maxAttempts;
 
+    /** 全站每日发信上限：防止被当成“邮件轰炸机”用，拖垮发信域名信誉（M-03） */
+    @Value("${captcha.daily-limit:300}")
+    private int dailyLimit;
+
     private static final int CAPTCHA_EXPIRE_MINUTES = 5;
     private static final int CAPTCHA_LENGTH = 6;
 
@@ -79,6 +83,19 @@ public class EmailCaptchaServiceImpl implements EmailCaptchaService {
             if (!EMAIL_PATTERN.matcher(email).matches()) {
                 log.warn("邮箱格式不合法: " + email);
                 return false;
+            }
+
+            // 全站每日总量上限：单 IP 限流挡不住分布式刷信，这里再加一道总闸
+            if (dailyLimit > 0) {
+                String dayKey = "captcha:day:" + java.time.LocalDate.now();
+                Long sentToday = redisTemplate.opsForValue().increment(dayKey);
+                if (sentToday != null && sentToday == 1L) {
+                    redisTemplate.expire(dayKey, Duration.ofDays(2));
+                }
+                if (sentToday != null && sentToday > dailyLimit) {
+                    log.warn("验证码每日发送量已达上限 " + dailyLimit + "，拒绝发送: " + email);
+                    return false;
+                }
             }
 
             // Rate Limiting：同一邮箱发送间隔校验

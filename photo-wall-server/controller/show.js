@@ -17,8 +17,8 @@ async function show(req, res) {
   let client;
 
   try {
-    // 获取当前用户（如果已登录）
-    const userId = req.user?.username || req.headers['x-user-id'];
+    // 获取当前用户（如果已登录）：身份只取自 token，不再信任 x-user-id 请求头
+    const userId = req.user?.userId;
     let page = parseInt(req.query.page) || null;
     let limit = parseInt(req.query.limit) || null;
     if (limit) limit = Math.min(limit, 100);
@@ -108,7 +108,7 @@ async function show(req, res) {
 async function random(req, res) {
   let client;
   try {
-    const userId = req.user?.username || req.headers['x-user-id'];
+    const userId = req.user?.userId;
     let limit = parseInt(req.query.limit) || 12;
     if (limit < 1) limit = 12;
     limit = Math.min(limit, 50);

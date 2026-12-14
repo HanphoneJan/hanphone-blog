@@ -48,14 +48,15 @@ export async function authRegister(body: object) {
   return res.json()
 }
 
-/** OAuth 回调：用 access 换会话（BFF 把 refresh 写进 Cookie） */
+/** OAuth 回调：用一次性 code 换会话（BFF 把 refresh 写进 Cookie，在服务端完成兑换） */
 export async function adoptSession(
-  accessToken: string
+  code: string
 ): Promise<{ token: string; expire?: string } | null> {
   try {
     const res = await fetch('/next-api/auth/adopt/', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${accessToken}` },
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
       credentials: 'same-origin',
     })
     const data = await res.json()

@@ -44,9 +44,15 @@ public class CommentController {
      * 处理博客点赞/取消点赞请求
      */
     @PostMapping("/blog/{id}/like")
-    public Result<Void> handleLike(@RequestBody Map<String, Object> requestData, @PathVariable String id) {
+    public Result<Void> handleLike(@RequestBody Map<String, Object> requestData, @PathVariable String id,
+                                   HttpServletRequest request) {
         try {
-            Long userId = Long.valueOf(requestData.get("userId").toString());
+            // 身份只取 token：曾信任 body 里的 userId，可替任意用户点赞/取消（L-03）
+            CurrentUser current = currentUserService.resolve(request);
+            if (current == null) {
+                return new Result<>(false, StatusCode.ERROR, "请先登录", null);
+            }
+            Long userId = current.id();
             Long blogId = Long.valueOf(requestData.get("blogId").toString());
             boolean isLike = (Boolean) requestData.get("isLike");
 

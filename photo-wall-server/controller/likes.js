@@ -16,8 +16,9 @@ async function likes(req, res) {
   let client;
   try {
     const { id } = req.body;
-    // 从请求头或 session 中获取当前用户
-    const userId = req.user?.username || req.headers['x-user-id'];
+    // 身份只取自 token（req.user 由 interceptor 解析）。
+    // 曾经回退到 x-user-id 请求头，等于允许匿名冒充任意用户点赞（2026-12 安全评估 M-06）。
+    const userId = req.user?.userId;
 
     if (!id || isNaN(Number(id))) {
       return res.status(400).json({ message: '缺少或无效的id参数', status: 0 });
@@ -109,7 +110,7 @@ async function likes(req, res) {
 async function getUserLikes(req, res) {
   let client;
   try {
-    const userId = req.user?.username || req.headers['x-user-id'];
+    const userId = req.user?.userId;
     
     if (!userId) {
       return res.status(401).json({ message: '请先登录', status: 0 });

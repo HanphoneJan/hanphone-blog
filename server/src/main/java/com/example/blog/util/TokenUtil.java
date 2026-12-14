@@ -37,6 +37,12 @@ public class TokenUtil {
     // 4. 使用 @PostConstruct，在依赖注入完成后执行，将实例变量的值赋给静态变量
     @PostConstruct
     public void init() {
+        if (this.tokenSecretConfig == null || this.tokenSecretConfig.trim().length() < 32) {
+            // 弱密钥 = 可离线伪造任意管理员令牌（2026-12 安全评估 C-00：8 位口令被直接猜中）。
+            // 宁可起不来，也不要带着可爆破的密钥上线。
+            throw new IllegalStateException(
+                    "TOKEN_SECRET 缺失或过短（至少 32 字符）。生成方式：openssl rand -base64 48");
+        }
         TOKEN_SECRET = this.tokenSecretConfig.trim();
         JWT_ISSUER = this.jwtIssuerConfig.trim();
         JWT_EXPIRE_TIME = Long.parseLong(this.jwtExpireTimeConfig.trim());
@@ -69,9 +75,13 @@ public class TokenUtil {
      */
     public static TokenInfo sign(User user, String sid, int pwdv) {
         try {
-            Date expiresAt = new Date(System.currentTimeMillis() + JWT_EXPIRE_TIME);
+            Date issuedAt = new Date();
+            Date expiresAt = new Date(issuedAt.getTime() + JWT_EXPIRE_TIME);
             var builder = JWT.create()
                     .withIssuer(JWT_ISSUER)
+                    // iat 必须显式写入：auth0 的 JWTCreator 不会自动加，
+                    // 而「刚签发的 access 才能 adopt」依赖它（M-04）。
+                    .withIssuedAt(issuedAt)
                     .withClaim("userId", user.getId().toString())
                     .withClaim("userType", user.getType())
                     .withClaim("pwdv", pwdv)
@@ -97,11 +107,21 @@ public class TokenUtil {
         }
     }
 
-    /** 密码版本；老 token 没有该 claim，返回 null（兼容期内放行） */
+    /** 密码版本；老 token 没有该 claim，返回 null。调用方应把 null 视为无效令牌。 */
     public static Integer getPasswordVersion(String token) {
         try {
             DecodedJWT jwt = JWT.require(Algorithm.HMAC256(TOKEN_SECRET)).withIssuer(JWT_ISSUER).build().verify(token);
             return jwt.getClaim("pwdv").asInt();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** 签发时间；用于限制「刚签发的 access 才能换取会话」这类短窗口操作 */
+    public static Date getIssuedAt(String token) {
+        try {
+            DecodedJWT jwt = JWT.require(Algorithm.HMAC256(TOKEN_SECRET)).withIssuer(JWT_ISSUER).build().verify(token);
+            return jwt.getIssuedAt();
         } catch (Exception e) {
             return null;
         }

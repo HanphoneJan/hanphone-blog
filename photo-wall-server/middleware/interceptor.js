@@ -31,12 +31,49 @@ const extractToken = (authHeader) => {
 };
 
 /**
+ * 判断路径是否落在管理员命名空间内。
+ *
+ * 必须大小写无关：Express 的路由匹配默认忽略大小写，而 `req.path` 保留原始大小写。
+ * 之前直接用 `req.path.startsWith('/admin/')` 判断，`/Admin/deleteUser` 能匹配到路由
+ * 却匹配不到这段鉴权，等于管理员接口完全裸奔（2026-12 安全评估 C-01）。
+ */
+function isAdminPath(pathname) {
+  const p = String(pathname || '').toLowerCase();
+  return p === '/admin' || p.startsWith('/admin/');
+}
+
+/**
+ * 管理员鉴权中间件（直接挂在 admin router 上，不再依赖路径字符串判断）。
+ *
+ * 路由级挂载是主要防线：只要请求进入了 admin router，就必须先过这一层。
+ */
+function requireAdmin(req, res, next) {
+  const authHeader = req.headers.authorization || req.headers.token;
+  const token = extractToken(authHeader);
+
+  if (!token) {
+    return res.status(401).json({ message: '未授权的请求：缺少访问令牌' });
+  }
+
+  const payload = verifyToken(token);
+  if (!payload) {
+    return res.status(401).json({ message: '无效的 token' });
+  }
+
+  if (payload.userType !== '1' && payload.userType !== 1) {
+    return res.status(403).json({ message: '权限不足' });
+  }
+
+  req.user = payload;
+  next();
+}
+
+/**
  * 请求拦截中间件
- * 1. 拦截 /admin/ 路径，需要管理员权限
+ * 1. 兜底拦截 /admin/ 路径（主防线是 requireAdmin 挂在 router 上）
  * 2. 对 /likes 等需要用户身份的路径，尝试解析 token（非强制）
  */
 function interceptRequest(req, res, next) {
-  const adminPath = '/admin/';
   const authOptionalPaths = ['/likes', '/show', '/userLikes'];
   const currentPath = req.path;
   
@@ -44,26 +81,9 @@ function interceptRequest(req, res, next) {
   const authHeader = req.headers.authorization || req.headers.token;
   const token = extractToken(authHeader);
 
-  // 只对 /admin/ 路径进行拦截
-  if (currentPath.startsWith(adminPath)) {
-    if (!token) {
-      return res.status(401).json({ message: '未授权的请求：缺少访问令牌' });
-    }
-
-    // 使用工具函数验证 token
-    const payload = verifyToken(token);
-    if (!payload) {
-      return res.status(401).json({ message: '无效的 token' });
-    }
-
-    // 验证用户类型是否为管理员（userType为1）
-    if (payload.userType !== "1") {
-      return res.status(403).json({ message: '权限不足' });
-    }
-    
-    // 将用户信息附加到请求对象，以便后续中间件或路由使用
-    req.user = payload;
-    next();
+  // 管理员路径兜底（大小写无关）
+  if (isAdminPath(currentPath)) {
+    return requireAdmin(req, res, next);
   } else if (authOptionalPaths.some(path => currentPath.startsWith(path))) {
     // 对需要用户身份的路径，尝试解析 token（非强制）
     if (token) {
@@ -79,4 +99,4 @@ function interceptRequest(req, res, next) {
   }
 }
 
-module.exports = { interceptRequest };
+module.exports = { interceptRequest, requireAdmin, extractToken, isAdminPath };

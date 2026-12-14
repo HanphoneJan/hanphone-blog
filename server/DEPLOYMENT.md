@@ -217,7 +217,7 @@ docker stats                         # 查看资源占用
 | 变量                  | 说明                  | 必需 |
 | --------------------- | --------------------- | ---- |
 | `SPRING_PROFILES_ACTIVE` | 运行环境（prod/dev） | ✓   |
-| `TOKEN_SECRET`        | JWT 签名密钥          | ✓   |
+| `TOKEN_SECRET`        | JWT 签名密钥（**≥ 32 字符**，否则拒绝启动；四处共用，见「安全基线」） | ✓   |
 | `PG_HOST` / `PG_USERNAME` / `PG_PASSWORD` | 数据库连接 | ✓   |
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | Redis 连接 | ✓   |
 | `EMAIL_USERNAME` / `EMAIL_PASSWORD` / `EMAIL_HOST` | 邮件服务 | ✓   |
@@ -229,6 +229,86 @@ docker stats                         # 查看资源占用
 | `APP_OAUTH_RETURN_URL`| 客户端登录的 https 中转页（留空取 `FRONTEND_URL/api/oauth/app/return`；国内浏览器会拦 302→scheme） |    |
 
 > 后端启动时也会从 `WorkingDirectory/.env` 兜底加载（见 `BlogApplication.loadDotEnv()`）；方式一通过 systemd `EnvironmentFile` 注入，两种途径最终效果一致。
+
+---
+
+## 安全基线（2026-12 渗透测试后）
+
+这一节是**必做项**，不是可选项。2026-12 的评估里最严重的一条就是「生产环境的 JWT 密钥是 8 位弱口令，可以离线伪造管理员令牌」。
+
+### 1. 共享 JWT 密钥（四处同源，必须同窗口轮换）
+
+同一枚密钥被四个服务共用，任何一个漏改都会造成「改了却没人能登录」或者「改了但漏洞还在」：
+
+| 服务 | 文件 | 变量 |
+| --- | --- | --- |
+| 后端 | `server/.env` | `TOKEN_SECRET` |
+| 文件服务 | `admin-file/.env`（`server_file/.env`） | `SECRET_KEY` |
+| 聊天服务 | `chat-server/.env` | `JWT_SECRET` |
+| 照片墙 | `photo-wall-server/.env` | `SECRET_KEY`（以及 `SESSION_SECRET`） |
+
+- 生成：`openssl rand -base64 48`（≥ 32 字符；后端启动时会校验长度，过短直接拒绝启动）。
+- 轮换：仓库根目录 `scripts/rotate-jwt.sh`（先 `--dry-run` 看清单）。脚本会把 `.env` 权限降到 `600`。
+- **轮换后必须吊销全部 refresh 会话**，顺序不能反：
+
+  ```sql
+  UPDATE t_user_session
+     SET revoked_at = now(), revoked_reason = 'SEC_KEY_ROTATION'
+   WHERE revoked_at IS NULL;
+  ```
+
+  原因：`refresh` 是随机串的哈希，与 JWT 密钥无关。只换密钥的话，攻击者事先用伪造令牌走 `/auth/adopt` 换到的 90 天会话依然有效。吊销 = 全站用户重新登录一次，这是硬轮换的代价。
+
+### 2. 反向代理后的真实 IP
+
+`PublicWriteRateLimitFilter`、登录节流、匿名上传限流全部以「客户端 IP」为键，IP 取错等于限流不存在。
+
+```nginx
+# 站点最外层是 Cloudflare 时（先装 ngx_http_realip_module，各发行版默认自带）
+set_real_ip_from 173.245.48.0/20;   # 以及 Cloudflare 其它回源段
+set_real_ip_from 103.21.244.0/22;
+# ...
+real_ip_header CF-Connecting-IP;
+
+# 转发给上游：覆盖，不要追加
+proxy_set_header X-Real-IP $remote_addr;
+proxy_set_header X-Forwarded-For $remote_addr;
+```
+
+`$proxy_add_x_forwarded_for` 会把客户端自己写的 XFF 一起带下去；`admin-file` 的 `app.set("trust proxy", 1)` 只信任最近一跳，于是 `req.ip` 变成边缘节点 IP —— 表现就是「每 IP 的 10 次/小时上传额度变成全站共享」。
+
+### 3. 安全响应头
+
+主站 `hanphone.cn`、文件域 `hanphone.top`、子应用 `/atlas/`、`/chat/` 统一：
+
+```nginx
+add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+add_header X-Content-Type-Options nosniff always;
+add_header X-Frame-Options SAMEORIGIN always;      # 文件域用 DENY
+add_header Referrer-Policy no-referrer-when-downgrade always;
+```
+
+### 4. 生产环境不暴露接口清单
+
+`application-prod.properties` 已关闭 springdoc（`/v3/api-docs`、`/swagger-ui` 在 prod 下 404），Actuator 只留 `health` 且不回显细节。需要临时排障时用 `SPRING_PROFILES_ACTIVE=dev` 起本地实例，不要在生产打开。
+
+### 5. 内置限流与节流
+
+| 位置 | 额度 | 说明 |
+| --- | --- | --- |
+| `PublicWriteRateLimitFilter` | 公开 POST/DELETE 默认 120/分钟/IP/接口 | 管理端与 `/internal/**` 不按 IP 掐流量 |
+| 同上 | `/login` 10/分钟/IP | 用户名维度另加 10 次失败/15 分钟锁定（`LoginThrottleService`） |
+| 同上 | `/user/sendCaptcha` 5/分钟/IP | 服务层另有同邮箱 60 秒间隔 + 全站每日 300 封上限（`captcha.daily-limit`） |
+| 同上 | `/search/keyword` 15/分钟/IP | 搜索词长度上限 64、控制字符直接丢弃 |
+| `judge-server` | 提交/运行另有队列与每分钟/每日配额 | 见 `judge-server/README.md` |
+
+### 6. 回归测试
+
+```bash
+cd server && mvn test                 # 含令牌校验、adopt、限流、评论邮箱等安全用例
+cd photo-wall-server && pnpm test     # 管理员路由大小写绕过 / 匿名写入
+cd judge-server && npx tsc --noEmit
+```
 
 ---
 

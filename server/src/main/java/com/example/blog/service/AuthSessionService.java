@@ -58,6 +58,9 @@ public interface AuthSessionService {
     /** 吊销当前会话（按 refresh 或 sid 定位，二者传其一） */
     void revoke(String refreshToken, String sid, String reason);
 
+    /** 指定 sid 是否是某用户当前有效（未吊销、未过期）的会话 */
+    boolean isActiveSession(Long userId, String sid);
+
     /** 当前用户所有会话（含已吊销/过期，前端自行过滤展示） */
     List<UserSession> listSessions(Long userId);
 

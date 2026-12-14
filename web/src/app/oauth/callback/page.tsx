@@ -15,15 +15,20 @@ export default function OAuthCallbackPage() {
   const [message, setMessage] = useState('正在完成 GitHub 登录...')
   const hasProcessed = useRef(false)
 
-  // 登录模式：存储 token 和用户信息（并向 BFF 换一枚长期会话 Cookie）
-  const doLogin = async (token: string, userInfoParam: string) => {
+  // 登录模式：回跳 URL 里只有一次性 code，由 BFF 在服务端兑换成会话
+  const doLogin = async (code: string, userInfoParam: string) => {
     try {
       const userInfo = JSON.parse(decodeURIComponent(userInfoParam))
 
-      // OAuth 回调只带 access，refresh 由 BFF 写进 HttpOnly Cookie
-      const session = await adoptSession(token)
-      const accessToken = session?.token || token
-      const expireAt = session?.expire || String(Date.now() + 25 * 60 * 1000)
+      // code 换成 access + refresh：refresh 进 HttpOnly Cookie，access 放 localStorage
+      const session = await adoptSession(code)
+      if (!session?.token) {
+        setStatus('error')
+        setMessage('登录失败，请重新登录')
+        return
+      }
+      const accessToken = session.token
+      const expireAt = session.expire || String(Date.now() + 25 * 60 * 1000)
 
       setToken(accessToken)
       setExpire(expireAt)
@@ -60,7 +65,7 @@ export default function OAuthCallbackPage() {
   useEffect(() => {
     if (hasProcessed.current) return
     hasProcessed.current = true
-    const token = searchParams.get('token')
+    const code = searchParams.get('code')
     const userInfoParam = searchParams.get('userInfo')
     const provider = searchParams.get('provider') || 'github'
     const providerId = searchParams.get('providerId')
@@ -119,13 +124,13 @@ export default function OAuthCallbackPage() {
             setTimeout(() => router.push('/'), 1500)
           } else {
             // 绑定失败（如 token 过期），fallback：直接用新 token 登录
-            doLogin(token!, userInfoParam!)
+            doLogin(code!, userInfoParam!)
           }
         })
         .catch(() => {
           // 网络错误，fallback 到登录模式
-          if (token && userInfoParam) {
-            doLogin(token, userInfoParam)
+          if (code && userInfoParam) {
+            doLogin(code, userInfoParam)
           } else {
             setStatus('error')
             setMessage('绑定请求失败')
@@ -135,14 +140,12 @@ export default function OAuthCallbackPage() {
     }
 
     // 登录模式
-    if (token && userInfoParam) {
-      doLogin(token, userInfoParam)
-    } else if (token) {
-      setToken(token)
-      window.localStorage.setItem(STORAGE_KEYS.TOKEN, JSON.stringify(token))
-      setStatus('success')
-      setMessage('登录成功，正在跳转...')
-      setTimeout(() => router.push('/'), 1500)
+    if (code && userInfoParam) {
+      doLogin(code, userInfoParam)
+    } else if (searchParams.get('token')) {
+      // 旧链接（token 直接放在 URL 里）已不可用：这类回跳凭证可能已泄露，要求重新登录
+      setStatus('error')
+      setMessage('登录回调已失效，请重新登录')
     } else {
       setStatus('error')
       setMessage('无效的登录回调')

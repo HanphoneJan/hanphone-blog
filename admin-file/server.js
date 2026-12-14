@@ -576,24 +576,27 @@ const avatarStorage = multer.diskStorage({
   },
 });
 
-// 头像上传过滤器（仅限图片）
+// 头像 / 公开图片上传过滤器（仅限位图）
+//
+// 不再接受 SVG（2026-12 安全评估 M-05）：SVG 是 XML，可以内嵌 <script>/onload，
+// 而文件域对它按 image/svg+xml inline 返回，等于允许匿名往 hanphone.top 同源投放
+// 可执行脚本的“图片”。需要矢量图请在前端转成 PNG 再传。
 const avatarFileFilter = (req, file, cb) => {
   const allowedMimetypes = [
     "image/jpeg",
     "image/png",
     "image/gif",
     "image/webp",
-    "image/avif",
-    "image/svg+xml"
+    "image/avif"
   ];
   
   const ext = path.extname(file.originalname).toLowerCase();
-  const allowedExtensions = [".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif", ".svg"];
+  const allowedExtensions = [".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif"];
   
   if (allowedMimetypes.includes(file.mimetype) && allowedExtensions.includes(ext)) {
     cb(null, true);
   } else {
-    const err = new Error("仅限上传图片文件（jpg, jpeg, png, gif, webp, avif, svg）");
+    const err = new Error("仅限上传图片文件（jpg, jpeg, png, gif, webp, avif）");
     err.statusCode = 400;
     cb(err, false);
   }
@@ -705,6 +708,19 @@ const authenticateToken = (req, res, next) => {
   const decoded = verifyToken(token);
   if (!decoded) {
     return res.status(403).json({ error: "无效的访问令牌" });
+  }
+
+  // 角色校验：只验签名不验角色时，任何普通登录用户都能枚举/上传/删除托管文件
+  // （2026-12 安全评估 H-01）。内部服务调用走上面的 x-internal-key 分支，不受影响。
+  const userType = decoded.userType;
+  if (userType !== "1" && userType !== 1) {
+    logger.warn("拒绝非管理员访问文件接口", {
+      path: req.path,
+      method: req.method,
+      userId: decoded.userId,
+      userType,
+    });
+    return res.status(403).json({ error: "需要管理员权限" });
   }
 
   req.user = decoded;
@@ -1855,6 +1871,9 @@ app.post("/directory", authenticateToken, async (req, res) => {
 
 // 【新增】定义可以在浏览器中直接预览的文件扩展名集合
 // 使用 Set 可以提高查找效率
+// 可承载脚本的扩展名：只允许下载，不允许在文件域里 inline 执行
+const scriptableExtensions = new Set([".svg", ".html", ".htm", ".xhtml", ".xml"]);
+
 const previewableExtensions = new Set([
   // 图片
   ".jpg",
@@ -1972,6 +1991,14 @@ app.use(
           "Content-Disposition",
           `attachment; filename="${encodedFileName}"; filename*=UTF-8''${encodedFileName}`
         );
+      } else if (scriptableExtensions.has(ext)) {
+        // 可承载脚本的"文档类"文件（SVG/HTML/XML）一律强制下载，并禁止其执行任何内容：
+        // 即使历史文件里已经有带 <script> 的 SVG，也不会在文件域里跑起来（M-05）。
+        res.setHeader(
+          "Content-Disposition",
+          `attachment; filename="${encodedFileName}"; filename*=UTF-8''${encodedFileName}`
+        );
+        res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox");
       } else if (previewableExtensions.has(ext)) {
         // 对于可预览的文件，设置为 inline，浏览器会尝试在窗口内打开
         res.setHeader(

@@ -21,7 +21,13 @@ async function upload(req, res) {
   let client;
 
   try {
-    const { author = '佚名', userId, description = '暂无', title = '未命名', takenTime = null, urls } = req.body;
+    // 身份只取自 token：曾信任 body 里的 userId，导致匿名即可往公开照片墙注入内容（M-06）
+    const userId = req.user?.userId;
+    if (!userId) {
+      return res.status(401).json({ status: 0, message: '请先登录' });
+    }
+
+    const { author = '佚名', description = '暂无', title = '未命名', takenTime = null, urls } = req.body;
 
     // 验证URLs是否存在
     if (!urls || !Array.isArray(urls) || urls.length === 0) {
@@ -39,10 +45,10 @@ async function upload(req, res) {
     );
 
     // 验证必要参数
-    if (!author || !userId) {
+    if (!author) {
       return res.status(400).json({ 
         status: 0, 
-        message: '作者和用户名不能为空' 
+        message: '作者不能为空' 
       });
     }
 

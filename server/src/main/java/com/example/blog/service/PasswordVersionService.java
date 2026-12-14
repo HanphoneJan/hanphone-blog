@@ -21,13 +21,15 @@ public class PasswordVersionService {
     }
 
     @Cacheable(value = "pwdVersion", key = "#userId")
-    public int current(Long userId) {
+    public Integer current(Long userId) {
         if (userId == null) {
-            return 0;
+            return null;
         }
+        // 查不到用户时返回 null（而不是 0）：令牌里 pwdv=0 的旧令牌不能因为“用户已删除”
+        // 反而通过校验（2026-12 安全评估 L-05）。Spring Cache 不会缓存 null，所以删号后必然回源。
         return userRepository.findById(userId)
                 .map(u -> u.getPasswordVersion() == null ? 0 : u.getPasswordVersion())
-                .orElse(0);
+                .orElse(null);
     }
 
     /** 改完密码后调用（必须从别的 bean 调用，否则 @CacheEvict 不生效） */

@@ -64,11 +64,24 @@ public class TokenInterceptor implements HandlerInterceptor {
             return false;
         }
 
-        // 密码版本校验：改过密码后，旧 access token 立即失效（老 token 无该 claim，兼容期内放行）
+        // 密码版本校验：改过密码后，旧 access token 立即失效。
+        // `pwdv` 现在是必填 claim：缺失（例如用泄露密钥手工签出来的令牌）一律拒绝，
+        // 不再有「老 token 兼容期」（2026-12 安全评估 C-00）。
         Long userId = TokenUtil.getUserId(token);
         Integer tokenPwdv = TokenUtil.getPasswordVersion(token);
-        if (userId != null && tokenPwdv != null
-                && passwordVersionService.current(userId) != tokenPwdv) {
+        if (userId == null || tokenPwdv == null) {
+            handleAuthFailure(response, STATUS_UNAUTHORIZED, "50003", "SESSION_REVOKED",
+                    "登录状态无效，请重新登录");
+            return false;
+        }
+        Integer currentPwdv = passwordVersionService.current(userId);
+        if (currentPwdv == null) {
+            // 用户已注销：令牌在自然过期前也必须失效（L-05）
+            handleAuthFailure(response, STATUS_UNAUTHORIZED, "50003", "SESSION_REVOKED",
+                    "账号不存在或已注销，请重新登录");
+            return false;
+        }
+        if (!currentPwdv.equals(tokenPwdv)) {
             handleAuthFailure(response, STATUS_UNAUTHORIZED, "50003", "SESSION_REVOKED",
                     "登录状态已失效（密码已修改），请重新登录");
             return false;
