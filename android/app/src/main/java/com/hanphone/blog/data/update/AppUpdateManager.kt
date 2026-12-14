@@ -48,7 +48,9 @@ object AppUpdateManager {
         val version: String,
         val body: String,
         val apkUrl: String,
-        val force: Boolean = false
+        val force: Boolean = false,
+        /** Release 网页（应用内下载失败时用浏览器打开） */
+        val htmlUrl: String = ""
     )
 
     /** Release 正文里的更新说明区间：正文还包含自动生成的下载表，弹窗只展示 changelog。 */
@@ -175,6 +177,7 @@ object AppUpdateManager {
         val obj = JSONObject(json)
         val tag = obj.optString("tag_name", "")
         val body = obj.optString("body", "")
+        val htmlUrl = obj.optString("html_url", "")
         var apkUrl = ""
         val assets = obj.optJSONArray("assets")
         if (assets != null) {
@@ -193,7 +196,8 @@ object AppUpdateManager {
             version = tag,
             body = body,
             apkUrl = apkUrl,
-            force = forceUpdateRequired()
+            force = forceUpdateRequired(),
+            htmlUrl = htmlUrl
         )
     }
 

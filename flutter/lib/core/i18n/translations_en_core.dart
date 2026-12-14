@@ -215,6 +215,7 @@ const Map<String, String> enCoreTranslations = <String, String>{
   '前往下载': 'Download',
   '检查更新失败：{error}': 'Failed to check for updates: {error}',
   '立即更新': 'Update now',
+  '下载页': 'Release page',
   '当前版本 v{current}，可升级到 v{version}': 'You are on v{current}; v{version} is available.',
   '正在下载 v{version}': 'Downloading v{version}',
   '下载中…': 'Downloading…',

@@ -1,10 +1,13 @@
 package com.hanphone.blog.ui.components
 
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
@@ -74,6 +77,19 @@ fun UpdateDialogs() {
         }
     }
 
+    // 应用内下载失败（比如签名冲突）时，给一条能走浏览器的路
+    val openReleasePage: () -> Unit = {
+        val url = lastOffer?.htmlUrl.orEmpty()
+        if (url.isNotBlank()) {
+            runCatching {
+                context.startActivity(
+                    Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }.onFailure { toast("无法打开浏览器") }
+        }
+    }
+
     // ===== 发现新版本 =====
     offer?.let { info ->
         AlertDialog(
@@ -126,9 +142,15 @@ fun UpdateDialogs() {
                 }) { Text("立即更新") }
             },
             dismissButton = if (info.force) {
-                null
+                // 强制更新也要留一条浏览器下载的路：应用内安装可能因签名冲突失败
+                { TextButton(onClick = openReleasePage) { Text("下载页") } }
             } else {
-                { TextButton(onClick = { AppUpdateManager.dismissOffer() }) { Text("稍后") } }
+                {
+                    Row {
+                        TextButton(onClick = openReleasePage) { Text("下载页") }
+                        TextButton(onClick = { AppUpdateManager.dismissOffer() }) { Text("稍后") }
+                    }
+                }
             }
         )
     }

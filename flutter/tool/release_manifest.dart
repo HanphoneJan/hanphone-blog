@@ -501,7 +501,8 @@ $rows    </tbody>
 **校验与说明**
 
 - 校验和：[$sums](${url(sums)})，清单：[manifest.json](${url('manifest.json')})
-- Android 包为 debug 签名，可直接覆盖安装；`armv8` 即 `arm64-v8a`，绝大多数手机选它，老设备选 `armv7`，模拟器 / x86 设备选 `amd64`。
+- Android 包使用正式签名证书（不再复用 debug 证书）；`armv8` 即 `arm64-v8a`，绝大多数手机选它，老设备选 `armv7`，模拟器 / x86 设备选 `amd64`。
+- **从 1.2.0 起签名变更：已经安装 1.1.x 的设备需要先卸载再安装，直接覆盖会报「签名冲突」。**
 - Linux AppImage 在无 FUSE 的环境可加 `APPIMAGE_EXTRACT_AND_RUN=1` 运行。
 - 桌面 arm64 包由 ARM runner 构建，尚未在真机验证，遇到问题请反馈。
 ''';

@@ -89,6 +89,16 @@ Future<void> showUpdateOffer(
         ),
       ),
       actions: <Widget>[
+        // 应用内安装可能因签名冲突失败，留一条浏览器下载的路
+        TextButton(
+          onPressed: () {
+            final page = release.htmlUrl;
+            if (page != null && page.isNotEmpty) {
+              ref.read(linkOpenerProvider).open(Uri.parse(page));
+            }
+          },
+          child: Text(L10n.tr('下载页')),
+        ),
         if (!release.force)
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(_OfferAction.later),
