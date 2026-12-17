@@ -4,8 +4,9 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { Edit, Delete, Image as ImageIcon, Loader2, Star, StarOff, Eye, EyeOff } from 'lucide-react'
 import { TagManager } from './TagManager'
-import { formatDate, formatDateOnly } from '../utils/blogHelpers'
-import { SkeletonBlock } from '@/components/shared/Skeleton'
+import { formatDateOnly } from '../utils/blogHelpers'
+import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
 import type { Blog, Type } from '../types'
 
 interface BlogTableProps {
@@ -29,10 +30,10 @@ interface BlogTableProps {
   onInputChange: (blogId: number, value: string) => void
 }
 
-/** 博客表格骨架屏（桌面端 12 栅格布局） */
+/** 博客表格骨架屏（桌面端 12 栅格布局，列宽与表头一致） */
 function BlogTableSkeleton({ rows = 6 }: { rows?: number }) {
   return (
-    <>
+    <SkeletonGroup label="正在加载博客列表">
       {Array.from({ length: rows }).map((_, i) => (
         <div
           key={i}
@@ -41,9 +42,9 @@ function BlogTableSkeleton({ rows = 6 }: { rows?: number }) {
           <div className="col-span-1">
             <SkeletonBlock className="w-14 h-9 sm:w-16 sm:h-10 rounded-md" />
           </div>
-          <div className="col-span-3 space-y-2">
-            <SkeletonBlock className="h-4 w-3/4" />
-            <SkeletonBlock className="h-3 w-1/2" />
+          <div className="col-span-3 min-w-0">
+            <SkeletonBlock className="h-5 w-3/4" />
+            <SkeletonBlock className="h-4 w-1/2 mt-1" />
           </div>
           <div className="col-span-1 flex items-center justify-center gap-1">
             <SkeletonBlock className="h-7 w-7 rounded-full" />
@@ -56,13 +57,13 @@ function BlogTableSkeleton({ rows = 6 }: { rows?: number }) {
             <SkeletonBlock className="h-6 w-12 rounded-md" />
           </div>
           <div className="col-span-1">
-            <SkeletonBlock className="h-5 w-16 rounded-md" />
-          </div>
-          <div className="col-span-1 flex justify-center">
-            <SkeletonBlock className="h-4 w-8" />
+            <SkeletonBlock className="h-6 w-12 rounded-full" />
           </div>
           <div className="col-span-1">
-            <SkeletonBlock className="h-4 w-16" />
+            <SkeletonBlock className="h-4 w-8 mx-auto" />
+          </div>
+          <div className="col-span-1">
+            <SkeletonBlock className="h-4 w-20 max-w-full" />
           </div>
           <div className="col-span-2 flex justify-end gap-2">
             <SkeletonBlock className="h-8 w-8 rounded-lg" />
@@ -71,7 +72,7 @@ function BlogTableSkeleton({ rows = 6 }: { rows?: number }) {
           </div>
         </div>
       ))}
-    </>
+    </SkeletonGroup>
   )
 }
 
@@ -94,6 +95,9 @@ export function BlogTable({
   onEnterKeyPress,
   onInputChange
 }: BlogTableProps) {
+  const forceSkeleton = useSkeletonPreview()
+  const showSkeleton = forceSkeleton || (loading && blogList.length === 0)
+
   return (
     <div className="bg-[rgb(var(--card)/0.8)] backdrop-blur-sm border-[rgb(var(--border))] rounded-b-xl overflow-hidden shadow-sm dark:bg-[rgb(var(--card)/0.6)] dark:border-[rgb(var(--border))]">
       {/* 表格头部 */}
@@ -110,7 +114,7 @@ export function BlogTable({
       </div>
 
       {/* 表格内容 */}
-      {loading && blogList.length === 0 ? (
+      {showSkeleton ? (
         <BlogTableSkeleton />
       ) : blogList.length > 0 ? (
         blogList.map(blog => (

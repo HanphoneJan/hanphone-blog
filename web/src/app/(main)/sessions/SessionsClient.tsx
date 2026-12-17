@@ -13,7 +13,9 @@ import { fetchSessions, revokeSession, type UserSessionInfo } from '@/lib/authAp
 import { alertError, alertSuccess } from '@/lib/Alert'
 import { formatDateTime } from '@/lib/datetime'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
-import { LoginRequired, ListSkeleton, PageHeader, PageShell } from '@/components/shared/PageShell'
+import { LoginRequired, PageHeader, PageShell } from '@/components/shared/PageShell'
+import { SessionsPageSkeleton, SessionsSkeleton } from './SessionsSkeleton'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
 
 function isMobileUserAgent(userAgent?: string | null): boolean {
   return /Mobile|Android|iPhone|iPad/i.test(userAgent || '')
@@ -52,7 +54,7 @@ export default function SessionsClient() {
       <LoginRequired
         icon={MonitorSmartphone}
         message="登录后才能查看登录设备"
-        skeleton={<ListSkeleton rows={2} />}
+        skeleton={<SessionsPageSkeleton />}
       >
         <SessionsContent />
       </LoginRequired>
@@ -65,6 +67,8 @@ function SessionsContent() {
 
   const [sessions, setSessions] = useState<UserSessionInfo[]>([])
   const [loading, setLoading] = useState(true)
+  const forceSkeleton = useSkeletonPreview()
+  const showSkeleton = forceSkeleton || loading
   const [error, setError] = useState('')
   const [busySid, setBusySid] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<ConfirmState | null>(null)
@@ -139,9 +143,9 @@ function SessionsContent() {
       />
 
       <div className="mt-5">
-        {loading && <ListSkeleton rows={2} />}
+        {showSkeleton && <SessionsSkeleton />}
 
-        {!loading && error && (
+        {!showSkeleton && error && (
           <div className="py-12 text-center">
             <p className="text-sm text-[rgb(var(--danger))]">{error}</p>
             <button
@@ -154,14 +158,14 @@ function SessionsContent() {
           </div>
         )}
 
-        {!loading && !error && active.length === 0 && (
+        {!showSkeleton && !error && active.length === 0 && (
           <div className="py-12 text-center">
             <MonitorSmartphone className="mx-auto h-10 w-10 text-[rgb(var(--text-muted))]/40" />
             <p className="mt-3 text-sm text-[rgb(var(--text-muted))]">没有有效会话</p>
           </div>
         )}
 
-        {!loading && !error && active.length > 0 && (
+        {!showSkeleton && !error && active.length > 0 && (
           <ul className="space-y-3">
             {active.map(session => (
               <li
@@ -226,7 +230,7 @@ function SessionsContent() {
           </ul>
         )}
 
-        {!loading && !error && history.length > 0 && (
+        {!showSkeleton && !error && history.length > 0 && (
           <details className="mt-6 rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--card))]/60">
             <summary className="cursor-pointer px-4 py-3 text-sm text-[rgb(var(--text-muted))]">
               已失效 / 已下线的会话（{history.length}）

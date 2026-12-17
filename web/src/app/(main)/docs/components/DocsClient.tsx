@@ -22,8 +22,10 @@ import {
 import type { DocMeta } from '../lib/docLoader'
 import { buildDocFileUrl } from '../lib/docLoader'
 import DocsFilter from './DocsFilter'
+import DocsSkeleton from './DocsSkeleton'
 import ModalOverlay from '@/components/shared/ModalOverlay'
 import BookmarkButton from '@/components/BookmarkButton'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
 
 // 动画变体定义
 const sidebarVariants: Variants = {
@@ -247,6 +249,7 @@ export default function DocsClient({ initialDocs }: { initialDocs: DocMeta[] }) 
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileDrawer, setMobileDrawer] = useState(false)
+  const forceSkeleton = useSkeletonPreview()
 
   const tree = useMemo(() => buildTree(docs), [docs])
 
@@ -321,7 +324,11 @@ export default function DocsClient({ initialDocs }: { initialDocs: DocMeta[] }) 
   const toggleExpand = (path: string) => {
     setExpanded((prev) => {
       const next = new Set(prev)
-      next.has(path) ? next.delete(path) : next.add(path)
+      if (next.has(path)) {
+        next.delete(path)
+      } else {
+        next.add(path)
+      }
       return next
     })
   }
@@ -340,6 +347,10 @@ export default function DocsClient({ initialDocs }: { initialDocs: DocMeta[] }) 
 
   // 侧边栏仅包含文件夹
   const sidebarFolders = tree.children.filter((c) => c.isFolder)
+
+  if (forceSkeleton) {
+    return <DocsSkeleton />
+  }
 
   return (
     <div className="flex h-full docs-page">

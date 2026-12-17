@@ -11,6 +11,7 @@ import { PageTransition } from '@/components/shared/PageTransition'
 import { LoadingBar } from '@/components/shared/LoadingBar'
 import { ScrollReset } from './components/ScrollReset'
 import VisitTracker from '@/components/VisitTracker'
+import SkeletonPreviewToggle from '@/components/shared/SkeletonPreviewToggle'
 
 export const metadata: Metadata = {
   description: SITE_CONFIG.description,
@@ -68,6 +69,7 @@ export default function MainLayout({
           <Live2DWidget />
           <FloatingChat />
           <VisitTracker />
+          {process.env.NODE_ENV !== 'production' && <SkeletonPreviewToggle />}
         </div>
       </BookmarkProvider>
     </ChatNotifyProvider>

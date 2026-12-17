@@ -1,10 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { motion, type Variants } from 'framer-motion'
 import { ExternalLink, Star, Sparkles } from 'lucide-react'
+import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
 
 interface Project {
   id: number
@@ -154,25 +156,55 @@ function PlayCard({ project, index }: { project: Project; index: number }) {
   )
 }
 
-function LoadingSkeleton() {
+function PlayCardSkeleton() {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-      {[1, 2, 3].map((i) => (
-        <div key={i} className="animate-pulse bg-[rgb(var(--card))] border border-[rgb(var(--border))] rounded-2xl overflow-hidden">
-          <div className="h-1 bg-[rgb(var(--muted))]" />
-          <div className="h-44 bg-[rgb(var(--muted))]" />
-          <div className="p-5 space-y-3">
-            <div className="h-5 bg-[rgb(var(--muted))] rounded w-3/4" />
-            <div className="h-3 bg-[rgb(var(--muted))] rounded w-full" />
-            <div className="h-3 bg-[rgb(var(--muted))] rounded w-2/3" />
-            <div className="flex gap-1.5">
-              <div className="h-5 bg-[rgb(var(--muted))] rounded-full w-14" />
-              <div className="h-5 bg-[rgb(var(--muted))] rounded-full w-16" />
+    <div className="group h-full">
+      <div className="relative bg-[rgb(var(--card))] rounded-2xl overflow-hidden border border-[rgb(var(--border))] h-full flex flex-col">
+        <SkeletonBlock className="h-1 w-full rounded-none" />
+
+        <div className="relative h-44 overflow-hidden">
+          <SkeletonBlock className="absolute inset-0 rounded-none" />
+        </div>
+
+        <div className="p-5 flex flex-col flex-1">
+          <div className="mb-2 flex h-6 items-center">
+            <SkeletonBlock className="h-4 w-2/3" />
+          </div>
+
+          <div className="mb-4 text-sm leading-relaxed" style={{ minHeight: '2.6em' }}>
+            <div className="flex h-[22.75px] items-center">
+              <SkeletonBlock className="h-3.5 w-full" />
+            </div>
+            <div className="flex h-[22.75px] items-center">
+              <SkeletonBlock className="h-3.5 w-2/3" />
             </div>
           </div>
+
+          <div className="flex flex-wrap gap-1.5 mb-4" style={{ minHeight: '1.75rem' }}>
+            <SkeletonBlock className="h-[22px] w-14 rounded-full" />
+            <SkeletonBlock className="h-[22px] w-16 rounded-full" />
+          </div>
+
+          <div className="mt-auto flex items-center gap-1.5 h-5">
+            <SkeletonBlock className="h-3.5 w-14" />
+            <SkeletonBlock className="h-3.5 w-3.5" />
+          </div>
         </div>
-      ))}
+      </div>
     </div>
+  )
+}
+
+function LoadingSkeleton() {
+  return (
+    <SkeletonGroup
+      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
+      label="正在加载创意项目"
+    >
+      {[1, 2, 3].map((i) => (
+        <PlayCardSkeleton key={i} />
+      ))}
+    </SkeletonGroup>
   )
 }
 
@@ -191,12 +223,7 @@ function EmptyState() {
 }
 
 export default function PlayClient({ initialProjects }: PlayClientProps) {
-  const [showContent, setShowContent] = useState(false)
-
-  useEffect(() => {
-    const timer = setTimeout(() => setShowContent(true), 400)
-    return () => clearTimeout(timer)
-  }, [])
+  const forceSkeleton = useSkeletonPreview()
 
   const projects = initialProjects || []
 
@@ -242,7 +269,7 @@ export default function PlayClient({ initialProjects }: PlayClientProps) {
         </motion.div>
 
         {/* 内容区 */}
-        {!showContent ? (
+        {forceSkeleton ? (
           <LoadingSkeleton />
         ) : projects.length === 0 ? (
           <EmptyState />

@@ -28,6 +28,8 @@ import { thumbUrlFor } from '@/lib/media'
 import React from 'react'
 
 import { API_CODE } from '@/lib/constants'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
+import BlogFilesSkeleton from './BlogFilesSkeleton'
 // 文件服务域名
 const fileDomain = process.env.NEXT_PUBLIC_FILE_DOMAIN || 'hanphone.top'
 
@@ -142,6 +144,8 @@ export default function FileManagementPage() {
   const [files, setFiles] = useState<FileItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const forceSkeleton = useSkeletonPreview()
+  const showSkeleton = forceSkeleton || loading
   const [uploading, setUploading] = useState(false)
   const [currentDir, setCurrentDir] = useState('')
   const [showCreateDirModal, setShowCreateDirModal] = useState(false)
@@ -601,13 +605,8 @@ export default function FileManagementPage() {
             </div>
 
             {/* 文件列表 */}
-            {loading ? (
-              <div className="bg-[rgb(var(--card))]/60 rounded-lg shadow overflow-hidden border border-[rgb(var(--border))]" style={{ backgroundColor: 'rgb(var(--card))', borderColor: 'rgb(var(--border))' }}>
-                <div className="px-4 py-2 text-center text-[rgb(var(--text-muted))]" style={{ color: 'rgb(var(--text-muted))' }}>
-                  <Loader2 className="animate-spin h-5 w-5 mx-auto mb-2 text-[rgb(var(--text-muted))]" />
-                  加载中...
-                </div>
-              </div>
+            {showSkeleton ? (
+              <BlogFilesSkeleton mobile={isMobile} />
             ) : files.length === 0 ? (
               <div className="bg-[rgb(var(--card))]/60 rounded-lg shadow overflow-hidden border border-[rgb(var(--border))]" style={{ backgroundColor: 'rgb(var(--card))', borderColor: 'rgb(var(--border))' }}>
                 <div className="p-4 text-center text-[rgb(var(--text-muted))]" style={{ color: 'rgb(var(--text-muted))' }}>当前目录为空</div>

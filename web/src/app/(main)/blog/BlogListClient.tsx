@@ -1,11 +1,8 @@
 'use client'
 
-import BgOverlay from '@/app/(main)/components/BgOverlay'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
-  ChevronLeft,
-  ChevronRight,
   ListTree,
   SlidersHorizontal,
   X,
@@ -19,7 +16,9 @@ import {
 import { BLOG_LABELS } from '@/lib/labels'
 import { ENDPOINTS } from '@/lib/api'
 import { scrollToTopOf } from '@/lib/scroll'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
 import { ArticleRow } from './components/ArticleRow'
+import { ArticleRowSkeleton } from './components/ArticleRowSkeleton'
 import { BlogCategoryTree } from './components/BlogCategoryTree'
 import { BlogFilterPanel } from './components/BlogFilterPanel'
 import { Pagination } from '../components/Pagination'
@@ -68,6 +67,8 @@ export default function BlogListClient({
   })
   const [sortBy, setSortBy] = useState<SortOption>('newest')
   const [loading, setLoading] = useState(false)
+  const forceSkeleton = useSkeletonPreview()
+  const showSkeleton = forceSkeleton || loading
   const [pageInfo, setPageInfo] = useState<PageInfo>(initialPageInfo)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false)
@@ -87,8 +88,8 @@ export default function BlogListClient({
 
   // 排序 + 归档后的博客列表
   const displayBlogs = useMemo(() => {
-    let list: Blog[] = archiveMode && initialArchives[selectedYear!]
-      ? initialArchives[selectedYear!]
+    const list: Blog[] = archiveMode && initialArchives[selectedYear!]
+      ? [...initialArchives[selectedYear!]]
       : [...blogList]
 
     // 排序
@@ -450,21 +451,9 @@ export default function BlogListClient({
             </div>
 
             {/* 加载状态 */}
-            {loading ? (
-              <div className="space-y-4">
-                {Array.from({ length: BLOG_LIST_CONFIG.SKELETON_COUNT }).map((_, index) => (
-                  <div
-                    key={index}
-                    className="flex gap-4 p-4 rounded-xl bg-[rgb(var(--card))] animate-pulse"
-                  >
-                    <div className="w-28 h-20 sm:w-36 sm:h-24 bg-[rgb(var(--muted))] rounded-lg flex-shrink-0" />
-                    <div className="flex-1 space-y-2">
-                      <div className="h-5 bg-[rgb(var(--muted))] rounded w-3/4" />
-                      <div className="h-4 bg-[rgb(var(--muted))] rounded w-full" />
-                      <div className="h-4 bg-[rgb(var(--muted))] rounded w-1/2" />
-                    </div>
-                  </div>
-                ))}
+            {showSkeleton ? (
+              <div className="space-y-2">
+                <ArticleRowSkeleton count={BLOG_LIST_CONFIG.SKELETON_COUNT} />
               </div>
             ) : blogList.length === 0 ? (
               /* 空状态 */

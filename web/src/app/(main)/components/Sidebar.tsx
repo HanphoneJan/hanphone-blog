@@ -2,12 +2,12 @@
  * 桌面端侧边栏组件 - 杂志风：热门标签 + 精选随笔
  */
 
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { Tag as TagIcon, PenLine, ArrowRight } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { TagSkeletonList } from './TagSkeleton'
-import { staggerContainerVariants, skeletonVariants } from '@/components/shared/PageTransition'
+import { staggerContainerVariants } from '@/components/shared/PageTransition'
 import type { Tag, Essay } from '../types'
 
 interface SidebarProps {
@@ -86,44 +86,39 @@ export function Sidebar({ tags, tagLoading, tagVisible, onSelectTag, essays }: S
           <h3 className="font-bold text-sm" style={{ color: 'rgb(var(--text))' }}>热门标签</h3>
         </div>
         <div className="flex flex-wrap gap-2">
-          <AnimatePresence mode='wait'>
-            {tagLoading ? (
-              <motion.div key='skeleton' variants={skeletonVariants} initial='initial' exit='exit'>
-                <TagSkeletonList count={6} />
-              </motion.div>
-            ) : (
-              <motion.div
-                key='content'
-                className={`flex flex-wrap gap-2 transition-opacity duration-500 ${tagVisible ? 'opacity-100' : 'opacity-0'}`}
-                variants={staggerContainerVariants}
-                initial='initial'
-                animate='animate'
-              >
-                {tags.slice(0, 10).map((tag, index) => {
-                  const colors = TAG_COLORS[index % TAG_COLORS.length]
-                  return (
-                    <a
-                      key={tag.id}
-                      onClick={(e) => {
-                        e.preventDefault()
-                        onSelectTag(tag.id)
-                      }}
-                      className="tag-pill text-xs px-3 py-1.5 rounded-lg font-medium cursor-pointer"
-                      style={{
-                        background: colors.bg,
-                        color: colors.text,
-                        border: `1px solid ${colors.border}`,
-                      }}
-                      onMouseMove={handleTagMouseMove}
-                    >
-                      {tag.name}
-                      <span className="ml-1 opacity-60">{tag.blogs?.length || 0}</span>
-                    </a>
-                  )
-                })}
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {tagLoading ? (
+            <TagSkeletonList count={6} rounded />
+          ) : (
+            <motion.div
+              className={`flex flex-wrap gap-2 transition-opacity duration-500 ${tagVisible ? 'opacity-100' : 'opacity-0'}`}
+              variants={staggerContainerVariants}
+              initial='initial'
+              animate='animate'
+            >
+              {tags.slice(0, 10).map((tag, index) => {
+                const colors = TAG_COLORS[index % TAG_COLORS.length]
+                return (
+                  <a
+                    key={tag.id}
+                    onClick={(e) => {
+                      e.preventDefault()
+                      onSelectTag(tag.id)
+                    }}
+                    className="tag-pill text-xs px-3 py-1.5 rounded-lg font-medium cursor-pointer"
+                    style={{
+                      background: colors.bg,
+                      color: colors.text,
+                      border: `1px solid ${colors.border}`,
+                    }}
+                    onMouseMove={handleTagMouseMove}
+                  >
+                    {tag.name}
+                    <span className="ml-1 opacity-60">{tag.blogs?.length || 0}</span>
+                  </a>
+                )
+              })}
+            </motion.div>
+          )}
         </div>
       </div>
 

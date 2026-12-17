@@ -15,7 +15,9 @@ import {
 import apiClient from '@/lib/utils'
 import { API_CODE, ASSETS } from '@/lib/constants'
 import { formatDateTime, formatRelativeTime } from '@/lib/datetime'
-import { LoginRequired, ListSkeleton, PageHeader, PageShell } from '@/components/shared/PageShell'
+import { LoginRequired, PageHeader, PageShell } from '@/components/shared/PageShell'
+import { NotificationsPageSkeleton, NotificationsSkeleton } from './NotificationsSkeleton'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
 
 const PAGE_SIZE = 20
 
@@ -42,7 +44,7 @@ export default function NotificationsClient() {
       <LoginRequired
         icon={Bell}
         message="登录后才能查看站内通知"
-        skeleton={<ListSkeleton rows={4} />}
+        skeleton={<NotificationsPageSkeleton />}
       >
         <NotificationsContent />
       </LoginRequired>
@@ -59,6 +61,8 @@ function NotificationsContent() {
   const [total, setTotal] = useState(0)
   const [unread, setUnread] = useState(0)
   const [loading, setLoading] = useState(true)
+  const forceSkeleton = useSkeletonPreview()
+  const showSkeleton = forceSkeleton || loading
   const [error, setError] = useState('')
   const [filter, setFilter] = useState<Filter>('ALL')
   const [busyId, setBusyId] = useState<number | null>(null)
@@ -214,9 +218,9 @@ function NotificationsContent() {
       </div>
 
       <div className="mt-5">
-        {loading && <ListSkeleton rows={4} />}
+        {showSkeleton && <NotificationsSkeleton />}
 
-        {!loading && error && (
+        {!showSkeleton && error && (
           <div className="py-12 text-center">
             <p className="text-sm text-[rgb(var(--danger))]">{error}</p>
             <button
@@ -229,7 +233,7 @@ function NotificationsContent() {
           </div>
         )}
 
-        {!loading && !error && visibleItems.length === 0 && (
+        {!showSkeleton && !error && visibleItems.length === 0 && (
           <div className="py-12 text-center">
             <Bell className="mx-auto h-10 w-10 text-[rgb(var(--text-muted))]/40" />
             <p className="mt-3 text-sm text-[rgb(var(--text-muted))]">
@@ -247,7 +251,7 @@ function NotificationsContent() {
           </div>
         )}
 
-        {!loading && !error && visibleItems.length > 0 && (
+        {!showSkeleton && !error && visibleItems.length > 0 && (
           <ul className="space-y-3">
             {visibleItems.map(item => (
               <li key={item.id}>
@@ -309,7 +313,7 @@ function NotificationsContent() {
           </ul>
         )}
 
-        {!loading && !error && total > PAGE_SIZE && (
+        {!showSkeleton && !error && total > PAGE_SIZE && (
           <div className="mt-6 flex items-center justify-center gap-3 text-sm">
             <button
               type="button"

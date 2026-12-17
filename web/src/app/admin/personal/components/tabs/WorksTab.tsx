@@ -4,6 +4,8 @@ import Image from 'next/image'
 import { BookOpen, Plus, Trash2, Edit3 } from 'lucide-react'
 import { Work } from '../../types'
 import { getIcon } from '../../utils'
+import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
 
 interface WorksTabProps {
   works: Work[]
@@ -14,6 +16,8 @@ interface WorksTabProps {
 }
 
 export function WorksTab({ works, loading, onAdd, onEdit, onDelete }: WorksTabProps) {
+  const forceSkeleton = useSkeletonPreview()
+  const showSkeleton = forceSkeleton || loading
   return (
     <div className="bg-[rgb(var(--card))] backdrop-blur-sm rounded-b-xl shadow-sm border border-[rgb(var(--border))] border-t-0 overflow-hidden">
       <div className="py-3 px-6 border-b border-[rgb(var(--border))] flex justify-between items-center">
@@ -31,10 +35,32 @@ export function WorksTab({ works, loading, onAdd, onEdit, onDelete }: WorksTabPr
       </div>
 
       <div className="p-2 lg:p-4 min-h-[90vh]">
-        {loading ? (
-          <div className="flex justify-center py-10">
-            <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-[rgb(var(--primary))]"></div>
-          </div>
+        {showSkeleton ? (
+          <SkeletonGroup
+            label="作品加载中"
+            className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"
+          >
+            {Array.from({ length: 10 }).map((_, index) => (
+              <div
+                key={index}
+                className="bg-[rgb(var(--card))] rounded-xl border border-[rgb(var(--border))] overflow-hidden relative w-full max-w-[240px] mx-auto"
+              >
+                <SkeletonBlock className="absolute top-2 right-2 h-5 w-5 rounded-full z-10" />
+                <SkeletonBlock className="absolute top-2 left-2 h-5 w-5 rounded-full z-10" />
+                <SkeletonBlock className="h-32 w-full rounded-none" />
+                <div className="p-3">
+                  <div className="flex items-center mb-2">
+                    <SkeletonBlock className="mr-2 h-4 w-4 rounded-sm" />
+                    <SkeletonBlock className="h-4 w-24" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <SkeletonBlock className="h-3 w-full" />
+                    <SkeletonBlock className="h-3 w-4/5" />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </SkeletonGroup>
         ) : works.length === 0 ? (
           <div className="text-center py-10 text-[rgb(var(--text-muted))]">暂无作品数据</div>
         ) : (

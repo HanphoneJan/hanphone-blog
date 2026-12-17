@@ -18,6 +18,9 @@ import apiClient from '@/lib/utils'
 import { alertError, alertSuccess, showAlert } from '@/lib/Alert'
 import { API_CODE } from '@/lib/constants'
 import { Pagination } from '@/components/shared/Pagination'
+import { SkeletonBlock } from '@/components/shared/Skeleton'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
+import { InsightRunsSkeleton, InsightSourcesSkeleton } from './InsightSkeleton'
 import type { HotSourceStatus } from '@/app/(main)/insight/types'
 
 interface HotCollectRun {
@@ -128,6 +131,10 @@ export default function AdminInsightPage() {
   // 模型归一重建
   const [rebuildBusy, setRebuildBusy] = useState(false)
   const [rebuildSummary, setRebuildSummary] = useState<RebuildSummary | null>(null)
+
+  const forceSkeleton = useSkeletonPreview()
+  const showSkeleton = forceSkeleton || loading
+  const showRunsSkeleton = forceSkeleton || runsLoading
 
   const runTotalPages = Math.max(1, Math.ceil(runTotal / runSize))
   const visibleRunPages = useMemo(() => pageWindow(runPage + 1, runTotalPages), [runPage, runTotalPages])
@@ -336,7 +343,7 @@ export default function AdminInsightPage() {
         <div className="flex items-center gap-2">
           <Radar className="w-5 h-5 text-[rgb(var(--primary))]" />
           <h1 className="text-xl font-bold text-[rgb(var(--text))]">聚合数据</h1>
-          {sources.length > 0 && (
+          {!showSkeleton && sources.length > 0 && (
             <span className="text-xs text-[rgb(var(--text-muted))]">
               {healthyCount}/{sources.length} 正常
             </span>
@@ -532,91 +539,93 @@ export default function AdminInsightPage() {
       </div>
 
       {/* 信源表 */}
-      <div className="overflow-x-auto rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--card))] mb-6">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-[rgb(var(--text-muted))] border-b border-[rgb(var(--border))]">
-              <th className="px-4 py-3 font-medium">信源</th>
-              <th className="px-4 py-3 font-medium">状态</th>
-              <th className="px-4 py-3 font-medium">条目数</th>
-              <th className="px-4 py-3 font-medium">最后成功</th>
-              <th className="px-4 py-3 font-medium">最后错误</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-[rgb(var(--text-muted))]">
-                  <Loader2 className="w-5 h-5 mx-auto animate-spin" />
-                </td>
+      {showSkeleton ? (
+        <InsightSourcesSkeleton />
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--card))] mb-6">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-[rgb(var(--text-muted))] border-b border-[rgb(var(--border))]">
+                <th className="px-4 py-3 font-medium">信源</th>
+                <th className="px-4 py-3 font-medium">状态</th>
+                <th className="px-4 py-3 font-medium">条目数</th>
+                <th className="px-4 py-3 font-medium">最后成功</th>
+                <th className="px-4 py-3 font-medium">最后错误</th>
               </tr>
-            ) : sources.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-[rgb(var(--text-muted))]">
-                  暂无信源，点击「手动触发采集」初始化
-                </td>
-              </tr>
-            ) : (
-              sources.map((s) => (
-                <tr
-                  key={s.sourceKey}
-                  className="border-b border-[rgb(var(--border))] last:border-0"
-                >
-                  <td className="px-4 py-3">
-                    <a
-                      href={s.sourceUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-medium text-[rgb(var(--text))] hover:text-[rgb(var(--primary))]"
-                    >
-                      {s.displayName || s.sourceKey}
-                    </a>
-                    <div className="text-xs text-[rgb(var(--text-muted))]">{s.sourceKey}</div>
-                  </td>
-                  <td className="px-4 py-3">
-                    {s.lastStatus === 'SUCCESS' ? (
-                      <span className="inline-flex items-center gap-1 text-green-600 dark:text-green-400">
-                        <CheckCircle2 className="w-4 h-4" /> 正常
-                      </span>
-                    ) : s.lastStatus === 'FAILED' ? (
-                      <span className="inline-flex items-center gap-1 text-red-500">
-                        <XCircle className="w-4 h-4" /> 失败
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-[rgb(var(--text-muted))]">
-                        <Clock className="w-4 h-4" /> 未运行
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-[rgb(var(--text))]">{s.itemCount ?? 0}</td>
-                  <td className="px-4 py-3 text-[rgb(var(--text-muted))]">
-                    {formatDateTime(s.lastSuccessAt)}
-                  </td>
-                  <td className="px-4 py-3 max-w-[22rem]">
-                    {s.lastError ? (
-                      <span
-                        className="inline-flex items-start gap-1 text-xs text-red-500"
-                        title={s.lastError}
-                      >
-                        <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-                        <span className="truncate">{s.lastError}</span>
-                      </span>
-                    ) : (
-                      <span className="text-[rgb(var(--text-muted))]">—</span>
-                    )}
+            </thead>
+            <tbody>
+              {sources.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-[rgb(var(--text-muted))]">
+                    暂无信源，点击「手动触发采集」初始化
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+              ) : (
+                sources.map((s) => (
+                  <tr
+                    key={s.sourceKey}
+                    className="border-b border-[rgb(var(--border))] last:border-0"
+                  >
+                    <td className="px-4 py-3">
+                      <a
+                        href={s.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-[rgb(var(--text))] hover:text-[rgb(var(--primary))]"
+                      >
+                        {s.displayName || s.sourceKey}
+                      </a>
+                      <div className="text-xs text-[rgb(var(--text-muted))]">{s.sourceKey}</div>
+                    </td>
+                    <td className="px-4 py-3">
+                      {s.lastStatus === 'SUCCESS' ? (
+                        <span className="inline-flex items-center gap-1 text-green-600 dark:text-green-400">
+                          <CheckCircle2 className="w-4 h-4" /> 正常
+                        </span>
+                      ) : s.lastStatus === 'FAILED' ? (
+                        <span className="inline-flex items-center gap-1 text-red-500">
+                          <XCircle className="w-4 h-4" /> 失败
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[rgb(var(--text-muted))]">
+                          <Clock className="w-4 h-4" /> 未运行
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-[rgb(var(--text))]">{s.itemCount ?? 0}</td>
+                    <td className="px-4 py-3 text-[rgb(var(--text-muted))]">
+                      {formatDateTime(s.lastSuccessAt)}
+                    </td>
+                    <td className="px-4 py-3 max-w-[22rem]">
+                      {s.lastError ? (
+                        <span
+                          className="inline-flex items-start gap-1 text-xs text-red-500"
+                          title={s.lastError}
+                        >
+                          <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                          <span className="truncate">{s.lastError}</span>
+                        </span>
+                      ) : (
+                        <span className="text-[rgb(var(--text-muted))]">—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {/* 采集记录 */}
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-[rgb(var(--text))]">
           采集记录
-          <span className="ml-2 text-xs font-normal text-[rgb(var(--text-muted))]">共 {runTotal} 条</span>
+          {showRunsSkeleton ? (
+            <SkeletonBlock className="ml-2 inline-block h-3 w-12 align-middle" />
+          ) : (
+            <span className="ml-2 text-xs font-normal text-[rgb(var(--text-muted))]">共 {runTotal} 条</span>
+          )}
         </h2>
         <div className="flex flex-wrap items-center gap-2">
           <select
@@ -689,93 +698,91 @@ export default function AdminInsightPage() {
           )}
         </div>
       </div>
-      <div className="overflow-x-auto rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--card))]">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-[rgb(var(--text-muted))] border-b border-[rgb(var(--border))]">
-              <th className="px-4 py-3 font-medium">开始时间</th>
-              <th className="px-4 py-3 font-medium">触发方式</th>
-              <th className="px-4 py-3 font-medium">结果</th>
-              <th className="px-4 py-3 font-medium">明细</th>
-            </tr>
-          </thead>
-          <tbody>
-            {runsLoading ? (
-              <tr>
-                <td colSpan={4} className="px-4 py-8 text-center text-[rgb(var(--text-muted))]">
-                  <Loader2 className="w-5 h-5 mx-auto animate-spin" />
-                </td>
+      {showRunsSkeleton ? (
+        <InsightRunsSkeleton />
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--card))]">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-[rgb(var(--text-muted))] border-b border-[rgb(var(--border))]">
+                <th className="px-4 py-3 font-medium">开始时间</th>
+                <th className="px-4 py-3 font-medium">触发方式</th>
+                <th className="px-4 py-3 font-medium">结果</th>
+                <th className="px-4 py-3 font-medium">明细</th>
               </tr>
-            ) : runs.length === 0 ? (
-              <tr>
-                <td colSpan={4} className="px-4 py-6 text-center text-[rgb(var(--text-muted))]">
-                  暂无记录
-                </td>
-              </tr>
-            ) : (
-              runs.map((r) => (
-                <tr key={r.id} className="border-b border-[rgb(var(--border))] last:border-0">
-                  <td className="px-4 py-3 text-[rgb(var(--text-muted))]">
-                    {formatDateTime(r.startedAt)}
-                  </td>
-                  <td className="px-4 py-3 text-[rgb(var(--text))]">
-                    {r.triggerType === 'MANUAL' ? '手动' : '定时'}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={
-                        r.failedCount > 0 ? 'text-red-500' : 'text-green-600 dark:text-green-400'
-                      }
-                    >
-                      {r.successCount}/{r.totalSources}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 max-w-[24rem]">
-                    <span className="text-xs text-[rgb(var(--text-muted))] whitespace-pre-wrap line-clamp-3">
-                      {r.detail || '—'}
-                    </span>
+            </thead>
+            <tbody>
+              {runs.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-6 text-center text-[rgb(var(--text-muted))]">
+                    暂无记录
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-[rgb(var(--border))]">
-          <div className="flex items-center gap-2 text-xs text-[rgb(var(--text-muted))]">
-            <span>每页</span>
-            <select
-              value={runSize}
-              onChange={(e) => {
-                setRunSize(Number(e.target.value))
-                setRunPage(0)
-              }}
-              className="px-2 py-1 rounded-lg text-xs bg-[rgb(var(--bg))] border border-[rgb(var(--border))] text-[rgb(var(--text))]"
-            >
-              {[10, 20, 50].map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-            <span>条</span>
+              ) : (
+                runs.map((r) => (
+                  <tr key={r.id} className="border-b border-[rgb(var(--border))] last:border-0">
+                    <td className="px-4 py-3 text-[rgb(var(--text-muted))]">
+                      {formatDateTime(r.startedAt)}
+                    </td>
+                    <td className="px-4 py-3 text-[rgb(var(--text))]">
+                      {r.triggerType === 'MANUAL' ? '手动' : '定时'}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={
+                          r.failedCount > 0 ? 'text-red-500' : 'text-green-600 dark:text-green-400'
+                        }
+                      >
+                        {r.successCount}/{r.totalSources}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 max-w-[24rem]">
+                      <span className="text-xs text-[rgb(var(--text-muted))] whitespace-pre-wrap line-clamp-3">
+                        {r.detail || '—'}
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-[rgb(var(--border))]">
+            <div className="flex items-center gap-2 text-xs text-[rgb(var(--text-muted))]">
+              <span>每页</span>
+              <select
+                value={runSize}
+                onChange={(e) => {
+                  setRunSize(Number(e.target.value))
+                  setRunPage(0)
+                }}
+                className="px-2 py-1 rounded-lg text-xs bg-[rgb(var(--bg))] border border-[rgb(var(--border))] text-[rgb(var(--text))]"
+              >
+                {[10, 20, 50].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+              <span>条</span>
+            </div>
+            <Pagination
+              currentPage={runPage + 1}
+              totalPages={runTotalPages}
+              visiblePages={visibleRunPages}
+              hasNextPage={runPage + 1 < runTotalPages}
+              hasPrevPage={runPage > 0}
+              onPageChange={(p) => setRunPage(p - 1)}
+              onNextPage={() => setRunPage((p) => Math.min(p + 1, runTotalPages - 1))}
+              onPrevPage={() => setRunPage((p) => Math.max(p - 1, 0))}
+              onFirstPage={() => setRunPage(0)}
+              onLastPage={() => setRunPage(runTotalPages - 1)}
+            />
+            <span className="text-xs text-[rgb(var(--text-muted))]">
+              第 {runPage + 1} / {runTotalPages} 页
+            </span>
           </div>
-          <Pagination
-            currentPage={runPage + 1}
-            totalPages={runTotalPages}
-            visiblePages={visibleRunPages}
-            hasNextPage={runPage + 1 < runTotalPages}
-            hasPrevPage={runPage > 0}
-            onPageChange={(p) => setRunPage(p - 1)}
-            onNextPage={() => setRunPage((p) => Math.min(p + 1, runTotalPages - 1))}
-            onPrevPage={() => setRunPage((p) => Math.max(p - 1, 0))}
-            onFirstPage={() => setRunPage(0)}
-            onLastPage={() => setRunPage(runTotalPages - 1)}
-          />
-          <span className="text-xs text-[rgb(var(--text-muted))]">
-            第 {runPage + 1} / {runTotalPages} 页
-          </span>
         </div>
-      </div>
+      )}
     </div>
   )
 }

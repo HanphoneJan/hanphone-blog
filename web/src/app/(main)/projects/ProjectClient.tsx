@@ -11,6 +11,8 @@ import { ENDPOINTS } from '@/lib/api'
 import { PROJECT_LABELS } from '@/lib/labels'
 
 import { API_CODE } from '@/lib/constants'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
+import { ProjectSkeleton } from './components/ProjectSkeleton'
 // 动画变体定义
 const containerVariants: Variants = {
   hidden: { opacity: 0 },
@@ -297,8 +299,29 @@ const setCachedData = (data: Project[]) => {
   }
 }
 
+const sortDisplayProjects = (projects: Project[]): Project[] =>
+  projects
+    .filter(project => project.type !== 0)
+    .sort((a, b) => {
+      if (a.recommend && !b.recommend) return -1
+      if (!a.recommend && b.recommend) return 1
+      return 0
+    })
+
 export default function ProjectClient({ initialProjects }: ProjectClientProps) {
-  const [state, dispatch] = useReducer(appReducer, initialState)
+  const [state, dispatch] = useReducer(appReducer, initialProjects, projects => {
+    const displayProjects = sortDisplayProjects(projects || [])
+    if (displayProjects.length > 0) {
+      return {
+        ...initialState,
+        allProjects: displayProjects,
+        filteredProjects: displayProjects,
+        initialLoadComplete: true
+      }
+    }
+    return { ...initialState, loading: true }
+  })
+  const forceSkeleton = useSkeletonPreview()
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
@@ -318,13 +341,14 @@ export default function ProjectClient({ initialProjects }: ProjectClientProps) {
 
   const { token } = useUser()
 
-  // API调用函数
+  // API调用函数；silent 用于已有缓存/首屏内容时的后台刷新，不触发整页骨架
   const fetchData = async <T extends Record<string, string | number | boolean | undefined>>(
     url: string,
-    params?: T
+    params?: T,
+    silent = false
   ) => {
     try {
-      dispatch({ type: 'SET_LOADING', payload: true })
+      if (!silent) dispatch({ type: 'SET_LOADING', payload: true })
       const filteredParams = params
         ? Object.fromEntries(Object.entries(params).filter(([value]) => value !== undefined))
         : undefined
@@ -338,11 +362,11 @@ export default function ProjectClient({ initialProjects }: ProjectClientProps) {
       const fullUrl = queryParams ? `${url}?${queryParams}` : url
       const res = await fetch(fullUrl)
       const data = await res.json()
-      dispatch({ type: 'SET_LOADING', payload: false })
+      if (!silent) dispatch({ type: 'SET_LOADING', payload: false })
       return data
     } catch (error) {
       console.log(`Error fetching ${url}:`, error)
-      dispatch({ type: 'SET_LOADING', payload: false })
+      if (!silent) dispatch({ type: 'SET_LOADING', payload: false })
       return { code: 500, data: [] }
     }
   }
@@ -350,42 +374,30 @@ export default function ProjectClient({ initialProjects }: ProjectClientProps) {
   // 获取项目数据 - 优先使用服务端传入的初始数据
   useEffect(() => {
     const getProjects = async () => {
-      // 优先使用服务端传入的初始数据
+      // 优先使用服务端传入的初始数据；直接返回，不再拉取覆盖以免闪现骨架
       if (initialProjects && initialProjects.length > 0) {
-        const displayProjects = initialProjects.filter((project: Project) => project.type !== 0)
-        displayProjects.sort((a: Project, b: Project) => {
-          if (a.recommend && !b.recommend) return -1
-          if (!a.recommend && b.recommend) return 1
-          return 0
-        })
+        const displayProjects = sortDisplayProjects(initialProjects)
         dispatch({ type: 'SET_ALL_PROJECTS', payload: displayProjects })
         dispatch({ type: 'SET_FILTERED_PROJECTS', payload: displayProjects })
         dispatch({ type: 'SET_INITIAL_LOAD_COMPLETE', payload: true })
-      } else {
-        // 尝试从缓存获取数据
-        const cachedProjects = getCachedData()
-        if (cachedProjects) {
-          const displayProjects = cachedProjects.filter((project: Project) => project.type !== 0)
-          displayProjects.sort((a: Project, b: Project) => {
-            if (a.recommend && !b.recommend) return -1
-            if (!a.recommend && b.recommend) return 1
-            return 0
-          })
-          dispatch({ type: 'SET_ALL_PROJECTS', payload: displayProjects })
-          dispatch({ type: 'SET_FILTERED_PROJECTS', payload: displayProjects })
-          dispatch({ type: 'SET_INITIAL_LOAD_COMPLETE', payload: true })
-        }
+        return
       }
 
-      // 然后从API获取最新数据
-      const res = await fetchData(ENDPOINTS.PROJECTS)
+      // 尝试从缓存获取数据
+      const cachedProjects = getCachedData()
+      const hasCached = Boolean(cachedProjects)
+      if (cachedProjects) {
+        const displayProjects = sortDisplayProjects(cachedProjects)
+        dispatch({ type: 'SET_ALL_PROJECTS', payload: displayProjects })
+        dispatch({ type: 'SET_FILTERED_PROJECTS', payload: displayProjects })
+        dispatch({ type: 'SET_INITIAL_LOAD_COMPLETE', payload: true })
+        dispatch({ type: 'SET_LOADING', payload: false })
+      }
+
+      // 然后从API获取最新数据；有缓存时静默刷新，不显示整页骨架
+      const res = await fetchData(ENDPOINTS.PROJECTS, undefined, hasCached)
       if (res.code === API_CODE.SUCCESS) {
-        const displayProjects = res.data.filter((project: Project) => project.type !== 0)
-        displayProjects.sort((a: Project, b: Project) => {
-          if (a.recommend && !b.recommend) return -1
-          if (!a.recommend && b.recommend) return 1
-          return 0
-        })
+        const displayProjects = sortDisplayProjects(res.data)
         dispatch({ type: 'SET_ALL_PROJECTS', payload: displayProjects })
         dispatch({ type: 'SET_FILTERED_PROJECTS', payload: displayProjects })
         dispatch({ type: 'SET_INITIAL_LOAD_COMPLETE', payload: true })
@@ -819,74 +831,6 @@ export default function ProjectClient({ initialProjects }: ProjectClientProps) {
     )
   }
 
-  // 渲染筛选过渡骨架屏
-  const renderFilterSkeleton = () => {
-    return (
-      <motion.div
-        className="space-y-4"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.3 }}
-      >
-        {shouldShowLargeSkeleton() &&
-          [1, 2].map((item, index) => (
-            <motion.div
-              key={`filter-large-${item}`}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.1 }}
-              className="bg-[rgb(var(--card))] backdrop-blur-sm rounded-xl shadow-lg overflow-hidden border border-[rgb(var(--border))] pulse-skeleton"
-              style={{ opacity: 0.6 }}
-            >
-              <div className="grid grid-cols-1 md:grid-cols-2">
-                <div className="relative h-40 md:h-48 overflow-hidden">
-                  <div className="absolute inset-0 pulse-skeleton"></div>
-                </div>
-                <div className="p-4 md:p-5">
-                  <div className="h-6 bg-[rgb(var(--muted))] rounded w-3/4 mb-2"></div>
-                  <div className="h-4 bg-[rgb(var(--muted))] rounded w-full mb-2"></div>
-                  <div className="h-4 bg-[rgb(var(--muted))] rounded w-2/3 mb-3"></div>
-                  <div className="flex flex-wrap gap-1.5">
-                    <div className="h-5 bg-[rgb(var(--muted))] rounded w-16"></div>
-                    <div className="h-5 bg-[rgb(var(--muted))] rounded w-20"></div>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          ))}
-
-        {shouldShowSmallSkeleton() && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {[1, 2, 3, 4].map((item, index) => (
-              <motion.div
-                key={`filter-small-${item}`}
-                initial={{ opacity: 0, y: 20, scale: 0.95 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{ delay: index * 0.08 }}
-                className="bg-[rgb(var(--card))] backdrop-blur-sm rounded-xl shadow-sm overflow-hidden border border-[rgb(var(--border))] pulse-skeleton"
-                style={{ opacity: 0.6 }}
-              >
-                <div className="relative h-40 overflow-hidden">
-                  <div className="absolute inset-0 pulse-skeleton"></div>
-                </div>
-                <div className="p-3">
-                  <div className="h-5 bg-[rgb(var(--muted))] rounded w-3/4 mb-1.5"></div>
-                  <div className="h-3 bg-[rgb(var(--muted))] rounded w-full mb-1"></div>
-                  <div className="h-3 bg-[rgb(var(--muted))] rounded w-2/3 mb-2.5"></div>
-                  <div className="flex flex-wrap gap-1">
-                    <div className="h-4 bg-[rgb(var(--muted))] rounded w-12"></div>
-                    <div className="h-4 bg-[rgb(var(--muted))] rounded w-16"></div>
-                  </div>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        )}
-      </motion.div>
-    )
-  }
-
   const currentFilter = getCurrentFilterConfig()
 
   return (
@@ -1015,90 +959,33 @@ export default function ProjectClient({ initialProjects }: ProjectClientProps) {
             </div>
           </motion.div>
 
-          <AnimatePresence mode="wait">
-            {state.loading ? (
-              // 初始加载骨架屏
-              <motion.div
-                key="loading"
-                className="space-y-4"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.3 }}
-              >
-                {shouldShowLargeSkeleton() &&
-                  [1, 2, 3].map((item, index) => (
-                    <motion.div
-                      key={`large-${item}`}
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: index * 0.1 }}
-                      className="bg-[rgb(var(--card))] backdrop-blur-sm rounded-xl shadow-sm overflow-hidden border border-[rgb(var(--border))] pulse-skeleton"
-                      style={{ opacity: 0.7 }}
-                    >
-                      <div className="grid grid-cols-1 md:grid-cols-2">
-                        <div className="relative h-40 md:h-48 overflow-hidden">
-                          <div className="absolute inset-0 pulse-skeleton"></div>
-                        </div>
-                        <div className="p-4 md:p-5">
-                          <div className="h-6 bg-[rgb(var(--muted))] rounded w-3/4 mb-2"></div>
-                          <div className="h-4 bg-[rgb(var(--muted))] rounded w-full mb-2"></div>
-                          <div className="h-4 bg-[rgb(var(--muted))] rounded w-full mb-3"></div>
-                          <div className="flex flex-wrap gap-1.5">
-                            <div className="h-5 bg-[rgb(var(--muted))] rounded w-16"></div>
-                            <div className="h-5 bg-[rgb(var(--muted))] rounded w-20"></div>
-                            <div className="h-5 bg-[rgb(var(--muted))] rounded w-14"></div>
-                          </div>
-                        </div>
-                      </div>
-                    </motion.div>
-                  ))}
-
-                {shouldShowSmallSkeleton() && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {[1, 2, 3, 4].map((item, index) => (
-                      <motion.div
-                        key={`small-${item}`}
-                        initial={{ opacity: 0, y: 20, scale: 0.95 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        transition={{ delay: 0.3 + index * 0.08 }}
-                        className="bg-[rgb(var(--card))] backdrop-blur-sm rounded-xl shadow-sm overflow-hidden border border-[rgb(var(--border))] pulse-skeleton"
-                        style={{ opacity: 0.7 }}
-                      >
-                        <div className="relative h-40 overflow-hidden">
-                          <div className="absolute inset-0 pulse-skeleton"></div>
-                        </div>
-                        <div className="p-3">
-                          <div className="h-5 bg-[rgb(var(--muted))] rounded w-3/4 mb-1.5"></div>
-                          <div className="h-3 bg-[rgb(var(--muted))] rounded w-full mb-1"></div>
-                          <div className="h-3 bg-[rgb(var(--muted))] rounded w-2/3 mb-2.5"></div>
-                          <div className="flex flex-wrap gap-1">
-                            <div className="h-4 bg-[rgb(var(--muted))] rounded w-12"></div>
-                            <div className="h-4 bg-[rgb(var(--muted))] rounded w-16"></div>
-                          </div>
-                        </div>
-                      </motion.div>
-                    ))}
-                  </div>
-                )}
-              </motion.div>
-            ) : state.filterLoading ? (
-              // 筛选过渡骨架屏
-              renderFilterSkeleton()
-            ) : (
-              // 实际内容
-              <motion.div
-                key="content"
-                className="space-y-6"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.4 }}
-              >
-                {renderFilteredContent()}
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {forceSkeleton || state.loading ? (
+            // 初始加载骨架屏
+            <ProjectSkeleton
+              largeCount={3}
+              smallCount={4}
+              showLarge={shouldShowLargeSkeleton()}
+              showSmall={shouldShowSmallSkeleton()}
+            />
+          ) : state.filterLoading ? (
+            // 筛选过渡骨架屏
+            <ProjectSkeleton
+              largeCount={2}
+              smallCount={4}
+              showLarge={shouldShowLargeSkeleton()}
+              showSmall={shouldShowSmallSkeleton()}
+            />
+          ) : (
+            // 实际内容
+            <motion.div
+              className="space-y-6"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.4 }}
+            >
+              {renderFilteredContent()}
+            </motion.div>
+          )}
         </motion.main>
       </div>
     </div>

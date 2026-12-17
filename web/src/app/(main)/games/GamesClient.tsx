@@ -1,11 +1,13 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { motion, type Variants } from 'framer-motion'
 import { ExternalLink, Gamepad2, Star } from 'lucide-react'
 import { useTheme } from '@/contexts/ThemeProvider'
+import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
 
 interface Project {
   id: number
@@ -111,24 +113,56 @@ function GameCard({ project, accent, accentDim }: { project: Project; accent: st
   )
 }
 
-function LoadingSkeleton() {
+function GameCardSkeleton() {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-      {[1, 2, 3, 4].map((i) => (
-        <div key={i} className="animate-pulse bg-[rgb(var(--card))] border border-[rgb(var(--border))] rounded-xl overflow-hidden">
-          <div className="h-40 bg-[rgb(var(--muted))]" />
-          <div className="p-4 space-y-2">
-            <div className="h-5 bg-[rgb(var(--muted))] rounded w-2/3" />
-            <div className="h-3.5 bg-[rgb(var(--muted))] rounded w-full" />
-            <div className="h-3.5 bg-[rgb(var(--muted))] rounded w-3/4" />
-            <div className="flex gap-1">
-              <div className="h-4 bg-[rgb(var(--muted))] rounded w-12" />
-              <div className="h-4 bg-[rgb(var(--muted))] rounded w-14" />
+    <div className="group relative h-full">
+      <div className="bg-[rgb(var(--card))] border border-[rgb(var(--border))] rounded-xl overflow-hidden h-full flex flex-col">
+        <div className="relative h-40 overflow-hidden">
+          <SkeletonBlock className="absolute inset-0 rounded-none" />
+        </div>
+
+        <div className="p-4 flex flex-col flex-1">
+          <div className="flex items-center gap-2 mb-2 h-6">
+            <SkeletonBlock className="h-4 w-4 shrink-0 rounded" />
+            <SkeletonBlock className="h-4 w-2/3" />
+          </div>
+
+          <div className="mb-3 text-sm leading-relaxed" style={{ minHeight: '2.5em' }}>
+            <div className="flex h-[22.75px] items-center">
+              <SkeletonBlock className="h-3.5 w-full" />
+            </div>
+            <div className="flex h-[22.75px] items-center">
+              <SkeletonBlock className="h-3.5 w-3/4" />
             </div>
           </div>
+
+          <div className="flex flex-wrap gap-1 mb-3" style={{ minHeight: '1.75rem' }}>
+            <SkeletonBlock className="h-[22px] w-12 rounded" />
+            <SkeletonBlock className="h-[22px] w-14 rounded" />
+            <SkeletonBlock className="h-[22px] w-10 rounded" />
+          </div>
+
+          <div className="mt-auto flex items-center gap-1.5 h-4">
+            <SkeletonBlock className="h-3.5 w-3.5 shrink-0" />
+            <SkeletonBlock className="h-3 w-14" />
+            <SkeletonBlock className="h-3.5 w-3.5 shrink-0" />
+          </div>
         </div>
-      ))}
+      </div>
     </div>
+  )
+}
+
+function LoadingSkeleton() {
+  return (
+    <SkeletonGroup
+      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"
+      label="正在加载小游戏"
+    >
+      {[1, 2, 3, 4].map((i) => (
+        <GameCardSkeleton key={i} />
+      ))}
+    </SkeletonGroup>
   )
 }
 
@@ -143,14 +177,9 @@ function EmptyState() {
 }
 
 export default function GamesClient({ initialProjects }: GamesClientProps) {
-  const [showContent, setShowContent] = useState(false)
   const { theme } = useTheme()
+  const forceSkeleton = useSkeletonPreview()
   const accent = getAccent(theme)
-
-  useEffect(() => {
-    const timer = setTimeout(() => setShowContent(true), 400)
-    return () => clearTimeout(timer)
-  }, [])
 
   const projects = initialProjects || []
 
@@ -177,7 +206,7 @@ export default function GamesClient({ initialProjects }: GamesClientProps) {
           </div>
         </motion.div>
 
-        {!showContent ? (
+        {forceSkeleton ? (
           <LoadingSkeleton />
         ) : projects.length === 0 ? (
           <EmptyState />

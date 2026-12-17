@@ -15,7 +15,9 @@ import {
 import apiClient from '@/lib/utils'
 import { API_CODE } from '@/lib/constants'
 import { formatRelativeTime } from '@/lib/datetime'
-import { LoginRequired, ListSkeleton, PageHeader, PageShell } from '@/components/shared/PageShell'
+import { LoginRequired, PageHeader, PageShell } from '@/components/shared/PageShell'
+import { BookmarksPageSkeleton, BookmarksSkeleton } from './BookmarksSkeleton'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
 
 type TabValue = BookmarkType | 'ALL'
 
@@ -46,7 +48,7 @@ export default function BookmarksClient() {
       <LoginRequired
         icon={Bookmark}
         message="登录后才能查看你的收藏"
-        skeleton={<ListSkeleton rows={3} />}
+        skeleton={<BookmarksPageSkeleton />}
       >
         <BookmarksContent />
       </LoginRequired>
@@ -61,6 +63,8 @@ function BookmarksContent() {
   const [tab, setTab] = useState<TabValue>('ALL')
   const [items, setItems] = useState<BookmarkItem[]>([])
   const [loading, setLoading] = useState(true)
+  const forceSkeleton = useSkeletonPreview()
+  const showSkeleton = forceSkeleton || loading
   const [error, setError] = useState('')
   const [actionError, setActionError] = useState('')
 
@@ -112,7 +116,7 @@ function BookmarksContent() {
         description={
           <>
             收藏的博客、随笔与文档都在这里，点一下即可回到原内容
-            {!loading && !error && items.length > 0 ? (
+            {!showSkeleton && !error && items.length > 0 ? (
               <>
                 {' · '}
                 <span className="tabular-nums">共 {items.length} 条</span>
@@ -151,9 +155,9 @@ function BookmarksContent() {
       )}
 
       <div className="mt-5">
-        {loading && <ListSkeleton rows={3} />}
+        {showSkeleton && <BookmarksSkeleton withCover={tab !== 'DOC'} />}
 
-        {!loading && error && (
+        {!showSkeleton && error && (
           <div className="py-12 text-center">
             <p className="text-sm text-[rgb(var(--danger))]">{error}</p>
             <button
@@ -166,7 +170,7 @@ function BookmarksContent() {
           </div>
         )}
 
-        {!loading && !error && items.length === 0 && (
+        {!showSkeleton && !error && items.length === 0 && (
           <div className="py-12 text-center">
             <Bookmark className="mx-auto h-10 w-10 text-[rgb(var(--text-muted))]/40" />
             <p className="mt-3 text-sm text-[rgb(var(--text-muted))]">
@@ -181,7 +185,7 @@ function BookmarksContent() {
           </div>
         )}
 
-        {!loading && !error && items.length > 0 && (
+        {!showSkeleton && !error && items.length > 0 && (
           <ul className="space-y-3">
             {items.map(item => {
               const pending = isPending(item.type, item.key)

@@ -17,6 +17,8 @@ import type { Song, LyricLine, PlayMode } from './types'
 import { parseLrc, shuffleArray } from './utils'
 import { PLAYLIST_ID, MUSIC_API_BASE, DEFAULT_VOLUME, LYRIC_SCROLL_DURATION, LYRIC_SCROLL_POSITION, USER_SCROLL_TIMEOUT, MOBILE_BREAKPOINT } from './constants'
 import { STORAGE_KEYS } from '@/lib/constants'
+import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
 import Image from 'next/image'
 
 export { Song, LyricLine, PlayMode }
@@ -97,6 +99,9 @@ export default function MusicClient() {
   /** 播放速度（0.5x ~ 2.0x），切歌/刷新后保持 */
   const [playRate, setPlayRate] = useState(1)
   const [showRate, setShowRate] = useState(false)
+
+  const forceSkeleton = useSkeletonPreview()
+  const showSkeleton = forceSkeleton || status === 'loading'
 
   const rafTimeRef = useRef(0)
   const rafActiveRef = useRef(false)
@@ -545,10 +550,10 @@ export default function MusicClient() {
     <div className="w-full relative z-10 flex flex-col">
       <audio ref={audioRef} preload="auto" />
 
-      {status === 'loading' && <MusicSkeleton />}
-      {status === 'error' && <MusicError />}
+      {showSkeleton && <MusicSkeleton />}
+      {!showSkeleton && status === 'error' && <MusicError />}
 
-      {status === 'ready' && (
+      {!showSkeleton && status === 'ready' && (
         <div className="flex flex-col h-[calc(100dvh-3.5rem)] lg:h-[calc(100vh-3.5rem)] overflow-hidden">
           {/* 主内容区 */}
           <div className="flex flex-col lg:flex-row flex-1 min-h-0">
@@ -894,48 +899,145 @@ export default function MusicClient() {
 }
 
 function MusicSkeleton() {
+  const lyricLines: Array<{ width: number; current?: boolean }> = [
+    { width: 58 },
+    { width: 36 },
+    { width: 52, current: true },
+    { width: 42 },
+    { width: 55 },
+    { width: 34 },
+    { width: 48 }
+  ]
+
   return (
-    <div className="flex flex-col h-[calc(100dvh-3.5rem)] lg:h-[calc(100vh-3.5rem)] overflow-hidden animate-pulse">
+    <SkeletonGroup
+      className="flex flex-col h-[calc(100dvh-3.5rem)] lg:h-[calc(100vh-3.5rem)] overflow-hidden"
+      label="正在加载音乐"
+    >
       <div className="flex flex-col lg:flex-row flex-1 min-h-0">
-        <div className="hidden lg:block lg:w-[42%] lg:min-w-[320px] flex-shrink-0 lg:h-full lg:overflow-hidden p-4">
-          <div className="space-y-2">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="flex items-center gap-3 py-2.5">
-                <div className="w-5 flex-shrink-0" />
-                <div className="h-4 rounded bg-[rgb(var(--card))] flex-1" />
-                <div className="h-3 w-16 rounded bg-[rgb(var(--card))]" />
-              </div>
+        {/* 左侧：播放列表 */}
+        <div
+          className="
+            fixed inset-x-0 top-14 bottom-[4.5rem] z-20 bg-[rgb(var(--bg))]
+            overflow-y-auto scrollbar-hide
+            transition-all duration-300 ease-out
+            opacity-0 translate-y-4 invisible
+            lg:static lg:opacity-100 lg:translate-y-0 lg:visible lg:block
+            lg:top-auto lg:bottom-auto lg:z-auto lg:w-[42%] lg:min-w-[320px]
+            lg:flex-shrink-0 lg:h-full lg:bg-transparent
+          "
+        >
+          <ol className="divide-y divide-[rgb(var(--border))]/40">
+            {Array.from({ length: 12 }).map((_, i) => (
+              <li
+                key={i}
+                className="flex items-center justify-between px-4 lg:px-5 py-2.5 text-sm"
+              >
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <span className="w-5 text-center flex-shrink-0 text-xs tabular-nums">
+                    <SkeletonBlock className="mx-auto h-3 w-3" />
+                  </span>
+                  <SkeletonBlock className="h-4 w-40 min-w-0 max-w-[65%]" />
+                </div>
+                <span className="ml-2 flex-shrink-0 max-w-[120px]">
+                  <SkeletonBlock className="h-3 w-16" />
+                </span>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
 
-        <div className="flex-1 flex flex-col items-center px-4 sm:px-8 py-4 lg:py-6 lg:border-l border-[rgb(var(--border))] min-h-0">
-          <div className="w-48 h-48 sm:w-52 sm:h-52 lg:w-56 lg:h-56 rounded-xl bg-[rgb(var(--card))] border border-[rgb(var(--border))] mb-4" />
-          <div className="h-6 w-48 rounded bg-[rgb(var(--card))] mb-1" />
-          <div className="h-4 w-24 rounded bg-[rgb(var(--card))] mb-2" />
-          <div className="w-full max-w-2xl flex-1 px-6 space-y-2 py-2">
-            {[60, 35, 50, 40, 55].map((w, i) => (
+        {/* 右侧：播放器 */}
+        <div className="flex-1 flex flex-col items-center px-4 sm:px-8 py-4 lg:py-6 lg:border-l border-[rgb(var(--border))] min-h-0 overflow-y-auto lg:overflow-hidden">
+          {/* 封面 */}
+          <div className="relative w-48 h-48 sm:w-52 sm:h-52 lg:w-56 lg:h-56 rounded-xl overflow-hidden bg-[rgb(var(--card))] border border-[rgb(var(--border))] mb-4">
+            <SkeletonBlock className="h-full w-full" />
+          </div>
+
+          {/* 标题 */}
+          <h2 className="text-xl lg:text-2xl font-bold text-[rgb(var(--text))] text-center mb-1">
+            <SkeletonBlock className="mx-auto h-7 w-48 max-w-[70%] lg:h-8" />
+          </h2>
+          <p className="text-base text-[rgb(var(--text-muted))] text-center mb-2">
+            <SkeletonBlock className="mx-auto h-5 w-24" />
+          </p>
+
+          {/* 歌词 */}
+          <div className="w-full max-w-2xl flex-1 min-h-0 overflow-y-auto overflow-x-hidden scrollbar-hide text-center py-2 px-6">
+            {lyricLines.map((line, i) => (
               <div key={i} className="flex justify-center">
-                <div className="h-4 rounded bg-[rgb(var(--card))]" style={{ width: `${w}%` }} />
+                <div
+                  className="py-2 lg:py-2.5 px-2 rounded-lg"
+                  style={{ width: `${line.width}%` }}
+                >
+                  <SkeletonBlock
+                    className={`w-full ${
+                      line.current ? 'h-5 lg:h-6' : 'h-3.5 lg:h-4'
+                    }`}
+                  />
+                </div>
               </div>
             ))}
           </div>
         </div>
       </div>
 
-      <div className="px-4 py-3 bg-[rgb(var(--bg))]/90 backdrop-blur-sm border-t border-[rgb(var(--border))]">
-        <div className="flex items-center gap-2 mb-2">
-          <div className="h-3 w-10 rounded bg-[rgb(var(--card))]" />
-          <div className="flex-1 h-1.5 rounded-full bg-[rgb(var(--border))]" />
-          <div className="h-3 w-10 rounded bg-[rgb(var(--card))]" />
+      {/* 底部控制条 */}
+      <div className="px-4 py-3 bg-[rgb(var(--bg))]/90 backdrop-blur-sm border-t border-[rgb(var(--border))] z-20">
+        {/* 进度条 */}
+        <div className="flex items-center gap-2 text-xs text-[rgb(var(--text-muted))] mb-2">
+          <span className="w-10 text-right tabular-nums">
+            <SkeletonBlock className="ml-auto h-3 w-8" />
+          </span>
+          <div className="flex-1 h-1.5 bg-[rgb(var(--border))] rounded-full" />
+          <span className="w-10 tabular-nums">
+            <SkeletonBlock className="h-3 w-8" />
+          </span>
         </div>
-        <div className="flex items-center justify-center gap-3">
-          <div className="h-9 w-9 rounded-full bg-[rgb(var(--card))]" />
-          <div className="h-12 w-12 rounded-full bg-[rgb(var(--card))]" />
-          <div className="h-9 w-9 rounded-full bg-[rgb(var(--card))]" />
+
+        {/* 按钮 */}
+        <div className="flex items-center justify-between relative">
+          <div className="flex items-center gap-1 lg:hidden">
+            <div className="p-2">
+              <SkeletonBlock className="h-5 w-5" />
+            </div>
+            <div className="p-2">
+              <SkeletonBlock className="h-5 w-5" />
+            </div>
+          </div>
+
+          <div className="hidden lg:flex items-center gap-2">
+            <div className="p-2">
+              <SkeletonBlock className="h-5 w-5" />
+            </div>
+          </div>
+
+          <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-3">
+            <div className="p-1.5">
+              <SkeletonBlock className="h-6 w-6" />
+            </div>
+            <div className="p-3 rounded-full">
+              <SkeletonBlock className="h-6 w-6" />
+            </div>
+            <div className="p-1.5">
+              <SkeletonBlock className="h-6 w-6" />
+            </div>
+          </div>
+
+          <div className="flex items-center">
+            <div className="p-2">
+              <SkeletonBlock className="h-4 w-8" />
+            </div>
+            <div className="p-2 lg:hidden">
+              <SkeletonBlock className="h-5 w-5" />
+            </div>
+            <div className="hidden lg:block p-2">
+              <SkeletonBlock className="h-5 w-5" />
+            </div>
+          </div>
         </div>
       </div>
-    </div>
+    </SkeletonGroup>
   )
 }
 

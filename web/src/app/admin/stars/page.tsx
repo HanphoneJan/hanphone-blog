@@ -6,6 +6,8 @@ import { Loader2, RefreshCw, Search, Pin, PinOff, Plus, X, Save, Star, ExternalL
 import apiClient from '@/lib/utils'
 import { ENDPOINTS } from '@/lib/api'
 import { API_CODE } from '@/lib/constants'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
+import StarsSkeleton from './StarsSkeleton'
 
 interface AdminStar {
   id: number
@@ -61,6 +63,8 @@ export default function AdminStarsPage() {
   const [savingTagsId, setSavingTagsId] = useState<number | null>(null)
   const [pinningId, setPinningId] = useState<number | null>(null)
   const [triggering, setTriggering] = useState(false)
+  const forceSkeleton = useSkeletonPreview()
+  const showSkeleton = forceSkeleton || loading
 
   const loadStars = useCallback(async () => {
     try {
@@ -292,11 +296,8 @@ export default function AdminStarsPage() {
         </div>
       </div>
 
-      {loading ? (
-        <div className="py-16 flex items-center justify-center gap-2 text-sm text-[rgb(var(--text-muted))]">
-          <Loader2 className="w-4 h-4 animate-spin" />
-          加载中…
-        </div>
+      {showSkeleton ? (
+        <StarsSkeleton />
       ) : pageRows.length === 0 ? (
         <div className="py-16 text-center text-sm text-[rgb(var(--text-muted))]">
           {stars.length === 0 ? '暂无数据，请先点击「手动触发采集」' : '没有找到匹配的仓库'}
@@ -419,7 +420,7 @@ export default function AdminStarsPage() {
         </div>
       )}
 
-      {totalPages > 1 && (
+      {!showSkeleton && totalPages > 1 && (
         <div className="mt-4 flex items-center justify-center gap-2">
           <button
             onClick={() => setPage(Math.max(0, safePage - 1))}

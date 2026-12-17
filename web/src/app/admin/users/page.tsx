@@ -29,6 +29,8 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { ImageField } from '@/components/shared'
 import {  VALIDATION, ASSETS , API_CODE } from '@/lib/constants'
 import { ADMIN_USER_LABELS } from '@/lib/labels'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
+import UsersSkeleton from './UsersSkeleton'
 import md5 from 'md5'
 
 // 动画变体定义
@@ -165,6 +167,8 @@ export default function UserManagementPage() {
   const [confirmEmailChange, setConfirmEmailChange] = useState(false)
   const [expandedUsers, setExpandedUsers] = useState<Set<number>>(new Set())
   const { userInfo } = useUser()
+  const forceSkeleton = useSkeletonPreview()
+  const showSkeleton = forceSkeleton || loading
 
   // 编辑用户相关状态
   const [editModalVisible, setEditModalVisible] = useState(false)
@@ -458,24 +462,9 @@ export default function UserManagementPage() {
 
           {/* 用户列表 */}
           <div className="min-h-[90vh]">
-            {loading ? (
+            {showSkeleton ? (
               // 加载状态骨架屏
-              <div className="p-4 sm:p-6 space-y-4 sm:space-y-6 h-[400px] flex flex-col justify-center">
-                {[1, 2, 3, 4, 5].map(item => (
-                  <div key={item} className="flex animate-pulse gap-3 sm:gap-4">
-                    <div className="w-10 h-10 rounded-full bg-[rgb(var(--muted))]/50 shrink-0"></div>
-                    <div className="flex-1 grid grid-cols-4 gap-4">
-                      <div className="space-y-2">
-                        <div className="h-4 bg-[rgb(var(--muted))]/50 rounded w-24"></div>
-                        <div className="h-3 bg-[rgb(var(--muted))]/50 rounded w-20"></div>
-                      </div>
-                      <div className="h-4 bg-[rgb(var(--muted))]/50 rounded w-32 self-center"></div>
-                      <div className="h-4 bg-[rgb(var(--muted))]/50 rounded w-40 self-center hidden sm:block"></div>
-                      <div className="h-6 bg-[rgb(var(--muted))]/50 rounded w-16 self-center"></div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <UsersSkeleton />
             ) : userList.length > 0 ? (
               <div>
                 {/* 桌面端列表表头 */}

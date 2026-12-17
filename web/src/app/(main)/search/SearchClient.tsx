@@ -8,6 +8,8 @@ import { buildSearchUrl, type SearchContentType, type SearchResultItem } from '@
 import apiClient from '@/lib/utils'
 import { API_CODE } from '@/lib/constants'
 import { PageHeader, PageShell } from '@/components/shared/PageShell'
+import { SearchResultsSkeleton } from './SearchSkeleton'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
 
 interface SearchApiResponse {
   flag: boolean
@@ -121,6 +123,8 @@ export default function SearchClient() {
   const [inputValue, setInputValue] = useState(query)
   const [results, setResults] = useState<SearchResultItem[]>([])
   const [loading, setLoading] = useState(false)
+  const forceSkeleton = useSkeletonPreview()
+  const showSkeleton = forceSkeleton || (Boolean(query) && loading)
   const [error, setError] = useState('')
   // 点击「搜索」但关键词/类型未变化时，用这个计数强制重新请求
   const [reloadKey, setReloadKey] = useState(0)
@@ -241,28 +245,15 @@ export default function SearchClient() {
 
       {/* 结果区 */}
       <div className="mt-6">
-        {!query && (
+        {!query && !forceSkeleton && (
           <p className="py-10 text-center text-sm text-[rgb(var(--text-muted))]">
             输入关键词开始搜索
           </p>
         )}
 
-        {query && loading && (
-          <div className="space-y-3" aria-label="加载中">
-            {[0, 1, 2].map(item => (
-              <div
-                key={item}
-                className="rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--card))] p-4 animate-pulse"
-              >
-                <div className="h-4 w-1/3 rounded bg-[rgb(var(--border))]" />
-                <div className="mt-3 h-3 w-full rounded bg-[rgb(var(--border))]/70" />
-                <div className="mt-2 h-3 w-2/3 rounded bg-[rgb(var(--border))]/70" />
-              </div>
-            ))}
-          </div>
-        )}
+        {showSkeleton && <SearchResultsSkeleton count={3} />}
 
-        {query && !loading && error && (
+        {query && !showSkeleton && error && (
           <div className="py-10 text-center">
             <p className="text-sm text-[rgb(var(--danger))]">{error}</p>
             <button
@@ -275,13 +266,13 @@ export default function SearchClient() {
           </div>
         )}
 
-        {query && !loading && !error && results.length === 0 && (
+        {query && !showSkeleton && !error && results.length === 0 && (
           <p className="py-10 text-center text-sm text-[rgb(var(--text-muted))]">
             没有找到与「{query}」相关的内容
           </p>
         )}
 
-        {query && !loading && !error && results.length > 0 && (
+        {query && !showSkeleton && !error && results.length > 0 && (
           <>
             <p className="mb-3 text-xs text-[rgb(var(--text-muted))]">
               共 {results.length} 条结果

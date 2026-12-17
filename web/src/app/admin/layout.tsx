@@ -1,5 +1,6 @@
 // layout.tsx
 import AdminHeader from '@/components/AdminHeader'
+import SkeletonPreviewToggle from '@/components/shared/SkeletonPreviewToggle'
 
 export default function AdminLayout({
   children
@@ -9,6 +10,7 @@ export default function AdminLayout({
   return (
     <div>
       <AdminHeader>{children}</AdminHeader>
+      {process.env.NODE_ENV !== 'production' && <SkeletonPreviewToggle />}
     </div>
   )
 }

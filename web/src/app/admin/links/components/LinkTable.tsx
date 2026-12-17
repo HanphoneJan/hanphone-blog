@@ -3,7 +3,8 @@
 import Image from 'next/image'
 import { Star, Trash2, ExternalLink, Loader2, Check, X, Eye, EyeOff, FileText, Wand2, Rss } from 'lucide-react'
 import { ASSETS } from '@/lib/constants'
-import { SkeletonBlock } from '@/components/shared/Skeleton'
+import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
 import { ImageField } from '@/components/shared'
 import { LINK_TYPES } from '../types'
 import type { FriendLink, LocalInputValues } from '../types'
@@ -91,6 +92,8 @@ export function LinkTable({
   onParseApplyText,
   onDelete
 }: LinkTableProps) {
+  const forceSkeleton = useSkeletonPreview()
+
   // 获取本地输入值
   const getLocalValue = (id: number, field: string) => {
     return localInputValues[id]?.[field as keyof typeof localInputValues[number]] || ''
@@ -180,23 +183,67 @@ export function LinkTable({
     )
   }
 
-  if (loading && filteredList.length === 0) {
+  if (forceSkeleton || (loading && filteredList.length === 0)) {
     return (
-      <div className="space-y-2" aria-busy="true" aria-label="加载中">
+      <SkeletonGroup className="space-y-2" label="正在加载友链">
         {Array.from({ length: 5 }).map((_, i) => (
           <div
             key={i}
-            className="p-3 rounded-lg border border-[rgb(var(--border))] bg-[rgb(var(--card))] flex items-center gap-3"
+            className="p-3 rounded-lg border border-[rgb(var(--border))] bg-[rgb(var(--card))]"
           >
-            <SkeletonBlock className="h-10 w-10 rounded-full shrink-0" />
-            <div className="flex-1 space-y-2">
-              <SkeletonBlock className="h-4 w-40 max-w-full" />
-              <SkeletonBlock className="h-3 w-64 max-w-full" />
+            {/* 第一行：头像、名称、类型、状态、操作 */}
+            <div className="flex items-center gap-3 mb-2">
+              <SkeletonBlock className="h-8 w-8 rounded shrink-0" />
+              <div className="flex-1 min-w-0 px-2 py-1">
+                <SkeletonBlock className="h-4 w-40 max-w-full" />
+              </div>
+              <SkeletonBlock className="h-7 w-14 rounded shrink-0" />
+              <SkeletonBlock className="h-5 w-14 rounded-full shrink-0" />
+              <div className="flex items-center gap-1 shrink-0">
+                <SkeletonBlock className="h-7 w-7 rounded" />
+                <SkeletonBlock className="h-7 w-7 rounded" />
+                <SkeletonBlock className="h-7 w-7 rounded" />
+                <SkeletonBlock className="h-7 w-7 rounded" />
+              </div>
             </div>
-            <SkeletonBlock className="h-8 w-20 rounded-md shrink-0" />
+
+            {/* 第二行：URL、回访、描述 */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-1">
+              {[0, 1, 2].map(j => (
+                <div
+                  key={j}
+                  className="flex items-center gap-1 min-w-0 flex-1"
+                  style={{ minWidth: '100px' }}
+                >
+                  <SkeletonBlock className="h-3 w-8 shrink-0" />
+                  <SkeletonBlock className="h-3 w-full max-w-[180px]" />
+                </div>
+              ))}
+            </div>
+
+            {/* 第三行：昵称、RSS、截图、颜色、创建时间 */}
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-1">
+                <SkeletonBlock className="h-3 w-8" />
+                <SkeletonBlock className="h-3 w-16" />
+              </div>
+              <div className="flex items-center gap-1">
+                <SkeletonBlock className="h-3 w-3 rounded-sm" />
+                <SkeletonBlock className="h-3 w-20" />
+              </div>
+              <div className="flex items-center gap-1">
+                <SkeletonBlock className="h-3 w-8" />
+                <SkeletonBlock className="h-8 w-12 rounded" />
+              </div>
+              <div className="flex items-center gap-1">
+                <SkeletonBlock className="h-3 w-8" />
+                <SkeletonBlock className="h-4 w-4 rounded" />
+              </div>
+              <SkeletonBlock className="ml-auto h-3 w-12" />
+            </div>
           </div>
         ))}
-      </div>
+      </SkeletonGroup>
     )
   }
 

@@ -3,10 +3,12 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Key, Plus, Trash2, RefreshCw, Copy, Check, Eye, EyeOff, Loader2, X, BookOpen, ChevronDown, TerminalSquare } from 'lucide-react'
-import { McpKeySummary, McpKeyDetail, useMcpKeys } from '../../hooks/useMcpKeys'
+import { McpKeySummary, McpKeyDetail } from '../../hooks/useMcpKeys'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { showAlert } from '@/lib/Alert'
 import { isImeComposing } from '@/lib/keyboard'
+import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
 
 interface McpKeysTabProps {
   keys: McpKeySummary[]
@@ -62,6 +64,8 @@ export function McpKeysTab(props: McpKeysTabProps) {
     regenerateKey
   } = props
 
+  const forceSkeleton = useSkeletonPreview()
+  const showSkeleton = forceSkeleton || loading
   const [showCreateDialog, setShowCreateDialog] = useState(false)
   const [newKeyName, setNewKeyName] = useState('')
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null)
@@ -156,10 +160,38 @@ export function McpKeysTab(props: McpKeysTabProps) {
       </div>
 
       <div className="p-6 min-h-[90vh]">
-        {loading ? (
-          <div className="flex justify-center py-10">
-            <Loader2 className="h-8 w-8 animate-spin text-[rgb(var(--primary))]" />
-          </div>
+        {showSkeleton ? (
+          <SkeletonGroup label="MCP 密钥加载中" className="space-y-3">
+            {Array.from({ length: 3 }).map((_, index) => (
+              <div
+                key={index}
+                className="border border-[rgb(var(--border))] rounded-lg p-4 bg-[rgb(var(--bg))]"
+              >
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <SkeletonBlock className="h-4 w-4 rounded-sm flex-shrink-0" />
+                      <SkeletonBlock className="h-4 w-28" />
+                    </div>
+                    <SkeletonBlock className="h-6 w-36 rounded" />
+                  </div>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <SkeletonBlock className="h-5 w-12 rounded" />
+                    <div className="flex items-center gap-1">
+                      <SkeletonBlock className="h-7 w-7 rounded" />
+                      <SkeletonBlock className="h-7 w-7 rounded" />
+                      <SkeletonBlock className="h-7 w-7 rounded" />
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-2 flex items-center gap-3">
+                  <SkeletonBlock className="h-3 w-20" />
+                  <SkeletonBlock className="h-3 w-28" />
+                  <SkeletonBlock className="h-3 w-32" />
+                </div>
+              </div>
+            ))}
+          </SkeletonGroup>
         ) : keys.length === 0 ? (
           <div className="text-center py-10 text-[rgb(var(--text-muted))]">
             <p className="mb-2">暂无 MCP 密钥</p>

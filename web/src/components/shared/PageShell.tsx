@@ -106,21 +106,3 @@ export function LoginRequired({
 
   return <>{children}</>
 }
-
-/** 列表页通用骨架屏 */
-export function ListSkeleton({ rows = 3 }: { rows?: number }) {
-  return (
-    <div className="space-y-3" aria-label="加载中">
-      {Array.from({ length: rows }).map((_, index) => (
-        <div
-          key={index}
-          className="animate-pulse rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--card))] p-4"
-        >
-          <div className="h-4 w-1/3 rounded bg-[rgb(var(--border))]" />
-          <div className="mt-3 h-3 w-full rounded bg-[rgb(var(--border))]/70" />
-          <div className="mt-2 h-3 w-2/3 rounded bg-[rgb(var(--border))]/70" />
-        </div>
-      ))}
-    </div>
-  )
-}

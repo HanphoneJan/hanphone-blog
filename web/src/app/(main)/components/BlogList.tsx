@@ -2,10 +2,11 @@
  * 博客列表组件 - 杂志风卡片列表
  */
 
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { BlogCard } from './BlogCard'
 import { BlogListSkeleton } from './BlogSkeleton'
-import { staggerContainerVariants, skeletonVariants } from '@/components/shared/PageTransition'
+import { staggerContainerVariants } from '@/components/shared/PageTransition'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
 import type { Blog } from '../types'
 
 interface BlogListProps {
@@ -16,35 +17,29 @@ interface BlogListProps {
 }
 
 export function BlogList({ blogs, loading, visible, pageSize }: BlogListProps) {
+  const forceSkeleton = useSkeletonPreview()
+  const showSkeleton = forceSkeleton || loading
+
   return (
     <div className="space-y-4">
-      <AnimatePresence mode='wait'>
-        {loading ? (
-          <motion.div
-            key='skeleton'
-            variants={skeletonVariants}
-            initial='initial'
-            exit='exit'
-          >
-            <BlogListSkeleton count={pageSize} />
-          </motion.div>
-        ) : (
-          <motion.div
-            key='content'
-            className={`space-y-4 transition-opacity duration-500 ${
-              visible ? 'opacity-100' : 'opacity-0'
-            }`}
-            variants={staggerContainerVariants}
-            initial='initial'
-            animate='animate'
-            layout
-          >
-            {blogs.map((blog, index) => (
-              <BlogCard key={blog.id} blog={blog} index={index} />
-            ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {showSkeleton ? (
+        <BlogListSkeleton count={pageSize} />
+      ) : (
+        <motion.div
+          key='content'
+          className={`space-y-4 transition-opacity duration-500 ${
+            visible ? 'opacity-100' : 'opacity-0'
+          }`}
+          variants={staggerContainerVariants}
+          initial='initial'
+          animate='animate'
+          layout
+        >
+          {blogs.map((blog, index) => (
+            <BlogCard key={blog.id} blog={blog} index={index} />
+          ))}
+        </motion.div>
+      )}
     </div>
   )
 }

@@ -1,6 +1,8 @@
 'use client'
 
 import { Search, AlertCircle } from 'lucide-react'
+import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
 import { Project, ProjectFilters } from '../types'
 import { PROJECT_TYPES } from '../utils'
 import ProjectCard from './ProjectCard'
@@ -40,6 +42,86 @@ interface ProjectListProps {
   onDelete: (projectId: number | null) => void
 }
 
+/** 项目列表骨架：与 ProjectCard 的 12 栅格和字段区同构 */
+function ProjectListSkeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <SkeletonGroup className="space-y-4" label="正在加载项目">
+      {Array.from({ length: rows }).map((_, i) => (
+        <div
+          key={i}
+          className="bg-[rgb(var(--card))] border border-[rgb(var(--border))] lg:rounded-lg p-4"
+        >
+          <div className="grid grid-cols-12 gap-4">
+            {/* 图片区域 */}
+            <div className="col-span-12 md:col-span-3 lg:col-span-3">
+              <div className="flex flex-col items-center md:items-start">
+                <SkeletonBlock className="mb-2 h-4 w-16 self-start" />
+                <SkeletonBlock className="h-32 w-full rounded-lg md:h-36" />
+              </div>
+            </div>
+
+            {/* 内容区域 */}
+            <div className="col-span-12 md:col-span-9 lg:col-span-9">
+              <div className="space-y-4">
+                {/* 第一行：标题和类型 */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <SkeletonBlock className="h-4 w-16" />
+                    <SkeletonBlock className="h-6 w-3/4" />
+                  </div>
+                  <div className="space-y-2">
+                    <SkeletonBlock className="h-4 w-16" />
+                    <SkeletonBlock className="h-10 w-full rounded" />
+                  </div>
+                </div>
+
+                {/* 第二行：描述和链接 */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <SkeletonBlock className="h-4 w-16" />
+                    <div className="space-y-1.5">
+                      <SkeletonBlock className="h-4 w-full" />
+                      <SkeletonBlock className="h-4 w-11/12" />
+                      <SkeletonBlock className="h-4 w-2/3" />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <SkeletonBlock className="h-4 w-16" />
+                    <SkeletonBlock className="h-4 w-2/3" />
+                  </div>
+                </div>
+
+                {/* 时间信息 */}
+                <div className="flex flex-wrap gap-x-6 gap-y-1">
+                  <SkeletonBlock className="h-3 w-28" />
+                  <SkeletonBlock className="h-3 w-28" />
+                </div>
+
+                {/* 第三行：技术栈和操作按钮 */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="flex items-center gap-2">
+                    <SkeletonBlock className="h-4 w-12 shrink-0" />
+                    <div className="flex flex-1 flex-wrap gap-1.5">
+                      <SkeletonBlock className="h-6 w-14 rounded-full" />
+                      <SkeletonBlock className="h-6 w-16 rounded-full" />
+                      <SkeletonBlock className="h-6 w-16 rounded-full" />
+                    </div>
+                  </div>
+                  <div className="flex items-end justify-end gap-2">
+                    <SkeletonBlock className="h-9 w-24 rounded" />
+                    <SkeletonBlock className="h-9 w-24 rounded" />
+                    <SkeletonBlock className="h-9 w-20 rounded" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      ))}
+    </SkeletonGroup>
+  )
+}
+
 export const ProjectList = ({
   projects,
   filteredList,
@@ -72,6 +154,9 @@ export const ProjectList = ({
   onTogglePublished,
   onDelete
 }: ProjectListProps) => {
+  const forceSkeleton = useSkeletonPreview()
+  const showSkeleton = forceSkeleton || (loading && projects.length === 0)
+
   return (
     <div className="px-0 md:px-6 md:py-3 overflow-x-auto">
       {/* 统计面板 */}
@@ -164,13 +249,8 @@ export const ProjectList = ({
         </div>
       </div>
 
-      {loading && projects.length === 0 ? (
-        // 加载状态骨架屏
-        <div className="space-y-3 h-[400px] flex flex-col justify-center">
-          {[1, 2, 3, 4, 5].map(item => (
-            <div key={item} className="animate-pulse bg-[rgb(var(--hover))] rounded-lg h-48"></div>
-          ))}
-        </div>
+      {showSkeleton ? (
+        <ProjectListSkeleton />
       ) : filteredList.length > 0 ? (
         <div className="space-y-4">
           {filteredList.map((project) => {

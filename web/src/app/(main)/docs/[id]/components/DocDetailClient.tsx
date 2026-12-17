@@ -11,6 +11,8 @@ import { buildDocFileUrl } from '../../lib/docLoader'
 import ModalOverlay from '@/components/shared/ModalOverlay'
 import BgOverlay from '@/app/(main)/components/BgOverlay'
 import BookmarkButton from '@/components/BookmarkButton'
+import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
 
 import { Z_INDEX } from '@/lib/constants'
 // 动画变体定义
@@ -306,6 +308,121 @@ function SidebarTree({
   )
 }
 
+// ============ 骨架屏 ============
+
+const DETAIL_SIDEBAR_ROWS: { depth: number; folder: boolean; width: string }[] = [
+  { depth: 0, folder: true, width: 'w-24' },
+  { depth: 1, folder: false, width: 'w-28' },
+  { depth: 1, folder: false, width: 'w-20' },
+  { depth: 1, folder: false, width: 'w-24' },
+  { depth: 0, folder: true, width: 'w-20' },
+  { depth: 0, folder: true, width: 'w-16' },
+]
+
+function DocDetailSidebarSkeleton() {
+  return (
+    <nav className="p-3 space-y-0.5">
+      {DETAIL_SIDEBAR_ROWS.map((row, index) => (
+        <div
+          key={index}
+          className="doc-sidebar-item min-h-9"
+          style={{ paddingLeft: `${row.depth * 12 + 12}px` }}
+        >
+          {row.folder ? (
+            <>
+              <SkeletonBlock className="w-3 h-3 shrink-0" />
+              <SkeletonBlock className="w-3.5 h-3.5 shrink-0" />
+            </>
+          ) : (
+            <>
+              <span className="w-3 shrink-0" />
+              <SkeletonBlock className="w-3.5 h-3.5 shrink-0" />
+            </>
+          )}
+          <SkeletonBlock className={`h-4 ${row.width} max-w-full`} />
+        </div>
+      ))}
+    </nav>
+  )
+}
+
+function DocDetailContentSkeleton({ isPdf }: { isPdf: boolean }) {
+  if (isPdf) {
+    return (
+      <div
+        className="w-full border border-[rgb(var(--border))] rounded-lg overflow-hidden"
+        style={{ height: 'calc(100dvh - 220px)' }}
+      >
+        <SkeletonBlock className="h-full w-full rounded-none" />
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="space-y-3">
+        <SkeletonBlock className="h-5 w-1/2" />
+        <SkeletonBlock className="h-4 w-full" />
+        <SkeletonBlock className="h-4 w-11/12" />
+        <SkeletonBlock className="h-4 w-4/5" />
+      </div>
+      <div className="space-y-3">
+        <SkeletonBlock className="h-5 w-2/5" />
+        <SkeletonBlock className="h-4 w-full" />
+        <SkeletonBlock className="h-4 w-full" />
+        <SkeletonBlock className="h-4 w-3/4" />
+      </div>
+      <SkeletonBlock className="h-32 w-full rounded-lg" />
+      <div className="space-y-3">
+        <SkeletonBlock className="h-4 w-full" />
+        <SkeletonBlock className="h-4 w-5/6" />
+        <SkeletonBlock className="h-4 w-2/3" />
+      </div>
+    </div>
+  )
+}
+
+function DocDetailSkeleton({ isPdf }: { isPdf: boolean }) {
+  return (
+    <div className="flex flex-col" style={{ height: 'calc(100dvh - 56px)' }}>
+      <BgOverlay opacity={0.5} />
+
+      <main className="flex-1 w-full relative z-30 overflow-hidden">
+        <SkeletonGroup
+          className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-0 h-full"
+          label="正在加载文档"
+        >
+          {/* 左侧：桌面端文件树 */}
+          <aside className="hidden lg:flex flex-col h-full overflow-y-auto scrollbar-thin border-r border-[rgb(var(--border))] py-6">
+            <div className="px-4">
+              <div className="inline-flex items-center gap-1.5">
+                <SkeletonBlock className="h-4 w-4 shrink-0" />
+                <SkeletonBlock className="h-4 w-16" />
+              </div>
+            </div>
+            <DocDetailSidebarSkeleton />
+          </aside>
+
+          {/* 右侧：文件阅读区 */}
+          <div className="h-full overflow-y-auto scrollbar-thin py-6 px-4 sm:px-8 lg:px-10 xl:px-14">
+            <article className="max-w-3xl mx-auto">
+              <header className="mb-1 pb-2 border-b border-[rgb(var(--border))]">
+                <SkeletonBlock className="mb-3 h-9 sm:h-10 w-2/3" />
+                <div className="mb-3 flex items-center gap-3 h-5">
+                  <SkeletonBlock className="h-4 w-4 shrink-0" />
+                  <SkeletonBlock className="h-4 w-12" />
+                </div>
+              </header>
+
+              <DocDetailContentSkeleton isPdf={isPdf} />
+            </article>
+          </div>
+        </SkeletonGroup>
+      </main>
+    </div>
+  )
+}
+
 // ============ 组件 ============
 
 interface DocDetailClientProps {
@@ -322,6 +439,8 @@ export default function DocDetailClient({ docId, docList, initialDoc }: DocDetai
   const contentRef = useRef<HTMLDivElement>(null)
   const scrollDirRef = useRef<'up' | 'down'>('up')
   const [fabVisible, setFabVisible] = useState(true)
+  const forceSkeleton = useSkeletonPreview()
+  const showSkeleton = forceSkeleton || loading
 
   // 切换文档时重置阅读区滚动
   // Next.js 路由只重置 window 滚动，不会重置内部 overflow-y-auto 容器
@@ -412,12 +531,9 @@ export default function DocDetailClient({ docId, docList, initialDoc }: DocDetai
     return () => el.removeEventListener('scroll', onScroll)
   }, [])
 
-  if (loading) {
-    return (
-      <div className="flex-1 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[rgb(var(--primary))]" />
-      </div>
-    )
+  if (showSkeleton) {
+    const docType = (doc?.meta.type || currentMeta?.type || '').replace(/^\./, '')
+    return <DocDetailSkeleton isPdf={docType === 'pdf'} />
   }
 
   if (!doc) {

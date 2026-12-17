@@ -8,6 +8,8 @@ import { showAlert } from '@/lib/Alert'
 import ModalOverlay from '@/components/shared/ModalOverlay'
 import { COMMON_LABELS } from '@/lib/labels'
 import { isImeComposing } from '@/lib/keyboard'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
+import DocsSkeleton from './DocsSkeleton'
 import {
   FileText,
   Trash2,
@@ -161,6 +163,8 @@ export default function DocManagementPage() {
   const [docs, setDocs] = useState<DocItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const forceSkeleton = useSkeletonPreview()
+  const showSkeleton = forceSkeleton || loading
   const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState<'createTime' | 'viewCount'>('createTime')
 
@@ -461,7 +465,7 @@ export default function DocManagementPage() {
       } else {
         showAlert(result.message || '更新失败')
       }
-    } catch (err) {
+    } catch {
       showAlert('更新失败')
     } finally {
       setLoading(false)
@@ -489,7 +493,7 @@ export default function DocManagementPage() {
       } else {
         showAlert(result.message || '删除失败')
       }
-    } catch (err) {
+    } catch {
       showAlert('删除失败')
     } finally {
       setLoading(false)
@@ -511,7 +515,7 @@ export default function DocManagementPage() {
       } else {
         showAlert('操作失败')
       }
-    } catch (err) {
+    } catch {
       showAlert('操作失败')
     }
   }
@@ -529,7 +533,7 @@ export default function DocManagementPage() {
       } else {
         showAlert('操作失败')
       }
-    } catch (err) {
+    } catch {
       showAlert('操作失败')
     }
   }
@@ -781,13 +785,8 @@ export default function DocManagementPage() {
             )}
 
             {/* 文件列表 */}
-            {loading ? (
-              <div className="bg-[rgb(var(--card))]/60 rounded-lg shadow overflow-hidden border border-[rgb(var(--border))] mt-3" style={{ backgroundColor: 'rgb(var(--card))', borderColor: 'rgb(var(--border))' }}>
-                <div className="px-4 py-2 text-center text-[rgb(var(--text-muted))]">
-                  <Loader2 className="animate-spin h-5 w-5 mx-auto mb-2 text-[rgb(var(--text-muted))]" />
-                  加载中...
-                </div>
-              </div>
+            {showSkeleton ? (
+              <DocsSkeleton />
             ) : searchQuery ? (
               // 搜索模式：显示全局搜索结果
               filteredDocs.length === 0 ? (

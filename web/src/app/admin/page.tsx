@@ -1,14 +1,16 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { motion, AnimatePresence, type Variants } from 'framer-motion'
+import { motion, type Variants } from 'framer-motion'
 import dynamic from 'next/dynamic'
 import { ENDPOINTS } from '@/lib/api'
 import { BarChart3, FileText, ThumbsUp, MessageSquare, Eye, MapPin, Globe2, List, Trash2 } from 'lucide-react'
 import { API_CODE } from '@/lib/constants'
 import apiClient from '@/lib/utils' // 导入axios实例
 import ConfirmDialog from '@/components/shared/ConfirmDialog'
+import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
 import { alertSuccess } from '@/lib/Alert'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
 
 // 图表组件懒加载（echarts 体积大，避免进首屏）
 const BlogChart = dynamic(() => import('@/components/charts/BlogChart').then((m) => m.default), { ssr: false })
@@ -61,6 +63,70 @@ interface StatData {
   icon: React.ReactNode
 }
 
+const CHART_BAR_HEIGHTS = [
+  'h-[42%]',
+  'h-[66%]',
+  'h-[54%]',
+  'h-[82%]',
+  'h-[72%]',
+  'h-[90%]',
+  'h-[60%]',
+  'h-[76%]',
+  'h-[48%]',
+  'h-[68%]',
+  'h-[86%]',
+  'h-[58%]',
+]
+
+function ChartBarSkeleton() {
+  return (
+    <SkeletonGroup className="flex h-full w-full flex-col gap-3" label="正在加载网站数据统计">
+      <div className="flex flex-wrap items-center gap-3">
+        {[0, 1, 2, 3].map((key) => (
+          <SkeletonBlock key={key} className="h-3 w-14" />
+        ))}
+      </div>
+      <div className="flex min-h-0 flex-1 items-end gap-1.5 sm:gap-3">
+        {CHART_BAR_HEIGHTS.map((height, index) => (
+          <SkeletonBlock key={index} className={`flex-1 rounded-t ${height}`} />
+        ))}
+      </div>
+    </SkeletonGroup>
+  )
+}
+
+function ChartPieSkeleton() {
+  return (
+    <SkeletonGroup
+      className="flex h-full w-full items-center justify-center gap-4 sm:gap-6"
+      label="正在加载分布图表"
+    >
+      <SkeletonBlock className="h-28 w-28 shrink-0 rounded-full sm:h-32 sm:w-32 lg:h-40 lg:w-40" />
+      <div className="space-y-3">
+        {[0, 1, 2].map((key) => (
+          <div key={key} className="flex items-center gap-2">
+            <SkeletonBlock className="h-2.5 w-2.5 rounded-full" />
+            <SkeletonBlock className="h-3 w-16 sm:w-20" />
+          </div>
+        ))}
+      </div>
+    </SkeletonGroup>
+  )
+}
+
+function ChartMapSkeleton() {
+  return (
+    <SkeletonGroup className="relative h-full w-full" label="正在加载访客分布地图">
+      <SkeletonBlock className="absolute left-[8%] top-[18%] h-[30%] w-[24%] rounded-[45%]" />
+      <SkeletonBlock className="absolute left-[28%] top-[30%] h-[26%] w-[18%] rounded-[45%]" />
+      <SkeletonBlock className="absolute left-[44%] top-[14%] h-[32%] w-[30%] rounded-[45%]" />
+      <SkeletonBlock className="absolute left-[64%] top-[38%] h-[24%] w-[18%] rounded-[45%]" />
+      <SkeletonBlock className="absolute left-[18%] top-[58%] h-[20%] w-[20%] rounded-[45%]" />
+      <SkeletonBlock className="absolute left-[60%] top-[62%] h-[18%] w-[16%] rounded-[45%]" />
+    </SkeletonGroup>
+  )
+}
+
 export default function DashboardPage() {
   // 状态管理 - 默认选中访问量卡片（索引0）
   const [stats, setStats] = useState<StatData[]>([
@@ -71,7 +137,6 @@ export default function DashboardPage() {
   ])
   const [selectedCard, setSelectedCard] = useState(0) // 默认选中访问量卡片
   const [loading, setLoading] = useState(true)
-  const [isClient, setIsClient] = useState(false)
   const [screenWidth, setScreenWidth] = useState<number | null>(null) // 初始为null，表示未获取到实际宽度
   const [visitorOverview, setVisitorOverview] = useState<any>(null)
   const [visitorIpList, setVisitorIpList] = useState<any[]>([])
@@ -83,10 +148,11 @@ export default function DashboardPage() {
   const [visitorOrder, setVisitorOrder] = useState<'asc' | 'desc'>('desc')
   const [visitorRefreshKey, setVisitorRefreshKey] = useState(0)
   const [visitorClearConfirm, setVisitorClearConfirm] = useState(false)
+  const forceSkeleton = useSkeletonPreview()
+  const showSkeleton = forceSkeleton || loading
 
   // 检测客户端环境并设置初始屏幕宽度
   useEffect(() => {
-    setIsClient(true)
     // 仅在客户端设置屏幕宽度
     setScreenWidth(window.innerWidth)
 
@@ -242,41 +308,22 @@ export default function DashboardPage() {
   }
 
   // 生成骨架屏元素
-  const renderSkeleton = (index: number) => {
+  const renderSkeleton = () => {
     // 使用默认值或根据实际屏幕尺寸调整
     const currentWidth = screenWidth || 1200
-    const iconSize = currentWidth < 640 ? 'h-4 w-4' : 'h-5 w-5'
     const titleWidth = currentWidth < 640 ? 'w-20' : 'w-24'
     const valueWidth = currentWidth < 640 ? 'w-28' : 'w-32'
     const valueHeight = currentWidth < 640 ? 'h-7' : 'h-8'
 
-    // 根据索引获取对应图标
-    const getIcon = () => {
-      switch (index) {
-        case 0:
-          return <Eye className={iconSize} />
-        case 1:
-          return <FileText className={iconSize} />
-        case 2:
-          return <ThumbsUp className={iconSize} />
-        case 3:
-          return <MessageSquare className={iconSize} />
-        default:
-          return null
-      }
-    }
-
     return (
-      <div className="space-y-3 animate-pulse h-full flex flex-col justify-center">
-        <div
-          className={`${iconSize} bg-[rgb(var(--muted))] rounded ${
-            index === selectedCard ? 'text-[rgb(var(--primary))]' : ''
-          }`}
-        >
-          {getIcon()}
+      <div className="h-full flex flex-col justify-between" aria-hidden="true">
+        <div>
+          <SkeletonBlock className="h-5 w-5" />
         </div>
-        <div className={`h-4 bg-[rgb(var(--muted))] rounded ${titleWidth}`}></div>
-        <div className={`${valueHeight} bg-[rgb(var(--muted))] rounded ${valueWidth} mt-auto`}></div>
+        <div className="mt-2">
+          <SkeletonBlock className={`h-4 sm:h-5 ${titleWidth}`} />
+          <SkeletonBlock className={`mt-1 sm:mt-2 ${valueHeight} ${valueWidth}`} />
+        </div>
       </div>
     )
   }
@@ -311,7 +358,7 @@ export default function DashboardPage() {
                 key={index}
                 onClick={() => selectCard(index)}
                 className={`bg-[rgb(var(--card))] backdrop-blur-sm rounded-xl shadow-sm border border-[rgb(var(--border))] p-4 sm:p-5 md:p-6 cursor-pointer transition-all duration-150 hover:shadow-lg hover:border-[rgb(var(--primary))]/30 ${
-                  loading
+                  showSkeleton
                     ? index === selectedCard
                       ? 'ring-2 ring-[rgb(var(--primary))] border-[rgb(var(--primary))]/30'
                       : 'hover:border-[rgb(var(--border))]'
@@ -323,8 +370,8 @@ export default function DashboardPage() {
                 variants={cardVariants}
                 whileTap={{ scale: 0.98 }}
               >
-                {loading ? (
-                  renderSkeleton(index)
+                {showSkeleton ? (
+                  renderSkeleton()
                 ) : (
                   <div className="h-full flex flex-col justify-between">
                     <div>{item.icon}</div>
@@ -351,9 +398,11 @@ export default function DashboardPage() {
             <h2 className="text-lg sm:text-xl font-semibold text-[rgb(var(--primary))]">网站数据统计</h2>
           </div>
           <div className="w-full overflow-hidden" style={chartContainerStyle}>
-            {screenWidth !== null && ( // 只在获取到实际屏幕宽度后渲染图表
+            {showSkeleton ? (
+              <ChartBarSkeleton />
+            ) : screenWidth !== null ? ( // 只在获取到实际屏幕宽度后渲染图表
               <BlogChart psMsg={selectedCard} style={{ width: '100%', height: '100%' }} />
-            )}
+            ) : null}
           </div>
         </motion.div>
 
@@ -368,7 +417,11 @@ export default function DashboardPage() {
               <h2 className="text-base sm:text-lg font-semibold text-[rgb(var(--primary))]">标签分布</h2>
             </div>
             <div className="w-full overflow-hidden" style={smallChartContainerStyle}>
-              {screenWidth !== null && <TagChart style={{ width: '100%', height: '100%' }} />}
+              {showSkeleton ? (
+                <ChartPieSkeleton />
+              ) : screenWidth !== null ? (
+                <TagChart style={{ width: '100%', height: '100%' }} />
+              ) : null}
             </div>
           </motion.div>
 
@@ -381,7 +434,11 @@ export default function DashboardPage() {
               <h2 className="text-base sm:text-lg font-semibold text-[rgb(var(--primary))]">类型分布</h2>
             </div>
             <div className="w-full overflow-hidden" style={smallChartContainerStyle}>
-              {screenWidth !== null && <TypeChart style={{ width: '100%', height: '100%' }} />}
+              {showSkeleton ? (
+                <ChartPieSkeleton />
+              ) : screenWidth !== null ? (
+                <TypeChart style={{ width: '100%', height: '100%' }} />
+              ) : null}
             </div>
           </motion.div>
 
@@ -394,7 +451,11 @@ export default function DashboardPage() {
               <h2 className="text-base sm:text-lg font-semibold text-[rgb(var(--primary))]">访问者分布</h2>
             </div>
             <div className="w-full overflow-hidden" style={smallChartContainerStyle}>
-              {screenWidth !== null && <VisitorMap style={{ width: '100%', height: '100%' }} />}
+              {showSkeleton ? (
+                <ChartMapSkeleton />
+              ) : screenWidth !== null ? (
+                <VisitorMap style={{ width: '100%', height: '100%' }} />
+              ) : null}
             </div>
           </motion.div>
         </div>
@@ -424,7 +485,11 @@ export default function DashboardPage() {
             </div>
           )}
           <div className="w-full overflow-hidden" style={chartContainerStyle}>
-            {screenWidth !== null && <VisitorWorldMap style={{ width: '100%', height: '100%' }} refreshKey={visitorRefreshKey} />}
+            {showSkeleton ? (
+              <ChartMapSkeleton />
+            ) : screenWidth !== null ? (
+              <VisitorWorldMap style={{ width: '100%', height: '100%' }} refreshKey={visitorRefreshKey} />
+            ) : null}
           </div>
 
           {/* IP 明细：筛选 + 排序 + 分页 */}

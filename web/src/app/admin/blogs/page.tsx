@@ -3,7 +3,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence, type Variants } from 'framer-motion'
 import { FolderOpen } from 'lucide-react'
-import { SkeletonBlock } from '@/components/shared/Skeleton'
+import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
 import { ENDPOINTS } from '@/lib/api'
 import apiClient from '@/lib/utils'
 import { showAlert } from '@/lib/Alert'
@@ -63,6 +64,7 @@ const cardVariants: Variants = {
 }
 
 export default function BlogManagementPage() {
+  const forceSkeleton = useSkeletonPreview()
   // 删除时是否同步删除封面图
   const { syncDeleteImage, setSyncDeleteImage } = useSyncDeleteImage()
 
@@ -394,7 +396,55 @@ export default function BlogManagementPage() {
 
         {/* 博客卡片 - 移动端 */}
         <AnimatePresence>
-          {blogList.length > 0 ? (
+          {forceSkeleton || (loading && blogList.length === 0) ? (
+            <SkeletonGroup label="正在加载博客列表">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="lg:hidden p-4 border-b border-[rgb(var(--border))] last:border-0"
+                >
+                  {/* 首行：标题、描述和操作按钮 */}
+                  <div className="flex justify-between items-start mb-3">
+                    <div className="flex-1 min-w-0">
+                      <SkeletonBlock className="h-6 w-3/4" />
+                      <div className="mt-1 space-y-1">
+                        <SkeletonBlock className="h-5 w-full" />
+                        <SkeletonBlock className="h-5 w-2/3" />
+                      </div>
+                    </div>
+                    <div className="flex gap-1 ml-2 shrink-0">
+                      <SkeletonBlock className="h-7 w-7 rounded-lg" />
+                      <SkeletonBlock className="h-7 w-7 rounded-lg" />
+                      <SkeletonBlock className="h-7 w-7 rounded-lg" />
+                    </div>
+                  </div>
+
+                  {/* 第二行：首图、分类、状态 */}
+                  <div className="flex items-center gap-3 mb-3">
+                    <SkeletonBlock className="w-16 h-12 rounded-md shrink-0" />
+                    <div className="flex-1 flex flex-wrap gap-2 items-center">
+                      <SkeletonBlock className="h-6 w-14 rounded-md" />
+                      <SkeletonBlock className="h-6 w-12 rounded-md" />
+                      <SkeletonBlock className="h-6 w-20 rounded-full" />
+                      <SkeletonBlock className="h-6 w-20 rounded-full" />
+                      <SkeletonBlock className="h-6 w-16 rounded-md" />
+                    </div>
+                  </div>
+
+                  {/* 第三行：标签 */}
+                  <div className="mb-3 flex flex-wrap gap-1">
+                    <SkeletonBlock className="h-6 w-14 rounded-full" />
+                    <SkeletonBlock className="h-6 w-12 rounded-full" />
+                  </div>
+
+                  {/* 第四行：更新时间 */}
+                  <div className="text-xs pt-2 border-t border-[rgb(var(--border))]">
+                    <SkeletonBlock className="h-4 w-40" />
+                  </div>
+                </div>
+              ))}
+            </SkeletonGroup>
+          ) : blogList.length > 0 ? (
             blogList.map((blog, index) => (
               <motion.div
                 key={blog.id}
@@ -423,19 +473,6 @@ export default function BlogManagementPage() {
                 />
               </motion.div>
             ))
-          ) : loading ? (
-            <div className="space-y-3 lg:hidden">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="bg-[rgb(var(--card))] backdrop-blur-sm rounded-xl shadow-sm border border-[rgb(var(--border))] p-4 space-y-3"
-                >
-                  <SkeletonBlock className="h-40 w-full rounded-lg" />
-                  <SkeletonBlock className="h-4 w-3/4" />
-                  <SkeletonBlock className="h-3 w-1/2" />
-                </div>
-              ))}
-            </div>
           ) : (
             <motion.div 
               className="text-center min-h-[90vh] py-12 text-[rgb(var(--text-muted))] dark:text-[rgb(var(--text-muted))]"

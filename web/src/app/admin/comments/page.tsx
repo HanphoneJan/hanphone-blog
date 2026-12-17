@@ -11,6 +11,8 @@ import { showAlert } from '@/lib/Alert'
 import {  ASSETS , API_CODE } from '@/lib/constants'
 import { ADMIN_COMMENT_LABELS } from '@/lib/labels'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
+import CommentsSkeleton from './CommentsSkeleton'
 
 // 动画变体定义
 const pageVariants: Variants = {
@@ -20,18 +22,6 @@ const pageVariants: Variants = {
     transition: {
       staggerChildren: 0.1,
       delayChildren: 0.1
-    }
-  }
-}
-
-const fadeInUpVariants: Variants = {
-  hidden: { opacity: 0, y: 20 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: {
-      duration: 0.5,
-      ease: [0.25, 0.1, 0.25, 1]
     }
   }
 }
@@ -90,6 +80,8 @@ export default function CommentsPage() {
   // 分页状态
   const [currentPage, setCurrentPage] = useState(1)
   const pageSize = 20
+  const forceSkeleton = useSkeletonPreview()
+  const showSkeleton = forceSkeleton || loading
 
   // 获取评论列表（后端限制200条，前端本地分页）
   const getCommentList = useCallback(async () => {
@@ -295,13 +287,8 @@ export default function CommentsPage() {
 
           {/* 评论列表内容 */}
           <div className="p-3 md:p-6 min-h-[90vh]">
-            {loading ? (
-              // 加载状态骨架屏
-              <div className="space-y-3 h-[400px] flex flex-col justify-center">
-                {[1, 2, 3, 4, 5].map(item => (
-                  <div key={item} className="animate-pulse bg-[rgb(var(--muted))]/50 rounded-lg h-16"></div>
-                ))}
-              </div>
+            {showSkeleton ? (
+              <CommentsSkeleton />
             ) : paginatedComments.length > 0 ? (
               <div className="">
                 {paginatedComments.map(comment => (
@@ -387,7 +374,7 @@ export default function CommentsPage() {
             )}
 
             {/* 分页组件 */}
-            {filteredCommentList.length > 0 && (
+            {!showSkeleton && filteredCommentList.length > 0 && (
               <div className="mt-4 flex items-center justify-between border-t border-[rgb(var(--border))] pt-3">
                 <div className="text-sm text-[rgb(var(--muted))]">
                   显示 {(currentPage - 1) * pageSize + 1} - {Math.min(currentPage * pageSize, filteredCommentList.length)} 条，共 {filteredCommentList.length} 条
@@ -445,12 +432,6 @@ export default function CommentsPage() {
         onCancel={() => setDeleteConfirm(null)}
       />
 
-      {/* 全局加载指示器 */}
-      {loading && (
-        <div className="fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-40">
-          <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-[rgb(var(--primary))]"></div>
-        </div>
-      )}
     </motion.div>
   )
 }

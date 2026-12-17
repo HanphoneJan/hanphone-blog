@@ -8,6 +8,8 @@ import apiClient from '@/lib/utils' // 导入apiClient
 import { showAlert } from '@/lib/Alert'
 import { ADMIN_TAG_LABELS, COMMON_LABELS } from '@/lib/labels'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
+import TagsSkeleton from './TagsSkeleton'
 
 import { API_CODE } from '@/lib/constants'
 // 动画变体定义
@@ -79,6 +81,8 @@ export default function TagsManagementPage() {
   const [formName, setFormName] = useState('')
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null)
   const [searchKeyword, setSearchKeyword] = useState('')
+  const forceSkeleton = useSkeletonPreview()
+  const showSkeleton = forceSkeleton || loading
 
   // 获取标签列表（使用useCallback优化）
   const getFullTagList = useCallback(async () => {
@@ -248,13 +252,9 @@ export default function TagsManagementPage() {
 
           {/* 标签列表区域 */}
           <div className="p-3 min-h-[90vh]">
-            {loading ? (
+            {showSkeleton ? (
               // 加载状态骨架屏
-              <div className="space-y-4 h-[400px] flex flex-col justify-center">
-                {[1, 2, 3, 4, 5, 6].map(item => (
-                  <div key={item} className="animate-pulse bg-[rgb(var(--muted))]/50 rounded-lg h-24"></div>
-                ))}
-              </div>
+              <TagsSkeleton />
             ) : filteredTagList.length > 0 ? (
               // 标签网格布局（响应式设计）
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2">
@@ -413,12 +413,6 @@ export default function TagsManagementPage() {
         onCancel={() => setConfirmDelete(null)}
       />
 
-      {/* 全局加载指示器 */}
-      {loading && (
-        <div className="fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-40">
-          <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-blue-500" style={{ borderColor: 'rgb(var(--primary))' }}></div>
-        </div>
-      )}
     </motion.div>
   )
 }

@@ -1,14 +1,16 @@
 'use client'
 
 import { useEffect, useCallback, useState, useRef } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import BgOverlay from '@/app/(main)/components/BgOverlay'
 import { useUser } from '@/contexts/UserContext'
 import { useEssays, useInfiniteScroll, useEssayActions, useFileGallery } from './hooks'
 import { EssayCard, EssaySkeleton, EssayEmpty, ImageZoomModal, LoadMore } from './components'
 import type { Essay } from './types'
-import { staggerContainerVariants, skeletonVariants, cardVariants } from '@/components/shared/PageTransition'
+import { staggerContainerVariants, cardVariants } from '@/components/shared/PageTransition'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { SkeletonGroup } from '@/components/shared/Skeleton'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
 
 interface EssayClientProps {
   initialEssays?: Essay[]
@@ -41,6 +43,8 @@ export default function EssayClient({ initialEssays }: EssayClientProps) {
   const visibleObserverRef = useRef<IntersectionObserver | null>(null)
 
   const isMobile = screenWidth < 768
+  const forceSkeleton = useSkeletonPreview()
+  const showSkeleton = forceSkeleton || state.loading
 
   // 监听屏幕尺寸
   useEffect(() => {
@@ -50,10 +54,13 @@ export default function EssayClient({ initialEssays }: EssayClientProps) {
     return () => window.removeEventListener('resize', handleResize)
   }, [])
 
-  // 初始化加载
+  // 初始化加载：SSR 已带初始数据时跳过首屏请求，避免骨架屏闪现；
+  // 无限滚动的 loadMore 仍由 useInfiniteScroll 正常触发。
+  const hasInitialEssays = Boolean(initialEssays && initialEssays.length > 0)
   useEffect(() => {
+    if (hasInitialEssays) return
     getEssayList()
-  }, [getEssayList])
+  }, [getEssayList, hasInitialEssays])
 
   // 处理评论输入变化
   const handleCommentChange = useCallback((essayId: number, value: string) => {
@@ -208,55 +215,45 @@ export default function EssayClient({ initialEssays }: EssayClientProps) {
       <main className="flex-1 w-full mx-auto lg:py-0 relative z-10 px-0 md:px-6 lg:px-8 page-transition">
         <div className="max-w-5xl mx-auto">
           <div className="space-y-0">
-            <AnimatePresence mode='wait'>
-              {state.loading ? (
-                <motion.div
-                  key='skeleton'
-                  variants={skeletonVariants}
-                  initial='initial'
-                  exit='exit'
-                >
-                  <div className="space-y-0">
-                    {[1, 2, 3].map(item => (
-                      <EssaySkeleton key={item} isMobile={isMobile} />
-                    ))}
-                  </div>
-                </motion.div>
-              ) : state.essays.length > 0 ? (
-                <motion.div
-                  key='content'
-                  variants={staggerContainerVariants}
-                  initial='initial'
-                  animate='animate'
-                >
-                  {state.essays.map((essay) => (
-                    <motion.div key={essay.id} id={essay.id.toString()} variants={cardVariants} className='essay-card scroll-mt-14'>
-                      <EssayCard
-                        essay={essay}
-                        isMobile={isMobile}
-                        userInfo={userInfo}
-                        administrator={administrator}
-                        commentInput={state.commentInputs[essay.id] || ''}
-                        replyInputs={state.replyInputs}
-                        showReplyBox={state.showReplyBox}
-                        onToggleLike={toggleLike}
-                        onSubmitComment={submitComment}
-                        onSubmitReply={handleSubmitReply}
-                        onDeleteComment={handleRequestDeleteComment}
-                        onCommentChange={handleCommentChange}
-                        onReplyChange={handleReplyChange}
-                        onToggleReplyBox={toggleReplyBox}
-                        openFile={openFile}
-                      />
-                    </motion.div>
-                  ))}
-                </motion.div>
-              ) : (
-                <motion.div key='empty' variants={cardVariants} initial='initial' animate='animate'>
-                  <EssayEmpty isMobile={isMobile} />
-                </motion.div>
-              )}
-            </AnimatePresence>
+            {showSkeleton ? (
+              <SkeletonGroup className="space-y-0" label="正在加载随笔">
+                {[1, 2, 3].map(item => (
+                  <EssaySkeleton key={item} />
+                ))}
+              </SkeletonGroup>
+            ) : state.essays.length > 0 ? (
+              <motion.div
+                variants={staggerContainerVariants}
+                initial='initial'
+                animate='animate'
+              >
+                {state.essays.map((essay) => (
+                  <motion.div key={essay.id} id={essay.id.toString()} variants={cardVariants} className='essay-card scroll-mt-14'>
+                    <EssayCard
+                      essay={essay}
+                      isMobile={isMobile}
+                      userInfo={userInfo}
+                      administrator={administrator}
+                      commentInput={state.commentInputs[essay.id] || ''}
+                      replyInputs={state.replyInputs}
+                      showReplyBox={state.showReplyBox}
+                      onToggleLike={toggleLike}
+                      onSubmitComment={submitComment}
+                      onSubmitReply={handleSubmitReply}
+                      onDeleteComment={handleRequestDeleteComment}
+                      onCommentChange={handleCommentChange}
+                      onReplyChange={handleReplyChange}
+                      onToggleReplyBox={toggleReplyBox}
+                      openFile={openFile}
+                    />
+                  </motion.div>
+                ))}
+              </motion.div>
+            ) : (
+              <motion.div variants={cardVariants} initial='initial' animate='animate'>
+                <EssayEmpty isMobile={isMobile} />
+              </motion.div>
+            )}
 
             <LoadMore ref={loadMoreRef} hasMore={hasMore} isLoading={isLoadingMore} />
           </div>

@@ -2,6 +2,8 @@
 
 import { MessageSquare, Plus, Trash2, Edit3 } from 'lucide-react'
 import { Evaluation } from '../../types'
+import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
 
 interface EvaluationsTabProps {
   evaluations: Evaluation[]
@@ -12,6 +14,8 @@ interface EvaluationsTabProps {
 }
 
 export function EvaluationsTab({ evaluations, loading, onAdd, onEdit, onDelete }: EvaluationsTabProps) {
+  const forceSkeleton = useSkeletonPreview()
+  const showSkeleton = forceSkeleton || loading
   return (
     <div className="bg-[rgb(var(--card))] backdrop-blur-sm rounded-b-xl shadow-sm border border-[rgb(var(--border))] border-t-0 overflow-hidden">
       <div className="py-3 px-6 border-b border-[rgb(var(--border))] flex justify-between items-center">
@@ -29,10 +33,22 @@ export function EvaluationsTab({ evaluations, loading, onAdd, onEdit, onDelete }
       </div>
 
       <div className="p-2 lg:p-4 min-h-[90vh]">
-        {loading ? (
-          <div className="flex justify-center py-10">
-            <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-[rgb(var(--primary))]"></div>
-          </div>
+        {showSkeleton ? (
+          <SkeletonGroup label="评价加载中" className="space-y-3">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div
+                key={index}
+                className="bg-[rgb(var(--card))] rounded-lg border border-[rgb(var(--border))] p-3 relative"
+              >
+                <SkeletonBlock className="absolute top-3 right-3 h-4 w-4 rounded-sm" />
+                <SkeletonBlock className="absolute top-3 right-10 h-4 w-4 rounded-sm" />
+                <div className="pl-2 border-l-2 border-[rgb(var(--primary))] space-y-2">
+                  <SkeletonBlock className="h-4 w-full" />
+                  <SkeletonBlock className="h-4 w-2/3" />
+                </div>
+              </div>
+            ))}
+          </SkeletonGroup>
         ) : evaluations.length === 0 ? (
           <div className="text-center py-10 text-[rgb(var(--text-muted))]">暂无评价数据</div>
         ) : (

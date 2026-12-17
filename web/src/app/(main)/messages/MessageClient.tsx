@@ -10,6 +10,8 @@ import { useMessages, type Message } from './hooks/useMessages'
 import BgOverlay from '@/app/(main)/components/BgOverlay'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import EmojiPicker from '@/components/shared/EmojiPicker'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
+import { MessagesSkeleton } from './MessageSkeleton'
 import './message.css'
 
 // ============================================
@@ -229,18 +231,6 @@ const MsgTextarea = forwardRef<HTMLTextAreaElement, MsgTextareaProps>(({
 MsgTextarea.displayName = 'MsgTextarea'
 
 
-/** 骨架屏组件 */
-const MessageSkeleton = () => (
-  <div className="flex gap-3 py-3">
-    <div className="msg-skeleton w-10 h-10 shrink-0 rounded-full" />
-    <div className="flex-1 space-y-2 pt-1">
-      <div className="msg-skeleton h-3.5 w-20" />
-      <div className="msg-skeleton h-3 w-full" />
-      <div className="msg-skeleton h-3 w-16" />
-    </div>
-  </div>
-)
-
 /** 空状态组件 */
 const EmptyState = () => (
   <div className="msg-empty">
@@ -285,6 +275,8 @@ const MsgCorner = ({ position }: { position: 'tl' | 'tr' | 'bl' | 'br' }) => {
 export default function MessageClient() {
   const { userInfo, administrator } = useUser()
   const { messages, loading, publish, reply, remove } = useMessages(userInfo, administrator)
+  const forceSkeleton = useSkeletonPreview()
+  const showSkeleton = forceSkeleton || loading
 
   // 表单状态
   const [messageForm, setMessageForm] = useState({ content: '' })
@@ -738,28 +730,19 @@ export default function MessageClient() {
           </div>
 
           {/* 加载状态 */}
-          <AnimatePresence mode="wait">
-            {loading ? (
-              <div className="py-2" key="skeleton">
-                {[1, 2].map(item => (
-                  <MessageSkeleton key={item} />
-                ))}
-              </div>
-            ) : messages.length > 0 ? (
-              <motion.ul
-                key="list"
-                variants={listContainerVariants}
-                initial="initial"
-                animate="animate"
-              >
-                {messages.map(message => renderMessageItem(message))}
-              </motion.ul>
-            ) : (
-              <div key="empty">
-                <EmptyState />
-              </div>
-            )}
-          </AnimatePresence>
+          {showSkeleton ? (
+            <MessagesSkeleton isMobile={isMobile} isAdmin={administrator} />
+          ) : messages.length > 0 ? (
+            <motion.ul
+              variants={listContainerVariants}
+              initial="initial"
+              animate="animate"
+            >
+              {messages.map(message => renderMessageItem(message))}
+            </motion.ul>
+          ) : (
+            <EmptyState />
+          )}
         </motion.div>
       </main>
 

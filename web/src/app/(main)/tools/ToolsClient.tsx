@@ -1,11 +1,13 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { motion, type Variants } from 'framer-motion'
 import { ExternalLink, Star, Terminal, Wrench } from 'lucide-react'
 import { useTheme } from '@/contexts/ThemeProvider'
+import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import { useSkeletonPreview } from '@/lib/skeletonPreview'
 
 interface Project {
   id: number
@@ -159,27 +161,62 @@ function ToolCard({ project, accent, accentDim }: { project: Project; accent: st
   )
 }
 
-function LoadingSkeleton() {
+function ToolCardSkeleton({ accent }: { accent: string }) {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-      {[1, 2, 3, 4].map((i) => (
-        <div key={i} className="animate-pulse bg-[rgb(var(--card))] border border-[rgb(var(--border))] rounded-xl overflow-hidden">
-          <div className="h-36 bg-[rgb(var(--muted))]" />
-          <div className="p-4 space-y-2">
-            <div className="flex items-center gap-2">
-              <div className="h-3 w-4 bg-[rgb(var(--muted))] rounded" />
-              <div className="h-4 bg-[rgb(var(--muted))] rounded w-2/3" />
+    <div className="group relative h-full">
+      <div
+        className="bg-[rgb(var(--card))] border border-[rgb(var(--border))] rounded-xl overflow-hidden h-full flex flex-col"
+        style={{
+          borderLeftWidth: '3px',
+          borderLeftColor: accent
+        }}
+      >
+        <div className="relative h-36 overflow-hidden">
+          <SkeletonBlock className="absolute inset-0 rounded-none" />
+        </div>
+
+        <div className="p-4 flex flex-col flex-1">
+          <div className="flex items-center gap-2 mb-2 h-5">
+            <SkeletonBlock className="h-3 w-2.5 shrink-0" />
+            <SkeletonBlock className="h-4 w-2/3" />
+          </div>
+
+          <div className="mb-3 text-xs leading-relaxed" style={{ minHeight: '2.4em' }}>
+            <div className="flex h-[19.5px] items-center">
+              <SkeletonBlock className="h-3 w-full" />
             </div>
-            <div className="h-3 bg-[rgb(var(--muted))] rounded w-full" />
-            <div className="h-3 bg-[rgb(var(--muted))] rounded w-3/4" />
-            <div className="flex gap-1">
-              <div className="h-4 bg-[rgb(var(--muted))] rounded w-12" />
-              <div className="h-4 bg-[rgb(var(--muted))] rounded w-14" />
+            <div className="flex h-[19.5px] items-center">
+              <SkeletonBlock className="h-3 w-3/4" />
             </div>
           </div>
+
+          <div className="flex flex-wrap gap-1 mb-3" style={{ minHeight: '1.75rem' }}>
+            <SkeletonBlock className="h-[18px] w-12 rounded" />
+            <SkeletonBlock className="h-[18px] w-14 rounded" />
+            <SkeletonBlock className="h-[18px] w-10 rounded" />
+          </div>
+
+          <div className="mt-auto flex items-center gap-1.5 h-4">
+            <SkeletonBlock className="h-3 w-3 shrink-0" />
+            <SkeletonBlock className="h-3 w-14" />
+            <SkeletonBlock className="h-3 w-2.5" />
+          </div>
         </div>
-      ))}
+      </div>
     </div>
+  )
+}
+
+function LoadingSkeleton({ accent }: { accent: string }) {
+  return (
+    <SkeletonGroup
+      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"
+      label="正在加载工具"
+    >
+      {[1, 2, 3, 4].map((i) => (
+        <ToolCardSkeleton key={i} accent={accent} />
+      ))}
+    </SkeletonGroup>
   )
 }
 
@@ -203,14 +240,9 @@ function EmptyState() {
 }
 
 export default function ToolsClient({ initialProjects }: ToolsClientProps) {
-  const [showContent, setShowContent] = useState(false)
   const { theme } = useTheme()
+  const forceSkeleton = useSkeletonPreview()
   const accent = getAccent(theme)
-
-  useEffect(() => {
-    const timer = setTimeout(() => setShowContent(true), 400)
-    return () => clearTimeout(timer)
-  }, [])
 
   const projects = initialProjects || []
 
@@ -257,8 +289,8 @@ export default function ToolsClient({ initialProjects }: ToolsClientProps) {
         </motion.div>
 
         {/* 内容区 */}
-        {!showContent ? (
-          <LoadingSkeleton />
+        {forceSkeleton ? (
+          <LoadingSkeleton accent={accent.main} />
         ) : projects.length === 0 ? (
           <EmptyState />
         ) : (
