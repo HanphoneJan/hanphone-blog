@@ -3,7 +3,13 @@
 import { Code, Plus, Trash2, Edit3 } from 'lucide-react'
 import { Skill } from '../../types'
 import { getSkillIcon } from '../../utils'
-import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import { SkeletonBlock } from '@/components/shared/Skeleton'
+import {
+  RefreshingContent,
+  SkeletonScope,
+  SkeletonSlot,
+  resolveLoadingState,
+} from '@/components/shared/SkeletonMode'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
 
 interface SkillsTabProps {
@@ -16,7 +22,15 @@ interface SkillsTabProps {
 
 export function SkillsTab({ skills, loading, onAdd, onEdit, onDelete }: SkillsTabProps) {
   const forceSkeleton = useSkeletonPreview()
-  const showSkeleton = forceSkeleton || loading
+  const hasData = skills.length > 0
+  const { showSkeleton, isRefreshing } = resolveLoadingState({
+    loading,
+    hasData,
+    forceSkeleton,
+  })
+  const skillRows: Array<{ key: string | number; skill?: Skill; index: number }> = showSkeleton
+    ? Array.from({ length: 10 }, (_, index) => ({ key: `skeleton-${index}`, index }))
+    : skills.map((skill, index) => ({ key: skill.id, skill, index }))
   return (
     <div className="bg-[rgb(var(--card))] backdrop-blur-sm rounded-b-xl shadow-sm border border-[rgb(var(--border))] border-t-0 overflow-hidden">
       <div className="py-3 px-6 border-b border-[rgb(var(--border))] flex justify-between items-center">
@@ -34,82 +48,118 @@ export function SkillsTab({ skills, loading, onAdd, onEdit, onDelete }: SkillsTa
       </div>
 
       <div className="p-2 lg:p-4 min-h-[90vh]">
-        {showSkeleton ? (
-          <SkeletonGroup
-            label="技能加载中"
-            className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"
-          >
-            {Array.from({ length: 10 }).map((_, index) => (
-              <div
-                key={index}
-                className="flex flex-col items-center text-center p-3 bg-[rgb(var(--card))] rounded-lg border border-[rgb(var(--border))] relative w-full max-w-[200px] mx-auto"
-              >
-                <SkeletonBlock className="absolute top-2 right-2 h-3 w-3 sm:h-4 sm:w-4 rounded-sm" />
-                <SkeletonBlock className="absolute top-2 left-2 h-3 w-3 sm:h-4 sm:w-4 rounded-sm" />
-                <SkeletonBlock className="w-16 h-16 rounded-full mb-2 sm:mb-3" />
-                <SkeletonBlock className="h-4 w-20 sm:h-5 sm:w-24 mb-1" />
-                <div className="w-full space-y-1.5">
-                  <SkeletonBlock className="h-3 w-full" />
-                  <SkeletonBlock className="h-3 w-4/5 mx-auto" />
-                </div>
-                <SkeletonBlock className="mt-2 h-3 w-14" />
-              </div>
-            ))}
-          </SkeletonGroup>
-        ) : skills.length === 0 ? (
+        {!showSkeleton && skills.length === 0 ? (
           <div className="text-center py-10 text-[rgb(var(--text-muted))]">暂无技能数据</div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-            {skills.map((skill, index) => (
+          <RefreshingContent refreshing={isRefreshing}>
+            <SkeletonScope active={showSkeleton}>
               <div
-                key={skill.id}
-                className="flex flex-col items-center text-center p-3 bg-[rgb(var(--card))] rounded-lg border border-[rgb(var(--border))] hover:bg-[rgb(var(--hover))] transition-all duration-300 relative w-full max-w-[200px] mx-auto"
+                className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"
+                role={showSkeleton ? 'status' : undefined}
+                aria-busy={showSkeleton || undefined}
+                aria-label={showSkeleton ? '技能加载中' : undefined}
               >
-                <button
-                  onClick={e => {
-                    e.stopPropagation()
-                    onDelete(index, skill.id)
-                  }}
-                  className="absolute top-2 right-2 text-[rgb(var(--text-muted))] hover:text-red-500 transition-colors"
-                  aria-label="删除技能"
-                >
-                  <Trash2 className="h-3 w-3 sm:h-4 sm:w-4" />
-                </button>
-                <button
-                  onClick={e => {
-                    e.stopPropagation()
-                    onEdit(skill, index)
-                  }}
-                  className="absolute top-2 left-2 text-[rgb(var(--text-muted))] hover:text-[rgb(var(--primary))] transition-colors"
-                  aria-label="编辑技能"
-                >
-                  <Edit3 className="h-3 w-3 sm:h-4 sm:w-4" />
-                </button>
-
-                <div className="w-16 h-16 bg-[rgb(var(--hover))] rounded-full shadow-md flex items-center justify-center mb-2 sm:mb-3 transition-all duration-300 hover:shadow-lg hover:scale-110">
-                  {getSkillIcon(skill.icon_src)}
-                </div>
-
-                <h3 className="text-sm sm:text-base font-semibold mb-1 text-[rgb(var(--text))]">
-                  {skill.name}
-                </h3>
-
-                <p className="text-xs sm:text-sm text-[rgb(var(--text-muted))] line-clamp-2">{skill.desc}</p>
-
-                {skill.url && (
-                  <a
-                    href={skill.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-2 text-xs text-[rgb(var(--primary))] hover:text-[rgb(var(--primary-hover))] transition-colors"
-                    onClick={e => e.stopPropagation()}
+                {skillRows.map(row => (
+                  <div
+                    key={row.key}
+                    className="flex flex-col items-center text-center p-3 bg-[rgb(var(--card))] rounded-lg border border-[rgb(var(--border))] hover:bg-[rgb(var(--hover))] transition-all duration-300 relative w-full max-w-[200px] mx-auto"
                   >
-                    查看详情
-                  </a>
-                )}
+                    <SkeletonSlot
+                      fallback={
+                        <SkeletonBlock className="absolute top-2 right-2 h-3 w-3 sm:h-4 sm:w-4 rounded-sm" />
+                      }
+                    >
+                      {() => (
+                        <button
+                          onClick={e => {
+                            e.stopPropagation()
+                            onDelete(row.index, row.skill!.id)
+                          }}
+                          className="absolute top-2 right-2 text-[rgb(var(--text-muted))] hover:text-red-500 transition-colors"
+                          aria-label="删除技能"
+                        >
+                          <Trash2 className="h-3 w-3 sm:h-4 sm:w-4" />
+                        </button>
+                      )}
+                    </SkeletonSlot>
+                    <SkeletonSlot
+                      fallback={
+                        <SkeletonBlock className="absolute top-2 left-2 h-3 w-3 sm:h-4 sm:w-4 rounded-sm" />
+                      }
+                    >
+                      {() => (
+                        <button
+                          onClick={e => {
+                            e.stopPropagation()
+                            onEdit(row.skill!, row.index)
+                          }}
+                          className="absolute top-2 left-2 text-[rgb(var(--text-muted))] hover:text-[rgb(var(--primary))] transition-colors"
+                          aria-label="编辑技能"
+                        >
+                          <Edit3 className="h-3 w-3 sm:h-4 sm:w-4" />
+                        </button>
+                      )}
+                    </SkeletonSlot>
+
+                    <SkeletonSlot
+                      fallback={
+                        <SkeletonBlock className="w-16 h-16 rounded-full mb-2 sm:mb-3" />
+                      }
+                    >
+                      {() => (
+                        <div className="w-16 h-16 bg-[rgb(var(--hover))] rounded-full shadow-md flex items-center justify-center mb-2 sm:mb-3 transition-all duration-300 hover:shadow-lg hover:scale-110">
+                          {getSkillIcon(row.skill!.icon_src)}
+                        </div>
+                      )}
+                    </SkeletonSlot>
+
+                    <SkeletonSlot
+                      fallback={
+                        <SkeletonBlock className="h-4 w-20 sm:h-5 sm:w-24 mb-1" />
+                      }
+                    >
+                      {() => (
+                        <h3 className="text-sm sm:text-base font-semibold mb-1 text-[rgb(var(--text))]">
+                          {row.skill!.name}
+                        </h3>
+                      )}
+                    </SkeletonSlot>
+
+                    <SkeletonSlot
+                      fallback={
+                        <div className="w-full space-y-1.5">
+                          <SkeletonBlock className="h-3 w-full" />
+                          <SkeletonBlock className="h-3 w-4/5 mx-auto" />
+                        </div>
+                      }
+                    >
+                      {() => (
+                        <p className="text-xs sm:text-sm text-[rgb(var(--text-muted))] line-clamp-2">
+                          {row.skill!.desc}
+                        </p>
+                      )}
+                    </SkeletonSlot>
+
+                    <SkeletonSlot fallback={<SkeletonBlock className="mt-2 h-3 w-14" />}>
+                      {() =>
+                        row.skill!.url ? (
+                          <a
+                            href={row.skill!.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-2 text-xs text-[rgb(var(--primary))] hover:text-[rgb(var(--primary-hover))] transition-colors"
+                            onClick={e => e.stopPropagation()}
+                          >
+                            查看详情
+                          </a>
+                        ) : null
+                      }
+                    </SkeletonSlot>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </SkeletonScope>
+          </RefreshingContent>
         )}
       </div>
     </div>

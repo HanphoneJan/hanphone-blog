@@ -28,8 +28,14 @@ import { thumbUrlFor } from '@/lib/media'
 import React from 'react'
 
 import { API_CODE } from '@/lib/constants'
+import { SkeletonBlock } from '@/components/shared/Skeleton'
+import {
+  RefreshingContent,
+  SkeletonScope,
+  SkeletonSlot,
+  resolveLoadingState,
+} from '@/components/shared/SkeletonMode'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
-import BlogFilesSkeleton from './BlogFilesSkeleton'
 // 文件服务域名
 const fileDomain = process.env.NEXT_PUBLIC_FILE_DOMAIN || 'hanphone.top'
 
@@ -145,7 +151,12 @@ export default function FileManagementPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const forceSkeleton = useSkeletonPreview()
-  const showSkeleton = forceSkeleton || loading
+  const hasData = files.length > 0
+  const { showSkeleton, isRefreshing } = resolveLoadingState({
+    loading,
+    hasData,
+    forceSkeleton,
+  })
   const [uploading, setUploading] = useState(false)
   const [currentDir, setCurrentDir] = useState('')
   const [showCreateDirModal, setShowCreateDirModal] = useState(false)
@@ -421,66 +432,96 @@ export default function FileManagementPage() {
   }
 
   // 移动设备文件项渲染（时间与名称水平对齐）
-  const renderMobileFileItem = (item: FileItem) => (
+  const renderMobileFileItem = (item?: FileItem) => (
     <div className="border-b border-[rgb(var(--border))]/30 p-3 last:border-0" style={{ borderColor: 'rgb(var(--border))' }}>
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center flex-1 min-w-0">
-          {item.isDirectory ? (
-            <Folder className="h-5 w-5 text-yellow-500 mr-2 shrink-0" />
-          ) : (
-            <File className="h-5 w-5 text-[rgb(var(--text-muted))] mr-2 shrink-0" />
-          )}
-          <button
-            onClick={() => item.isDirectory && handleEnterDirectory(item.name)}
-            className={`${
-              item.isDirectory
-                ? 'text-blue-600 hover:text-blue-500 hover:underline'
-                : 'text-[rgb(var(--text))]'
-            } truncate`}
-            title={item.name}
-          >
-            {item.name}
-          </button>
+          <SkeletonSlot fallback={<SkeletonBlock className="h-5 w-5 mr-2 shrink-0 rounded" />}>
+            {() =>
+              item!.isDirectory ? (
+                <Folder className="h-5 w-5 text-yellow-500 mr-2 shrink-0" />
+              ) : (
+                <File className="h-5 w-5 text-[rgb(var(--text-muted))] mr-2 shrink-0" />
+              )
+            }
+          </SkeletonSlot>
+          <SkeletonSlot fallback={<SkeletonBlock className="h-4 w-32 max-w-full" />}>
+            {() => (
+              <button
+                onClick={() => item!.isDirectory && handleEnterDirectory(item!.name)}
+                className={`${
+                  item!.isDirectory
+                    ? 'text-blue-600 hover:text-blue-500 hover:underline'
+                    : 'text-[rgb(var(--text))]'
+                } truncate`}
+                title={item!.name}
+              >
+                {item!.name}
+              </button>
+            )}
+          </SkeletonSlot>
         </div>
-        <span className="text-xs text-[rgb(var(--text-muted))] whitespace-nowrap ml-2" style={{ color: 'rgb(var(--text-muted))' }}>
-          {formatDate(item.mtime, true)}
-        </span>
+        <SkeletonSlot fallback={<SkeletonBlock className="h-3 w-20 shrink-0 ml-2" />}>
+          {() => (
+            <span className="text-xs text-[rgb(var(--text-muted))] whitespace-nowrap ml-2" style={{ color: 'rgb(var(--text-muted))' }}>
+              {formatDate(item!.mtime, true)}
+            </span>
+          )}
+        </SkeletonSlot>
       </div>
 
       <div className="flex justify-between items-center">
-        <span className="text-xs text-[rgb(var(--text-muted))]" style={{ color: 'rgb(var(--text-muted))' }}>
-          {item.isDirectory ? '目录' : formatFileSize(item.size)}
-        </span>
+        <SkeletonSlot fallback={<SkeletonBlock className="h-3 w-12" />}>
+          {() => (
+            <span className="text-xs text-[rgb(var(--text-muted))]" style={{ color: 'rgb(var(--text-muted))' }}>
+              {item!.isDirectory ? '目录' : formatFileSize(item!.size)}
+            </span>
+          )}
+        </SkeletonSlot>
 
         <div className="flex gap-1 ml-2">
-          {!item.isDirectory && (
-            <>
-              <button
-                onClick={() => handleViewFile(item.name)}
-                className="p-1.5 rounded-full bg-blue-100/60 text-blue-600 hover:bg-blue-100/80 transition-colors"
-                disabled={loading}
-                title={canPreviewInBrowser(item.name) ? '查看' : '下载'}
-              >
-                <Eye className="h-3.5 w-3.5" />
-              </button>
-              <button
-                onClick={() => handleDownload(item.name)}
-                className="p-1.5 rounded-full bg-green-100/60 text-green-600 hover:bg-green-100/80 transition-colors"
-                disabled={loading}
-                title="下载"
-              >
-                <Download className="h-3.5 w-3.5" />
-              </button>
-            </>
-          )}
-          <button
-            onClick={() => openDeleteModal(item)}
-            className="p-1.5 rounded-full bg-red-100/60 text-red-600 hover:bg-red-100/80 transition-colors"
-            disabled={loading}
-            title="删除"
+          <SkeletonSlot
+            fallback={
+              <>
+                <SkeletonBlock className="h-6 w-6 rounded-full" />
+                <SkeletonBlock className="h-6 w-6 rounded-full" />
+                <SkeletonBlock className="h-6 w-6 rounded-full" />
+              </>
+            }
           >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
+            {() => (
+              <>
+                {!item!.isDirectory && (
+                  <>
+                    <button
+                      onClick={() => handleViewFile(item!.name)}
+                      className="p-1.5 rounded-full bg-blue-100/60 text-blue-600 hover:bg-blue-100/80 transition-colors"
+                      disabled={loading}
+                      title={canPreviewInBrowser(item!.name) ? '查看' : '下载'}
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      onClick={() => handleDownload(item!.name)}
+                      className="p-1.5 rounded-full bg-green-100/60 text-green-600 hover:bg-green-100/80 transition-colors"
+                      disabled={loading}
+                      title="下载"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                    </button>
+                  </>
+                )}
+                <button
+                  onClick={() => openDeleteModal(item!)}
+                  className="p-1.5 rounded-full bg-red-100/60 text-red-600 hover:bg-red-100/80 transition-colors"
+                  disabled={loading}
+                  title="删除"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </>
+            )}
+          </SkeletonSlot>
         </div>
       </div>
     </div>
@@ -533,6 +574,30 @@ export default function FileManagementPage() {
 
     return null
   }
+
+  const orderedFolders = files
+    .filter(item => item.isDirectory)
+    .sort((a, b) => a.name.localeCompare(b.name))
+  const orderedFiles = files
+    .filter(item => !item.isDirectory)
+    .sort((a, b) => a.name.localeCompare(b.name))
+  const fileRows: Array<{ key: string; kind: 'dir' | 'file'; item?: FileItem }> = showSkeleton
+    ? Array.from({ length: 6 }, (_, index) => ({
+        key: `skeleton-${index}`,
+        kind: 'file' as const,
+      }))
+    : [
+        ...orderedFolders.map(item => ({
+          key: `dir-${item.name}`,
+          kind: 'dir' as const,
+          item,
+        })),
+        ...orderedFiles.map(item => ({
+          key: `file-${item.name}`,
+          kind: 'file' as const,
+          item,
+        })),
+      ]
 
   return (
     <div className="font-sans min-h-screen flex flex-col bg-[rgb(var(--bg))] text-[rgb(var(--text))] relative overflow-hidden" style={{ background: 'linear-gradient(to bottom, rgb(var(--bg)))', color: 'rgb(var(--text))' }}>
@@ -605,163 +670,185 @@ export default function FileManagementPage() {
             </div>
 
             {/* 文件列表 */}
-            {showSkeleton ? (
-              <BlogFilesSkeleton mobile={isMobile} />
-            ) : files.length === 0 ? (
+            {!showSkeleton && files.length === 0 ? (
               <div className="bg-[rgb(var(--card))]/60 rounded-lg shadow overflow-hidden border border-[rgb(var(--border))]" style={{ backgroundColor: 'rgb(var(--card))', borderColor: 'rgb(var(--border))' }}>
                 <div className="p-4 text-center text-[rgb(var(--text-muted))]" style={{ color: 'rgb(var(--text-muted))' }}>当前目录为空</div>
               </div>
-            ) : isMobile ? (
-              // 移动设备视图 - 时间与名称水平对齐
-              <div className="bg-[rgb(var(--card))]/60 rounded-lg shadow overflow-hidden border border-[rgb(var(--border))]" style={{ backgroundColor: 'rgb(var(--card))', borderColor: 'rgb(var(--border))' }}>
-                {/* 先显示目录，再显示文件 */}
-                {files
-                  .filter(item => item.isDirectory)
-                  .sort((a, b) => a.name.localeCompare(b.name))
-                  .map(item => (
-                    <div key={`dir-${item.name}`}>{renderMobileFileItem(item)}</div>
-                  ))}
-
-                {files
-                  .filter(item => !item.isDirectory)
-                  .sort((a, b) => a.name.localeCompare(b.name))
-                  .map(item => (
-                    <div key={`file-${item.name}`}>{renderMobileFileItem(item)}</div>
-                  ))}
-              </div>
             ) : (
-              // 桌面设备视图 - 使用表格
-              <div className="bg-[rgb(var(--card))]/60 rounded-lg shadow overflow-hidden border border-[rgb(var(--border))]" style={{ backgroundColor: 'rgb(var(--card))', borderColor: 'rgb(var(--border))' }}>
-                <table className="min-w-full divide-y divide-slate-200/50" style={{ borderColor: 'rgb(var(--border))' }}>
-                  <thead className="bg-[rgb(var(--muted))]/60">
-                    <tr>
-                      <th
-                        scope="col"
-                        className="px-4 py-2.5 text-left text-xs font-medium text-[rgb(var(--text))] uppercase tracking-wider"
-                      >
-                        名称
-                      </th>
-                      <th
-                        scope="col"
-                        className={`px-4 py-2.5 text-left text-xs font-medium text-[rgb(var(--text))] uppercase tracking-wider ${
-                          isSmallScreen ? 'hidden md:table-cell' : ''
-                        }`}
-                      >
-                        大小
-                      </th>
-                      <th
-                        scope="col"
-                        className="px-4 py-2.5 text-left text-xs font-medium text-[rgb(var(--text))] uppercase tracking-wider"
-                      >
-                        修改时间
-                      </th>
-                      <th
-                        scope="col"
-                        className="px-4 py-2.5 text-right text-xs font-medium text-[rgb(var(--text))] uppercase tracking-wider"
-                      >
-                        操作
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200/50" style={{ borderColor: 'rgb(var(--border))' }}>
-                    {/* 先显示目录，再显示文件 */}
-                    {files
-                      .filter(item => item.isDirectory)
-                      .sort((a, b) => a.name.localeCompare(b.name))
-                      .map(item => (
-                        <tr
-                          key={`dir-${item.name}`}
-                          className="hover:bg-[rgb(var(--hover))] transition-colors"
-                        >
-                          <td className="px-4 py-3 whitespace-nowrap">
-                            <div className="flex items-center">
-                              <Folder className="h-4.5 w-4.5 text-yellow-500 mr-2" />
-                              <button
-                                onClick={() => handleEnterDirectory(item.name)}
-                                className="text-blue-600 hover:text-blue-500 hover:underline"
+              <RefreshingContent refreshing={isRefreshing}>
+                <SkeletonScope active={showSkeleton}>
+                  {isMobile ? (
+                    // 移动设备视图 - 时间与名称水平对齐
+                    <div
+                      className="bg-[rgb(var(--card))]/60 rounded-lg shadow overflow-hidden border border-[rgb(var(--border))]"
+                      style={{ backgroundColor: 'rgb(var(--card))', borderColor: 'rgb(var(--border))' }}
+                      role={showSkeleton ? 'status' : undefined}
+                      aria-busy={showSkeleton || undefined}
+                      aria-label={showSkeleton ? '文件列表加载中' : undefined}
+                    >
+                      {fileRows.map(row => (
+                        <div key={row.key}>{renderMobileFileItem(row.item)}</div>
+                      ))}
+                    </div>
+                  ) : (
+                    // 桌面设备视图 - 使用表格
+                    <div
+                      className="bg-[rgb(var(--card))]/60 rounded-lg shadow overflow-hidden border border-[rgb(var(--border))]"
+                      style={{ backgroundColor: 'rgb(var(--card))', borderColor: 'rgb(var(--border))' }}
+                      role={showSkeleton ? 'status' : undefined}
+                      aria-busy={showSkeleton || undefined}
+                      aria-label={showSkeleton ? '文件列表加载中' : undefined}
+                    >
+                      <table className="min-w-full divide-y divide-slate-200/50" style={{ borderColor: 'rgb(var(--border))' }}>
+                        <thead className="bg-[rgb(var(--muted))]/60">
+                          <tr>
+                            <th
+                              scope="col"
+                              className="px-4 py-2.5 text-left text-xs font-medium text-[rgb(var(--text))] uppercase tracking-wider"
+                            >
+                              名称
+                            </th>
+                            <th
+                              scope="col"
+                              className={`px-4 py-2.5 text-left text-xs font-medium text-[rgb(var(--text))] uppercase tracking-wider ${
+                                isSmallScreen ? 'hidden md:table-cell' : ''
+                              }`}
+                            >
+                              大小
+                            </th>
+                            <th
+                              scope="col"
+                              className="px-4 py-2.5 text-left text-xs font-medium text-[rgb(var(--text))] uppercase tracking-wider"
+                            >
+                              修改时间
+                            </th>
+                            <th
+                              scope="col"
+                              className="px-4 py-2.5 text-right text-xs font-medium text-[rgb(var(--text))] uppercase tracking-wider"
+                            >
+                              操作
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200/50" style={{ borderColor: 'rgb(var(--border))' }}>
+                          {fileRows.map(row =>
+                            row.kind === 'dir' ? (
+                              <tr
+                                key={row.key}
+                                className="hover:bg-[rgb(var(--hover))] transition-colors"
                               >
-                                {item.name}
-                              </button>
-                            </div>
-                          </td>
-                          <td
-                            className={`px-4 py-3 whitespace-nowrap text-xs text-[rgb(var(--text-muted))] ${
-                              isSmallScreen ? 'hidden md:table-cell' : ''
-                            }`}
-                          >
-                            -
-                          </td>
-                          <td className="px-4 py-3 whitespace-nowrap text-xs text-[rgb(var(--text-muted))]" style={{ color: 'rgb(var(--text-muted))' }}>
-                            {formatDate(item.mtime)}
-                          </td>
-                          <td className="px-4 py-3 whitespace-nowrap text-right text-xs font-medium">
-                            <button
-                              onClick={() => openDeleteModal(item)}
-                              className="p-1.25 rounded-full bg-red-100/60 text-red-600 hover:bg-red-100/80 transition-colors"
-                              disabled={loading}
-                              title="删除"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-
-                    {files
-                      .filter(item => !item.isDirectory)
-                      .sort((a, b) => a.name.localeCompare(b.name))
-                      .map(item => (
-                        <tr
-                          key={`file-${item.name}`}
-                          className="hover:bg-[rgb(var(--hover))] transition-colors"
-                        >
-                          <td className="px-4 py-3 whitespace-nowrap">
-                            <div className="flex items-center">
-                              <File className="h-4.5 w-4.5 text-[rgb(var(--text-muted))] mr-2" />
-                              <span className="text-[rgb(var(--text))]">{item.name}</span>
-                            </div>
-                          </td>
-                          <td
-                            className={`px-4 py-3 whitespace-nowrap text-xs text-[rgb(var(--text-muted))] ${
-                              isSmallScreen ? 'hidden md:table-cell' : ''
-                            }`}
-                          >
-                            {formatFileSize(item.size)}
-                          </td>
-                          <td className="px-4 py-3 whitespace-nowrap text-xs text-[rgb(var(--text-muted))]" style={{ color: 'rgb(var(--text-muted))' }}>
-                            {formatDate(item.mtime)}
-                          </td>
-                          <td className="px-4 py-3 whitespace-nowrap text-right text-xs font-medium">
-                            <button
-                              onClick={() => handleViewFile(item.name)}
-                              className="p-1.25 rounded-full bg-blue-100/60 text-blue-600 hover:bg-blue-100/80 transition-colors mr-1.5"
-                              disabled={loading}
-                              title={canPreviewInBrowser(item.name) ? '查看' : '下载'}
-                            >
-                              <Eye className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              onClick={() => handleDownload(item.name)}
-                              className="p-1.25 rounded-full bg-green-100/60 text-green-600 hover:bg-green-100/80 transition-colors mr-1.5"
-                              disabled={loading}
-                              title="下载"
-                            >
-                              <Download className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              onClick={() => openDeleteModal(item)}
-                              className="p-1.25 rounded-full bg-red-100/60 text-red-600 hover:bg-red-100/80 transition-colors"
-                              disabled={loading}
-                              title="删除"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
+                                <td className="px-4 py-3 whitespace-nowrap">
+                                  <div className="flex items-center">
+                                    <Folder className="h-4.5 w-4.5 text-yellow-500 mr-2" />
+                                    <button
+                                      onClick={() => handleEnterDirectory(row.item!.name)}
+                                      className="text-blue-600 hover:text-blue-500 hover:underline"
+                                    >
+                                      {row.item!.name}
+                                    </button>
+                                  </div>
+                                </td>
+                                <td
+                                  className={`px-4 py-3 whitespace-nowrap text-xs text-[rgb(var(--text-muted))] ${
+                                    isSmallScreen ? 'hidden md:table-cell' : ''
+                                  }`}
+                                >
+                                  -
+                                </td>
+                                <td className="px-4 py-3 whitespace-nowrap text-xs text-[rgb(var(--text-muted))]" style={{ color: 'rgb(var(--text-muted))' }}>
+                                  {formatDate(row.item!.mtime)}
+                                </td>
+                                <td className="px-4 py-3 whitespace-nowrap text-right text-xs font-medium">
+                                  <button
+                                    onClick={() => openDeleteModal(row.item!)}
+                                    className="p-1.25 rounded-full bg-red-100/60 text-red-600 hover:bg-red-100/80 transition-colors"
+                                    disabled={loading}
+                                    title="删除"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </td>
+                              </tr>
+                            ) : (
+                              <tr
+                                key={row.key}
+                                className="hover:bg-[rgb(var(--hover))] transition-colors"
+                              >
+                                <td className="px-4 py-3 whitespace-nowrap">
+                                  <div className="flex items-center">
+                                    <SkeletonSlot fallback={<SkeletonBlock className="h-4 w-4 mr-2 shrink-0 rounded" />}>
+                                      {() => <File className="h-4.5 w-4.5 text-[rgb(var(--text-muted))] mr-2" />}
+                                    </SkeletonSlot>
+                                    <SkeletonSlot fallback={<SkeletonBlock className="h-4 w-40 max-w-[50vw]" />}>
+                                      {() => <span className="text-[rgb(var(--text))]">{row.item!.name}</span>}
+                                    </SkeletonSlot>
+                                  </div>
+                                </td>
+                                <td
+                                  className={`px-4 py-3 whitespace-nowrap text-xs text-[rgb(var(--text-muted))] ${
+                                    isSmallScreen ? 'hidden md:table-cell' : ''
+                                  }`}
+                                >
+                                  <SkeletonSlot fallback={<SkeletonBlock className="h-3 w-14" />}>
+                                    {() => formatFileSize(row.item!.size)}
+                                  </SkeletonSlot>
+                                </td>
+                                <td className="px-4 py-3 whitespace-nowrap text-xs text-[rgb(var(--text-muted))]" style={{ color: 'rgb(var(--text-muted))' }}>
+                                  <SkeletonSlot fallback={<SkeletonBlock className="h-3 w-32 sm:w-40" />}>
+                                    {() => formatDate(row.item!.mtime)}
+                                  </SkeletonSlot>
+                                </td>
+                                <td className="px-4 py-3 whitespace-nowrap text-right text-xs font-medium">
+                                  <div className="inline-flex items-center justify-end gap-1.5">
+                                    <SkeletonSlot
+                                      fallback={
+                                        <>
+                                          <SkeletonBlock className="h-6 w-6 rounded-full" />
+                                          <SkeletonBlock className="h-6 w-6 rounded-full" />
+                                          <SkeletonBlock className="h-6 w-6 rounded-full" />
+                                        </>
+                                      }
+                                    >
+                                      {() => (
+                                        <>
+                                          <button
+                                            onClick={() => handleViewFile(row.item!.name)}
+                                            className="p-1.25 rounded-full bg-blue-100/60 text-blue-600 hover:bg-blue-100/80 transition-colors"
+                                            disabled={loading}
+                                            title={canPreviewInBrowser(row.item!.name) ? '查看' : '下载'}
+                                          >
+                                            <Eye className="h-3.5 w-3.5" />
+                                          </button>
+                                          <button
+                                            onClick={() => handleDownload(row.item!.name)}
+                                            className="p-1.25 rounded-full bg-green-100/60 text-green-600 hover:bg-green-100/80 transition-colors"
+                                            disabled={loading}
+                                            title="下载"
+                                          >
+                                            <Download className="h-3.5 w-3.5" />
+                                          </button>
+                                          <button
+                                            onClick={() => openDeleteModal(row.item!)}
+                                            className="p-1.25 rounded-full bg-red-100/60 text-red-600 hover:bg-red-100/80 transition-colors"
+                                            disabled={loading}
+                                            title="删除"
+                                          >
+                                            <Trash2 className="h-3.5 w-3.5" />
+                                          </button>
+                                        </>
+                                      )}
+                                    </SkeletonSlot>
+                                  </div>
+                                </td>
+                              </tr>
+                            )
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </SkeletonScope>
+              </RefreshingContent>
             )}
           </div>
         </div>

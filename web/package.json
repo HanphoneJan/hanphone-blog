@@ -14,6 +14,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:visual": "playwright test",
     "test:coverage": "vitest run --coverage",
     "archive:music": "node scripts/music-archive.mjs"
   },

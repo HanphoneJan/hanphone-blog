@@ -1,10 +1,8 @@
 'use client'
 
 import { useEffect, useCallback, JSX, useReducer } from 'react'
-import Image from 'next/image'
-import Link from 'next/link'
 import { motion, AnimatePresence, type Variants } from 'framer-motion'
-import { Code, Gamepad2, Layers, Search, ChevronDown, X, ToolCase, Star } from 'lucide-react'
+import { Code, Gamepad2, Layers, Search, ChevronDown, X, ToolCase } from 'lucide-react'
 import { useUser } from '@/contexts/UserContext'
 import BgOverlay from '@/app/(main)/components/BgOverlay'
 import { ENDPOINTS } from '@/lib/api'
@@ -12,7 +10,9 @@ import { PROJECT_LABELS } from '@/lib/labels'
 
 import { API_CODE } from '@/lib/constants'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
-import { ProjectSkeleton } from './components/ProjectSkeleton'
+import { SkeletonGroup } from '@/components/shared/Skeleton'
+import { RefreshingContent, resolveLoadingState } from '@/components/shared/SkeletonMode'
+import { ProjectCard, type Project } from './components/ProjectCard'
 // 动画变体定义
 const containerVariants: Variants = {
   hidden: { opacity: 0 },
@@ -21,38 +21,6 @@ const containerVariants: Variants = {
     transition: {
       staggerChildren: 0.1,
       delayChildren: 0.2
-    }
-  }
-}
-
-const itemVariants: Variants = {
-  hidden: { opacity: 0, y: 20 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: {
-      duration: 0.5,
-      ease: [0.25, 0.1, 0.25, 1]
-    }
-  }
-}
-
-const cardVariants: Variants = {
-  hidden: { opacity: 0, y: 30, scale: 0.95 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: {
-      duration: 0.5,
-      ease: [0.25, 0.1, 0.25, 1]
-    }
-  },
-  hover: {
-    y: -4,
-    transition: {
-      duration: 0.3,
-      ease: 'easeOut'
     }
   }
 }
@@ -92,35 +60,6 @@ const emptyStateVariants: Variants = {
       ease: [0.25, 0.1, 0.25, 1]
     }
   }
-}
-
-const tagVariants: Variants = {
-  hidden: { opacity: 0, scale: 0.8 },
-  visible: { 
-    opacity: 1, 
-    scale: 1,
-    transition: {
-      duration: 0.3
-    }
-  },
-  hover: {
-    scale: 1.05,
-    transition: {
-      duration: 0.15
-    }
-  }
-}
-
-// 定义项目类型接口
-interface Project {
-  id: number
-  title: string
-  content: string
-  techs: string
-  pic_url: string
-  url: string
-  type: number // 0: 不展示  1：完整项目, 2: 工具箱, 3: 小游戏 4：小练习
-  recommend: boolean // 新增：是否推荐项目
 }
 
 // 项目类型配置
@@ -465,224 +404,9 @@ export default function ProjectClient({ initialProjects }: ProjectClientProps) {
     handleFilterChange()
   }, [handleFilterChange])
 
-  // 格式化技术栈列表
-  const formatTechs = (techs: string) => {
-    return techs.split(',').map(tech => tech.trim())
-  }
-
-  // 高亮搜索结果中的匹配文本
-  const highlightText = (text: string, query: string) => {
-    if (!query) return <span>{text}</span>
-
-    const lowerQuery = query.toLowerCase()
-    const lowerText = text.toLowerCase()
-    const index = lowerText.indexOf(lowerQuery)
-
-    if (index === -1) return <span>{text}</span>
-
-    const before = text.substring(0, index)
-    const match = text.substring(index, index + query.length)
-    const after = text.substring(index + query.length)
-
-    return (
-      <span>
-        {before}
-        <span className="bg-[rgb(var(--primary)/0.3)] text-[rgb(var(--primary))] px-0.5 rounded">
-          {match}
-        </span>
-        {highlightText(after, query)}
-      </span>
-    )
-  }
-
   // 获取项目类型配置
   const getProjectTypeConfig = (typeId: number): ProjectTypeConfig => {
     return PROJECT_TYPES.find(type => type.id === typeId) || PROJECT_TYPES[0]
-  }
-
-  // 渲染项目卡片
-  const renderProjectCard = (project: Project, index = 0) => {
-    const typeConfig = getProjectTypeConfig(project.type)
-
-    // 大卡片布局 - 仅用于完整项目
-    if (typeConfig.layout === 'large') {
-      return (
-        <motion.div
-          key={project.id}
-          variants={cardVariants}
-          initial="hidden"
-          animate="visible"
-          whileHover="hover"
-          className="project-card bg-[rgb(var(--card))] backdrop-blur-sm rounded-xl shadow-sm overflow-hidden border border-[rgb(var(--border))] hover:shadow-lg hover:border-[rgb(var(--primary)/0.5)] group "
-        >
-          <Link href={project.url} target="_blank" rel="noopener noreferrer" className="block">
-            <div className="grid grid-cols-1 md:grid-cols-2">
-              {/* 图片区域 */}
-              <div className="relative h-40 md:h-48 overflow-hidden">
-                <motion.div
-                  className="w-full h-full"
-                  whileHover={{ scale: 1.05 }}
-                  transition={{ duration: 0.5 }}
-                >
-                  <Image
-                    src={project.pic_url}
-                    alt={project.title}
-                    width={600}
-                    height={320}
-                    loading="lazy"
-                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 600px"
-                    className="object-cover w-full h-full"
-                  />
-                </motion.div>
-                {/* 推荐标签 */}
-                <AnimatePresence>
-                  {project.recommend && (
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.8, x: 20 }}
-                      animate={{ opacity: 1, scale: 1, x: 0 }}
-                      exit={{ opacity: 0, scale: 0.8 }}
-                      transition={{ duration: 0.3, delay: 0.1 }}
-                      className="absolute top-2 right-2 bg-[rgb(var(--primary))] text-white px-2.5 py-1 rounded-full flex items-center shadow-lg"
-                    >
-                      <Star className="h-3 w-3 mr-1 fill-[#fbbf24] text-[#fbbf24]" />
-                      <span className="text-xs font-bold tracking-wider">推荐</span>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-              {/* 内容区域 */}
-              <div className="p-4 md:p-5">
-                <div className="flex items-start">
-                  <motion.h3
-                    className="text-lg font-bold mb-2 text-[rgb(var(--card-foreground))] group-hover:text-[rgb(var(--primary))] transition-colors line-clamp-2 flex-1"
-                    whileHover={{ x: 4 }}
-                    transition={{ duration: 0.2 }}
-                  >
-                    {highlightText(project.title, state.searchQuery)}
-                  </motion.h3>
-                </div>
-                <p className="text-[rgb(var(--muted-foreground))] text-sm mb-3 line-clamp-2">
-                  {highlightText(project.content, state.searchQuery)}
-                </p>
-                <motion.div
-                  className="flex flex-wrap gap-1.5"
-                  variants={containerVariants}
-                  initial="hidden"
-                  animate="visible"
-                >
-                  {formatTechs(project.techs).map((tech, idx) => (
-                    <motion.span
-                      key={idx}
-                      variants={tagVariants}
-                      whileHover="hover"
-                      className={`bg-[rgb(var(--muted))] text-[rgb(var(--primary))] text-xs px-2 py-1 rounded border cursor-default
-                        ${
-                          state.searchQuery &&
-                          tech.toLowerCase().includes(state.searchQuery.toLowerCase())
-                            ? 'border-[rgb(var(--primary))] bg-[rgb(var(--primary)/0.1)]'
-                            : 'border-[rgb(var(--border))] hover:bg-[rgb(var(--primary)/0.05)]'
-                        }
-                        transition-colors`}
-                    >
-                      {highlightText(tech, state.searchQuery)}
-                    </motion.span>
-                  ))}
-                </motion.div>
-              </div>
-            </div>
-          </Link>
-        </motion.div>
-      )
-    }
-
-    // 小卡片布局 - 用于工具箱、小游戏和小练习
-    return (
-      <motion.div
-        key={project.id}
-        variants={cardVariants}
-        initial="hidden"
-        animate="visible"
-        whileHover="hover"
-        className="project-card bg-[rgb(var(--card))] backdrop-blur-sm rounded-xl shadow-sm overflow-hidden border border-[rgb(var(--border))] hover:shadow-lg hover:border-[rgb(var(--primary)/0.5)] group"
-      >
-        <Link
-          href={project.url}
-          target="_blank"
-          rel="noopener"
-          className="block h-full"
-        >
-          <div className="relative h-40 overflow-hidden">
-            <motion.div
-              className="w-full h-full"
-              whileHover={{ scale: 1.05 }}
-              transition={{ duration: 0.5 }}
-            >
-              <Image
-                src={project.pic_url}
-                alt={project.title}
-                width={400}
-                height={320}
-                loading="lazy"
-                className="object-cover w-full h-full"
-              />
-            </motion.div>
-            {/* 推荐标签 */}
-            <AnimatePresence>
-              {project.recommend && (
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.8, x: 20 }}
-                  animate={{ opacity: 1, scale: 1, x: 0 }}
-                  exit={{ opacity: 0, scale: 0.8 }}
-                  transition={{ duration: 0.3, delay: 0.1 }}
-                  className="absolute top-2 right-2 bg-[rgb(var(--primary))] text-white px-2.5 py-1 rounded-full flex items-center shadow-lg"
-                >
-                  <Star className="h-3 w-3 mr-1 fill-[#fbbf24] text-[#fbbf24]" />
-                  <span className="text-xs font-bold tracking-wider">推荐</span>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-          <div className="p-3">
-            <div className="flex items-start">
-              <motion.h3
-                className="text-base font-semibold mb-1.5 text-[rgb(var(--card-foreground))] group-hover:text-[rgb(var(--primary))] transition-colors line-clamp-1 flex-1"
-                whileHover={{ x: 3 }}
-                transition={{ duration: 0.2 }}
-              >
-                {highlightText(project.title, state.searchQuery)}
-              </motion.h3>
-            </div>
-            <p className="text-[rgb(var(--muted-foreground))] text-xs mb-2.5 line-clamp-2">
-              {highlightText(project.content, state.searchQuery)}
-            </p>
-            <motion.div
-              className="flex flex-wrap gap-1"
-              variants={containerVariants}
-              initial="hidden"
-              animate="visible"
-            >
-              {formatTechs(project.techs).map((tech, idx) => (
-                <motion.span
-                  key={idx}
-                  variants={tagVariants}
-                  whileHover="hover"
-                  className={`bg-[rgb(var(--muted))] text-[rgb(var(--primary))] text-xs px-1.5 py-0.5 rounded border cursor-default
-                    ${
-                      state.searchQuery &&
-                      tech.toLowerCase().includes(state.searchQuery.toLowerCase())
-                        ? 'border-[rgb(var(--primary))] bg-[rgb(var(--primary)/0.1)]'
-                        : 'border-[rgb(var(--border))]'
-                    }
-                  `}
-                >
-                  {highlightText(tech, state.searchQuery)}
-                </motion.span>
-              ))}
-            </motion.div>
-          </div>
-        </Link>
-      </motion.div>
-    )
   }
 
   // 获取当前筛选器的配置
@@ -737,7 +461,14 @@ export default function ProjectClient({ initialProjects }: ProjectClientProps) {
             initial="hidden"
             animate="visible"
           >
-            {projects.map((project, index) => renderProjectCard(project, index))}
+            {projects.map(project => (
+              <ProjectCard
+                key={project.id}
+                project={project}
+                layout={typeConfig.layout}
+                searchQuery={state.searchQuery}
+              />
+            ))}
           </motion.div>
         ) : (
           <motion.div
@@ -746,7 +477,14 @@ export default function ProjectClient({ initialProjects }: ProjectClientProps) {
             initial="hidden"
             animate="visible"
           >
-            {projects.map((project, index) => renderProjectCard(project, index))}
+            {projects.map(project => (
+              <ProjectCard
+                key={project.id}
+                project={project}
+                layout={typeConfig.layout}
+                searchQuery={state.searchQuery}
+              />
+            ))}
           </motion.div>
         )}
       </motion.div>
@@ -832,6 +570,12 @@ export default function ProjectClient({ initialProjects }: ProjectClientProps) {
   }
 
   const currentFilter = getCurrentFilterConfig()
+  const { showSkeleton, isRefreshing } = resolveLoadingState({
+    loading: state.loading,
+    hasData: state.filteredProjects.length > 0,
+    forceSkeleton
+  })
+  const refreshing = isRefreshing || state.filterLoading
 
   return (
     <div>
@@ -959,32 +703,36 @@ export default function ProjectClient({ initialProjects }: ProjectClientProps) {
             </div>
           </motion.div>
 
-          {forceSkeleton || state.loading ? (
-            // 初始加载骨架屏
-            <ProjectSkeleton
-              largeCount={3}
-              smallCount={4}
-              showLarge={shouldShowLargeSkeleton()}
-              showSmall={shouldShowSmallSkeleton()}
-            />
-          ) : state.filterLoading ? (
-            // 筛选过渡骨架屏
-            <ProjectSkeleton
-              largeCount={2}
-              smallCount={4}
-              showLarge={shouldShowLargeSkeleton()}
-              showSmall={shouldShowSmallSkeleton()}
-            />
+          {showSkeleton ? (
+            // 初始加载骨架屏（或开发预览强制骨架）
+            <SkeletonGroup className="space-y-4" label="正在加载项目">
+              {shouldShowLargeSkeleton() && (
+                <div className="space-y-4">
+                  {Array.from({ length: 3 }).map((_, index) => (
+                    <ProjectCard key={`large-${index}`} skeleton layout="large" />
+                  ))}
+                </div>
+              )}
+              {shouldShowSmallSkeleton() && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {Array.from({ length: 4 }).map((_, index) => (
+                    <ProjectCard key={`small-${index}`} skeleton layout="small" />
+                  ))}
+                </div>
+              )}
+            </SkeletonGroup>
           ) : (
-            // 实际内容
-            <motion.div
-              className="space-y-6"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.4 }}
-            >
-              {renderFilteredContent()}
-            </motion.div>
+            // 实际内容：已有筛选结果时保留旧卡片，仅降低透明度并禁用交互
+            <RefreshingContent refreshing={refreshing}>
+              <motion.div
+                className="space-y-6"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.4 }}
+              >
+                {renderFilteredContent()}
+              </motion.div>
+            </RefreshingContent>
           )}
         </motion.main>
       </div>

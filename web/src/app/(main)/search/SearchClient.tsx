@@ -1,15 +1,18 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import Link from 'next/link'
+import { useCallback, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Search as SearchIcon } from 'lucide-react'
 import { buildSearchUrl, type SearchContentType, type SearchResultItem } from '@/lib/api'
 import apiClient from '@/lib/utils'
 import { API_CODE } from '@/lib/constants'
 import { PageHeader, PageShell } from '@/components/shared/PageShell'
-import { SearchResultsSkeleton } from './SearchSkeleton'
+import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import { RefreshingContent, resolveLoadingState } from '@/components/shared/SkeletonMode'
+import { SearchResultCard } from './components/SearchResultCard'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
+
+export { splitByKeyword } from './components/SearchResultCard'
 
 interface SearchApiResponse {
   flag: boolean
@@ -31,87 +34,12 @@ const TYPE_TABS: TypeTab[] = [
   { value: 'DOC', label: '文档' },
 ]
 
-const CONTENT_TYPE_LABEL: Record<SearchContentType, string> = {
-  BLOG: '博客',
-  ESSAY: '随笔',
-  PROJECT: '项目',
-  DOC: '文档',
-}
-
 const SEARCH_LIMIT = 50
 
 function parseType(raw: string | null): SearchContentType | null {
   if (!raw) return null
   const upper = raw.toUpperCase()
   return TYPE_TABS.some(tab => tab.value === upper) ? (upper as SearchContentType) : null
-}
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-/**
- * 把文本按关键词切段（忽略大小写），命中段标记为 match。
- * 只做纯文本切分，不拼 HTML，渲染时用 React 片段 + <mark>。
- */
-export function splitByKeyword(text: string, keyword: string): Array<{ text: string; match: boolean }> {
-  if (!text) return []
-  const terms = Array.from(
-    new Set(
-      keyword
-        .split(/\s+/)
-        .map(term => term.trim())
-        .filter(Boolean)
-    )
-  ).sort((a, b) => b.length - a.length)
-
-  if (terms.length === 0) return [{ text, match: false }]
-
-  const pattern = new RegExp(terms.map(escapeRegExp).join('|'), 'gi')
-  const segments: Array<{ text: string; match: boolean }> = []
-  let lastIndex = 0
-
-  for (const match of text.matchAll(pattern)) {
-    const index = match.index ?? 0
-    if (index > lastIndex) {
-      segments.push({ text: text.slice(lastIndex, index), match: false })
-    }
-    segments.push({ text: match[0], match: true })
-    lastIndex = index + match[0].length
-  }
-
-  if (lastIndex < text.length) {
-    segments.push({ text: text.slice(lastIndex), match: false })
-  }
-
-  return segments
-}
-
-function Highlight({ text, keyword }: { text: string; keyword: string }) {
-  const segments = useMemo(() => splitByKeyword(text, keyword), [text, keyword])
-  return (
-    <>
-      {segments.map((segment, index) =>
-        segment.match ? (
-          <mark
-            key={index}
-            className="bg-[rgb(var(--primary))]/20 text-[rgb(var(--primary))] rounded-sm px-0.5"
-          >
-            {segment.text}
-          </mark>
-        ) : (
-          <span key={index}>{segment.text}</span>
-        )
-      )}
-    </>
-  )
-}
-
-function formatDate(value?: string): string {
-  if (!value) return ''
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value.split('T')[0]
-  return date.toLocaleDateString('zh-CN')
 }
 
 export default function SearchClient() {
@@ -124,7 +52,11 @@ export default function SearchClient() {
   const [results, setResults] = useState<SearchResultItem[]>([])
   const [loading, setLoading] = useState(false)
   const forceSkeleton = useSkeletonPreview()
-  const showSkeleton = forceSkeleton || (Boolean(query) && loading)
+  const { showSkeleton, isRefreshing } = resolveLoadingState({
+    loading: Boolean(query) && loading,
+    hasData: results.length > 0,
+    forceSkeleton,
+  })
   const [error, setError] = useState('')
   // 点击「搜索」但关键词/类型未变化时，用这个计数强制重新请求
   const [reloadKey, setReloadKey] = useState(0)
@@ -251,7 +183,16 @@ export default function SearchClient() {
           </p>
         )}
 
-        {showSkeleton && <SearchResultsSkeleton count={3} />}
+        {showSkeleton && (
+          <SkeletonGroup label="正在搜索">
+            <SkeletonBlock className="mb-3 h-3 w-16" />
+            <ul className="space-y-3">
+              {Array.from({ length: 3 }).map((_, index) => (
+                <SearchResultCard key={`search-skeleton-${index}`} skeleton />
+              ))}
+            </ul>
+          </SkeletonGroup>
+        )}
 
         {query && !showSkeleton && error && (
           <div className="py-10 text-center">
@@ -273,78 +214,20 @@ export default function SearchClient() {
         )}
 
         {query && !showSkeleton && !error && results.length > 0 && (
-          <>
+          <RefreshingContent refreshing={isRefreshing}>
             <p className="mb-3 text-xs text-[rgb(var(--text-muted))]">
               共 {results.length} 条结果
             </p>
             <ul className="space-y-3">
-              {results.map(result => {
-                const href = result.url
-                const badge = CONTENT_TYPE_LABEL[result.contentType] || '内容'
-                const snippet = result.snippet || result.description || ''
-                const date = formatDate(result.updateTime)
-
-                const inner = (
-                  <>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-[rgb(var(--primary))]/10 text-[rgb(var(--primary))]">
-                        {badge}
-                      </span>
-                      <span className="font-medium text-[rgb(var(--text))] break-words">
-                        <Highlight text={result.title} keyword={query} />
-                      </span>
-                      {result.external && (
-                        <svg
-                          className="w-3 h-3 text-[rgb(var(--text-muted))] shrink-0"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                          aria-hidden="true"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                          />
-                        </svg>
-                      )}
-                    </div>
-                    {snippet && (
-                      <p className="mt-2 text-sm text-[rgb(var(--text-muted))] line-clamp-3 break-words">
-                        <Highlight text={snippet} keyword={query} />
-                      </p>
-                    )}
-                    {date && (
-                      <p className="mt-2 text-xs text-[rgb(var(--text-muted))]">{date}</p>
-                    )}
-                  </>
-                )
-
-                return (
-                  <li key={`${result.contentType}-${result.id}`}>
-                    {result.external ? (
-                      <a
-                        href={href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--card))] p-4 transition-none hover:bg-[rgb(var(--hover))]"
-                      >
-                        {inner}
-                      </a>
-                    ) : (
-                      <Link
-                        href={href}
-                        className="block rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--card))] p-4 transition-none hover:bg-[rgb(var(--hover))]"
-                      >
-                        {inner}
-                      </Link>
-                    )}
-                  </li>
-                )
-              })}
+              {results.map(result => (
+                <SearchResultCard
+                  key={`${result.contentType}-${result.id}`}
+                  result={result}
+                  query={query}
+                />
+              ))}
             </ul>
-          </>
+          </RefreshingContent>
         )}
       </div>
     </PageShell>

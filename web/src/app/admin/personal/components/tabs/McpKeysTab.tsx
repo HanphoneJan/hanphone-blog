@@ -7,7 +7,13 @@ import { McpKeySummary, McpKeyDetail } from '../../hooks/useMcpKeys'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { showAlert } from '@/lib/Alert'
 import { isImeComposing } from '@/lib/keyboard'
-import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import { SkeletonBlock } from '@/components/shared/Skeleton'
+import {
+  RefreshingContent,
+  SkeletonScope,
+  SkeletonSlot,
+  resolveLoadingState,
+} from '@/components/shared/SkeletonMode'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
 
 interface McpKeysTabProps {
@@ -65,7 +71,15 @@ export function McpKeysTab(props: McpKeysTabProps) {
   } = props
 
   const forceSkeleton = useSkeletonPreview()
-  const showSkeleton = forceSkeleton || loading
+  const hasData = keys.length > 0
+  const { showSkeleton, isRefreshing } = resolveLoadingState({
+    loading,
+    hasData,
+    forceSkeleton,
+  })
+  const keyRows: Array<{ key: string | number; item?: McpKeySummary }> = showSkeleton
+    ? Array.from({ length: 3 }, (_, index) => ({ key: `skeleton-${index}` }))
+    : keys.map(key => ({ key: key.id, item: key }))
   const [showCreateDialog, setShowCreateDialog] = useState(false)
   const [newKeyName, setNewKeyName] = useState('')
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null)
@@ -160,132 +174,177 @@ export function McpKeysTab(props: McpKeysTabProps) {
       </div>
 
       <div className="p-6 min-h-[90vh]">
-        {showSkeleton ? (
-          <SkeletonGroup label="MCP 密钥加载中" className="space-y-3">
-            {Array.from({ length: 3 }).map((_, index) => (
-              <div
-                key={index}
-                className="border border-[rgb(var(--border))] rounded-lg p-4 bg-[rgb(var(--bg))]"
-              >
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <SkeletonBlock className="h-4 w-4 rounded-sm flex-shrink-0" />
-                      <SkeletonBlock className="h-4 w-28" />
-                    </div>
-                    <SkeletonBlock className="h-6 w-36 rounded" />
-                  </div>
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    <SkeletonBlock className="h-5 w-12 rounded" />
-                    <div className="flex items-center gap-1">
-                      <SkeletonBlock className="h-7 w-7 rounded" />
-                      <SkeletonBlock className="h-7 w-7 rounded" />
-                      <SkeletonBlock className="h-7 w-7 rounded" />
-                    </div>
-                  </div>
-                </div>
-                <div className="mt-2 flex items-center gap-3">
-                  <SkeletonBlock className="h-3 w-20" />
-                  <SkeletonBlock className="h-3 w-28" />
-                  <SkeletonBlock className="h-3 w-32" />
-                </div>
-              </div>
-            ))}
-          </SkeletonGroup>
-        ) : keys.length === 0 ? (
+        {!showSkeleton && keys.length === 0 ? (
           <div className="text-center py-10 text-[rgb(var(--text-muted))]">
             <p className="mb-2">暂无 MCP 密钥</p>
             <p className="text-sm">点击上方「新建密钥」创建第一个密钥，供外部 AI Agent 访问博客 MCP 服务。</p>
           </div>
         ) : (
-          <div className="space-y-3">
-            {keys.map(key => (
-              <motion.div
-                key={key.id}
-                layout
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                className={`border rounded-lg p-4 transition-colors ${
-                  key.active
-                    ? 'border-[rgb(var(--border))] bg-[rgb(var(--bg))]'
-                    : 'border-[rgb(var(--border))] bg-opacity-50 opacity-60'
-                }`}
+          <RefreshingContent refreshing={isRefreshing}>
+            <SkeletonScope active={showSkeleton}>
+              <div
+                className="space-y-3"
+                role={showSkeleton ? 'status' : undefined}
+                aria-busy={showSkeleton || undefined}
+                aria-label={showSkeleton ? 'MCP 密钥加载中' : undefined}
               >
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <Key className="h-4 w-4 text-[rgb(var(--primary))] flex-shrink-0" />
-                      <span className="font-medium truncate">{key.name}</span>
-                    </div>
-                    {revealedKey?.id === key.id && revealedKey.key && (
-                      <div className="flex items-center gap-2 bg-[rgb(var(--hover))] rounded px-2 py-1 text-xs font-mono max-w-xs">
-                        <button
-                          onClick={() => setShowKeyValue(prev => ({ ...prev, [key.id]: !prev[key.id] }))}
-                          className="flex-shrink-0 hover:text-[rgb(var(--primary))] transition-colors"
-                        >
-                          {showKeyValue[key.id] ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-                        </button>
-                        <span className="truncate">
-                          {showKeyValue[key.id] ? revealedKey.key : `${key.prefix}${'•'.repeat(24)}`}
-                        </span>
-                        {showKeyValue[key.id] && (
-                          <button
-                            onClick={() => handleCopy(revealedKey.key!, key.id)}
-                            className="flex-shrink-0 hover:text-[rgb(var(--primary))] transition-colors"
+                {keyRows.map(row => (
+                  <div
+                    key={row.key}
+                    className={`border rounded-lg p-4 transition-colors ${
+                      showSkeleton || row.item!.active
+                        ? 'border-[rgb(var(--border))] bg-[rgb(var(--bg))]'
+                        : 'border-[rgb(var(--border))] bg-opacity-50 opacity-60'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <SkeletonSlot
+                            fallback={
+                              <SkeletonBlock className="h-4 w-4 rounded-sm flex-shrink-0" />
+                            }
                           >
-                            {copiedId === key.id ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                          </button>
-                        )}
+                            {() => (
+                              <Key className="h-4 w-4 text-[rgb(var(--primary))] flex-shrink-0" />
+                            )}
+                          </SkeletonSlot>
+                          <SkeletonSlot fallback={<SkeletonBlock className="h-4 w-28" />}>
+                            {() => <span className="font-medium truncate">{row.item!.name}</span>}
+                          </SkeletonSlot>
+                        </div>
+                        <SkeletonSlot fallback={<SkeletonBlock className="h-6 w-36 rounded" />}>
+                          {() =>
+                            revealedKey?.id === row.item!.id && revealedKey.key ? (
+                              <div className="flex items-center gap-2 bg-[rgb(var(--hover))] rounded px-2 py-1 text-xs font-mono max-w-xs">
+                                <button
+                                  onClick={() =>
+                                    setShowKeyValue(prev => ({
+                                      ...prev,
+                                      [row.item!.id]: !prev[row.item!.id],
+                                    }))
+                                  }
+                                  className="flex-shrink-0 hover:text-[rgb(var(--primary))] transition-colors"
+                                >
+                                  {showKeyValue[row.item!.id] ? (
+                                    <EyeOff className="h-3 w-3" />
+                                  ) : (
+                                    <Eye className="h-3 w-3" />
+                                  )}
+                                </button>
+                                <span className="truncate">
+                                  {showKeyValue[row.item!.id]
+                                    ? revealedKey.key
+                                    : `${row.item!.prefix}${'•'.repeat(24)}`}
+                                </span>
+                                {showKeyValue[row.item!.id] && (
+                                  <button
+                                    onClick={() => handleCopy(revealedKey.key!, row.item!.id)}
+                                    className="flex-shrink-0 hover:text-[rgb(var(--primary))] transition-colors"
+                                  >
+                                    {copiedId === row.item!.id ? (
+                                      <Check className="h-3 w-3" />
+                                    ) : (
+                                      <Copy className="h-3 w-3" />
+                                    )}
+                                  </button>
+                                )}
+                              </div>
+                            ) : null
+                          }
+                        </SkeletonSlot>
                       </div>
-                    )}
-                  </div>
 
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      className={`text-xs px-2 py-0.5 rounded ${
-                        key.active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
-                      }`}
-                    >
-                      {key.active ? '已启用' : '已停用'}
-                    </span>
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={() => handleToggle(key.id, !key.active)}
-                        disabled={opLoading}
-                        className="p-1.5 rounded hover:bg-[rgb(var(--hover))] text-[rgb(var(--text-muted))] transition-colors disabled:opacity-50"
-                        title={key.active ? '停用' : '启用'}
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        <SkeletonSlot fallback={<SkeletonBlock className="h-5 w-12 rounded" />}>
+                          {() => (
+                            <span
+                              className={`text-xs px-2 py-0.5 rounded ${
+                                row.item!.active
+                                  ? 'bg-green-100 text-green-700'
+                                  : 'bg-gray-100 text-gray-600'
+                              }`}
+                            >
+                              {row.item!.active ? '已启用' : '已停用'}
+                            </span>
+                          )}
+                        </SkeletonSlot>
+                        <SkeletonSlot
+                          fallback={
+                            <div className="flex items-center gap-1">
+                              <SkeletonBlock className="h-7 w-7 rounded" />
+                              <SkeletonBlock className="h-7 w-7 rounded" />
+                              <SkeletonBlock className="h-7 w-7 rounded" />
+                            </div>
+                          }
+                        >
+                          {() => (
+                            <div className="flex items-center gap-1">
+                              <button
+                                onClick={() => handleToggle(row.item!.id, !row.item!.active)}
+                                disabled={opLoading}
+                                className="p-1.5 rounded hover:bg-[rgb(var(--hover))] text-[rgb(var(--text-muted))] transition-colors disabled:opacity-50"
+                                title={row.item!.active ? '停用' : '启用'}
+                              >
+                                {row.item!.active ? (
+                                  <EyeOff className="h-3.5 w-3.5" />
+                                ) : (
+                                  <Eye className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+                              <button
+                                onClick={() => setConfirmRegenerate(row.item!.id)}
+                                disabled={opLoading}
+                                className="p-1.5 rounded hover:bg-[rgb(var(--hover))] text-[rgb(var(--text-muted))] transition-colors disabled:opacity-50"
+                                title="轮转密钥"
+                              >
+                                <RefreshCw className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                onClick={() => setConfirmDelete(row.item!.id)}
+                                disabled={opLoading}
+                                className="p-1.5 rounded hover:bg-red-50 text-red-500 transition-colors disabled:opacity-50"
+                                title="删除"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          )}
+                        </SkeletonSlot>
+                      </div>
+                    </div>
+
+                    <div className="mt-2 text-xs text-[rgb(var(--text-muted))]">
+                      <SkeletonSlot
+                        fallback={
+                          <>
+                            <SkeletonBlock className="inline-block h-3 w-20 align-middle" />
+                            <SkeletonBlock className="ml-3 inline-block h-3 w-28 align-middle" />
+                            <SkeletonBlock className="ml-3 inline-block h-3 w-32 align-middle" />
+                          </>
+                        }
                       >
-                        {key.active ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                      </button>
-                      <button
-                        onClick={() => setConfirmRegenerate(key.id)}
-                        disabled={opLoading}
-                        className="p-1.5 rounded hover:bg-[rgb(var(--hover))] text-[rgb(var(--text-muted))] transition-colors disabled:opacity-50"
-                        title="轮转密钥"
-                      >
-                        <RefreshCw className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        onClick={() => setConfirmDelete(key.id)}
-                        disabled={opLoading}
-                        className="p-1.5 rounded hover:bg-red-50 text-red-500 transition-colors disabled:opacity-50"
-                        title="删除"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                        {() => (
+                          <>
+                            <span>前缀: {row.item!.prefix}</span>
+                            {row.item!.lastUsedAt && (
+                              <span className="ml-3">
+                                最近使用: {new Date(row.item!.lastUsedAt).toLocaleString()}
+                              </span>
+                            )}
+                            <span className="ml-3">
+                              创建时间:{' '}
+                              {new Date(row.item!.createTime || Date.now()).toLocaleString()}
+                            </span>
+                          </>
+                        )}
+                      </SkeletonSlot>
                     </div>
                   </div>
-                </div>
-
-                <div className="mt-2 text-xs text-[rgb(var(--text-muted))]">
-                  <span>前缀: {key.prefix}</span>
-                  {key.lastUsedAt && <span className="ml-3">最近使用: {new Date(key.lastUsedAt).toLocaleString()}</span>}
-                  <span className="ml-3">创建时间: {new Date(key.createTime || Date.now()).toLocaleString()}</span>
-                </div>
-              </motion.div>
-            ))}
-          </div>
+                ))}
+              </div>
+            </SkeletonScope>
+          </RefreshingContent>
         )}
 
         <div className="mt-8 border border-[rgb(var(--border))] rounded-lg overflow-hidden">
@@ -305,8 +364,8 @@ export function McpKeysTab(props: McpKeysTabProps) {
           <AnimatePresence initial={false}>
             {showTutorial && (
               <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
+                initial={showSkeleton ? false : { height: 0, opacity: 0 }}
+                animate={showSkeleton ? undefined : { height: 'auto', opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
                 transition={{ duration: 0.2 }}
                 className="overflow-hidden"

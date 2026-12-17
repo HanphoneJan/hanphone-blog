@@ -7,6 +7,7 @@ import { motion, type Variants } from 'framer-motion'
 import { ExternalLink, Star, Terminal, Wrench } from 'lucide-react'
 import { useTheme } from '@/contexts/ThemeProvider'
 import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import { SkeletonScope, SkeletonSlot } from '@/components/shared/SkeletonMode'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
 
 interface Project {
@@ -42,6 +43,9 @@ const cardVariants: Variants = {
   }
 }
 
+const GRID_CLASS =
+  'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5'
+
 // 终端风格强调色 - 按主题适配（浅色主题加深金色以保证对比度）
 function getAccent(theme: string) {
   switch (theme) {
@@ -52,171 +56,182 @@ function getAccent(theme: string) {
   }
 }
 
-function ToolCard({ project, accent, accentDim }: { project: Project; accent: string; accentDim: string }) {
+type ToolCardProps =
+  | { skeleton: true; project?: never; accent: string; accentDim: string }
+  | { skeleton?: false; project: Project; accent: string; accentDim: string }
+
+function ToolCard(props: ToolCardProps) {
+  const { accent, accentDim } = props
+  const skeleton = props.skeleton === true
+  const project = props.skeleton === true ? null : props.project
   const [imgError, setImgError] = useState(false)
 
   return (
-    <motion.div
-      variants={cardVariants}
-      className="group relative h-full"
-    >
-      <div
-        className="bg-[rgb(var(--card))] border border-[rgb(var(--border))] rounded-xl overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-xl h-full flex flex-col"
-        style={{
-          borderLeftWidth: '3px',
-          borderLeftColor: accent
-        }}
+    <SkeletonScope active={skeleton}>
+      <motion.div
+        variants={skeleton ? undefined : cardVariants}
+        initial={skeleton ? false : undefined}
+        className="group relative h-full"
       >
-        {/* 图片区域 */}
-        <div className="relative h-36 overflow-hidden">
-          {project.pic_url && !imgError ? (
-            <Image
-              src={project.pic_url}
-              alt={project.title}
-              fill
-              className="object-cover transition-transform duration-500 group-hover:scale-105"
-              onError={() => setImgError(true)}
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-            />
-          ) : (
-            <div
-              className="w-full h-full flex items-center justify-center"
-              style={{ background: `linear-gradient(135deg, ${accentDim}, transparent)` }}
-            >
-              <Wrench className="h-10 w-10" style={{ color: accent, opacity: 0.5 }} />
-            </div>
-          )}
+        <div
+          className="bg-[rgb(var(--card))] border border-[rgb(var(--border))] rounded-xl overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-xl h-full flex flex-col"
+          style={{
+            borderLeftWidth: '3px',
+            borderLeftColor: accent
+          }}
+        >
+          {/* 图片区域 */}
+          <div className="relative h-36 overflow-hidden">
+            <SkeletonSlot fallback={<SkeletonBlock className="absolute inset-0 rounded-none" />}>
+              {() => (
+                <>
+                  {project!.pic_url && !imgError ? (
+                    <Image
+                      src={project!.pic_url}
+                      alt={project!.title}
+                      fill
+                      className="object-cover transition-transform duration-500 group-hover:scale-105"
+                      onError={() => setImgError(true)}
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                    />
+                  ) : (
+                    <div
+                      className="w-full h-full flex items-center justify-center"
+                      style={{ background: `linear-gradient(135deg, ${accentDim}, transparent)` }}
+                    >
+                      <Wrench className="h-10 w-10" style={{ color: accent, opacity: 0.5 }} />
+                    </div>
+                  )}
 
-          {/* 遮罩层 */}
-          <div
-            className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center"
-            style={{ background: 'rgba(0,0,0,0.45)' }}
-          >
-            <ExternalLink className="h-6 w-6 text-white/80" />
+                  {/* 遮罩层 */}
+                  <div
+                    className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center"
+                    style={{ background: 'rgba(0,0,0,0.45)' }}
+                  >
+                    <ExternalLink className="h-6 w-6 text-white/80" />
+                  </div>
+
+                  {/* 推荐标签 */}
+                  {project!.recommend && (
+                    <div className="absolute top-2 left-2 flex items-center gap-1 bg-black/50 backdrop-blur-sm px-2 py-0.5 rounded-full z-10">
+                      <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
+                      <span className="text-[10px] text-yellow-400 font-bold">推荐</span>
+                    </div>
+                  )}
+                </>
+              )}
+            </SkeletonSlot>
           </div>
 
-          {/* 推荐标签 */}
-          {project.recommend && (
-            <div className="absolute top-2 left-2 flex items-center gap-1 bg-black/50 backdrop-blur-sm px-2 py-0.5 rounded-full z-10">
-              <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-              <span className="text-[10px] text-yellow-400 font-bold">推荐</span>
-            </div>
-          )}
-        </div>
-
-        {/* 信息区 */}
-        <div className="p-4 flex flex-col flex-1">
-          <div className="flex items-center gap-2 mb-2">
-            <span
-              className="text-xs font-mono opacity-60"
-              style={{ color: accent }}
-            >
-              $
-            </span>
-            <h3 className="font-semibold text-sm line-clamp-1 text-[rgb(var(--card-foreground))] group-hover:text-[rgb(var(--primary))] transition-colors"
-              style={{ fontFamily: "'Space Mono', 'Courier New', monospace" }}
-            >
-              {project.title}
-            </h3>
-          </div>
-
-          <p
-            className="text-xs text-[rgb(var(--muted-foreground))] mb-3 line-clamp-2 leading-relaxed"
-            style={{ minHeight: '2.4em' }}
-          >
-            {project.content || ' '}
-          </p>
-
-          {/* 技术栈 */}
-          <div className="flex flex-wrap gap-1 mb-3" style={{ minHeight: '1.75rem' }}>
-            {project.techs && project.techs.split(',').slice(0, 3).map((tech, i) => (
-              <span
-                key={i}
-                className="text-[10px] px-2 py-0.5 rounded font-mono border transition-colors"
-                style={{
-                  borderColor: 'rgb(var(--border))',
-                  color: accent,
-                  background: accentDim
-                }}
+          {/* 信息区 */}
+          <div className="p-4 flex flex-col flex-1">
+            <div className="flex items-center gap-2 mb-2">
+              <SkeletonSlot
+                fallback={
+                  <>
+                    <SkeletonBlock className="h-3 w-2.5 shrink-0" />
+                    <SkeletonBlock className="h-4 w-2/3" />
+                  </>
+                }
               >
-                {tech.trim()}
-              </span>
-            ))}
-          </div>
-
-          <Link
-            href={project.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-xs font-mono font-bold uppercase tracking-wider transition-all duration-300 hover:gap-2 mt-auto"
-            style={{ color: accent }}
-          >
-            <Terminal className="h-3 w-3" />
-            打开工具
-            <span className="inline-block transition-transform group-hover:translate-x-0.5">→</span>
-          </Link>
-        </div>
-      </div>
-    </motion.div>
-  )
-}
-
-function ToolCardSkeleton({ accent }: { accent: string }) {
-  return (
-    <div className="group relative h-full">
-      <div
-        className="bg-[rgb(var(--card))] border border-[rgb(var(--border))] rounded-xl overflow-hidden h-full flex flex-col"
-        style={{
-          borderLeftWidth: '3px',
-          borderLeftColor: accent
-        }}
-      >
-        <div className="relative h-36 overflow-hidden">
-          <SkeletonBlock className="absolute inset-0 rounded-none" />
-        </div>
-
-        <div className="p-4 flex flex-col flex-1">
-          <div className="flex items-center gap-2 mb-2 h-5">
-            <SkeletonBlock className="h-3 w-2.5 shrink-0" />
-            <SkeletonBlock className="h-4 w-2/3" />
-          </div>
-
-          <div className="mb-3 text-xs leading-relaxed" style={{ minHeight: '2.4em' }}>
-            <div className="flex h-[19.5px] items-center">
-              <SkeletonBlock className="h-3 w-full" />
+                {() => (
+                  <>
+                    <span
+                      className="text-xs font-mono opacity-60"
+                      style={{ color: accent }}
+                    >
+                      $
+                    </span>
+                    <h3 className="font-semibold text-sm line-clamp-1 text-[rgb(var(--card-foreground))] group-hover:text-[rgb(var(--primary))] transition-colors"
+                      style={{ fontFamily: "'Space Mono', 'Courier New', monospace" }}
+                    >
+                      {project!.title}
+                    </h3>
+                  </>
+                )}
+              </SkeletonSlot>
             </div>
-            <div className="flex h-[19.5px] items-center">
-              <SkeletonBlock className="h-3 w-3/4" />
+
+            <SkeletonSlot
+              fallback={
+                <div className="text-xs leading-relaxed mb-3" style={{ minHeight: '2.4em' }}>
+                  <div className="flex h-4 items-center">
+                    <SkeletonBlock className="h-3 w-full" />
+                  </div>
+                  <div className="flex h-4 items-center">
+                    <SkeletonBlock className="h-3 w-3/4" />
+                  </div>
+                </div>
+              }
+            >
+              {() => (
+                <p
+                  className="text-xs text-[rgb(var(--muted-foreground))] mb-3 line-clamp-2 leading-relaxed"
+                  style={{ minHeight: '2.4em' }}
+                >
+                  {project!.content || ' '}
+                </p>
+              )}
+            </SkeletonSlot>
+
+            {/* 技术栈 */}
+            <div className="flex flex-wrap gap-1 mb-3" style={{ minHeight: '1.75rem' }}>
+              <SkeletonSlot
+                fallback={
+                  <>
+                    <SkeletonBlock className="h-[18px] w-12 rounded" />
+                    <SkeletonBlock className="h-[18px] w-14 rounded" />
+                    <SkeletonBlock className="h-[18px] w-10 rounded" />
+                  </>
+                }
+              >
+                {() => (
+                  <>
+                    {project!.techs && project!.techs.split(',').slice(0, 3).map((tech, i) => (
+                      <span
+                        key={i}
+                        className="text-[10px] px-2 py-0.5 rounded font-mono border transition-colors"
+                        style={{
+                          borderColor: 'rgb(var(--border))',
+                          color: accent,
+                          background: accentDim
+                        }}
+                      >
+                        {tech.trim()}
+                      </span>
+                    ))}
+                  </>
+                )}
+              </SkeletonSlot>
             </div>
-          </div>
 
-          <div className="flex flex-wrap gap-1 mb-3" style={{ minHeight: '1.75rem' }}>
-            <SkeletonBlock className="h-[18px] w-12 rounded" />
-            <SkeletonBlock className="h-[18px] w-14 rounded" />
-            <SkeletonBlock className="h-[18px] w-10 rounded" />
-          </div>
-
-          <div className="mt-auto flex items-center gap-1.5 h-4">
-            <SkeletonBlock className="h-3 w-3 shrink-0" />
-            <SkeletonBlock className="h-3 w-14" />
-            <SkeletonBlock className="h-3 w-2.5" />
+            <SkeletonSlot
+              fallback={
+                <div className="mt-auto flex items-center gap-1.5 h-4">
+                  <SkeletonBlock className="h-3 w-3 shrink-0" />
+                  <SkeletonBlock className="h-3 w-14" />
+                  <SkeletonBlock className="h-3 w-2.5" />
+                </div>
+              }
+            >
+              {() => (
+                <Link
+                  href={project!.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-mono font-bold uppercase tracking-wider transition-all duration-300 hover:gap-2 mt-auto"
+                  style={{ color: accent }}
+                >
+                  <Terminal className="h-3 w-3" />
+                  打开工具
+                  <span className="inline-block transition-transform group-hover:translate-x-0.5">→</span>
+                </Link>
+              )}
+            </SkeletonSlot>
           </div>
         </div>
-      </div>
-    </div>
-  )
-}
-
-function LoadingSkeleton({ accent }: { accent: string }) {
-  return (
-    <SkeletonGroup
-      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"
-      label="正在加载工具"
-    >
-      {[1, 2, 3, 4].map((i) => (
-        <ToolCardSkeleton key={i} accent={accent} />
-      ))}
-    </SkeletonGroup>
+      </motion.div>
+    </SkeletonScope>
   )
 }
 
@@ -268,7 +283,7 @@ export default function ToolsClient({ initialProjects }: ToolsClientProps) {
         {/* 标题区 - 终端风格 */}
         <motion.div
           className="mb-12"
-          initial={{ opacity: 0, y: -20 }}
+          initial={forceSkeleton ? false : { opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
         >
@@ -290,12 +305,16 @@ export default function ToolsClient({ initialProjects }: ToolsClientProps) {
 
         {/* 内容区 */}
         {forceSkeleton ? (
-          <LoadingSkeleton accent={accent.main} />
+          <SkeletonGroup className={GRID_CLASS} label="正在加载工具">
+            {[0, 1, 2, 3].map(i => (
+              <ToolCard key={i} skeleton accent={accent.main} accentDim={accent.dim} />
+            ))}
+          </SkeletonGroup>
         ) : projects.length === 0 ? (
           <EmptyState />
         ) : (
           <motion.div
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"
+            className={GRID_CLASS}
             variants={containerVariants}
             initial="hidden"
             animate="visible"

@@ -16,7 +16,17 @@ import apiClient from '@/lib/utils'
 import { API_CODE, ASSETS } from '@/lib/constants'
 import { formatDateTime, formatRelativeTime } from '@/lib/datetime'
 import { LoginRequired, PageHeader, PageShell } from '@/components/shared/PageShell'
-import { NotificationsPageSkeleton, NotificationsSkeleton } from './NotificationsSkeleton'
+import {
+  PageHeaderSkeleton,
+  SkeletonBlock,
+  SkeletonGroup
+} from '@/components/shared/Skeleton'
+import {
+  RefreshingContent,
+  SkeletonScope,
+  SkeletonSlot,
+  resolveLoadingState
+} from '@/components/shared/SkeletonMode'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
 
 const PAGE_SIZE = 20
@@ -37,6 +47,165 @@ function actionText(item: NotificationItem): string {
 }
 
 type Filter = 'ALL' | 'UNREAD'
+
+type NotificationRowProps =
+  | { skeleton: true; item?: never; busy?: false; onOpen?: never }
+  | {
+      skeleton?: false
+      item: NotificationItem
+      busy?: boolean
+      onOpen: (item: NotificationItem) => void
+    }
+
+function NotificationRow(props: NotificationRowProps) {
+  const skeleton = props.skeleton === true
+  const item = props.skeleton === true ? null : props.item
+  const busy = props.skeleton === true ? false : Boolean(props.busy)
+  const onOpen = props.skeleton === true ? null : props.onOpen
+
+  const rowClassName = `flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-none hover:bg-[rgb(var(--hover))] ${
+    skeleton || item!.read
+      ? 'border-[rgb(var(--border))] bg-[rgb(var(--card))]'
+      : 'border-[rgb(var(--primary))]/40 bg-[rgb(var(--primary))]/5'
+  } ${busy ? 'cursor-wait opacity-60' : ''}`
+
+  const content = (
+    <>
+      <SkeletonSlot fallback={<SkeletonBlock className="h-10 w-10 shrink-0 rounded-full" />}>
+        {() => (
+          <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-[rgb(var(--hover))]">
+            <Image
+              src={item!.actorAvatar || ASSETS.DEFAULT_AVATAR}
+              alt={item!.actorName || '用户头像'}
+              width={40}
+              height={40}
+              className="h-10 w-10 object-cover"
+            />
+          </span>
+        )}
+      </SkeletonSlot>
+
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-2">
+          <SkeletonSlot fallback={<SkeletonBlock className="h-4 w-12" />}>
+            {() => (
+              <span className="inline-flex items-center rounded bg-[rgb(var(--primary))]/10 px-1.5 py-0.5 text-[10px] font-medium text-[rgb(var(--primary))]">
+                {typeLabel(item!.type)}
+              </span>
+            )}
+          </SkeletonSlot>
+          <SkeletonSlot fallback={<SkeletonBlock className="h-4 w-16" />}>
+            {() => (
+              <span className="break-all text-sm font-medium text-[rgb(var(--text))]">
+                {item!.actorName || '有人'}
+              </span>
+            )}
+          </SkeletonSlot>
+          <SkeletonSlot fallback={<SkeletonBlock className="h-3 w-20" />}>
+            {() => (
+              <span className="text-xs text-[rgb(var(--text-muted))]">
+                {actionText(item!)}
+              </span>
+            )}
+          </SkeletonSlot>
+          <SkeletonSlot
+            fallback={<SkeletonBlock className="h-1.5 w-1.5 shrink-0 rounded-full" />}
+          >
+            {() =>
+              !item!.read ? (
+                <span
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-[rgb(var(--primary))]"
+                  aria-label="未读"
+                />
+              ) : null
+            }
+          </SkeletonSlot>
+          <SkeletonSlot fallback={<SkeletonBlock className="ml-auto h-3 w-12" />}>
+            {() => (
+              <span className="ml-auto whitespace-nowrap text-xs text-[rgb(var(--text-muted))]">
+                {formatRelativeTime(item!.createTime)}
+              </span>
+            )}
+          </SkeletonSlot>
+        </span>
+
+        <SkeletonSlot
+          fallback={
+            <>
+              <SkeletonBlock className="mt-2 h-4 w-full" />
+              <SkeletonBlock className="mt-1.5 h-4 w-3/4" />
+            </>
+          }
+        >
+          {() =>
+            item!.excerpt ? (
+              <span className="mt-2 block line-clamp-2 break-words text-sm text-[rgb(var(--text-muted))]">
+                {item!.excerpt}
+              </span>
+            ) : null
+          }
+        </SkeletonSlot>
+
+        <SkeletonSlot fallback={<SkeletonBlock className="mt-1.5 h-3 w-28" />}>
+          {() => (
+            <span className="mt-1.5 block text-xs text-[rgb(var(--text-muted))]/70">
+              {formatDateTime(item!.createTime)}
+            </span>
+          )}
+        </SkeletonSlot>
+      </span>
+    </>
+  )
+
+  return (
+    <SkeletonScope active={skeleton}>
+      <li>
+        {skeleton ? (
+          <div className={rowClassName}>{content}</div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onOpen?.(item!)}
+            disabled={busy}
+            className={rowClassName}
+          >
+            {content}
+          </button>
+        )}
+      </li>
+    </SkeletonScope>
+  )
+}
+
+function NotificationsListSkeleton({ count = 4 }: { count?: number }) {
+  return (
+    <SkeletonGroup label="正在加载通知">
+      <ul className="space-y-3">
+        {Array.from({ length: count }).map((_, index) => (
+          <NotificationRow key={index} skeleton />
+        ))}
+      </ul>
+    </SkeletonGroup>
+  )
+}
+
+/** 登录态恢复前的整页骨架：页头 + 筛选 Tabs + 通知列表 */
+function NotificationsPageSkeleton() {
+  return (
+    <>
+      <PageHeaderSkeleton actions />
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          <SkeletonBlock className="h-8 w-12 rounded-full" />
+          <SkeletonBlock className="h-8 w-20 rounded-full" />
+        </div>
+      </div>
+      <div className="mt-5">
+        <NotificationsListSkeleton />
+      </div>
+    </>
+  )
+}
 
 export default function NotificationsClient() {
   return (
@@ -62,7 +231,11 @@ function NotificationsContent() {
   const [unread, setUnread] = useState(0)
   const [loading, setLoading] = useState(true)
   const forceSkeleton = useSkeletonPreview()
-  const showSkeleton = forceSkeleton || loading
+  const { showSkeleton, isRefreshing } = resolveLoadingState({
+    loading,
+    hasData: items.length > 0,
+    forceSkeleton
+  })
   const [error, setError] = useState('')
   const [filter, setFilter] = useState<Filter>('ALL')
   const [busyId, setBusyId] = useState<number | null>(null)
@@ -218,7 +391,7 @@ function NotificationsContent() {
       </div>
 
       <div className="mt-5">
-        {showSkeleton && <NotificationsSkeleton />}
+        {showSkeleton && <NotificationsListSkeleton />}
 
         {!showSkeleton && error && (
           <div className="py-12 text-center">
@@ -252,65 +425,18 @@ function NotificationsContent() {
         )}
 
         {!showSkeleton && !error && visibleItems.length > 0 && (
-          <ul className="space-y-3">
-            {visibleItems.map(item => (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  onClick={() => void handleOpen(item)}
-                  disabled={busyId === item.id}
-                  className={`flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-none hover:bg-[rgb(var(--hover))] ${
-                    item.read
-                      ? 'border-[rgb(var(--border))] bg-[rgb(var(--card))]'
-                      : 'border-[rgb(var(--primary))]/40 bg-[rgb(var(--primary))]/5'
-                  } ${busyId === item.id ? 'cursor-wait opacity-60' : ''}`}
-                >
-                  <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-[rgb(var(--hover))]">
-                    <Image
-                      src={item.actorAvatar || ASSETS.DEFAULT_AVATAR}
-                      alt={item.actorName || '用户头像'}
-                      width={40}
-                      height={40}
-                      className="h-10 w-10 object-cover"
-                    />
-                  </span>
-
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center rounded bg-[rgb(var(--primary))]/10 px-1.5 py-0.5 text-[10px] font-medium text-[rgb(var(--primary))]">
-                        {typeLabel(item.type)}
-                      </span>
-                      <span className="break-all text-sm font-medium text-[rgb(var(--text))]">
-                        {item.actorName || '有人'}
-                      </span>
-                      <span className="text-xs text-[rgb(var(--text-muted))]">
-                        {actionText(item)}
-                      </span>
-                      {!item.read && (
-                        <span
-                          className="h-1.5 w-1.5 shrink-0 rounded-full bg-[rgb(var(--primary))]"
-                          aria-label="未读"
-                        />
-                      )}
-                      <span className="ml-auto whitespace-nowrap text-xs text-[rgb(var(--text-muted))]">
-                        {formatRelativeTime(item.createTime)}
-                      </span>
-                    </span>
-
-                    {item.excerpt && (
-                      <span className="mt-2 block line-clamp-2 break-words text-sm text-[rgb(var(--text-muted))]">
-                        {item.excerpt}
-                      </span>
-                    )}
-
-                    <span className="mt-1.5 block text-xs text-[rgb(var(--text-muted))]/70">
-                      {formatDateTime(item.createTime)}
-                    </span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <RefreshingContent refreshing={isRefreshing}>
+            <ul className="space-y-3">
+              {visibleItems.map(item => (
+                <NotificationRow
+                  key={item.id}
+                  item={item}
+                  busy={busyId === item.id}
+                  onOpen={(it) => void handleOpen(it)}
+                />
+              ))}
+            </ul>
+          </RefreshingContent>
         )}
 
         {!showSkeleton && !error && total > PAGE_SIZE && (

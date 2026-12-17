@@ -7,6 +7,7 @@ import { motion, type Variants } from 'framer-motion'
 import { ExternalLink, Gamepad2, Star } from 'lucide-react'
 import { useTheme } from '@/contexts/ThemeProvider'
 import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import { SkeletonScope, SkeletonSlot } from '@/components/shared/SkeletonMode'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
 
 interface Project {
@@ -44,125 +45,148 @@ const cardVariants: Variants = {
   visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.4, ease: [0.25, 0.1, 0.25, 1] } }
 }
 
-function GameCard({ project, accent, accentDim }: { project: Project; accent: string; accentDim: string }) {
+const GRID_CLASS =
+  'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5'
+
+type GameCardProps =
+  | { skeleton: true; project?: never; accent: string; accentDim: string }
+  | { skeleton?: false; project: Project; accent: string; accentDim: string }
+
+function GameCard(props: GameCardProps) {
+  const { accent, accentDim } = props
+  const skeleton = props.skeleton === true
+  const project = props.skeleton === true ? null : props.project
   const [imgError, setImgError] = useState(false)
 
   return (
-    <motion.div variants={cardVariants} className="group relative h-full">
-      <div className="bg-[rgb(var(--card))] border border-[rgb(var(--border))] rounded-xl overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-xl h-full flex flex-col">
-        {/* 图片 */}
-        <div className="relative h-40 overflow-hidden">
-          {project.pic_url && !imgError ? (
-            <Image
-              src={project.pic_url}
-              alt={project.title}
-              fill
-              className="object-cover transition-transform duration-500 group-hover:scale-105"
-              onError={() => setImgError(true)}
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-5xl" style={{ background: `linear-gradient(135deg, ${accentDim}, transparent)` }}>
-              🎮
+    <SkeletonScope active={skeleton}>
+      <motion.div
+        variants={skeleton ? undefined : cardVariants}
+        initial={skeleton ? false : undefined}
+        className="group relative h-full"
+      >
+        <div className="bg-[rgb(var(--card))] border border-[rgb(var(--border))] rounded-xl overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-xl h-full flex flex-col">
+          {/* 图片 */}
+          <div className="relative h-40 overflow-hidden">
+            <SkeletonSlot fallback={<SkeletonBlock className="absolute inset-0 rounded-none" />}>
+              {() => (
+                <>
+                  {project!.pic_url && !imgError ? (
+                    <Image
+                      src={project!.pic_url}
+                      alt={project!.title}
+                      fill
+                      className="object-cover transition-transform duration-500 group-hover:scale-105"
+                      onError={() => setImgError(true)}
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-5xl" style={{ background: `linear-gradient(135deg, ${accentDim}, transparent)` }}>
+                      🎮
+                    </div>
+                  )}
+
+                  {project!.recommend && (
+                    <div className="absolute top-2 left-2 flex items-center gap-1 bg-black/50 backdrop-blur-sm px-2 py-0.5 rounded-full z-10">
+                      <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
+                      <span className="text-[10px] text-yellow-400 font-bold">推荐</span>
+                    </div>
+                  )}
+                </>
+              )}
+            </SkeletonSlot>
+          </div>
+
+          {/* 信息 */}
+          <div className="p-4 flex flex-col flex-1">
+            <div className="flex items-center gap-2 mb-2">
+              <SkeletonSlot
+                fallback={
+                  <>
+                    <SkeletonBlock className="h-4 w-4 shrink-0 rounded" />
+                    <SkeletonBlock className="h-4 w-2/3" />
+                  </>
+                }
+              >
+                {() => (
+                  <>
+                    <Gamepad2 className="h-4 w-4 shrink-0" style={{ color: accent }} />
+                    <h3 className="font-semibold text-base line-clamp-1 text-[rgb(var(--card-foreground))] group-hover:text-[rgb(var(--primary))] transition-colors">
+                      {project!.title}
+                    </h3>
+                  </>
+                )}
+              </SkeletonSlot>
             </div>
-          )}
 
-          {project.recommend && (
-            <div className="absolute top-2 left-2 flex items-center gap-1 bg-black/50 backdrop-blur-sm px-2 py-0.5 rounded-full z-10">
-              <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-              <span className="text-[10px] text-yellow-400 font-bold">推荐</span>
+            <SkeletonSlot
+              fallback={
+                <div className="text-sm leading-relaxed mb-3" style={{ minHeight: '2.5em' }}>
+                  <div className="flex h-5 items-center">
+                    <SkeletonBlock className="h-3.5 w-full" />
+                  </div>
+                  <div className="flex h-5 items-center">
+                    <SkeletonBlock className="h-3.5 w-3/4" />
+                  </div>
+                </div>
+              }
+            >
+              {() => (
+                <p className="text-sm text-[rgb(var(--muted-foreground))] mb-3 line-clamp-2 leading-relaxed" style={{ minHeight: '2.5em' }}>
+                  {project!.content || ' '}
+                </p>
+              )}
+            </SkeletonSlot>
+
+            <div className="flex flex-wrap gap-1 mb-3" style={{ minHeight: '1.75rem' }}>
+              <SkeletonSlot
+                fallback={
+                  <>
+                    <SkeletonBlock className="h-5 w-12 rounded" />
+                    <SkeletonBlock className="h-5 w-14 rounded" />
+                    <SkeletonBlock className="h-5 w-10 rounded" />
+                  </>
+                }
+              >
+                {() => (
+                  <>
+                    {project!.techs && project!.techs.split(',').slice(0, 3).map((tech, i) => (
+                      <span key={i} className="text-xs px-2 py-0.5 rounded border" style={{ borderColor: 'rgb(var(--border))', color: accent, background: accentDim }}>
+                        {tech.trim()}
+                      </span>
+                    ))}
+                  </>
+                )}
+              </SkeletonSlot>
             </div>
-          )}
-        </div>
 
-        {/* 信息 */}
-        <div className="p-4 flex flex-col flex-1">
-          <div className="flex items-center gap-2 mb-2">
-            <Gamepad2 className="h-4 w-4 shrink-0" style={{ color: accent }} />
-            <h3 className="font-semibold text-base line-clamp-1 text-[rgb(var(--card-foreground))] group-hover:text-[rgb(var(--primary))] transition-colors">
-              {project.title}
-            </h3>
-          </div>
-
-          <p className="text-sm text-[rgb(var(--muted-foreground))] mb-3 line-clamp-2 leading-relaxed" style={{ minHeight: '2.5em' }}>
-            {project.content || ' '}
-          </p>
-
-          <div className="flex flex-wrap gap-1 mb-3" style={{ minHeight: '1.75rem' }}>
-            {project.techs && project.techs.split(',').slice(0, 3).map((tech, i) => (
-              <span key={i} className="text-xs px-2 py-0.5 rounded border" style={{ borderColor: 'rgb(var(--border))', color: accent, background: accentDim }}>
-                {tech.trim()}
-              </span>
-            ))}
-          </div>
-
-          <Link
-            href={project.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider transition-all duration-300 mt-auto group/btn hover:gap-2"
-            style={{ color: accent }}
-          >
-            <Gamepad2 className="h-3.5 w-3.5" />
-            开始游戏
-            <ExternalLink className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-      </div>
-    </motion.div>
-  )
-}
-
-function GameCardSkeleton() {
-  return (
-    <div className="group relative h-full">
-      <div className="bg-[rgb(var(--card))] border border-[rgb(var(--border))] rounded-xl overflow-hidden h-full flex flex-col">
-        <div className="relative h-40 overflow-hidden">
-          <SkeletonBlock className="absolute inset-0 rounded-none" />
-        </div>
-
-        <div className="p-4 flex flex-col flex-1">
-          <div className="flex items-center gap-2 mb-2 h-6">
-            <SkeletonBlock className="h-4 w-4 shrink-0 rounded" />
-            <SkeletonBlock className="h-4 w-2/3" />
-          </div>
-
-          <div className="mb-3 text-sm leading-relaxed" style={{ minHeight: '2.5em' }}>
-            <div className="flex h-[22.75px] items-center">
-              <SkeletonBlock className="h-3.5 w-full" />
-            </div>
-            <div className="flex h-[22.75px] items-center">
-              <SkeletonBlock className="h-3.5 w-3/4" />
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-1 mb-3" style={{ minHeight: '1.75rem' }}>
-            <SkeletonBlock className="h-[22px] w-12 rounded" />
-            <SkeletonBlock className="h-[22px] w-14 rounded" />
-            <SkeletonBlock className="h-[22px] w-10 rounded" />
-          </div>
-
-          <div className="mt-auto flex items-center gap-1.5 h-4">
-            <SkeletonBlock className="h-3.5 w-3.5 shrink-0" />
-            <SkeletonBlock className="h-3 w-14" />
-            <SkeletonBlock className="h-3.5 w-3.5 shrink-0" />
+            <SkeletonSlot
+              fallback={
+                <div className="mt-auto flex items-center gap-1.5 h-4">
+                  <SkeletonBlock className="h-3.5 w-3.5 shrink-0" />
+                  <SkeletonBlock className="h-3 w-14" />
+                  <SkeletonBlock className="h-3.5 w-3.5 shrink-0" />
+                </div>
+              }
+            >
+              {() => (
+                <Link
+                  href={project!.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider transition-all duration-300 mt-auto group/btn hover:gap-2"
+                  style={{ color: accent }}
+                >
+                  <Gamepad2 className="h-3.5 w-3.5" />
+                  开始游戏
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </Link>
+              )}
+            </SkeletonSlot>
           </div>
         </div>
-      </div>
-    </div>
-  )
-}
-
-function LoadingSkeleton() {
-  return (
-    <SkeletonGroup
-      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"
-      label="正在加载小游戏"
-    >
-      {[1, 2, 3, 4].map((i) => (
-        <GameCardSkeleton key={i} />
-      ))}
-    </SkeletonGroup>
+      </motion.div>
+    </SkeletonScope>
   )
 }
 
@@ -194,7 +218,7 @@ export default function GamesClient({ initialProjects }: GamesClientProps) {
       <div className="relative z-10 max-w-7xl mx-auto px-4 py-8">
         <motion.div
           className="text-center mb-12 flex flex-col items-center gap-3"
-          initial={{ opacity: 0, y: -20 }}
+          initial={forceSkeleton ? false : { opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
         >
@@ -207,12 +231,16 @@ export default function GamesClient({ initialProjects }: GamesClientProps) {
         </motion.div>
 
         {forceSkeleton ? (
-          <LoadingSkeleton />
+          <SkeletonGroup className={GRID_CLASS} label="正在加载小游戏">
+            {[0, 1, 2, 3].map(i => (
+              <GameCard key={i} skeleton accent={accent.main} accentDim={accent.dim} />
+            ))}
+          </SkeletonGroup>
         ) : projects.length === 0 ? (
           <EmptyState />
         ) : (
           <motion.div
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"
+            className={GRID_CLASS}
             variants={containerVariants}
             initial="hidden"
             animate="visible"

@@ -1,51 +1,23 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { motion, AnimatePresence, type Variants } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 import { Plus, Edit, Trash2, Loader2, Search } from 'lucide-react'
 import { ENDPOINTS } from '@/lib/api'
 import apiClient from '@/lib/utils' // 导入apiClient
 import { showAlert } from '@/lib/Alert'
 import { ADMIN_TAG_LABELS, COMMON_LABELS } from '@/lib/labels'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { SkeletonBlock } from '@/components/shared/Skeleton'
+import {
+  RefreshingContent,
+  SkeletonScope,
+  SkeletonSlot,
+  resolveLoadingState,
+} from '@/components/shared/SkeletonMode'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
-import TagsSkeleton from './TagsSkeleton'
 
 import { API_CODE } from '@/lib/constants'
-// 动画变体定义
-const pageVariants: Variants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.1,
-      delayChildren: 0.1
-    }
-  }
-}
-
-const fadeInUpVariants: Variants = {
-  hidden: { opacity: 0, y: 20 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: {
-      duration: 0.5,
-      ease: [0.25, 0.1, 0.25, 1]
-    }
-  }
-}
-
-const cardVariants: Variants = {
-  hidden: { opacity: 0, scale: 0.95 },
-  visible: {
-    opacity: 1,
-    scale: 1,
-    transition: {
-      duration: 0.4
-    }
-  }
-}
 
 // 定义标签数据类型
 interface Tag {
@@ -75,14 +47,19 @@ export default function TagsManagementPage() {
   // 状态管理
   const [tagList, setTagList] = useState<Tag[]>([])
   const [filteredTagList, setFilteredTagList] = useState<Tag[]>([])
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [currentTag, setCurrentTag] = useState<Partial<Tag>>({})
   const [formName, setFormName] = useState('')
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null)
   const [searchKeyword, setSearchKeyword] = useState('')
   const forceSkeleton = useSkeletonPreview()
-  const showSkeleton = forceSkeleton || loading
+  const hasData = tagList.length > 0
+  const { showSkeleton, isRefreshing } = resolveLoadingState({
+    loading,
+    hasData,
+    forceSkeleton,
+  })
 
   // 获取标签列表（使用useCallback优化）
   const getFullTagList = useCallback(async () => {
@@ -198,11 +175,12 @@ export default function TagsManagementPage() {
     }
   }
 
+  const tagRows: Array<{ key: string | number; tag?: Tag }> = showSkeleton
+    ? Array.from({ length: 10 }, (_, index) => ({ key: `skeleton-${index}` }))
+    : filteredTagList.map(tag => ({ key: tag.id, tag }))
+
   return (
-    <motion.div
-      variants={pageVariants}
-      initial="hidden"
-      animate="visible"
+    <div
       className="min-h-screen flex flex-col bg-gradient-to-b from-blue-50 via-white to-blue-50 text-[rgb(var(--text))] relative overflow-hidden"
       style={{ background: 'linear-gradient(to bottom, rgb(var(--bg)))', color: 'rgb(var(--text))' }}
     >
@@ -210,10 +188,7 @@ export default function TagsManagementPage() {
 
       <main className="flex-1 w-full max-w-7xl mx-auto lg:px-2 lg:py-2 relative z-10">
         {/* 主内容区卡片 */}
-        <motion.div
-          variants={fadeInUpVariants}
-          className="bg-[rgb(var(--card))]/80 backdrop-blur-sm lg:rounded-xl shadow-sm min-h-[100vh] border border-[rgb(var(--border))] overflow-hidden"
-        >
+        <div className="bg-[rgb(var(--card))]/80 backdrop-blur-sm lg:rounded-xl shadow-sm min-h-[100vh] border border-[rgb(var(--border))] overflow-hidden">
           {/* 操作栏：使用网格布局确保内容始终完全显示在一行 */}
           <div className="py-2 px-6 border-b border-[rgb(var(--border))] grid grid-cols-[auto_1fr_auto] items-center gap-4">
             {/* 标题：固定宽度，保证完整显示 */}
@@ -234,9 +209,7 @@ export default function TagsManagementPage() {
             </div>
 
             {/* 新建标签按钮：固定宽度，确保始终可见 */}
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
+            <button
               onClick={() => handleOpenDialog()}
               disabled={loading}
               className={`flex items-center gap-2 px-3 py-2 rounded-lg transition-all duration-300 whitespace-nowrap ${
@@ -247,65 +220,12 @@ export default function TagsManagementPage() {
             >
               <Plus className="h-4 w-4" />
               <span className="text-sm hidden sm:block">新建标签</span>
-            </motion.button>
+            </button>
           </div>
 
           {/* 标签列表区域 */}
           <div className="p-3 min-h-[90vh]">
-            {showSkeleton ? (
-              // 加载状态骨架屏
-              <TagsSkeleton />
-            ) : filteredTagList.length > 0 ? (
-              // 标签网格布局（响应式设计）
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2">
-                {filteredTagList.map(tag => (
-                  <motion.div
-                    key={tag.id}
-                    variants={cardVariants}
-                    className="bg-[rgb(var(--card))]/60 border border-[rgb(var(--border))] rounded-lg px-3 py-2 lg:p-4 hover:bg-[rgb(var(--hover))]/80 transition-all duration-150 hover:shadow-md hover:border-[rgb(var(--primary))]/30 relative group"
-                  >
-                    {/* 操作按钮（悬停显示） */}
-                    <div className="absolute right-2 top-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <button
-                        onClick={() => handleOpenDialog(tag)}
-                        className="p-1.5 rounded-full text-[rgb(var(--text-muted))] hover:text-blue-600 hover:bg-blue-500/10 transition-colors"
-                        title="编辑"
-                      >
-                        <Edit className="h-4 w-4" />
-                      </button>
-                      <button
-                        onClick={() => setConfirmDelete(tag.id)}
-                        className="p-1.5 rounded-full text-[rgb(var(--text-muted))] hover:text-red-600 hover:bg-red-500/10 transition-colors"
-                        title="删除"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-
-                    {/* 标签内容 - 修改为同一行显示 */}
-                    <div className="pt-1 space-y-1">
-                      <div className="flex items-center justify-between">
-                        <p className="font-medium text-blue-600 text-[clamp(0.8rem,3vw,0.9rem)] sm:text-base">
-                          标签名称
-                        </p>
-                        <p className="text-blue-500 text-[clamp(0.8rem,3vw,0.9rem)] sm:text-base">
-                          {tag.name}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <p className="text-[rgb(var(--text-muted))] text-[clamp(0.8rem,3vw,0.9rem)] sm:text-base">
-                          关联博客
-                        </p>
-                        <p className="text-green-500 text-[clamp(0.8rem,3vw,0.9rem)] sm:text-base">
-                          {tag.blogsNumber} 篇
-                        </p>
-                      </div>
-                    </div>
-                  </motion.div>
-                ))}
-              </div>
-            ) : (
+            {!showSkeleton && filteredTagList.length === 0 ? (
               // 空状态
               <div className="h-[400px] flex flex-col items-center justify-center text-center">
                 <div className="text-[rgb(var(--text-muted))] mb-4">
@@ -315,29 +235,110 @@ export default function TagsManagementPage() {
                   {searchKeyword ? '未找到匹配的标签' : '暂无标签数据'}
                 </p>
                 {searchKeyword ? (
-                  <motion.button
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
+                  <button
                     onClick={() => setSearchKeyword('')}
                     className="mt-4 px-4 py-2 rounded-lg bg-[rgb(var(--muted))] hover:bg-[rgb(var(--hover))] text-[rgb(var(--text))] transition-colors text-sm"
                   >
                     清除搜索
-                  </motion.button>
+                  </button>
                 ) : (
-                  <motion.button
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
+                  <button
                     onClick={() => handleOpenDialog()}
                     disabled={loading}
                     className="mt-4 px-4 py-2 rounded-lg bg-blue-500 hover:bg-blue-600 text-white transition-colors text-sm"
                   >
                     创建第一个标签
-                  </motion.button>
+                  </button>
                 )}
               </div>
+            ) : (
+              <RefreshingContent refreshing={isRefreshing}>
+                <SkeletonScope active={showSkeleton}>
+                  <div
+                    className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2"
+                    role={showSkeleton ? 'status' : undefined}
+                    aria-busy={showSkeleton || undefined}
+                    aria-label={showSkeleton ? '正在加载标签列表' : undefined}
+                  >
+                    {tagRows.map(row => (
+                      <div
+                        key={row.key}
+                        className="bg-[rgb(var(--card))]/60 border border-[rgb(var(--border))] rounded-lg px-3 py-2 lg:p-4 hover:bg-[rgb(var(--hover))]/80 transition-all duration-150 hover:shadow-md hover:border-[rgb(var(--primary))]/30 relative group"
+                      >
+                        {/* 操作按钮（悬停显示） */}
+                        <SkeletonSlot fallback={null}>
+                          {() => (
+                            <div className="absolute right-2 top-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <button
+                                onClick={() => handleOpenDialog(row.tag!)}
+                                className="p-1.5 rounded-full text-[rgb(var(--text-muted))] hover:text-blue-600 hover:bg-blue-500/10 transition-colors"
+                                title="编辑"
+                              >
+                                <Edit className="h-4 w-4" />
+                              </button>
+                              <button
+                                onClick={() => setConfirmDelete(row.tag!.id)}
+                                className="p-1.5 rounded-full text-[rgb(var(--text-muted))] hover:text-red-600 hover:bg-red-500/10 transition-colors"
+                                title="删除"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          )}
+                        </SkeletonSlot>
+
+                        {/* 标签内容 - 修改为同一行显示 */}
+                        <div className="pt-1 space-y-1">
+                          <div className="flex items-center justify-between">
+                            <SkeletonSlot
+                              fallback={<SkeletonBlock className="h-4 w-12 sm:h-5 sm:w-14" />}
+                            >
+                              {() => (
+                                <p className="font-medium text-blue-600 text-[clamp(0.8rem,3vw,0.9rem)] sm:text-base">
+                                  标签名称
+                                </p>
+                              )}
+                            </SkeletonSlot>
+                            <SkeletonSlot
+                              fallback={<SkeletonBlock className="h-4 w-16 sm:h-5 sm:w-20" />}
+                            >
+                              {() => (
+                                <p className="text-blue-500 text-[clamp(0.8rem,3vw,0.9rem)] sm:text-base">
+                                  {row.tag!.name}
+                                </p>
+                              )}
+                            </SkeletonSlot>
+                          </div>
+
+                          <div className="flex items-center justify-between">
+                            <SkeletonSlot
+                              fallback={<SkeletonBlock className="h-4 w-14 sm:h-5 sm:w-16" />}
+                            >
+                              {() => (
+                                <p className="text-[rgb(var(--text-muted))] text-[clamp(0.8rem,3vw,0.9rem)] sm:text-base">
+                                  关联博客
+                                </p>
+                              )}
+                            </SkeletonSlot>
+                            <SkeletonSlot
+                              fallback={<SkeletonBlock className="h-4 w-10 sm:h-5 sm:w-12" />}
+                            >
+                              {() => (
+                                <p className="text-green-500 text-[clamp(0.8rem,3vw,0.9rem)] sm:text-base">
+                                  {row.tag!.blogsNumber} 篇
+                                </p>
+                              )}
+                            </SkeletonSlot>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </SkeletonScope>
+              </RefreshingContent>
             )}
           </div>
-        </motion.div>
+        </div>
       </main>
 
       {/* 编辑/创建标签对话框 */}
@@ -413,6 +414,6 @@ export default function TagsManagementPage() {
         onCancel={() => setConfirmDelete(null)}
       />
 
-    </motion.div>
+    </div>
   )
 }

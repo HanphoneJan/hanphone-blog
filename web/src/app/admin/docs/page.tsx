@@ -9,7 +9,13 @@ import ModalOverlay from '@/components/shared/ModalOverlay'
 import { COMMON_LABELS } from '@/lib/labels'
 import { isImeComposing } from '@/lib/keyboard'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
-import DocsSkeleton from './DocsSkeleton'
+import { SkeletonBlock } from '@/components/shared/Skeleton'
+import {
+  RefreshingContent,
+  SkeletonScope,
+  SkeletonSlot,
+  resolveLoadingState,
+} from '@/components/shared/SkeletonMode'
 import {
   FileText,
   Trash2,
@@ -162,9 +168,15 @@ const fetchData = async (url: string, method: string = 'GET', data?: unknown): P
 export default function DocManagementPage() {
   const [docs, setDocs] = useState<DocItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [fsLoading, setFsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const forceSkeleton = useSkeletonPreview()
-  const showSkeleton = forceSkeleton || loading
+  const hasData = docs.length > 0
+  const { showSkeleton, isRefreshing } = resolveLoadingState({
+    loading: loading || fsLoading,
+    hasData,
+    forceSkeleton,
+  })
   const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState<'createTime' | 'viewCount'>('createTime')
 
@@ -235,6 +247,7 @@ export default function DocManagementPage() {
 
   const fetchFsItems = useCallback(async (dir?: string) => {
     try {
+      setFsLoading(true)
       const targetDir = dir !== undefined ? dir : currentDir
       const ns = targetDir ? `blog/docs/${targetDir}` : 'blog/docs'
       const res = await apiClient({
@@ -250,6 +263,8 @@ export default function DocManagementPage() {
       }
     } catch {
       setFsItems([])
+    } finally {
+      setFsLoading(false)
     }
   }, [currentDir])
 
@@ -639,14 +654,12 @@ export default function DocManagementPage() {
 
   // 进入文件夹
   const handleEnterFolder = (folderPath: string) => {
-    setLoading(true)
     setCurrentDir(folderPath)
   }
 
   // 返回上级文件夹
   const handleGoBack = () => {
     if (!currentDir) return
-    setLoading(true)
     const parts = currentDir.split('/')
     parts.pop()
     setCurrentDir(parts.join('/'))
@@ -660,7 +673,7 @@ export default function DocManagementPage() {
     if (!currentDir) {
       return (
         <button
-          onClick={() => { setLoading(true); setCurrentDir('') }}
+          onClick={() => setCurrentDir('')}
           className="flex items-center gap-1 text-[rgb(var(--primary))] font-medium"
         >
           <FolderOpen className="w-3.5 h-3.5" />
@@ -672,7 +685,7 @@ export default function DocManagementPage() {
     return (
       <>
         <button
-          onClick={() => { setLoading(true); setCurrentDir('') }}
+          onClick={() => setCurrentDir('')}
           className="flex items-center gap-1 text-[rgb(var(--text-muted))] hover:text-[rgb(var(--text))]"
         >
           <FolderOpen className="w-3.5 h-3.5" />
@@ -685,7 +698,7 @@ export default function DocManagementPage() {
             <React.Fragment key={idx}>
               <ChevronRight className="w-3 h-3 text-[rgb(var(--text-muted))]" />
               <button
-                onClick={() => { setLoading(true); setCurrentDir(path) }}
+                onClick={() => setCurrentDir(path)}
                 className={`hover:text-[rgb(var(--text))] ${isLast ? 'text-[rgb(var(--text))] font-medium' : 'text-[rgb(var(--text-muted))]'}`}
               >
                 {folder}
@@ -699,6 +712,29 @@ export default function DocManagementPage() {
 
   // 判断列表是否为空
   const isEmpty = subFolders.length === 0 && filesWithDoc.length === 0
+
+  type DocTableRow =
+    | { key: string; kind: 'folder'; folder: FsItem }
+    | { key: string; kind: 'file'; fsItem?: FsItem; doc?: DocItem | null }
+
+  const docTableRows: DocTableRow[] = showSkeleton
+    ? Array.from({ length: 6 }, (_, index) => ({
+        key: `skeleton-${index}`,
+        kind: 'file' as const,
+      }))
+    : [
+        ...subFolders.map(folder => ({
+          key: `folder-${folder.name}`,
+          kind: 'folder' as const,
+          folder,
+        })),
+        ...filesWithDoc.map(({ fsItem, doc }) => ({
+          key: `file-${fsItem.name}`,
+          kind: 'file' as const,
+          fsItem,
+          doc,
+        })),
+      ]
 
   return (
     <div className="font-sans min-h-screen flex flex-col bg-[rgb(var(--bg))] text-[rgb(var(--text))] relative overflow-hidden">
@@ -785,11 +821,220 @@ export default function DocManagementPage() {
             )}
 
             {/* 文件列表 */}
-            {showSkeleton ? (
-              <DocsSkeleton />
-            ) : searchQuery ? (
-              // 搜索模式：显示全局搜索结果
-              filteredDocs.length === 0 ? (
+            {showSkeleton || !searchQuery ? (
+              !showSkeleton && isEmpty ? (
+                <div className="bg-[rgb(var(--card))]/60 rounded-lg shadow overflow-hidden border border-[rgb(var(--border))] mt-3" style={{ backgroundColor: 'rgb(var(--card))', borderColor: 'rgb(var(--border))' }}>
+                  <div className="p-4 text-center text-[rgb(var(--text-muted))]">
+                    <BookOpen className="h-12 w-12 mx-auto mb-3 opacity-30" />
+                    当前目录暂无文件
+                  </div>
+                </div>
+              ) : (
+                <RefreshingContent refreshing={isRefreshing}>
+                  <SkeletonScope active={showSkeleton}>
+                    <div
+                      className="bg-[rgb(var(--card))]/60 rounded-lg shadow overflow-hidden border border-[rgb(var(--border))] mt-3"
+                      style={{ backgroundColor: 'rgb(var(--card))', borderColor: 'rgb(var(--border))' }}
+                      role={showSkeleton ? 'status' : undefined}
+                      aria-busy={showSkeleton || undefined}
+                      aria-label={showSkeleton ? '文库加载中' : undefined}
+                    >
+                      <div className="overflow-x-auto">
+                        <table className="min-w-full divide-y divide-slate-200/50" style={{ borderColor: 'rgb(var(--border))' }}>
+                          <thead className="bg-[rgb(var(--muted))]/60">
+                            <tr>
+                              <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider">名称</th>
+                              <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider hidden sm:table-cell">类型</th>
+                              <th className="px-4 py-2.5 text-center text-xs font-medium uppercase tracking-wider">访问量</th>
+                              <th className="px-4 py-2.5 text-center text-xs font-medium uppercase tracking-wider">推荐</th>
+                              <th className="px-4 py-2.5 text-center text-xs font-medium uppercase tracking-wider">发布</th>
+                              <th className="px-4 py-2.5 text-right text-xs font-medium uppercase tracking-wider">操作</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200/50" style={{ borderColor: 'rgb(var(--border))' }}>
+                            {docTableRows.map(row => {
+                              if (row.kind === 'folder') {
+                                const folder = row.folder
+                                const folderPath = currentDir ? `${currentDir}/${folder.name}` : folder.name
+                                return (
+                                  <tr
+                                    key={row.key}
+                                    className="hover:bg-[rgb(var(--hover))] transition-colors"
+                                  >
+                                    <td className="px-4 py-3">
+                                      <button
+                                        onClick={() => handleEnterFolder(folderPath)}
+                                        className="flex items-center gap-2 text-left w-full"
+                                      >
+                                        <Folder className="w-4.5 h-4.5 text-yellow-500 shrink-0" />
+                                        <span className="text-blue-600 hover:text-blue-500 hover:underline font-medium">
+                                          {folder.name}
+                                        </span>
+                                      </button>
+                                    </td>
+                                    <td className="px-4 py-3 hidden sm:table-cell">
+                                      <span className="text-xs text-[rgb(var(--text-muted))]">文件夹</span>
+                                    </td>
+                                    <td className="px-4 py-3 text-center">
+                                      <span className="text-xs text-[rgb(var(--text-muted))]">-</span>
+                                    </td>
+                                    <td className="px-4 py-3 text-center">-</td>
+                                    <td className="px-4 py-3 text-center">-</td>
+                                    <td className="px-4 py-3 text-right">
+                                      <button
+                                        onClick={() => handleEnterFolder(folderPath)}
+                                        className="p-1.5 rounded-full bg-blue-100/60 text-blue-600 hover:bg-blue-100/80 transition-colors"
+                                      >
+                                        <ChevronRight className="h-3.5 w-3.5" />
+                                      </button>
+                                    </td>
+                                  </tr>
+                                )
+                              }
+
+                              const fsItem = row.fsItem
+                              const doc = row.doc
+                              const ext = fsItem
+                                ? fsItem.name.slice(fsItem.name.lastIndexOf('.')).toLowerCase()
+                                : ''
+                              return (
+                                <tr key={row.key} className="hover:bg-[rgb(var(--hover))] transition-colors">
+                                  <td className="px-4 py-3">
+                                    <div className="flex items-center gap-2">
+                                      <SkeletonSlot fallback={<SkeletonBlock className="w-4 h-4 shrink-0 rounded" />}>
+                                        {() => (
+                                          <FileText className={`w-4 h-4 shrink-0 ${getTypeColor(ext)}`} />
+                                        )}
+                                      </SkeletonSlot>
+                                      <div className="min-w-0">
+                                        <SkeletonSlot fallback={<SkeletonBlock className="h-4 w-32 sm:w-44 max-w-full" />}>
+                                          {() => (
+                                            <p className="text-sm font-medium truncate">
+                                              {doc?.title || fsItem!.name}
+                                            </p>
+                                          )}
+                                        </SkeletonSlot>
+                                        <SkeletonSlot fallback={<SkeletonBlock className="h-3 w-48 max-w-full mt-1.5 hidden md:block" />}>
+                                          {() => (
+                                            <p className="text-xs text-[rgb(var(--text-muted))] truncate hidden md:block">
+                                              {doc?.description || '无描述'}
+                                            </p>
+                                          )}
+                                        </SkeletonSlot>
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td className="px-4 py-3 hidden sm:table-cell">
+                                    <SkeletonSlot fallback={<SkeletonBlock className="h-3 w-10" />}>
+                                      {() => (
+                                        <span className={`text-xs font-mono ${getTypeColor(ext)}`}>{ext}</span>
+                                      )}
+                                    </SkeletonSlot>
+                                  </td>
+                                  <td className="px-4 py-3 text-center">
+                                    <SkeletonSlot fallback={<SkeletonBlock className="h-3 w-6 mx-auto" />}>
+                                      {() => (
+                                        <span className="text-xs text-[rgb(var(--text-muted))]">
+                                          {doc?.viewCount || 0}
+                                        </span>
+                                      )}
+                                    </SkeletonSlot>
+                                  </td>
+                                  <td className="px-4 py-3 text-center">
+                                    <SkeletonSlot fallback={<SkeletonBlock className="h-4 w-4 rounded-full mx-auto" />}>
+                                      {() =>
+                                        doc ? (
+                                          <button
+                                            type="button"
+                                            onClick={() => toggleRecommend(doc)}
+                                            className="p-1 rounded-full transition-colors"
+                                            title={doc.recommend ? '取消推荐' : '设为推荐'}
+                                          >
+                                            {doc.recommend ? (
+                                              <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
+                                            ) : (
+                                              <StarOff className="w-4 h-4 text-[rgb(var(--text-muted))]" />
+                                            )}
+                                          </button>
+                                        ) : (
+                                          <span className="text-xs text-[rgb(var(--text-muted))]">-</span>
+                                        )
+                                      }
+                                    </SkeletonSlot>
+                                  </td>
+                                  <td className="px-4 py-3 text-center">
+                                    <SkeletonSlot fallback={<SkeletonBlock className="h-4 w-4 rounded-full mx-auto" />}>
+                                      {() =>
+                                        doc ? (
+                                          <button
+                                            type="button"
+                                            onClick={() => togglePublished(doc)}
+                                            className="p-1 rounded-full transition-colors"
+                                            title={doc.published ? '取消发布' : '发布'}
+                                          >
+                                            {doc.published ? (
+                                              <Globe className="w-4 h-4 text-green-500" />
+                                            ) : (
+                                              <GlobeLock className="w-4 h-4 text-[rgb(var(--text-muted))]" />
+                                            )}
+                                          </button>
+                                        ) : (
+                                          <span className="text-xs text-[rgb(var(--text-muted))]">-</span>
+                                        )
+                                      }
+                                    </SkeletonSlot>
+                                  </td>
+                                  <td className="px-4 py-3 text-right">
+                                    <div className="inline-flex items-center justify-end gap-1">
+                                      <SkeletonSlot
+                                        fallback={
+                                          <>
+                                            <SkeletonBlock className="h-6 w-6 rounded-full" />
+                                            <SkeletonBlock className="h-6 w-6 rounded-full" />
+                                          </>
+                                        }
+                                      >
+                                        {() =>
+                                          doc ? (
+                                            <>
+                                              <button
+                                                type="button"
+                                                onClick={() => openEditModal(doc)}
+                                                className="p-1.5 rounded-full bg-blue-100/60 text-blue-600 hover:bg-blue-100/80 transition-colors"
+                                                title="编辑"
+                                              >
+                                                <Eye className="h-3.5 w-3.5" />
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() => openDeleteModal(doc)}
+                                                className="p-1.5 rounded-full bg-red-100/60 text-red-600 hover:bg-red-100/80 transition-colors"
+                                                title="删除"
+                                              >
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                              </button>
+                                            </>
+                                          ) : (
+                                            <span className="text-xs text-[rgb(var(--text-muted))]">未注册</span>
+                                          )
+                                        }
+                                      </SkeletonSlot>
+                                    </div>
+                                  </td>
+                                </tr>
+                              )
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </SkeletonScope>
+                </RefreshingContent>
+              )
+            ) : (
+              <RefreshingContent refreshing={isRefreshing}>
+              {/* 搜索模式：显示全局搜索结果 */}
+              {filteredDocs.length === 0 ? (
                 <div className="bg-[rgb(var(--card))]/60 rounded-lg shadow overflow-hidden border border-[rgb(var(--border))] mt-3" style={{ backgroundColor: 'rgb(var(--card))', borderColor: 'rgb(var(--border))' }}>
                   <div className="p-4 text-center text-[rgb(var(--text-muted))]">
                     <BookOpen className="h-12 w-12 mx-auto mb-3 opacity-30" />
@@ -881,153 +1126,8 @@ export default function DocManagementPage() {
                   </div>
                 </div>
               )
-            ) : isEmpty ? (
-              <div className="bg-[rgb(var(--card))]/60 rounded-lg shadow overflow-hidden border border-[rgb(var(--border))] mt-3" style={{ backgroundColor: 'rgb(var(--card))', borderColor: 'rgb(var(--border))' }}>
-                <div className="p-4 text-center text-[rgb(var(--text-muted))]">
-                  <BookOpen className="h-12 w-12 mx-auto mb-3 opacity-30" />
-                  当前目录暂无文件
-                </div>
-              </div>
-            ) : (
-              <div className="bg-[rgb(var(--card))]/60 rounded-lg shadow overflow-hidden border border-[rgb(var(--border))] mt-3" style={{ backgroundColor: 'rgb(var(--card))', borderColor: 'rgb(var(--border))' }}>
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-slate-200/50" style={{ borderColor: 'rgb(var(--border))' }}>
-                    <thead className="bg-[rgb(var(--muted))]/60">
-                      <tr>
-                        <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider">名称</th>
-                        <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider hidden sm:table-cell">类型</th>
-                        <th className="px-4 py-2.5 text-center text-xs font-medium uppercase tracking-wider">访问量</th>
-                        <th className="px-4 py-2.5 text-center text-xs font-medium uppercase tracking-wider">推荐</th>
-                        <th className="px-4 py-2.5 text-center text-xs font-medium uppercase tracking-wider">发布</th>
-                        <th className="px-4 py-2.5 text-right text-xs font-medium uppercase tracking-wider">操作</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200/50" style={{ borderColor: 'rgb(var(--border))' }}>
-                      {/* 先显示子文件夹 */}
-                      {subFolders.map(folder => {
-                        const folderPath = currentDir ? `${currentDir}/${folder.name}` : folder.name
-                        return (
-                          <tr
-                            key={folder.name}
-                            className="hover:bg-[rgb(var(--hover))] transition-colors"
-                          >
-                            <td className="px-4 py-3">
-                              <button
-                                onClick={() => handleEnterFolder(folderPath)}
-                                className="flex items-center gap-2 text-left w-full"
-                              >
-                                <Folder className="w-4.5 h-4.5 text-yellow-500 shrink-0" />
-                                <span className="text-blue-600 hover:text-blue-500 hover:underline font-medium">
-                                  {folder.name}
-                                </span>
-                              </button>
-                            </td>
-                            <td className="px-4 py-3 hidden sm:table-cell">
-                              <span className="text-xs text-[rgb(var(--text-muted))]">文件夹</span>
-                            </td>
-                            <td className="px-4 py-3 text-center">
-                              <span className="text-xs text-[rgb(var(--text-muted))]">-</span>
-                            </td>
-                            <td className="px-4 py-3 text-center">-</td>
-                            <td className="px-4 py-3 text-center">-</td>
-                            <td className="px-4 py-3 text-right">
-                              <button
-                                onClick={() => handleEnterFolder(folderPath)}
-                                className="p-1.5 rounded-full bg-blue-100/60 text-blue-600 hover:bg-blue-100/80 transition-colors"
-                              >
-                                <ChevronRight className="h-3.5 w-3.5" />
-                              </button>
-                            </td>
-                          </tr>
-                        )
-                      })}
-                      {/* 再显示文件（以文件系统为准，包含未注册的文件） */}
-                      {filesWithDoc.map(({ fsItem, doc }) => {
-                        const ext = fsItem.name.slice(fsItem.name.lastIndexOf('.')).toLowerCase()
-                        return (
-                          <tr key={fsItem.name} className="hover:bg-[rgb(var(--hover))] transition-colors">
-                            <td className="px-4 py-3">
-                              <div className="flex items-center gap-2">
-                                <FileText className={`w-4 h-4 shrink-0 ${getTypeColor(ext)}`} />
-                                <div className="min-w-0">
-                                  <p className="text-sm font-medium truncate">{doc?.title || fsItem.name}</p>
-                                  <p className="text-xs text-[rgb(var(--text-muted))] truncate hidden md:block">{doc?.description || '无描述'}</p>
-                                </div>
-                              </div>
-                            </td>
-                            <td className="px-4 py-3 hidden sm:table-cell">
-                              <span className={`text-xs font-mono ${getTypeColor(ext)}`}>{ext}</span>
-                            </td>
-                            <td className="px-4 py-3 text-center">
-                              <span className="text-xs text-[rgb(var(--text-muted))]">{doc?.viewCount || 0}</span>
-                            </td>
-                            <td className="px-4 py-3 text-center">
-                              {doc ? (
-                                <button
-                                  type="button"
-                                  onClick={() => toggleRecommend(doc)}
-                                  className="p-1 rounded-full transition-colors"
-                                  title={doc.recommend ? '取消推荐' : '设为推荐'}
-                                >
-                                  {doc.recommend ? (
-                                    <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
-                                  ) : (
-                                    <StarOff className="w-4 h-4 text-[rgb(var(--text-muted))]" />
-                                  )}
-                                </button>
-                              ) : (
-                                <span className="text-xs text-[rgb(var(--text-muted))]">-</span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3 text-center">
-                              {doc ? (
-                                <button
-                                  type="button"
-                                  onClick={() => togglePublished(doc)}
-                                  className="p-1 rounded-full transition-colors"
-                                  title={doc.published ? '取消发布' : '发布'}
-                                >
-                                  {doc.published ? (
-                                    <Globe className="w-4 h-4 text-green-500" />
-                                  ) : (
-                                    <GlobeLock className="w-4 h-4 text-[rgb(var(--text-muted))]" />
-                                  )}
-                                </button>
-                              ) : (
-                                <span className="text-xs text-[rgb(var(--text-muted))]">-</span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3 text-right">
-                              {doc ? (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() => openEditModal(doc)}
-                                    className="p-1.5 rounded-full bg-blue-100/60 text-blue-600 hover:bg-blue-100/80 transition-colors mr-1"
-                                    title="编辑"
-                                  >
-                                    <Eye className="h-3.5 w-3.5" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => openDeleteModal(doc)}
-                                    className="p-1.5 rounded-full bg-red-100/60 text-red-600 hover:bg-red-100/80 transition-colors"
-                                    title="删除"
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </button>
-                                </>
-                              ) : (
-                                <span className="text-xs text-[rgb(var(--text-muted))]">未注册</span>
-                              )}
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+              }
+              </RefreshingContent>
             )}
           </div>
         </div>

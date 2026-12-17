@@ -1,7 +1,12 @@
 'use client'
 
 import { Search, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react'
-import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import { SkeletonGroup } from '@/components/shared/Skeleton'
+import {
+  SkeletonScope,
+  RefreshingContent,
+  resolveLoadingState
+} from '@/components/shared/SkeletonMode'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
 import type { Essay } from '../types'
 import { EssayCard } from './EssayCard'
@@ -36,7 +41,65 @@ export function EssayList({
   onDelete
 }: EssayListProps) {
   const forceSkeleton = useSkeletonPreview()
-  const showSkeleton = forceSkeleton || (loading && essays.length === 0)
+  const { showSkeleton, isRefreshing } = resolveLoadingState({
+    loading,
+    hasData: essays.length > 0,
+    forceSkeleton
+  })
+
+  const cardProps = {
+    updateRecommendLoading,
+    updatePublishedLoading,
+    onToggleRecommend,
+    onTogglePublished,
+    onEdit,
+    onDelete
+  }
+
+  const desktopTable = (
+    <table className="w-full min-w-[640px] border-collapse">
+      <thead>
+        <tr className="bg-[rgb(var(--hover))]/60 text-[rgb(var(--text))] text-sm">
+          <th className="py-3 px-4 text-left border-b border-[rgb(var(--border))]">序号</th>
+          <th className="py-3 px-4 text-left border-b border-[rgb(var(--border))]">随笔标题</th>
+          <th className="py-3 px-4 text-left border-b border-[rgb(var(--border))]">文件</th>
+          <th className="py-3 px-4 text-left border-b border-[rgb(var(--border))]">发布时间</th>
+          <th className="py-3 px-4 text-left border-b border-[rgb(var(--border))]">发布</th>
+          <th className="py-3 px-4 text-left border-b border-[rgb(var(--border))]">推荐</th>
+          <th className="py-3 px-4 text-left border-b border-[rgb(var(--border))]">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {showSkeleton ? (
+          Array.from({ length: 6 }).map((_, i) => (
+            <EssayCard
+              key={`skeleton-${i}`}
+              skeleton
+              index={i}
+              isMobile={false}
+              {...cardProps}
+            />
+          ))
+        ) : essays.length > 0 ? (
+          essays.map((item, index) => (
+            <EssayCard
+              key={item.id}
+              essay={item}
+              index={index}
+              isMobile={false}
+              {...cardProps}
+            />
+          ))
+        ) : (
+          <tr>
+            <td colSpan={7} className="py-8 text-center text-[rgb(var(--muted))]">
+              暂无匹配的随笔数据
+            </td>
+          </tr>
+        )}
+      </tbody>
+    </table>
+  )
 
   return (
     <div className="px-1 min-h-[90vh]">
@@ -79,152 +142,49 @@ export function EssayList({
       </div>
 
       <div className="overflow-x-auto">
-        {/* 桌面端表格 */}
-        {showSkeleton ? (
-          <SkeletonGroup className="hidden md:block" label="正在加载随笔">
-            <table className="w-full min-w-[640px] border-collapse">
-              <thead>
-                <tr className="bg-[rgb(var(--hover))]/60 text-[rgb(var(--text))] text-sm">
-                  <th className="py-3 px-4 text-left border-b border-[rgb(var(--border))]">序号</th>
-                  <th className="py-3 px-4 text-left border-b border-[rgb(var(--border))]">随笔标题</th>
-                  <th className="py-3 px-4 text-left border-b border-[rgb(var(--border))]">文件</th>
-                  <th className="py-3 px-4 text-left border-b border-[rgb(var(--border))]">发布时间</th>
-                  <th className="py-3 px-4 text-left border-b border-[rgb(var(--border))]">发布</th>
-                  <th className="py-3 px-4 text-left border-b border-[rgb(var(--border))]">推荐</th>
-                  <th className="py-3 px-4 text-left border-b border-[rgb(var(--border))]">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <tr key={i} className="hover:bg-[rgb(var(--hover))]/60 transition-colors">
-                    <td className="py-3 px-4 border-b border-[rgb(var(--border))]/30">
-                      <SkeletonBlock className="h-4 w-6" />
-                    </td>
-                    <td className="py-3 px-4 border-b border-[rgb(var(--border))]/30 max-w-xs">
-                      <SkeletonBlock className="h-4 w-40 max-w-full" />
-                    </td>
-                    <td className="py-3 px-4 border-b border-[rgb(var(--border))]/30">
-                      <div className="flex items-center gap-2">
-                        <SkeletonBlock className="h-4 w-12" />
-                        <SkeletonBlock className="h-4 w-16" />
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 border-b border-[rgb(var(--border))]/30">
-                      <SkeletonBlock className="h-4 w-24" />
-                    </td>
-                    <td className="py-3 px-4 border-b border-[rgb(var(--border))]/30">
-                      <SkeletonBlock className="h-7 w-7 rounded-full" />
-                    </td>
-                    <td className="py-3 px-4 border-b border-[rgb(var(--border))]/30">
-                      <SkeletonBlock className="h-7 w-7 rounded-full" />
-                    </td>
-                    <td className="py-3 px-4 border-b border-[rgb(var(--border))]/30">
-                      <div className="flex gap-2">
-                        <SkeletonBlock className="h-7 w-7 rounded-full" />
-                        <SkeletonBlock className="h-7 w-7 rounded-full" />
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </SkeletonGroup>
-        ) : (
-          <table className="w-full min-w-[640px] border-collapse hidden md:table">
-            <thead>
-              <tr className="bg-[rgb(var(--hover))]/60 text-[rgb(var(--text))] text-sm">
-                <th className="py-3 px-4 text-left border-b border-[rgb(var(--border))]">序号</th>
-                <th className="py-3 px-4 text-left border-b border-[rgb(var(--border))]">随笔标题</th>
-                <th className="py-3 px-4 text-left border-b border-[rgb(var(--border))]">文件</th>
-                <th className="py-3 px-4 text-left border-b border-[rgb(var(--border))]">发布时间</th>
-                <th className="py-3 px-4 text-left border-b border-[rgb(var(--border))]">发布</th>
-                <th className="py-3 px-4 text-left border-b border-[rgb(var(--border))]">推荐</th>
-                <th className="py-3 px-4 text-left border-b border-[rgb(var(--border))]">操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {essays.length > 0 ? (
-                essays.map((item, index) => (
-                  <EssayCard
-                    key={item.id}
-                    essay={item}
-                    index={index}
-                    isMobile={false}
-                    updateRecommendLoading={updateRecommendLoading}
-                    updatePublishedLoading={updatePublishedLoading}
-                    onToggleRecommend={onToggleRecommend}
-                    onTogglePublished={onTogglePublished}
-                    onEdit={onEdit}
-                    onDelete={onDelete}
-                  />
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={7} className="py-8 text-center text-[rgb(var(--muted))]">
-                    暂无匹配的随笔数据
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        )}
+        <SkeletonScope active={showSkeleton}>
+          {/* 桌面端表格 */}
+          <RefreshingContent refreshing={isRefreshing} className="hidden md:block">
+            {showSkeleton ? (
+              <SkeletonGroup label="正在加载随笔">{desktopTable}</SkeletonGroup>
+            ) : (
+              desktopTable
+            )}
+          </RefreshingContent>
 
-        {/* 移动端列表视图 */}
-        <div className="md:hidden">
-          {showSkeleton ? (
-            <SkeletonGroup className="space-y-4" label="正在加载随笔">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="bg-[rgb(var(--card))]/60 rounded-lg overflow-hidden border-[rgb(var(--border))]/30"
-                >
-                  <div className="bg-[rgb(var(--hover))]/60 px-4 py-3 border-b border-[rgb(var(--border))] flex justify-between items-center">
-                    <SkeletonBlock className="h-4 w-16" />
-                    <div className="flex gap-2">
-                      <SkeletonBlock className="h-7 w-7 rounded-full" />
-                      <SkeletonBlock className="h-7 w-7 rounded-full" />
-                      <SkeletonBlock className="h-7 w-7 rounded-full" />
-                      <SkeletonBlock className="h-7 w-7 rounded-full" />
-                    </div>
-                  </div>
-                  <div className="p-4 space-y-3">
-                    <div>
-                      <SkeletonBlock className="mb-1 h-3 w-14" />
-                      <SkeletonBlock className="h-5 w-3/4" />
-                    </div>
-                    <div>
-                      <SkeletonBlock className="mb-1 h-3 w-8" />
-                      <SkeletonBlock className="h-4 w-32" />
-                    </div>
-                    <div>
-                      <SkeletonBlock className="mb-1 h-3 w-14" />
-                      <SkeletonBlock className="h-4 w-24" />
-                    </div>
-                  </div>
+          {/* 移动端列表视图 */}
+          <div className="md:hidden">
+            {showSkeleton ? (
+              <SkeletonGroup className="space-y-4" label="正在加载随笔">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <EssayCard
+                    key={`skeleton-${i}`}
+                    skeleton
+                    index={i}
+                    isMobile
+                    {...cardProps}
+                  />
+                ))}
+              </SkeletonGroup>
+            ) : essays.length > 0 ? (
+              <RefreshingContent refreshing={isRefreshing}>
+                <div className="space-y-4">
+                  {essays.map((item, index) => (
+                    <EssayCard
+                      key={item.id}
+                      essay={item}
+                      index={index}
+                      isMobile
+                      {...cardProps}
+                    />
+                  ))}
                 </div>
-              ))}
-            </SkeletonGroup>
-          ) : essays.length > 0 ? (
-            <div className="space-y-4">
-              {essays.map((item, index) => (
-                <EssayCard
-                  key={item.id}
-                  essay={item}
-                  index={index}
-                  isMobile={true}
-                  updateRecommendLoading={updateRecommendLoading}
-                  updatePublishedLoading={updatePublishedLoading}
-                  onToggleRecommend={onToggleRecommend}
-                  onTogglePublished={onTogglePublished}
-                  onEdit={onEdit}
-                  onDelete={onDelete}
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="py-10 text-center text-[rgb(var(--muted))]">暂无匹配的随笔数据</div>
-          )}
-        </div>
+              </RefreshingContent>
+            ) : (
+              <div className="py-10 text-center text-[rgb(var(--muted))]">暂无匹配的随笔数据</div>
+            )}
+          </div>
+        </SkeletonScope>
       </div>
     </div>
   )

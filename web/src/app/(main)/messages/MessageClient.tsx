@@ -10,8 +10,14 @@ import { useMessages, type Message } from './hooks/useMessages'
 import BgOverlay from '@/app/(main)/components/BgOverlay'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import EmojiPicker from '@/components/shared/EmojiPicker'
+import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import {
+  RefreshingContent,
+  SkeletonScope,
+  SkeletonSlot,
+  resolveLoadingState
+} from '@/components/shared/SkeletonMode'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
-import { MessagesSkeleton } from './MessageSkeleton'
 import './message.css'
 
 // ============================================
@@ -153,13 +159,17 @@ const MsgAvatar = ({
 
   return (
     <div className={`msg-avatar ${sizeClasses[size]} shrink-0`}>
-      <Image
-        src={src || ASSETS.DEFAULT_AVATAR}
-        alt={alt}
-        fill
-        loading="eager"
-        className="object-cover"
-      />
+      <SkeletonSlot fallback={<SkeletonBlock className="msg-skeleton h-full w-full" />}>
+        {() => (
+          <Image
+            src={src || ASSETS.DEFAULT_AVATAR}
+            alt={alt}
+            fill
+            loading="eager"
+            className="object-cover"
+          />
+        )}
+      </SkeletonSlot>
     </div>
   )
 }
@@ -269,6 +279,268 @@ const MsgCorner = ({ position }: { position: 'tl' | 'tr' | 'bl' | 'br' }) => {
 }
 
 // ============================================
+// 留言项（真实渲染 + 骨架态同构）
+// ============================================
+
+interface MessageItemUi {
+  administrator: boolean
+  isMobile: boolean
+  collapsedReplies: Set<number>
+  replyingMessageId: number | null
+  replyForm: Record<number, string>
+  isSubmitting: boolean
+  replyTextareaRefs: React.MutableRefObject<Map<number, HTMLTextAreaElement>>
+  formatDateTime: (dateString: string) => string
+  onToggleReply: (messageId: number) => void
+  onToggleCollapse: (rootId: number) => void
+  onDeleteMessage: (id: number) => void
+  onReplyChange: (e: React.ChangeEvent<HTMLTextAreaElement>, messageId: number) => void
+  onReply: (messageId: number) => void
+  onCancelReply: () => void
+}
+
+interface MessageItemProps {
+  message?: Message
+  level?: number
+  rootId?: number
+  skeleton?: boolean
+  skeletonBadge?: boolean
+  skeletonReplies?: boolean
+  ui: MessageItemUi
+}
+
+function MessageItem({
+  message,
+  level = 0,
+  rootId,
+  skeleton = false,
+  skeletonBadge = false,
+  skeletonReplies = false,
+  ui
+}: MessageItemProps) {
+  const isRootMessage = level === 0
+
+  return (
+    <SkeletonScope active={skeleton}>
+      <motion.li
+        id={skeleton ? undefined : message!.id.toString()}
+        className={`${isRootMessage ? 'msg-root scroll-mt-24' : 'msg-reply msg-reply-indent'}`}
+        variants={skeleton ? undefined : messageItemVariants}
+        initial={skeleton ? false : 'initial'}
+        animate={skeleton ? undefined : 'animate'}
+        exit={skeleton ? undefined : 'exit'}
+      >
+        <div className="flex gap-3">
+          {/* 头像 */}
+          <MsgAvatar
+            src={skeleton ? '' : message!.avatar}
+            alt={skeleton ? '' : message!.nickname}
+            size={isRootMessage ? 'md' : 'sm'}
+          />
+
+          {/* 内容区 */}
+          <div className="flex-1 min-w-0">
+            {/* 头部信息 - 昵称、UP标识、回复对象在同一行 */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <SkeletonSlot
+                fallback={
+                  <>
+                    <SkeletonBlock
+                      className={`msg-skeleton ${isRootMessage ? 'h-4 w-20' : 'h-3.5 w-16'}`}
+                    />
+                    {skeletonBadge && (
+                      <SkeletonBlock className="msg-skeleton h-4 w-10" />
+                    )}
+                  </>
+                }
+              >
+                {() => (
+                  <>
+                    <span className="msg-nickname">
+                      {message!.nickname}
+                      {message!.parentMessage && (
+                        <span className="text-[rgb(var(--msg-muted))]"> 回复 <span className="text-[rgb(var(--msg-accent))]">@{message!.parentMessage.nickname}</span></span>
+                      )}
+                    </span>
+                    {message!.adminMessage && (
+                      <span className="msg-up-badge">
+                        <Sparkles className="w-3 h-3" />
+                        UP
+                      </span>
+                    )}
+                  </>
+                )}
+              </SkeletonSlot>
+            </div>
+
+            {/* 留言内容 */}
+            <SkeletonSlot
+              fallback={
+                <div className="msg-content mt-1">
+                  <SkeletonBlock className="msg-skeleton h-4 w-full" />
+                  <SkeletonBlock className="msg-skeleton mt-2 h-4 w-2/3" />
+                </div>
+              }
+            >
+              {() => (
+                <p
+                  className="msg-content mt-1"
+                  onClick={() => ui.isMobile && ui.onToggleReply(message!.id)}
+                >
+                  {message!.content}
+                </p>
+              )}
+            </SkeletonSlot>
+
+            {/* 操作栏 - B站风格紧凑排列 */}
+            <div className="flex items-center gap-2 mt-2">
+              <SkeletonSlot
+                fallback={
+                  <>
+                    <SkeletonBlock
+                      className={`msg-skeleton ${isRootMessage ? 'h-3 w-14' : 'h-3 w-12'}`}
+                    />
+                    {!ui.isMobile && (
+                      <SkeletonBlock className="msg-skeleton h-3.5 w-9" />
+                    )}
+                    {ui.administrator && (
+                      <SkeletonBlock className="msg-skeleton h-3.5 w-12" />
+                    )}
+                  </>
+                }
+              >
+                {() => {
+                  const isReplying = ui.replyingMessageId === message!.id
+                  return (
+                    <>
+                      <span className="msg-meta">{ui.formatDateTime(message!.createTime)}</span>
+
+                      {!ui.isMobile && (
+                        <button
+                          onClick={() => ui.onToggleReply(message!.id)}
+                          className="msg-action"
+                        >
+                          {isReplying ? '取消' : '回复'}
+                        </button>
+                      )}
+
+                      {ui.administrator && (
+                        <button
+                          onClick={() => ui.onDeleteMessage(message!.id)}
+                          className="msg-action hover:text-red-400"
+                        >
+                          <Delete className="w-3 h-3 inline mr-0.5" />
+                          删除
+                        </button>
+                      )}
+                    </>
+                  )
+                }}
+              </SkeletonSlot>
+            </div>
+
+            {/* 回复输入框 */}
+            <SkeletonSlot fallback={null}>
+              {() => {
+                const isReplying = ui.replyingMessageId === message!.id
+                if (!isReplying) return null
+                return (
+                  <div className="msg-reply-box">
+                    <MsgTextarea
+                      ref={(el) => {
+                        if (el) ui.replyTextareaRefs.current.set(message!.id, el)
+                        else ui.replyTextareaRefs.current.delete(message!.id)
+                      }}
+                      value={ui.replyForm[message!.id] || ''}
+                      onChange={(e) => ui.onReplyChange(e, message!.id)}
+                      rows={2}
+                      placeholder={`回复 @${message!.nickname}...`}
+                    />
+                    <div className="flex justify-between items-center mt-2">
+                      <EmojiPicker getTextarea={() => ui.replyTextareaRefs.current.get(message!.id) || null} />
+                      <div className="flex gap-2">
+                        <MsgButton
+                          variant="secondary"
+                          onClick={ui.onCancelReply}
+                        >
+                          取消
+                        </MsgButton>
+                        <MsgButton
+                          onClick={() => ui.onReply(message!.id)}
+                          disabled={ui.isSubmitting || !ui.replyForm[message!.id]?.trim()}
+                          icon={<Send className="w-3.5 h-3.5" />}
+                        >
+                          {ui.isSubmitting ? '发送中...' : '发送'}
+                        </MsgButton>
+                      </div>
+                    </div>
+                  </div>
+                )
+              }}
+            </SkeletonSlot>
+
+            {/* 子回复列表 */}
+            <SkeletonSlot
+              fallback={
+                skeletonReplies ? (
+                  <div className="mt-0">
+                    <div className="msg-expand-btn pointer-events-none">
+                      <SkeletonBlock className="msg-skeleton h-3 w-14" />
+                    </div>
+                    <ul className="mt-0 space-y-1">
+                      <MessageItem
+                        skeleton
+                        level={level + 1}
+                        skeletonReplies={false}
+                        ui={ui}
+                      />
+                    </ul>
+                  </div>
+                ) : null
+              }
+            >
+              {() => {
+                const hasChildren = message!.children && message!.children.length > 0
+                if (!hasChildren) return null
+                const collapseKey = rootId || message!.id
+                const isCollapsed = ui.collapsedReplies.has(collapseKey)
+                return (
+                  <div className="mt-0">
+                    <button
+                      onClick={() => ui.onToggleCollapse(collapseKey)}
+                      className="msg-expand-btn"
+                    >
+                      <span style={{ transform: isCollapsed ? 'rotate(0deg)' : 'rotate(90deg)', display: 'inline-block', transition: 'transform 0.2s' }}>
+                        ▶
+                      </span>
+                      <span>{message!.children!.length} 条回复</span>
+                    </button>
+
+                    {!isCollapsed && (
+                      <ul className="mt-0 space-y-1">
+                        {message!.children!.map(child => (
+                          <MessageItem
+                            key={child.id}
+                            message={child}
+                            level={level + 1}
+                            rootId={rootId || message!.id}
+                            ui={ui}
+                          />
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )
+              }}
+            </SkeletonSlot>
+          </div>
+        </div>
+      </motion.li>
+    </SkeletonScope>
+  )
+}
+
+// ============================================
 // 主组件
 // ============================================
 
@@ -276,7 +548,11 @@ export default function MessageClient() {
   const { userInfo, administrator } = useUser()
   const { messages, loading, publish, reply, remove } = useMessages(userInfo, administrator)
   const forceSkeleton = useSkeletonPreview()
-  const showSkeleton = forceSkeleton || loading
+  const { showSkeleton, isRefreshing } = resolveLoadingState({
+    loading,
+    hasData: messages.length > 0,
+    forceSkeleton
+  })
 
   // 表单状态
   const [messageForm, setMessageForm] = useState({ content: '' })
@@ -480,143 +756,23 @@ export default function MessageClient() {
     }
   }, [])
 
-  // 渲染单个留言项
-  const renderMessageItem = useCallback((message: Message, level = 0, rootId?: number) => {
-    const isRootMessage = level === 0
-    const hasChildren = message.children && message.children.length > 0
-    const collapseKey = rootId || message.id
-    const isCollapsed = collapsedReplies.has(collapseKey)
-    const isReplying = replyingMessageId === message.id
-
-    return (
-      <motion.li
-        key={message.id}
-        id={isRootMessage ? message.id.toString() : undefined}
-        className={`${isRootMessage ? 'msg-root scroll-mt-24' : 'msg-reply msg-reply-indent'}`}
-        variants={messageItemVariants}
-        initial="initial"
-        animate="animate"
-        exit="exit"
-      >
-        <div className="flex gap-3">
-          {/* 头像 */}
-          <MsgAvatar 
-            src={message.avatar} 
-            alt={message.nickname}
-            size={isRootMessage ? 'md' : 'sm'}
-          />
-
-          {/* 内容区 */}
-          <div className="flex-1 min-w-0">
-            {/* 头部信息 - 昵称、UP标识、回复对象在同一行 */}
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="msg-nickname">
-                {message.nickname}
-                {message.parentMessage && (
-                  <span className="text-[rgb(var(--msg-muted))]"> 回复 <span className="text-[rgb(var(--msg-accent))]">@{message.parentMessage.nickname}</span></span>
-                )}
-              </span>
-              {message.adminMessage && (
-                <span className="msg-up-badge">
-                  <Sparkles className="w-3 h-3" />
-                  UP
-                </span>
-              )}
-            </div>
-
-            {/* 留言内容 */}
-            <p 
-              className="msg-content mt-1"
-              onClick={() => isMobile && toggleReply(message.id)}
-            >
-              {message.content}
-            </p>
-
-            {/* 操作栏 - B站风格紧凑排列 */}
-            <div className="flex items-center gap-2 mt-2">
-              <span className="msg-meta">{formatDateTime(message.createTime)}</span>
-              
-              {!isMobile && (
-                <button
-                  onClick={() => toggleReply(message.id)}
-                  className="msg-action"
-                >
-                  {isReplying ? '取消' : '回复'}
-                </button>
-              )}
-              
-              {administrator && (
-                <button
-                  onClick={() => handleDeleteMessage(message.id)}
-                  className="msg-action hover:text-red-400"
-                >
-                  <Delete className="w-3 h-3 inline mr-0.5" />
-                  删除
-                </button>
-              )}
-            </div>
-
-            {/* 回复输入框 */}
-            {isReplying && (
-              <div className="msg-reply-box">
-                <MsgTextarea
-                  ref={(el) => {
-                    if (el) replyTextareaRefs.current.set(message.id, el)
-                    else replyTextareaRefs.current.delete(message.id)
-                  }}
-                  value={replyForm[message.id] || ''}
-                  onChange={(e) => handleReplyChange(e, message.id)}
-                  rows={2}
-                  placeholder={`回复 @${message.nickname}...`}
-                />
-                <div className="flex justify-between items-center mt-2">
-                  <EmojiPicker getTextarea={() => replyTextareaRefs.current.get(message.id) || null} />
-                  <div className="flex gap-2">
-                    <MsgButton
-                      variant="secondary"
-                      onClick={() => setReplyingMessageId(null)}
-                    >
-                      取消
-                    </MsgButton>
-                    <MsgButton
-                      onClick={() => handleReply(message.id)}
-                      disabled={isSubmitting || !replyForm[message.id]?.trim()}
-                      icon={<Send className="w-3.5 h-3.5" />}
-                    >
-                      {isSubmitting ? '发送中...' : '发送'}
-                    </MsgButton>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* 子回复列表 */}
-            {hasChildren && (
-              <div className="mt-0">
-                <button
-                  onClick={() => toggleCollapse(collapseKey)}
-                  className="msg-expand-btn"
-                >
-                  <span style={{ transform: isCollapsed ? 'rotate(0deg)' : 'rotate(90deg)', display: 'inline-block', transition: 'transform 0.2s' }}>
-                    ▶
-                  </span>
-                  <span>{message.children!.length} 条回复</span>
-                </button>
-
-                {!isCollapsed && (
-                  <ul className="mt-0 space-y-1">
-                    {message.children!.map(child => 
-                      renderMessageItem(child, level + 1, rootId || message.id)
-                    )}
-                  </ul>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      </motion.li>
-    )
-  }, [administrator, collapsedReplies, formatDateTime, handleDeleteMessage, handleReply, handleReplyChange, isMobile, isSubmitting, replyForm, replyingMessageId, toggleCollapse, toggleReply])
+  // 留言项共享状态与回调
+  const itemUi: MessageItemUi = {
+    administrator,
+    isMobile,
+    collapsedReplies,
+    replyingMessageId,
+    replyForm,
+    isSubmitting,
+    replyTextareaRefs,
+    formatDateTime,
+    onToggleReply: toggleReply,
+    onToggleCollapse: toggleCollapse,
+    onDeleteMessage: handleDeleteMessage,
+    onReplyChange: handleReplyChange,
+    onReply: handleReply,
+    onCancelReply: () => setReplyingMessageId(null)
+  }
 
   return (
     <div className="min-h-screen msg-container relative">
@@ -650,7 +806,7 @@ export default function MessageClient() {
         {/* 标题 */}
         <motion.div 
           className="text-center mb-5"
-          initial={{ opacity: 0, y: -10 }}
+          initial={forceSkeleton ? false : { opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
         >
@@ -668,7 +824,7 @@ export default function MessageClient() {
         {/* 输入区域 */}
         <motion.div 
           className="msg-input-area p-3 mb-2"
-          initial={{ opacity: 0, y: 15 }}
+          initial={forceSkeleton ? false : { opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, delay: 0.1 }}
         >
@@ -715,7 +871,7 @@ export default function MessageClient() {
         {/* 留言列表 */}
         <motion.div 
           className="bg-[rgb(var(--msg-surface))] dark:bg-[rgb(var(--msg-surface)/0.3)] border border-[rgb(var(--msg-border))] dark:border-[rgb(var(--msg-border)/0.5)] rounded-lg px-3 py-1"
-          initial={{ opacity: 0, y: 15 }}
+          initial={forceSkeleton ? false : { opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, delay: 0.15 }}
         >
@@ -731,15 +887,24 @@ export default function MessageClient() {
 
           {/* 加载状态 */}
           {showSkeleton ? (
-            <MessagesSkeleton isMobile={isMobile} isAdmin={administrator} />
+            <SkeletonGroup label="正在加载留言">
+              <ul>
+                <MessageItem skeleton skeletonBadge skeletonReplies ui={itemUi} />
+                <MessageItem skeleton ui={itemUi} />
+              </ul>
+            </SkeletonGroup>
           ) : messages.length > 0 ? (
-            <motion.ul
-              variants={listContainerVariants}
-              initial="initial"
-              animate="animate"
-            >
-              {messages.map(message => renderMessageItem(message))}
-            </motion.ul>
+            <RefreshingContent refreshing={isRefreshing}>
+              <motion.ul
+                variants={listContainerVariants}
+                initial="initial"
+                animate="animate"
+              >
+                {messages.map(message => (
+                  <MessageItem key={message.id} message={message} ui={itemUi} />
+                ))}
+              </motion.ul>
+            </RefreshingContent>
           ) : (
             <EmptyState />
           )}

@@ -17,8 +17,9 @@ import { BLOG_LABELS } from '@/lib/labels'
 import { ENDPOINTS } from '@/lib/api'
 import { scrollToTopOf } from '@/lib/scroll'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
+import { SkeletonGroup } from '@/components/shared/Skeleton'
+import { RefreshingContent, resolveLoadingState } from '@/components/shared/SkeletonMode'
 import { ArticleRow } from './components/ArticleRow'
-import { ArticleRowSkeleton } from './components/ArticleRowSkeleton'
 import { BlogCategoryTree } from './components/BlogCategoryTree'
 import { BlogFilterPanel } from './components/BlogFilterPanel'
 import { Pagination } from '../components/Pagination'
@@ -68,7 +69,11 @@ export default function BlogListClient({
   const [sortBy, setSortBy] = useState<SortOption>('newest')
   const [loading, setLoading] = useState(false)
   const forceSkeleton = useSkeletonPreview()
-  const showSkeleton = forceSkeleton || loading
+  const { showSkeleton, isRefreshing } = resolveLoadingState({
+    loading,
+    hasData: blogList.length > 0,
+    forceSkeleton,
+  })
   const [pageInfo, setPageInfo] = useState<PageInfo>(initialPageInfo)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false)
@@ -453,7 +458,11 @@ export default function BlogListClient({
             {/* 加载状态 */}
             {showSkeleton ? (
               <div className="space-y-2">
-                <ArticleRowSkeleton count={BLOG_LIST_CONFIG.SKELETON_COUNT} />
+                <SkeletonGroup label="博客列表加载中" className="space-y-2">
+                  {Array.from({ length: BLOG_LIST_CONFIG.SKELETON_COUNT }).map((_, index) => (
+                    <ArticleRow key={`article-row-skeleton-${index}`} skeleton />
+                  ))}
+                </SkeletonGroup>
               </div>
             ) : blogList.length === 0 ? (
               /* 空状态 */
@@ -470,7 +479,7 @@ export default function BlogListClient({
               </div>
             ) : (
               /* 博客列表 */
-              <div className="space-y-8">
+              <RefreshingContent refreshing={isRefreshing} className="space-y-8">
                 <section>
                   <div className="space-y-2">
                     {displayBlogs.map((blog, index) => (
@@ -490,7 +499,7 @@ export default function BlogListClient({
                     onInputChange={handlePageInputChange}
                   />
                 )}
-              </div>
+              </RefreshingContent>
             )}
           </div>
 

@@ -30,7 +30,13 @@ import { ImageField } from '@/components/shared'
 import {  VALIDATION, ASSETS , API_CODE } from '@/lib/constants'
 import { ADMIN_USER_LABELS } from '@/lib/labels'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
-import UsersSkeleton from './UsersSkeleton'
+import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import {
+  SkeletonScope,
+  SkeletonSlot,
+  RefreshingContent,
+  resolveLoadingState
+} from '@/components/shared/SkeletonMode'
 import md5 from 'md5'
 
 // 动画变体定义
@@ -159,6 +165,388 @@ const fetchData = async (url: string, method: string = 'GET', data?: unknown) =>
   }
 }
 
+// 渲染开关组件
+const renderAdminSwitch = (checked: boolean, onChange: () => void, disabled: boolean) => (
+  <div
+    className={`relative w-10 h-5 rounded-full cursor-pointer transition-colors ${
+      disabled ? 'bg-[rgb(var(--muted))]' : checked ? 'bg-[rgb(var(--primary))]' : 'bg-slate-400'
+    }`}
+    onClick={disabled ? () => {} : onChange}
+  >
+    <div
+      className={`absolute left-0.5 top-0.5 w-4 h-4 rounded-full bg-white transition-transform ${
+        checked ? 'translate-x-5' : 'translate-x-0'
+      }`}
+    >
+      {checked && !disabled && (
+        <Check className="absolute inset-0 m-auto w-3 h-3 text-[rgb(var(--primary))]" />
+      )}
+      {!checked && !disabled && <X className="absolute inset-0 m-auto w-3 h-3 text-slate-600" />}
+    </div>
+  </div>
+)
+
+interface UserRowProps {
+  user?: User
+  index: number
+  skeleton?: boolean
+  expanded: boolean
+  currentUserId?: number | string
+  onToggleAdmin: (user: User) => void
+  onEdit: (user: User) => void
+  onRequestDelete: (id: number) => void
+  onToggleExpand: (userId: number) => void
+}
+
+/** 用户行：真实内容与骨架共用桌面 12 列 / 移动端布局，叶子由 SkeletonSlot 切换 */
+function UserRow({
+  user,
+  index,
+  skeleton = false,
+  expanded,
+  currentUserId,
+  onToggleAdmin,
+  onEdit,
+  onRequestDelete,
+  onToggleExpand
+}: UserRowProps) {
+  const isProtected = (target: User) => Number(currentUserId) === target.id || target.id === 1
+  const rowClassName = `px-3 sm:px-4 lg:px-6 py-3 sm:py-4 ${
+    skeleton ? '' : 'hover:bg-[rgb(var(--hover))]/60 transition-colors'
+  } ${index > 0 ? 'lg:border-t-0 border-t border-[rgb(var(--border))]/30' : ''}`
+
+  const rowContent = (
+    <>
+      {/* 移动端和中等屏幕布局 */}
+      <div className="lg:hidden">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3 flex-1 min-w-0">
+            <div className="relative w-10 h-10 rounded-full overflow-hidden border-[rgb(var(--border))] shrink-0">
+              <SkeletonSlot fallback={<SkeletonBlock className="w-full h-full rounded-full" />}>
+                {() =>
+                  user ? (
+                    <Image
+                      src={user.avatar || ASSETS.DEFAULT_AVATAR}
+                      alt={`${user.nickname}的头像`}
+                      fill
+                      className="object-cover"
+                    />
+                  ) : null
+                }
+              </SkeletonSlot>
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="font-medium text-[rgb(var(--primary))] text-sm truncate flex items-center gap-1">
+                <SkeletonSlot fallback={<SkeletonBlock className="h-4 w-24 max-w-full" />}>
+                  {() =>
+                    user ? (
+                      <>
+                        {user.nickname}
+                        {user.githubId && (
+                          <span title="已绑定 GitHub">
+                            <svg className="h-3 w-3 inline-block text-[rgb(var(--muted))]" viewBox="0 0 24 24" fill="currentColor">
+                              <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
+                            </svg>
+                          </span>
+                        )}
+                      </>
+                    ) : null
+                  }
+                </SkeletonSlot>
+              </div>
+              <div className="text-xs text-[rgb(var(--muted))] truncate">
+                <SkeletonSlot fallback={<SkeletonBlock className="h-3 w-16 max-w-full" />}>
+                  {() => (user ? <>@{user.username}</> : null)}
+                </SkeletonSlot>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <div className="shrink-0">
+              <SkeletonSlot fallback={<SkeletonBlock className="h-5 w-10 rounded-full" />}>
+                {() =>
+                  user
+                    ? renderAdminSwitch(
+                        user.type === '1',
+                        () =>
+                          onToggleAdmin({
+                            ...user,
+                            type: user.type === '1' ? '0' : '1'
+                          }),
+                        isProtected(user)
+                      )
+                    : null
+                }
+              </SkeletonSlot>
+            </div>
+
+            <SkeletonSlot fallback={<SkeletonBlock className="h-7 w-7 rounded-full shrink-0" />}>
+              {() =>
+                user ? (
+                  <button
+                    onClick={() => onEdit(user)}
+                    className="p-1.5 rounded-full text-blue-500 hover:bg-blue-500/10 hover:text-blue-600 transition-colors"
+                  >
+                    <Edit className="h-4 w-4" />
+                  </button>
+                ) : null
+              }
+            </SkeletonSlot>
+
+            <SkeletonSlot fallback={<SkeletonBlock className="h-7 w-7 rounded-full shrink-0" />}>
+              {() =>
+                user ? (
+                  <button
+                    onClick={() => onRequestDelete(user.id)}
+                    disabled={isProtected(user)}
+                    className={`p-1.5 rounded-full transition-colors ${
+                      isProtected(user)
+                        ? 'text-[rgb(var(--muted))] cursor-not-allowed'
+                        : 'text-red-500 hover:bg-red-500/10 hover:text-red-600'
+                    }`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                ) : null
+              }
+            </SkeletonSlot>
+
+            <SkeletonSlot fallback={<SkeletonBlock className="h-7 w-7 rounded-full shrink-0" />}>
+              {() =>
+                user ? (
+                  <button
+                    onClick={() => onToggleExpand(user.id)}
+                    className="p-1.5 rounded-full text-[rgb(var(--muted))] hover:bg-[rgb(var(--hover))] hover:text-[rgb(var(--text))] transition-colors"
+                  >
+                    {expanded ? (
+                      <ChevronUp className="h-4 w-4" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4" />
+                    )}
+                  </button>
+                ) : null
+              }
+            </SkeletonSlot>
+          </div>
+        </div>
+
+        {/* 移动端用户详情展开区域 */}
+        <SkeletonSlot fallback={null}>
+          {() =>
+            user && expanded ? (
+              <div className="mt-3 pt-3 border-t border-[rgb(var(--border))] space-y-2 text-sm">
+                <div className="flex items-center gap-2">
+                  <Mail className="h-4 w-4 text-[rgb(var(--muted))] shrink-0" />
+                  <span className="text-[rgb(var(--text-muted))] min-w-[60px]">邮箱：</span>
+                  <span className="text-[rgb(var(--text))] truncate">{user.email}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Calendar className="h-4 w-4 text-[rgb(var(--muted))] shrink-0" />
+                  <span className="text-[rgb(var(--text-muted))] min-w-[60px]">注册：</span>
+                  <span className="text-[rgb(var(--text))] truncate">
+                    {dateFormat(user.createTime)}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-[rgb(var(--muted))] shrink-0" />
+                  <span className="text-[rgb(var(--text-muted))] min-w-[60px]">登录：</span>
+                  <span className="text-[rgb(var(--text))] truncate">
+                    {user.lastLoginTime ? timeAgo(user.lastLoginTime) : '从未登录'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <MapPin className="h-4 w-4 text-[rgb(var(--muted))] shrink-0" />
+                  <span className="text-[rgb(var(--text-muted))] min-w-[60px]">地址：</span>
+                  <span className="text-[rgb(var(--text))] truncate">
+                    {user.loginProvince} {user.loginCity}
+                  </span>
+                </div>
+                {user.githubId && (
+                  <div className="flex items-center gap-2">
+                    <svg className="h-4 w-4 text-[rgb(var(--muted))] shrink-0" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
+                    </svg>
+                    <span className="text-[rgb(var(--text-muted))] min-w-[60px]">GitHub：</span>
+                    <span className="text-[rgb(var(--text))] truncate">已绑定</span>
+                  </div>
+                )}
+              </div>
+            ) : null
+          }
+        </SkeletonSlot>
+      </div>
+
+      {/* 桌面端布局 */}
+      <div className="hidden lg:grid grid-cols-12 gap-4 items-center">
+        {/* 序号 */}
+        <div className="col-span-1 text-[rgb(var(--muted))] text-sm">
+          <SkeletonSlot fallback={<SkeletonBlock className="h-4 w-4" />}>
+            {() => <>{index + 1}</>}
+          </SkeletonSlot>
+        </div>
+
+        {/* 用户信息 */}
+        <div className="col-span-2 flex items-center gap-3">
+          <div className="relative w-10 h-10 rounded-full overflow-hidden border-[rgb(var(--border))] shrink-0">
+            <SkeletonSlot fallback={<SkeletonBlock className="w-full h-full rounded-full" />}>
+              {() =>
+                user ? (
+                  <Image
+                    src={user.avatar || ASSETS.DEFAULT_AVATAR}
+                    alt={`${user.nickname}的头像`}
+                    fill
+                    className="object-cover"
+                  />
+                ) : null
+              }
+            </SkeletonSlot>
+          </div>
+          <div className="min-w-0">
+            <div className="font-medium text-[rgb(var(--primary))] truncate flex items-center gap-1.5">
+              <SkeletonSlot fallback={<SkeletonBlock className="h-4 w-24 max-w-full" />}>
+                {() =>
+                  user ? (
+                    <>
+                      {user.nickname}
+                      {user.githubId && (
+                        <span title="已绑定 GitHub">
+                          <svg className="h-3.5 w-3.5 inline-block text-[rgb(var(--muted))]" viewBox="0 0 24 24">
+                            <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
+                          </svg>
+                        </span>
+                      )}
+                    </>
+                  ) : null
+                }
+              </SkeletonSlot>
+            </div>
+            <div className="text-xs text-[rgb(var(--muted))] truncate">
+              <SkeletonSlot fallback={<SkeletonBlock className="h-3 w-16 max-w-full" />}>
+                {() => (user ? <>@{user.username}</> : null)}
+              </SkeletonSlot>
+            </div>
+          </div>
+        </div>
+
+        {/* 账号信息 */}
+        <div className="col-span-2 flex items-center gap-2 text-sm">
+          <Mail className="h-4 w-4 text-[rgb(var(--muted))] shrink-0" />
+          <SkeletonSlot fallback={<SkeletonBlock className="h-4 w-full max-w-[9rem]" />}>
+            {() =>
+              user ? <span className="text-[rgb(var(--text))] truncate">{user.email}</span> : null
+            }
+          </SkeletonSlot>
+        </div>
+
+        {/* 注册时间 */}
+        <div className="col-span-2 flex items-center gap-2 text-sm">
+          <Calendar className="h-4 w-4 text-[rgb(var(--muted))] shrink-0" />
+          <SkeletonSlot fallback={<SkeletonBlock className="h-4 w-full max-w-[10rem]" />}>
+            {() =>
+              user ? (
+                <span className="text-[rgb(var(--text))] truncate">
+                  {dateFormat(user.createTime)}
+                </span>
+              ) : null
+            }
+          </SkeletonSlot>
+        </div>
+
+        {/* 最近登录 */}
+        <div className="col-span-1 flex items-center gap-2 text-sm">
+          <Clock className="h-4 w-4 text-[rgb(var(--muted))] shrink-0" />
+          <SkeletonSlot fallback={<SkeletonBlock className="h-4 w-10" />}>
+            {() =>
+              user ? (
+                <span className="text-[rgb(var(--text))] truncate">
+                  {user.lastLoginTime ? timeAgo(user.lastLoginTime) : '从未登录'}
+                </span>
+              ) : null
+            }
+          </SkeletonSlot>
+        </div>
+
+        {/* 地址 */}
+        <div className="col-span-2 flex items-center gap-2 text-sm">
+          <MapPin className="h-4 w-4 text-[rgb(var(--muted))] shrink-0" />
+          <SkeletonSlot fallback={<SkeletonBlock className="h-4 w-full max-w-[8rem]" />}>
+            {() =>
+              user ? (
+                <span className="text-[rgb(var(--text))] truncate">
+                  {user.loginProvince} {user.loginCity}
+                </span>
+              ) : null
+            }
+          </SkeletonSlot>
+        </div>
+
+        {/* 管理员开关 */}
+        <div className="col-span-1 flex items-center">
+          <SkeletonSlot fallback={<SkeletonBlock className="h-5 w-10 rounded-full" />}>
+            {() =>
+              user
+                ? renderAdminSwitch(
+                    user.type === '1',
+                    () =>
+                      onToggleAdmin({
+                        ...user,
+                        type: user.type === '1' ? '0' : '1'
+                      }),
+                    isProtected(user)
+                  )
+                : null
+            }
+          </SkeletonSlot>
+        </div>
+
+        {/* 操作按钮 */}
+        <div className="col-span-1 flex items-center gap-2">
+          <SkeletonSlot fallback={<SkeletonBlock className="h-7 w-7 rounded-full shrink-0" />}>
+            {() =>
+              user ? (
+                <button
+                  onClick={() => onEdit(user)}
+                  className="p-1.5 rounded-full text-blue-500 hover:bg-blue-500/10 hover:text-blue-600 transition-colors"
+                >
+                  <Edit className="h-4 w-4" />
+                </button>
+              ) : null
+            }
+          </SkeletonSlot>
+          <SkeletonSlot fallback={<SkeletonBlock className="h-7 w-7 rounded-full shrink-0" />}>
+            {() =>
+              user ? (
+                <button
+                  onClick={() => onRequestDelete(user.id)}
+                  disabled={isProtected(user)}
+                  className={`p-1.5 rounded-full transition-colors ${
+                    isProtected(user)
+                      ? 'text-[rgb(var(--muted))] cursor-not-allowed'
+                      : 'text-red-500 hover:bg-red-500/10 hover:text-red-600'
+                  }`}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              ) : null
+            }
+          </SkeletonSlot>
+        </div>
+      </div>
+    </>
+  )
+
+  if (skeleton) {
+    return <li className={rowClassName}>{rowContent}</li>
+  }
+
+  return (
+    <motion.li variants={listItemVariants} className={rowClassName}>
+      {rowContent}
+    </motion.li>
+  )
+}
+
 export default function UserManagementPage() {
   const [userList, setUserList] = useState<User[]>([])
   const [search, setSearch] = useState('')
@@ -168,7 +556,11 @@ export default function UserManagementPage() {
   const [expandedUsers, setExpandedUsers] = useState<Set<number>>(new Set())
   const { userInfo } = useUser()
   const forceSkeleton = useSkeletonPreview()
-  const showSkeleton = forceSkeleton || loading
+  const { showSkeleton, isRefreshing } = resolveLoadingState({
+    loading,
+    hasData: userList.length > 0,
+    forceSkeleton
+  })
 
   // 编辑用户相关状态
   const [editModalVisible, setEditModalVisible] = useState(false)
@@ -394,27 +786,6 @@ export default function UserManagementPage() {
     }
   }
 
-  // 渲染开关组件
-  const renderSwitch = (checked: boolean, onChange: () => void, disabled: boolean) => (
-    <div
-      className={`relative w-10 h-5 rounded-full cursor-pointer transition-colors ${
-        disabled ? 'bg-[rgb(var(--muted))]' : checked ? 'bg-[rgb(var(--primary))]' : 'bg-slate-400'
-      }`}
-      onClick={disabled ? () => {} : onChange}
-    >
-      <div
-        className={`absolute left-0.5 top-0.5 w-4 h-4 rounded-full bg-white transition-transform ${
-          checked ? 'translate-x-5' : 'translate-x-0'
-        }`}
-      >
-        {checked && !disabled && (
-          <Check className="absolute inset-0 m-auto w-3 h-3 text-[rgb(var(--primary))]" />
-        )}
-        {!checked && !disabled && <X className="absolute inset-0 m-auto w-3 h-3 text-slate-600" />}
-      </div>
-    </div>
-  )
-
   return (
     <motion.div
       variants={pageVariants}
@@ -462,11 +833,8 @@ export default function UserManagementPage() {
 
           {/* 用户列表 */}
           <div className="min-h-[90vh]">
-            {showSkeleton ? (
-              // 加载状态骨架屏
-              <UsersSkeleton />
-            ) : userList.length > 0 ? (
-              <div>
+            {showSkeleton || userList.length > 0 ? (
+              <>
                 {/* 桌面端列表表头 */}
                 <div className="hidden lg:grid grid-cols-12 gap-4 px-4 sm:px-6 py-4 text-sm font-medium text-[rgb(var(--muted))] border-b border-[rgb(var(--border))]">
                   <div className="col-span-1">序号</div>
@@ -480,229 +848,46 @@ export default function UserManagementPage() {
                 </div>
 
                 {/* 列表内容 */}
-                <ul className="lg:divide-y lg:divide-[rgb(var(--border))]/30">
-                  {userList.map((user, index) => (
-                    <motion.li
-                      key={user.id}
-                      variants={listItemVariants}
-                      className={`px-3 sm:px-4 lg:px-6 py-3 sm:py-4 hover:bg-[rgb(var(--hover))]/60 transition-colors ${
-                        index > 0 ? 'lg:border-t-0 border-t border-[rgb(var(--border))]/30' : ''
-                      }`}
-                    >
-                      {/* 移动端和中等屏幕布局 */}
-                      <div className="lg:hidden">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-3 flex-1 min-w-0">
-                            <div className="relative w-10 h-10 rounded-full overflow-hidden border-[rgb(var(--border))] shrink-0">
-                              <Image
-                                src={user.avatar || ASSETS.DEFAULT_AVATAR}
-                                alt={`${user.nickname}的头像`}
-                                fill
-                                className="object-cover"
-                              />
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="font-medium text-[rgb(var(--primary))] text-sm truncate flex items-center gap-1">
-                                {user.nickname}
-                                {user.githubId && (
-                                  <span title="已绑定 GitHub">
-                                    <svg className="h-3 w-3 inline-block text-[rgb(var(--muted))]" viewBox="0 0 24 24" fill="currentColor">
-                                      <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
-                                    </svg>
-                                  </span>
-                                )}
-                              </div>
-                              <div className="text-xs text-[rgb(var(--muted))] truncate">
-                                @{user.username}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            <div className="shrink-0">
-                              {renderSwitch(
-                                user.type === '1',
-                                () =>
-                                  userStateChanged({
-                                    ...user,
-                                    type: user.type === '1' ? '0' : '1'
-                                  }),
-                                Number(userInfo?.id) === user.id || user.id === 1
-                              )}
-                            </div>
-
-                            <button
-                              onClick={() => openEditModal(user)}
-                              className="p-1.5 rounded-full text-blue-500 hover:bg-blue-500/10 hover:text-blue-600 transition-colors"
-                            >
-                              <Edit className="h-4 w-4" />
-                            </button>
-
-                            <button
-                              onClick={() => setConfirmDelete(user.id)}
-                              disabled={Number(userInfo?.id) === user.id || user.id === 1}
-                              className={`p-1.5 rounded-full transition-colors ${
-                                Number(userInfo?.id) === user.id || user.id === 1
-                                  ? 'text-[rgb(var(--muted))] cursor-not-allowed'
-                                  : 'text-red-500 hover:bg-red-500/10 hover:text-red-600'
-                              }`}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-
-                            <button
-                              onClick={() => toggleUserExpanded(user.id)}
-                              className="p-1.5 rounded-full text-[rgb(var(--muted))] hover:bg-[rgb(var(--hover))] hover:text-[rgb(var(--text))] transition-colors"
-                            >
-                              {expandedUsers.has(user.id) ? (
-                                <ChevronUp className="h-4 w-4" />
-                              ) : (
-                                <ChevronDown className="h-4 w-4" />
-                              )}
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* 移动端用户详情展开区域 */}
-                        {expandedUsers.has(user.id) && (
-                          <div className="mt-3 pt-3 border-t border-[rgb(var(--border))] space-y-2 text-sm">
-                            <div className="flex items-center gap-2">
-                              <Mail className="h-4 w-4 text-[rgb(var(--muted))] shrink-0" />
-                              <span className="text-[rgb(var(--text-muted))] min-w-[60px]">邮箱：</span>
-                              <span className="text-[rgb(var(--text))] truncate">{user.email}</span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <Calendar className="h-4 w-4 text-[rgb(var(--muted))] shrink-0" />
-                              <span className="text-[rgb(var(--text-muted))] min-w-[60px]">注册：</span>
-                              <span className="text-[rgb(var(--text))] truncate">
-                                {dateFormat(user.createTime)}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <Clock className="h-4 w-4 text-[rgb(var(--muted))] shrink-0" />
-                              <span className="text-[rgb(var(--text-muted))] min-w-[60px]">登录：</span>
-                              <span className="text-[rgb(var(--text))] truncate">
-                                {user.lastLoginTime ? timeAgo(user.lastLoginTime) : '从未登录'}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <MapPin className="h-4 w-4 text-[rgb(var(--muted))] shrink-0" />
-                              <span className="text-[rgb(var(--text-muted))] min-w-[60px]">地址：</span>
-                              <span className="text-[rgb(var(--text))] truncate">
-                                {user.loginProvince} {user.loginCity}
-                              </span>
-                            </div>
-                            {user.githubId && (
-                              <div className="flex items-center gap-2">
-                                <svg className="h-4 w-4 text-[rgb(var(--muted))] shrink-0" viewBox="0 0 24 24" fill="currentColor">
-                                  <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
-                                </svg>
-                                <span className="text-[rgb(var(--text-muted))] min-w-[60px]">GitHub：</span>
-                                <span className="text-[rgb(var(--text))] truncate">已绑定</span>
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* 桌面端布局 */}
-                      <div className="hidden lg:grid grid-cols-12 gap-4 items-center">
-                        {/* 序号 */}
-                        <div className="col-span-1 text-[rgb(var(--muted))] text-sm">{index + 1}</div>
-
-                        {/* 用户信息 */}
-                        <div className="col-span-2 flex items-center gap-3">
-                          <div className="relative w-10 h-10 rounded-full overflow-hidden border-[rgb(var(--border))] shrink-0">
-                            <Image
-                              src={user.avatar || ASSETS.DEFAULT_AVATAR}
-                              alt={`${user.nickname}的头像`}
-                              fill
-                              className="object-cover"
-                            />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="font-medium text-[rgb(var(--primary))] truncate flex items-center gap-1.5">
-                              {user.nickname}
-                              {user.githubId && (
-                                <span title="已绑定 GitHub">
-                                  <svg className="h-3.5 w-3.5 inline-block text-[rgb(var(--muted))]" viewBox="0 0 24 24">
-                                  <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
-                                </svg>
-                              </span>
-                              )}
-                            </div>
-                            <div className="text-xs text-[rgb(var(--muted))] truncate">@{user.username}</div>
-                          </div>
-                        </div>
-
-                        {/* 账号信息 */}
-                        <div className="col-span-2 flex items-center gap-2 text-sm">
-                          <Mail className="h-4 w-4 text-[rgb(var(--muted))] shrink-0" />
-                          <span className="text-[rgb(var(--text))] truncate">{user.email}</span>
-                        </div>
-
-                        {/* 注册时间 */}
-                        <div className="col-span-2 flex items-center gap-2 text-sm">
-                          <Calendar className="h-4 w-4 text-[rgb(var(--muted))] shrink-0" />
-                          <span className="text-[rgb(var(--text))] truncate">
-                            {dateFormat(user.createTime)}
-                          </span>
-                        </div>
-
-                        {/* 最近登录 */}
-                        <div className="col-span-1 flex items-center gap-2 text-sm">
-                          <Clock className="h-4 w-4 text-[rgb(var(--muted))] shrink-0" />
-                          <span className="text-[rgb(var(--text))] truncate">
-                            {user.lastLoginTime ? timeAgo(user.lastLoginTime) : '从未登录'}
-                          </span>
-                        </div>
-
-                        {/* 地址 */}
-                        <div className="col-span-2 flex items-center gap-2 text-sm">
-                          <MapPin className="h-4 w-4 text-[rgb(var(--muted))] shrink-0" />
-                          <span className="text-[rgb(var(--text))] truncate">
-                            {user.loginProvince} {user.loginCity}
-                          </span>
-                        </div>
-
-                        {/* 管理员开关 */}
-                        <div className="col-span-1 flex items-center">
-                          {renderSwitch(
-                            user.type === '1',
-                            () =>
-                              userStateChanged({
-                                ...user,
-                                type: user.type === '1' ? '0' : '1'
-                              }),
-                            Number(userInfo?.id) === user.id || user.id === 1
-                          )}
-                        </div>
-
-                        {/* 操作按钮 */}
-                        <div className="col-span-1 flex items-center gap-2">
-                          <button
-                            onClick={() => openEditModal(user)}
-                            className="p-1.5 rounded-full text-blue-500 hover:bg-blue-500/10 hover:text-blue-600 transition-colors"
-                          >
-                            <Edit className="h-4 w-4" />
-                          </button>
-                          <button
-                            onClick={() => setConfirmDelete(user.id)}
-                            disabled={Number(userInfo?.id) === user.id || user.id === 1}
-                            className={`p-1.5 rounded-full transition-colors ${
-                              Number(userInfo?.id) === user.id || user.id === 1
-                                ? 'text-[rgb(var(--muted))] cursor-not-allowed'
-                                : 'text-red-500 hover:bg-red-500/10 hover:text-red-600'
-                            }`}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </div>
-                    </motion.li>
-                  ))}
-                </ul>
-              </div>
+                <SkeletonScope active={showSkeleton}>
+                  {showSkeleton ? (
+                    <SkeletonGroup label="正在加载用户列表">
+                      <ul className="lg:divide-y lg:divide-[rgb(var(--border))]/30">
+                        {Array.from({ length: 6 }).map((_, index) => (
+                          <UserRow
+                            key={`skeleton-${index}`}
+                            skeleton
+                            index={index}
+                            expanded={false}
+                            currentUserId={userInfo?.id}
+                            onToggleAdmin={userStateChanged}
+                            onEdit={openEditModal}
+                            onRequestDelete={setConfirmDelete}
+                            onToggleExpand={toggleUserExpanded}
+                          />
+                        ))}
+                      </ul>
+                    </SkeletonGroup>
+                  ) : (
+                    <RefreshingContent refreshing={isRefreshing}>
+                      <ul className="lg:divide-y lg:divide-[rgb(var(--border))]/30">
+                        {userList.map((user, index) => (
+                          <UserRow
+                            key={user.id}
+                            user={user}
+                            index={index}
+                            expanded={expandedUsers.has(user.id)}
+                            currentUserId={userInfo?.id}
+                            onToggleAdmin={userStateChanged}
+                            onEdit={openEditModal}
+                            onRequestDelete={setConfirmDelete}
+                            onToggleExpand={toggleUserExpanded}
+                          />
+                        ))}
+                      </ul>
+                    </RefreshingContent>
+                  )}
+                </SkeletonScope>
+              </>
             ) : (
               // 空状态
               <div className="flex flex-col items-center justify-center h-[400px] text-[rgb(var(--muted))]">

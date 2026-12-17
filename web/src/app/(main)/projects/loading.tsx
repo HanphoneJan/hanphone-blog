@@ -1,6 +1,6 @@
 import BgOverlay from '@/app/(main)/components/BgOverlay'
-import { SkeletonBlock } from '@/components/shared/Skeleton'
-import { ProjectSkeleton } from './components/ProjectSkeleton'
+import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import { ProjectCard } from './components/ProjectCard'
 
 /** 与 ProjectClient 同宽同布局的路由级骨架 */
 export default function ProjectsLoading() {
@@ -17,7 +17,18 @@ export default function ProjectsLoading() {
             <SkeletonBlock className="ml-2 h-10 w-20 shrink-0 rounded-lg border border-[rgb(var(--border))]" />
           </div>
 
-          <ProjectSkeleton largeCount={3} smallCount={4} />
+          <SkeletonGroup className="space-y-4" label="正在加载项目">
+            <div className="space-y-4">
+              {Array.from({ length: 3 }).map((_, index) => (
+                <ProjectCard key={`large-${index}`} skeleton layout="large" />
+              ))}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {Array.from({ length: 4 }).map((_, index) => (
+                <ProjectCard key={`small-${index}`} skeleton layout="small" />
+              ))}
+            </div>
+          </SkeletonGroup>
         </main>
       </div>
     </div>

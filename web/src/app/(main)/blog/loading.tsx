@@ -1,5 +1,5 @@
 import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
-import { ArticleRowSkeleton } from './components/ArticleRowSkeleton'
+import { ArticleRow } from './components/ArticleRow'
 
 /** 与 BlogListClient 的三栏布局同构的路由级骨架 */
 export default function BlogLoading() {
@@ -33,7 +33,9 @@ export default function BlogLoading() {
               <SkeletonBlock className="h-4 w-14" />
             </div>
             <div className="space-y-2">
-              <ArticleRowSkeleton count={6} />
+              {Array.from({ length: 6 }).map((_, index) => (
+                <ArticleRow key={`article-row-skeleton-${index}`} skeleton />
+              ))}
             </div>
           </div>
 

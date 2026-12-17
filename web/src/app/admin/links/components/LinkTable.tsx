@@ -4,6 +4,12 @@ import Image from 'next/image'
 import { Star, Trash2, ExternalLink, Loader2, Check, X, Eye, EyeOff, FileText, Wand2, Rss } from 'lucide-react'
 import { ASSETS } from '@/lib/constants'
 import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import {
+  SkeletonScope,
+  SkeletonSlot,
+  RefreshingContent,
+  resolveLoadingState
+} from '@/components/shared/SkeletonMode'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
 import { ImageField } from '@/components/shared'
 import { LINK_TYPES } from '../types'
@@ -51,9 +57,39 @@ interface LinkTableProps {
   onDelete: (id: number | null) => void
 }
 
-export function LinkTable({
-  filteredList,
-  loading,
+type LinkRowProps = Omit<LinkTableProps, 'filteredList' | 'loading'> & {
+  link?: FriendLink
+  skeleton?: boolean
+}
+
+function renderImagePreview(url: string, alt: string, size: 'sm' | 'md' = 'sm') {
+  const dimensions = size === 'sm' ? 'w-8 h-8' : 'w-12 h-8'
+  if (!url) {
+    return (
+      <div className={`${dimensions} bg-[rgb(var(--muted))] rounded flex items-center justify-center text-xs text-[rgb(var(--muted))]`}>
+        无
+      </div>
+    )
+  }
+  return (
+    <div className={`${dimensions} relative rounded overflow-hidden border border-[rgb(var(--border))]`}>
+      <Image
+        src={url}
+        alt={alt}
+        fill
+        className="object-cover"
+        onError={(e) => {
+          (e.target as HTMLImageElement).src = ASSETS.DEFAULT_AVATAR
+        }}
+      />
+    </div>
+  )
+}
+
+/** 友链行：真实内容与骨架共用同一套三行布局，叶子内容由 SkeletonSlot 切换 */
+function LinkRow({
+  link,
+  skeleton = false,
   localInputValues,
   updateRecommendLoading,
   updatePublishedLoading,
@@ -91,9 +127,7 @@ export function LinkTable({
   onTogglePublished,
   onParseApplyText,
   onDelete
-}: LinkTableProps) {
-  const forceSkeleton = useSkeletonPreview()
-
+}: LinkRowProps) {
   // 获取本地输入值
   const getLocalValue = (id: number, field: string) => {
     return localInputValues[id]?.[field as keyof typeof localInputValues[number]] || ''
@@ -101,7 +135,7 @@ export function LinkTable({
 
   // 渲染可编辑字段
   const renderEditableField = (
-    link: FriendLink,
+    currentLink: FriendLink,
     field: string,
     editing: boolean,
     onEdit: () => void,
@@ -116,8 +150,8 @@ export function LinkTable({
         <div className="flex items-center gap-1">
           {isTextarea ? (
             <textarea
-              value={getLocalValue(link.id!, field)}
-              onChange={e => onLocalInputChange(link.id!, field, e.target.value)}
+              value={getLocalValue(currentLink.id!, field)}
+              onChange={e => onLocalInputChange(currentLink.id!, field, e.target.value)}
               placeholder={placeholder}
               rows={2}
               className="flex-1 min-w-0 px-2 py-1 text-xs rounded border-[rgb(var(--border))] bg-[rgb(var(--bg))] focus:outline-none focus:ring-1 focus:ring-[rgb(var(--primary))] resize-none"
@@ -125,8 +159,8 @@ export function LinkTable({
           ) : (
             <input
               type="text"
-              value={getLocalValue(link.id!, field)}
-              onChange={e => onLocalInputChange(link.id!, field, e.target.value)}
+              value={getLocalValue(currentLink.id!, field)}
+              onChange={e => onLocalInputChange(currentLink.id!, field, e.target.value)}
               placeholder={placeholder}
               className="flex-1 min-w-0 px-2 py-1 text-xs rounded border-[rgb(var(--border))] bg-[rgb(var(--bg))] focus:outline-none focus:ring-1 focus:ring-[rgb(var(--primary))]"
             />
@@ -158,119 +192,24 @@ export function LinkTable({
     )
   }
 
-  // 渲染图片预览
-  const renderImagePreview = (url: string, alt: string, size: 'sm' | 'md' = 'sm') => {
-    const dimensions = size === 'sm' ? 'w-8 h-8' : 'w-12 h-8'
-    if (!url) {
-      return (
-        <div className={`${dimensions} bg-[rgb(var(--muted))] rounded flex items-center justify-center text-xs text-[rgb(var(--muted))]`}>
-          无
-        </div>
-      )
-    }
-    return (
-      <div className={`${dimensions} relative rounded overflow-hidden border border-[rgb(var(--border))]`}>
-        <Image
-          src={url}
-          alt={alt}
-          fill
-          className="object-cover"
-          onError={(e) => {
-            (e.target as HTMLImageElement).src = ASSETS.DEFAULT_AVATAR
-          }}
-        />
-      </div>
-    )
-  }
-
-  if (forceSkeleton || (loading && filteredList.length === 0)) {
-    return (
-      <SkeletonGroup className="space-y-2" label="正在加载友链">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <div
-            key={i}
-            className="p-3 rounded-lg border border-[rgb(var(--border))] bg-[rgb(var(--card))]"
-          >
-            {/* 第一行：头像、名称、类型、状态、操作 */}
-            <div className="flex items-center gap-3 mb-2">
-              <SkeletonBlock className="h-8 w-8 rounded shrink-0" />
-              <div className="flex-1 min-w-0 px-2 py-1">
-                <SkeletonBlock className="h-4 w-40 max-w-full" />
-              </div>
-              <SkeletonBlock className="h-7 w-14 rounded shrink-0" />
-              <SkeletonBlock className="h-5 w-14 rounded-full shrink-0" />
-              <div className="flex items-center gap-1 shrink-0">
-                <SkeletonBlock className="h-7 w-7 rounded" />
-                <SkeletonBlock className="h-7 w-7 rounded" />
-                <SkeletonBlock className="h-7 w-7 rounded" />
-                <SkeletonBlock className="h-7 w-7 rounded" />
-              </div>
-            </div>
-
-            {/* 第二行：URL、回访、描述 */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-1">
-              {[0, 1, 2].map(j => (
-                <div
-                  key={j}
-                  className="flex items-center gap-1 min-w-0 flex-1"
-                  style={{ minWidth: '100px' }}
-                >
-                  <SkeletonBlock className="h-3 w-8 shrink-0" />
-                  <SkeletonBlock className="h-3 w-full max-w-[180px]" />
-                </div>
-              ))}
-            </div>
-
-            {/* 第三行：昵称、RSS、截图、颜色、创建时间 */}
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-1">
-                <SkeletonBlock className="h-3 w-8" />
-                <SkeletonBlock className="h-3 w-16" />
-              </div>
-              <div className="flex items-center gap-1">
-                <SkeletonBlock className="h-3 w-3 rounded-sm" />
-                <SkeletonBlock className="h-3 w-20" />
-              </div>
-              <div className="flex items-center gap-1">
-                <SkeletonBlock className="h-3 w-8" />
-                <SkeletonBlock className="h-8 w-12 rounded" />
-              </div>
-              <div className="flex items-center gap-1">
-                <SkeletonBlock className="h-3 w-8" />
-                <SkeletonBlock className="h-4 w-4 rounded" />
-              </div>
-              <SkeletonBlock className="ml-auto h-3 w-12" />
-            </div>
-          </div>
-        ))}
-      </SkeletonGroup>
-    )
-  }
-
-  if (filteredList.length === 0) {
-    return (
-      <div className="text-center py-12 text-[rgb(var(--muted))]">
-        暂无友链数据
-      </div>
-    )
-  }
-
   return (
-    <div className="space-y-2">
-      {filteredList.map((link) => (
-        <div
-          key={link.id}
-          className={`p-3 rounded-lg border transition-all ${
-            link.published
-              ? 'bg-[rgb(var(--card))] border-[rgb(var(--border))]'
-              : 'bg-yellow-50 dark:bg-yellow-900/10 border-yellow-200 dark:border-yellow-800'
-          }`}
-        >
-          {/* 第一行：头像、名称、类型、状态、操作 */}
-          <div className="flex items-center gap-3 mb-2">
-            {/* 头像（可编辑） */}
-            <div className={link.editingAvatar ? 'flex-1 min-w-0' : 'flex-shrink-0'}>
-              {link.editingAvatar ? (
+    <div
+      className={`p-3 rounded-lg border ${skeleton ? '' : 'transition-all'} ${
+        skeleton
+          ? 'bg-[rgb(var(--card))] border-[rgb(var(--border))]'
+          : link?.published
+          ? 'bg-[rgb(var(--card))] border-[rgb(var(--border))]'
+          : 'bg-yellow-50 dark:bg-yellow-900/10 border-yellow-200 dark:border-yellow-800'
+      }`}
+    >
+      {/* 第一行：头像、名称、类型、状态、操作 */}
+      <div className="flex items-center gap-3 mb-2">
+        {/* 头像（可编辑） */}
+        <div className={skeleton ? 'flex-shrink-0' : link?.editingAvatar ? 'flex-1 min-w-0' : 'flex-shrink-0'}>
+          <SkeletonSlot fallback={<SkeletonBlock className="h-8 w-8 rounded shrink-0" />}>
+            {() => {
+              if (!link) return null
+              return link.editingAvatar ? (
                 <div className="flex items-start gap-1">
                   <ImageField
                     value={getLocalValue(link.id!, 'avatar')}
@@ -295,12 +234,23 @@ export function LinkTable({
                 <div onClick={() => onEditAvatar(link.id)} className="cursor-pointer" title="点击编辑头像">
                   {renderImagePreview(link.avatar, link.name || '头像', 'sm')}
                 </div>
-              )}
-            </div>
+              )
+            }}
+          </SkeletonSlot>
+        </div>
 
-            {/* 名称 */}
-            <div className="flex-1 min-w-0">
-              {link.name ? (
+        {/* 名称 */}
+        <div className="flex-1 min-w-0">
+          <SkeletonSlot
+            fallback={
+              <div className="px-2 py-1">
+                <SkeletonBlock className="h-4 w-40 max-w-full" />
+              </div>
+            }
+          >
+            {() => {
+              if (!link) return null
+              return link.name ? (
                 renderEditableField(
                   link,
                   'name',
@@ -320,118 +270,159 @@ export function LinkTable({
                 </div>
               ) : (
                 <span className="text-[rgb(var(--muted))] text-xs italic">未命名</span>
-              )}
-            </div>
+              )
+            }}
+          </SkeletonSlot>
+        </div>
 
-            {/* 类型选择 */}
-            <select
-              value={link.type}
-              onChange={e => onTypeChange(link.id, e.target.value)}
-              className="px-2 py-1 text-xs rounded border-[rgb(var(--border))] bg-[rgb(var(--bg))]"
-            >
-              {LINK_TYPES.map(type => (
-                <option key={type.id} value={type.id}>{type.name}</option>
-              ))}
-            </select>
-
-            {/* 状态标签 */}
-            <span className={`px-2 py-0.5 text-xs rounded-full ${
-              link.published
-                ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
-                : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400'
-            }`}>
-              {link.published ? '已发布' : '待审核'}
-            </span>
-
-            {/* 操作按钮 */}
-            <div className="flex items-center gap-1">
-              {/* 审核开关 */}
-              <button
-                onClick={() => onTogglePublished(link)}
-                disabled={updatePublishedLoading === link.id}
-                className={`p-1.5 rounded transition-colors ${
-                  link.published
-                    ? 'text-green-500 hover:bg-green-50'
-                    : 'text-yellow-500 hover:bg-yellow-50'
-                }`}
-                title={link.published ? '取消发布' : '审核发布'}
+        {/* 类型选择 */}
+        <SkeletonSlot fallback={<SkeletonBlock className="h-7 w-14 rounded shrink-0" />}>
+          {() =>
+            link ? (
+              <select
+                value={link.type}
+                onChange={e => onTypeChange(link.id, e.target.value)}
+                className="px-2 py-1 text-xs rounded border-[rgb(var(--border))] bg-[rgb(var(--bg))]"
               >
-                {updatePublishedLoading === link.id ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : link.published ? (
-                  <Eye className="w-4 h-4" />
-                ) : (
-                  <EyeOff className="w-4 h-4" />
-                )}
-              </button>
+                {LINK_TYPES.map(type => (
+                  <option key={type.id} value={type.id}>{type.name}</option>
+                ))}
+              </select>
+            ) : null
+          }
+        </SkeletonSlot>
 
-              {/* 推荐 */}
-              <button
-                onClick={() => onToggleRecommend(link)}
-                disabled={updateRecommendLoading === link.id}
-                className={`p-1.5 rounded transition-colors ${
-                  link.recommend
-                    ? 'text-yellow-500 hover:bg-yellow-50'
-                    : 'text-[rgb(var(--muted))] hover:bg-[rgb(var(--hover))]'
-                }`}
-                title={link.recommend ? '取消推荐' : '设为推荐'}
-              >
-                {updateRecommendLoading === link.id ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Star className={`w-4 h-4 ${link.recommend ? 'fill-current' : ''}`} />
-                )}
-              </button>
+        {/* 状态标签 */}
+        <SkeletonSlot fallback={<SkeletonBlock className="h-5 w-14 rounded-full shrink-0" />}>
+          {() =>
+            link ? (
+              <span className={`px-2 py-0.5 text-xs rounded-full ${
+                link.published
+                  ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
+                  : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400'
+              }`}>
+                {link.published ? '已发布' : '待审核'}
+              </span>
+            ) : null
+          }
+        </SkeletonSlot>
 
-              {/* 解析按钮（有applyText时显示） */}
-              {link.applyText && (
-                <button
-                  onClick={() => onParseApplyText(link)}
-                  disabled={parsingLoading === link.id}
-                  className="p-1.5 rounded text-purple-500 hover:bg-purple-50 transition-colors"
-                  title="解析申请文本"
-                >
-                  {parsingLoading === link.id ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Wand2 className="w-4 h-4" />
+        {/* 操作按钮 */}
+        <div className="flex items-center gap-1">
+          <SkeletonSlot
+            fallback={
+              <>
+                <SkeletonBlock className="h-7 w-7 rounded shrink-0" />
+                <SkeletonBlock className="h-7 w-7 rounded shrink-0" />
+                <SkeletonBlock className="h-7 w-7 rounded shrink-0" />
+                <SkeletonBlock className="h-7 w-7 rounded shrink-0" />
+              </>
+            }
+          >
+            {() => {
+              if (!link) return null
+              return (
+                <>
+                  {/* 审核开关 */}
+                  <button
+                    onClick={() => onTogglePublished(link)}
+                    disabled={updatePublishedLoading === link.id}
+                    className={`p-1.5 rounded transition-colors ${
+                      link.published
+                        ? 'text-green-500 hover:bg-green-50'
+                        : 'text-yellow-500 hover:bg-yellow-50'
+                    }`}
+                    title={link.published ? '取消发布' : '审核发布'}
+                  >
+                    {updatePublishedLoading === link.id ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : link.published ? (
+                      <Eye className="w-4 h-4" />
+                    ) : (
+                      <EyeOff className="w-4 h-4" />
+                    )}
+                  </button>
+
+                  {/* 推荐 */}
+                  <button
+                    onClick={() => onToggleRecommend(link)}
+                    disabled={updateRecommendLoading === link.id}
+                    className={`p-1.5 rounded transition-colors ${
+                      link.recommend
+                        ? 'text-yellow-500 hover:bg-yellow-50'
+                        : 'text-[rgb(var(--muted))] hover:bg-[rgb(var(--hover))]'
+                    }`}
+                    title={link.recommend ? '取消推荐' : '设为推荐'}
+                  >
+                    {updateRecommendLoading === link.id ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Star className={`w-4 h-4 ${link.recommend ? 'fill-current' : ''}`} />
+                    )}
+                  </button>
+
+                  {/* 解析按钮（有applyText时显示） */}
+                  {link.applyText && (
+                    <button
+                      onClick={() => onParseApplyText(link)}
+                      disabled={parsingLoading === link.id}
+                      className="p-1.5 rounded text-purple-500 hover:bg-purple-50 transition-colors"
+                      title="解析申请文本"
+                    >
+                      {parsingLoading === link.id ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Wand2 className="w-4 h-4" />
+                      )}
+                    </button>
                   )}
-                </button>
-              )}
 
-              {/* 访问 */}
-              {link.url ? (
-                <a
-                  href={link.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="p-1.5 rounded text-[rgb(var(--muted))] hover:bg-[rgb(var(--hover))]"
-                  title="访问网站"
-                >
-                  <ExternalLink className="w-4 h-4" />
-                </a>
-              ) : (
-                <span className="p-1.5 rounded text-[rgb(var(--muted))]/30 cursor-not-allowed" title="暂无网址">
-                  <ExternalLink className="w-4 h-4" />
-                </span>
-              )}
+                  {/* 访问 */}
+                  {link.url ? (
+                    <a
+                      href={link.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="p-1.5 rounded text-[rgb(var(--muted))] hover:bg-[rgb(var(--hover))]"
+                      title="访问网站"
+                    >
+                      <ExternalLink className="w-4 h-4" />
+                    </a>
+                  ) : (
+                    <span className="p-1.5 rounded text-[rgb(var(--muted))]/30 cursor-not-allowed" title="暂无网址">
+                      <ExternalLink className="w-4 h-4" />
+                    </span>
+                  )}
 
-              {/* 删除 */}
-              <button
-                onClick={() => onDelete(link.id)}
-                className="p-1.5 rounded text-red-500 hover:bg-red-50"
-                title="删除"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
+                  {/* 删除 */}
+                  <button
+                    onClick={() => onDelete(link.id)}
+                    className="p-1.5 rounded text-red-500 hover:bg-red-50"
+                    title="删除"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </>
+              )
+            }}
+          </SkeletonSlot>
+        </div>
+      </div>
 
-          {/* 第二行：URL + 回访地址 + 描述 同一行 */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-1 text-xs">
-            <div className="flex items-center min-w-0 flex-1" style={{ minWidth: '100px' }}>
-              <span className="text-[rgb(var(--muted))] shrink-0">URL: </span>
-              {link.url ? (
+      {/* 第二行：URL + 回访地址 + 描述 同一行 */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-1 text-xs">
+        <div className="flex items-center min-w-0 flex-1" style={{ minWidth: '100px' }}>
+          <span className="text-[rgb(var(--muted))] shrink-0">URL: </span>
+          <SkeletonSlot
+            fallback={
+              <div className="px-2 py-1 min-w-0 flex-1">
+                <SkeletonBlock className="h-3 w-full max-w-[180px]" />
+              </div>
+            }
+          >
+            {() => {
+              if (!link) return null
+              return link.url ? (
                 renderEditableField(
                   link,
                   'url',
@@ -444,11 +435,22 @@ export function LinkTable({
                 )
               ) : (
                 <span className="text-yellow-600 dark:text-yellow-400 text-xs">待补充</span>
-              )}
-            </div>
-            <div className="flex items-center min-w-0 flex-1" style={{ minWidth: '100px' }}>
-              <span className="text-[rgb(var(--muted))] shrink-0">回访: </span>
-              {renderEditableField(
+              )
+            }}
+          </SkeletonSlot>
+        </div>
+        <div className="flex items-center min-w-0 flex-1" style={{ minWidth: '100px' }}>
+          <span className="text-[rgb(var(--muted))] shrink-0">回访: </span>
+          <SkeletonSlot
+            fallback={
+              <div className="px-2 py-1 min-w-0 flex-1">
+                <SkeletonBlock className="h-3 w-full max-w-[180px]" />
+              </div>
+            }
+          >
+            {() => {
+              if (!link) return null
+              return renderEditableField(
                 link,
                 'link_url',
                 link.editingLinkUrl || false,
@@ -457,11 +459,22 @@ export function LinkTable({
                 () => onCancelEditLinkUrl(link.id),
                 link.link_url || '',
                 '回访地址'
-              )}
-            </div>
-            <div className="flex items-center min-w-0 flex-1" style={{ minWidth: '100px' }}>
-              <span className="text-[rgb(var(--muted))] shrink-0">描述: </span>
-              {renderEditableField(
+              )
+            }}
+          </SkeletonSlot>
+        </div>
+        <div className="flex items-center min-w-0 flex-1" style={{ minWidth: '100px' }}>
+          <span className="text-[rgb(var(--muted))] shrink-0">描述: </span>
+          <SkeletonSlot
+            fallback={
+              <div className="px-2 py-1 min-w-0 flex-1">
+                <SkeletonBlock className="h-3 w-full max-w-[180px]" />
+              </div>
+            }
+          >
+            {() => {
+              if (!link) return null
+              return renderEditableField(
                 link,
                 'description',
                 link.editingDescription || false,
@@ -470,16 +483,27 @@ export function LinkTable({
                 () => onCancelEditDescription(link.id),
                 link.description,
                 '网站描述'
-              )}
-            </div>
-          </div>
+              )
+            }}
+          </SkeletonSlot>
+        </div>
+      </div>
 
-          {/* 第三行：昵称、RSS、截图、颜色、创建时间 */}
-          <div className="flex flex-wrap items-center gap-3 text-xs">
-            {/* 昵称 */}
-            <div className="flex items-center gap-1">
-              <span className="text-[rgb(var(--muted))]">昵称:</span>
-              {renderEditableField(
+      {/* 第三行：昵称、RSS、截图、颜色、创建时间 */}
+      <div className="flex flex-wrap items-center gap-3 text-xs">
+        {/* 昵称 */}
+        <div className="flex items-center gap-1">
+          <span className="text-[rgb(var(--muted))]">昵称:</span>
+          <SkeletonSlot
+            fallback={
+              <div className="px-2 py-1">
+                <SkeletonBlock className="h-3 w-16" />
+              </div>
+            }
+          >
+            {() => {
+              if (!link) return null
+              return renderEditableField(
                 link,
                 'nickname',
                 link.editingNickname || false,
@@ -488,13 +512,24 @@ export function LinkTable({
                 () => onCancelEditNickname(link.id),
                 link.nickname || '',
                 '-'
-              )}
-            </div>
+              )
+            }}
+          </SkeletonSlot>
+        </div>
 
-            {/* RSS（可编辑） */}
-            <div className="flex items-center gap-1">
-              <Rss className="w-3 h-3 text-[rgb(var(--muted))]" />
-              {renderEditableField(
+        {/* RSS（可编辑） */}
+        <div className="flex items-center gap-1">
+          <Rss className="w-3 h-3 text-[rgb(var(--muted))]" />
+          <SkeletonSlot
+            fallback={
+              <div className="px-2 py-1">
+                <SkeletonBlock className="h-3 w-20" />
+              </div>
+            }
+          >
+            {() => {
+              if (!link) return null
+              return renderEditableField(
                 link,
                 'rss',
                 link.editingRss || false,
@@ -503,13 +538,18 @@ export function LinkTable({
                 () => onCancelEditRss(link.id),
                 link.rss || '',
                 '-'
-              )}
-            </div>
+              )
+            }}
+          </SkeletonSlot>
+        </div>
 
-            {/* 站点截图（可编辑） */}
-            <div className={link.editingSiteshot ? 'flex flex-wrap items-start gap-1 w-full' : 'flex items-center gap-1'}>
-              <span className="text-[rgb(var(--muted))] shrink-0">截图:</span>
-              {link.editingSiteshot ? (
+        {/* 站点截图（可编辑） */}
+        <div className={skeleton ? 'flex items-center gap-1' : link?.editingSiteshot ? 'flex flex-wrap items-start gap-1 w-full' : 'flex items-center gap-1'}>
+          <span className="text-[rgb(var(--muted))] shrink-0">截图:</span>
+          <SkeletonSlot fallback={<SkeletonBlock className="h-8 w-12 rounded" />}>
+            {() => {
+              if (!link) return null
+              return link.editingSiteshot ? (
                 <div className="flex items-start gap-1 flex-1 min-w-0">
                   <ImageField
                     value={getLocalValue(link.id!, 'siteshot')}
@@ -535,13 +575,18 @@ export function LinkTable({
                     <span className="text-[rgb(var(--muted))] italic">-</span>
                   )}
                 </div>
-              )}
-            </div>
+              )
+            }}
+          </SkeletonSlot>
+        </div>
 
-            {/* 主题色（可编辑） */}
-            <div className="flex items-center gap-1">
-              <span className="text-[rgb(var(--muted))]">颜色:</span>
-              {link.editingColor ? (
+        {/* 主题色（可编辑） */}
+        <div className="flex items-center gap-1">
+          <span className="text-[rgb(var(--muted))]">颜色:</span>
+          <SkeletonSlot fallback={<SkeletonBlock className="h-4 w-4 rounded" />}>
+            {() => {
+              if (!link) return null
+              return link.editingColor ? (
                 <div className="flex items-center gap-1">
                   <input
                     type="text"
@@ -564,19 +609,27 @@ export function LinkTable({
                   style={{ backgroundColor: link.color || '#1890ff' }}
                   title={`${link.color} (点击编辑)`}
                 />
-              )}
-            </div>
+              )
+            }}
+          </SkeletonSlot>
+        </div>
 
-            {/* 创建时间 */}
-            {link.createTime && (
-              <div className="text-[rgb(var(--muted))] ml-auto">
-                {new Date(link.createTime).toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })}
-              </div>
-            )}
-          </div>
+        {/* 创建时间 */}
+        <div className="text-[rgb(var(--muted))] ml-auto">
+          <SkeletonSlot fallback={<SkeletonBlock className="h-3 w-12" />}>
+            {() =>
+              link?.createTime
+                ? new Date(link.createTime).toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
+                : null
+            }
+          </SkeletonSlot>
+        </div>
+      </div>
 
-          {/* 展开的申请文本（如果有） */}
-          {link.applyText && (
+      {/* 展开的申请文本（如果有） */}
+      <SkeletonSlot fallback={null}>
+        {() =>
+          link?.applyText ? (
             <div className="mt-2 p-2 bg-[rgb(var(--muted))]/10 rounded text-xs">
               <div className="flex items-center gap-1 text-[rgb(var(--muted))] mb-1">
                 <FileText className="w-3 h-3" />
@@ -586,9 +639,45 @@ export function LinkTable({
                 {link.applyText.length > 200 ? link.applyText.slice(0, 200) + '...' : link.applyText}
               </pre>
             </div>
-          )}
-        </div>
-      ))}
+          ) : null
+        }
+      </SkeletonSlot>
     </div>
+  )
+}
+
+export function LinkTable(props: LinkTableProps) {
+  const { filteredList, loading, ...rowProps } = props
+  const forceSkeleton = useSkeletonPreview()
+  const { showSkeleton, isRefreshing } = resolveLoadingState({
+    loading,
+    hasData: filteredList.length > 0,
+    forceSkeleton
+  })
+
+  if (!showSkeleton && filteredList.length === 0) {
+    return (
+      <div className="text-center py-12 text-[rgb(var(--muted))]">
+        暂无友链数据
+      </div>
+    )
+  }
+
+  return (
+    <SkeletonScope active={showSkeleton}>
+      <RefreshingContent refreshing={isRefreshing} className="space-y-2">
+        {showSkeleton ? (
+          <SkeletonGroup className="space-y-2" label="正在加载友链">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <LinkRow key={`skeleton-${i}`} skeleton {...rowProps} />
+            ))}
+          </SkeletonGroup>
+        ) : (
+          filteredList.map(link => (
+            <LinkRow key={link.id} link={link} {...rowProps} />
+          ))
+        )}
+      </RefreshingContent>
+    </SkeletonScope>
   )
 }

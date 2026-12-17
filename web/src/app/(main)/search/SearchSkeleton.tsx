@@ -1,37 +1,5 @@
 import { SkeletonBlock, SkeletonGroup, PageHeaderSkeleton } from '@/components/shared/Skeleton'
-
-function SearchResultsList({ count = 3 }: { count?: number }) {
-  return (
-    <>
-      <SkeletonBlock className="mb-3 h-3 w-16" />
-      <ul className="space-y-3">
-        {Array.from({ length: count }).map((_, index) => (
-          <li
-            key={index}
-            className="rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--card))] p-4"
-          >
-            <div className="flex items-center gap-2 flex-wrap">
-              <SkeletonBlock className="h-4 w-10 shrink-0" />
-              <SkeletonBlock className="h-5 w-2/3" />
-            </div>
-            <SkeletonBlock className="mt-2 h-4 w-full" />
-            <SkeletonBlock className="mt-2 h-4 w-4/5" />
-            <SkeletonBlock className="mt-2 h-3 w-20" />
-          </li>
-        ))}
-      </ul>
-    </>
-  )
-}
-
-/** 搜索结果列表骨架：与 SearchClient 的结果卡片结构一致 */
-export function SearchResultsSkeleton({ count = 3 }: { count?: number }) {
-  return (
-    <SkeletonGroup label="正在搜索">
-      <SearchResultsList count={count} />
-    </SkeletonGroup>
-  )
-}
+import { SearchResultCard } from './components/SearchResultCard'
 
 /** 搜索页整页骨架：与 PageShell + PageHeader + 搜索框/筛选/结果区同构 */
 export function SearchPageSkeleton() {
@@ -52,7 +20,14 @@ export function SearchPageSkeleton() {
           </div>
 
           <div className="mt-6">
-            <SearchResultsList />
+            <SkeletonGroup label="正在搜索">
+              <SkeletonBlock className="mb-3 h-3 w-16" />
+              <ul className="space-y-3">
+                {Array.from({ length: 3 }).map((_, index) => (
+                  <SearchResultCard key={`search-page-skeleton-${index}`} skeleton />
+                ))}
+              </ul>
+            </SkeletonGroup>
           </div>
         </SkeletonGroup>
       </main>

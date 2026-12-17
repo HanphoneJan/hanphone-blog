@@ -1,5 +1,5 @@
 import { SkeletonGroup } from '@/components/shared/Skeleton'
-import { EssaySkeleton } from './components/EssaySkeleton'
+import { EssayCard } from './components/EssayCard'
 
 /** 与 EssayClient 同宽同布局的路由级骨架 */
 export default function EssaysLoading() {
@@ -9,7 +9,7 @@ export default function EssaysLoading() {
         <div className="max-w-5xl mx-auto">
           <SkeletonGroup label="正在加载随笔" className="space-y-0">
             {[1, 2, 3].map(item => (
-              <EssaySkeleton key={item} />
+              <EssayCard key={item} skeleton />
             ))}
           </SkeletonGroup>
         </div>

@@ -5,11 +5,12 @@ import { motion } from 'framer-motion'
 import BgOverlay from '@/app/(main)/components/BgOverlay'
 import { useUser } from '@/contexts/UserContext'
 import { useEssays, useInfiniteScroll, useEssayActions, useFileGallery } from './hooks'
-import { EssayCard, EssaySkeleton, EssayEmpty, ImageZoomModal, LoadMore } from './components'
+import { EssayCard, EssayEmpty, ImageZoomModal, LoadMore } from './components'
 import type { Essay } from './types'
 import { staggerContainerVariants, cardVariants } from '@/components/shared/PageTransition'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { SkeletonGroup } from '@/components/shared/Skeleton'
+import { RefreshingContent, resolveLoadingState } from '@/components/shared/SkeletonMode'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
 
 interface EssayClientProps {
@@ -44,7 +45,11 @@ export default function EssayClient({ initialEssays }: EssayClientProps) {
 
   const isMobile = screenWidth < 768
   const forceSkeleton = useSkeletonPreview()
-  const showSkeleton = forceSkeleton || state.loading
+  const { showSkeleton, isRefreshing } = resolveLoadingState({
+    loading: state.loading,
+    hasData: state.essays.length > 0,
+    forceSkeleton
+  })
 
   // 监听屏幕尺寸
   useEffect(() => {
@@ -218,37 +223,39 @@ export default function EssayClient({ initialEssays }: EssayClientProps) {
             {showSkeleton ? (
               <SkeletonGroup className="space-y-0" label="正在加载随笔">
                 {[1, 2, 3].map(item => (
-                  <EssaySkeleton key={item} />
+                  <EssayCard key={item} skeleton isMobile={isMobile} />
                 ))}
               </SkeletonGroup>
             ) : state.essays.length > 0 ? (
-              <motion.div
-                variants={staggerContainerVariants}
-                initial='initial'
-                animate='animate'
-              >
-                {state.essays.map((essay) => (
-                  <motion.div key={essay.id} id={essay.id.toString()} variants={cardVariants} className='essay-card scroll-mt-14'>
-                    <EssayCard
-                      essay={essay}
-                      isMobile={isMobile}
-                      userInfo={userInfo}
-                      administrator={administrator}
-                      commentInput={state.commentInputs[essay.id] || ''}
-                      replyInputs={state.replyInputs}
-                      showReplyBox={state.showReplyBox}
-                      onToggleLike={toggleLike}
-                      onSubmitComment={submitComment}
-                      onSubmitReply={handleSubmitReply}
-                      onDeleteComment={handleRequestDeleteComment}
-                      onCommentChange={handleCommentChange}
-                      onReplyChange={handleReplyChange}
-                      onToggleReplyBox={toggleReplyBox}
-                      openFile={openFile}
-                    />
-                  </motion.div>
-                ))}
-              </motion.div>
+              <RefreshingContent refreshing={isRefreshing}>
+                <motion.div
+                  variants={staggerContainerVariants}
+                  initial='initial'
+                  animate='animate'
+                >
+                  {state.essays.map((essay) => (
+                    <motion.div key={essay.id} id={essay.id.toString()} variants={cardVariants} className='essay-card scroll-mt-14'>
+                      <EssayCard
+                        essay={essay}
+                        isMobile={isMobile}
+                        userInfo={userInfo}
+                        administrator={administrator}
+                        commentInput={state.commentInputs[essay.id] || ''}
+                        replyInputs={state.replyInputs}
+                        showReplyBox={state.showReplyBox}
+                        onToggleLike={toggleLike}
+                        onSubmitComment={submitComment}
+                        onSubmitReply={handleSubmitReply}
+                        onDeleteComment={handleRequestDeleteComment}
+                        onCommentChange={handleCommentChange}
+                        onReplyChange={handleReplyChange}
+                        onToggleReplyBox={toggleReplyBox}
+                        openFile={openFile}
+                      />
+                    </motion.div>
+                  ))}
+                </motion.div>
+              </RefreshingContent>
             ) : (
               <motion.div variants={cardVariants} initial='initial' animate='animate'>
                 <EssayEmpty isMobile={isMobile} />

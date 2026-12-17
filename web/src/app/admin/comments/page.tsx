@@ -2,7 +2,6 @@
 
 import Image from 'next/image'
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { motion, type Variants } from 'framer-motion'
 import { Delete, AlertCircle, Search, X } from 'lucide-react'
 import Link from 'next/link'
 import { ENDPOINTS } from '@/lib/api'
@@ -11,31 +10,14 @@ import { showAlert } from '@/lib/Alert'
 import {  ASSETS , API_CODE } from '@/lib/constants'
 import { ADMIN_COMMENT_LABELS } from '@/lib/labels'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { SkeletonBlock } from '@/components/shared/Skeleton'
+import {
+  RefreshingContent,
+  SkeletonScope,
+  SkeletonSlot,
+  resolveLoadingState,
+} from '@/components/shared/SkeletonMode'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
-import CommentsSkeleton from './CommentsSkeleton'
-
-// 动画变体定义
-const pageVariants: Variants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.1,
-      delayChildren: 0.1
-    }
-  }
-}
-
-const cardVariants: Variants = {
-  hidden: { opacity: 0, scale: 0.95 },
-  visible: {
-    opacity: 1,
-    scale: 1,
-    transition: {
-      duration: 0.4
-    }
-  }
-}
 
 // 定义类型接口
 interface Blog {
@@ -81,7 +63,12 @@ export default function CommentsPage() {
   const [currentPage, setCurrentPage] = useState(1)
   const pageSize = 20
   const forceSkeleton = useSkeletonPreview()
-  const showSkeleton = forceSkeleton || loading
+  const hasData = commentList.length > 0
+  const { showSkeleton, isRefreshing } = resolveLoadingState({
+    loading,
+    hasData,
+    forceSkeleton,
+  })
 
   // 获取评论列表（后端限制200条，前端本地分页）
   const getCommentList = useCallback(async () => {
@@ -204,13 +191,12 @@ export default function CommentsPage() {
     setSearchKeyword('')
   }
 
+  const commentRows: Array<{ key: string | number; comment?: Comment }> = showSkeleton
+    ? Array.from({ length: 5 }, (_, index) => ({ key: `skeleton-${index}` }))
+    : paginatedComments.map(comment => ({ key: comment.id, comment }))
+
   return (
-    <motion.div
-      variants={pageVariants}
-      initial="hidden"
-      animate="visible"
-      className="font-sans min-h-screen flex flex-col bg-[rgb(var(--bg))] text-[rgb(var(--text))] relative overflow-hidden"
-    >
+    <div className="font-sans min-h-screen flex flex-col bg-[rgb(var(--bg))] text-[rgb(var(--text))] relative overflow-hidden">
       {/* 背景装饰 - 已移除 */}
 
       <main className="flex-1 w-full max-w-7xl mx-auto lg:px-2 lg:py-2 relative z-10">
@@ -287,70 +273,7 @@ export default function CommentsPage() {
 
           {/* 评论列表内容 */}
           <div className="p-3 md:p-6 min-h-[90vh]">
-            {showSkeleton ? (
-              <CommentsSkeleton />
-            ) : paginatedComments.length > 0 ? (
-              <div className="">
-                {paginatedComments.map(comment => (
-                  <motion.div
-                    key={comment.id}
-                    variants={cardVariants}
-                    className="bg-[rgb(var(--card))]/60 border-[rgb(var(--border))] rounded-lg p-3 hover:bg-[rgb(var(--hover))]/80 hover:shadow-md hover:border-[rgb(var(--primary))]/30 transition-all duration-150"
-                  >
-                    <div className="flex gap-3">
-                      {/* 头像 */}
-                      <div className="shrink-0">
-                        <Image
-                          src={comment.avatar || ASSETS.DEFAULT_AVATAR}
-                          alt={comment.nickname}
-                          width={36}
-                          height={36}
-                          className="w-9 h-9 rounded-full object-cover border-[rgb(var(--border))]"
-                        />
-                      </div>
-
-                      {/* 评论内容 */}
-                      <div className="flex-1 min-w-0">
-                        {/* 评论头部信息 */}
-                        <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1 mb-1">
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <span className="font-medium text-[rgb(var(--text))] text-sm">
-                              {comment.nickname}
-                            </span>
-                            <span className="text-xs text-[rgb(var(--muted))]">
-                              {formatDate(comment.createTime)}
-                            </span>
-                          </div>
-
-                          {/* 删除按钮 */}
-                          <button
-                            onClick={() => deleteCommentById(comment.id)}
-                            className="text-red-600 hover:text-red-500 hover:bg-red-500/10 p-1.5 rounded transition-colors text-xs flex items-center gap-1 ml-2"
-                          >
-                            <Delete className="h-3.5 w-3.5" />
-                            删除
-                          </button>
-                        </div>
-
-                        {/* 博客信息 */}
-                        <div className="text-xs text-[rgb(var(--muted))] mb-1 flex items-center">
-                          <span>回复了</span>
-                          <Link
-                            href={`/blogInfo?id=${comment.blog.id}`}
-                            className="text-[rgb(var(--primary))] hover:underline ml-1 max-w-[200px] truncate"
-                          >
-                            {comment.blog.title}
-                          </Link>
-                        </div>
-
-                        {/* 评论内容 */}
-                        <p className="text-[rgb(var(--text))] text-sm mb-1 break-words">{comment.content}</p>
-                      </div>
-                    </div>
-                  </motion.div>
-                ))}
-              </div>
-            ) : (
+            {!showSkeleton && paginatedComments.length === 0 ? (
               // 空状态
               <div className="h-[400px] flex flex-col items-center justify-center text-center p-4">
                 <div className="text-[rgb(var(--muted))] mb-4">
@@ -371,6 +294,114 @@ export default function CommentsPage() {
                   </button>
                 )}
               </div>
+            ) : (
+              <RefreshingContent refreshing={isRefreshing}>
+                <SkeletonScope active={showSkeleton}>
+                  <div
+                    className=""
+                    role={showSkeleton ? 'status' : undefined}
+                    aria-busy={showSkeleton || undefined}
+                    aria-label={showSkeleton ? '评论加载中' : undefined}
+                  >
+                    {commentRows.map(row => (
+                      <div
+                        key={row.key}
+                        className="bg-[rgb(var(--card))]/60 border border-[rgb(var(--border))] rounded-lg p-3 hover:bg-[rgb(var(--hover))]/80 hover:shadow-md hover:border-[rgb(var(--primary))]/30 transition-all duration-150"
+                      >
+                        <div className="flex gap-3">
+                          {/* 头像 */}
+                          <div className="shrink-0">
+                            <SkeletonSlot fallback={<SkeletonBlock className="w-9 h-9 rounded-full" />}>
+                              {() => (
+                                <Image
+                                  src={row.comment!.avatar || ASSETS.DEFAULT_AVATAR}
+                                  alt={row.comment!.nickname}
+                                  width={36}
+                                  height={36}
+                                  className="w-9 h-9 rounded-full object-cover border-[rgb(var(--border))]"
+                                />
+                              )}
+                            </SkeletonSlot>
+                          </div>
+
+                          {/* 评论内容 */}
+                          <div className="flex-1 min-w-0">
+                            {/* 评论头部信息 */}
+                            <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1 mb-1">
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <SkeletonSlot fallback={<SkeletonBlock className="h-4 w-20" />}>
+                                  {() => (
+                                    <span className="font-medium text-[rgb(var(--text))] text-sm">
+                                      {row.comment!.nickname}
+                                    </span>
+                                  )}
+                                </SkeletonSlot>
+                                <SkeletonSlot fallback={<SkeletonBlock className="h-3 w-32" />}>
+                                  {() => (
+                                    <span className="text-xs text-[rgb(var(--muted))]">
+                                      {formatDate(row.comment!.createTime)}
+                                    </span>
+                                  )}
+                                </SkeletonSlot>
+                              </div>
+
+                              {/* 删除按钮 */}
+                              <SkeletonSlot
+                                fallback={<SkeletonBlock className="h-6 w-12 rounded ml-2" />}
+                              >
+                                {() => (
+                                  <button
+                                    onClick={() => deleteCommentById(row.comment!.id)}
+                                    className="text-red-600 hover:text-red-500 hover:bg-red-500/10 p-1.5 rounded transition-colors text-xs flex items-center gap-1 ml-2"
+                                  >
+                                    <Delete className="h-3.5 w-3.5" />
+                                    删除
+                                  </button>
+                                )}
+                              </SkeletonSlot>
+                            </div>
+
+                            {/* 博客信息 */}
+                            <div className="text-xs text-[rgb(var(--muted))] mb-1 flex items-center">
+                              <SkeletonSlot
+                                fallback={<SkeletonBlock className="h-3 w-48 max-w-[70%]" />}
+                              >
+                                {() => (
+                                  <>
+                                    <span>回复了</span>
+                                    <Link
+                                      href={`/blogInfo?id=${row.comment!.blog.id}`}
+                                      className="text-[rgb(var(--primary))] hover:underline ml-1 max-w-[200px] truncate"
+                                    >
+                                      {row.comment!.blog.title}
+                                    </Link>
+                                  </>
+                                )}
+                              </SkeletonSlot>
+                            </div>
+
+                            {/* 评论内容 */}
+                            <SkeletonSlot
+                              fallback={
+                                <div className="mb-1 space-y-1.5">
+                                  <SkeletonBlock className="h-4 w-full" />
+                                  <SkeletonBlock className="h-4 w-4/5" />
+                                </div>
+                              }
+                            >
+                              {() => (
+                                <p className="text-[rgb(var(--text))] text-sm mb-1 break-words">
+                                  {row.comment!.content}
+                                </p>
+                              )}
+                            </SkeletonSlot>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </SkeletonScope>
+              </RefreshingContent>
             )}
 
             {/* 分页组件 */}
@@ -431,7 +462,6 @@ export default function CommentsPage() {
         onConfirm={handleDeleteConfirm}
         onCancel={() => setDeleteConfirm(null)}
       />
-
-    </motion.div>
+    </div>
   )
 }

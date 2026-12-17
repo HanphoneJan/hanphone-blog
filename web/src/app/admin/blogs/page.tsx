@@ -3,7 +3,12 @@
 import { useState, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence, type Variants } from 'framer-motion'
 import { FolderOpen } from 'lucide-react'
-import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import { SkeletonGroup } from '@/components/shared/Skeleton'
+import {
+  SkeletonScope,
+  RefreshingContent,
+  resolveLoadingState
+} from '@/components/shared/SkeletonMode'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
 import { ENDPOINTS } from '@/lib/api'
 import apiClient from '@/lib/utils'
@@ -96,6 +101,12 @@ export default function BlogManagementPage() {
   } = useBlogFilters()
 
   const screenWidth = useScreenWidth()
+
+  const { showSkeleton, isRefreshing } = resolveLoadingState({
+    loading,
+    hasData: blogList.length > 0,
+    forceSkeleton
+  })
 
   // 标签管理
   const [tagList, setTagList] = useState<Tag[]>([])
@@ -395,95 +406,75 @@ export default function BlogManagementPage() {
         </motion.div>
 
         {/* 博客卡片 - 移动端 */}
-        <AnimatePresence>
-          {forceSkeleton || (loading && blogList.length === 0) ? (
-            <SkeletonGroup label="正在加载博客列表">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="lg:hidden p-4 border-b border-[rgb(var(--border))] last:border-0"
-                >
-                  {/* 首行：标题、描述和操作按钮 */}
-                  <div className="flex justify-between items-start mb-3">
-                    <div className="flex-1 min-w-0">
-                      <SkeletonBlock className="h-6 w-3/4" />
-                      <div className="mt-1 space-y-1">
-                        <SkeletonBlock className="h-5 w-full" />
-                        <SkeletonBlock className="h-5 w-2/3" />
-                      </div>
-                    </div>
-                    <div className="flex gap-1 ml-2 shrink-0">
-                      <SkeletonBlock className="h-7 w-7 rounded-lg" />
-                      <SkeletonBlock className="h-7 w-7 rounded-lg" />
-                      <SkeletonBlock className="h-7 w-7 rounded-lg" />
-                    </div>
-                  </div>
-
-                  {/* 第二行：首图、分类、状态 */}
-                  <div className="flex items-center gap-3 mb-3">
-                    <SkeletonBlock className="w-16 h-12 rounded-md shrink-0" />
-                    <div className="flex-1 flex flex-wrap gap-2 items-center">
-                      <SkeletonBlock className="h-6 w-14 rounded-md" />
-                      <SkeletonBlock className="h-6 w-12 rounded-md" />
-                      <SkeletonBlock className="h-6 w-20 rounded-full" />
-                      <SkeletonBlock className="h-6 w-20 rounded-full" />
-                      <SkeletonBlock className="h-6 w-16 rounded-md" />
-                    </div>
-                  </div>
-
-                  {/* 第三行：标签 */}
-                  <div className="mb-3 flex flex-wrap gap-1">
-                    <SkeletonBlock className="h-6 w-14 rounded-full" />
-                    <SkeletonBlock className="h-6 w-12 rounded-full" />
-                  </div>
-
-                  {/* 第四行：更新时间 */}
-                  <div className="text-xs pt-2 border-t border-[rgb(var(--border))]">
-                    <SkeletonBlock className="h-4 w-40" />
-                  </div>
-                </div>
-              ))}
-            </SkeletonGroup>
-          ) : blogList.length > 0 ? (
-            blogList.map((blog, index) => (
-              <motion.div
-                key={blog.id}
-                variants={cardVariants}
-                initial="hidden"
-                animate="visible"
-                transition={{ delay: index * 0.05 }}
+        <SkeletonScope active={showSkeleton}>
+          <AnimatePresence>
+            {showSkeleton ? (
+              <SkeletonGroup label="正在加载博客列表">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <BlogCard
+                    key={`skeleton-${i}`}
+                    skeleton
+                    updateRecommendLoading={updateRecommendLoading}
+                    updatePublishedLoading={updatePublishedLoading}
+                    inputRef={editInputRef}
+                    onOpenEditDialog={openEditBlogDialog}
+                    onOpenPicDialog={openEditPicDialog}
+                    onRemoveBlog={handleRemoveBlog}
+                    onOpenTypeDialog={openChangeTypeDialog}
+                    onOpenFlagDialog={openChangeFlagDialog}
+                    onToggleRecommend={handleToggleRecommend}
+                    onTogglePublish={handleTogglePublish}
+                    onShowInput={showInput}
+                    onInputConfirm={handleInputConfirm}
+                    onTagClose={handleTagClose}
+                    onEnterKeyPress={handleEnterKeyPress}
+                    onInputChange={handleInputChange}
+                  />
+                ))}
+              </SkeletonGroup>
+            ) : blogList.length > 0 ? (
+              <RefreshingContent refreshing={isRefreshing}>
+                {blogList.map((blog, index) => (
+                  <motion.div
+                    key={blog.id}
+                    variants={cardVariants}
+                    initial="hidden"
+                    animate="visible"
+                    transition={{ delay: index * 0.05 }}
+                  >
+                    <BlogCard
+                      blog={blog}
+                      updateRecommendLoading={updateRecommendLoading}
+                      updatePublishedLoading={updatePublishedLoading}
+                      inputRef={editInputRef}
+                      onOpenEditDialog={openEditBlogDialog}
+                      onOpenPicDialog={openEditPicDialog}
+                      onRemoveBlog={handleRemoveBlog}
+                      onOpenTypeDialog={openChangeTypeDialog}
+                      onOpenFlagDialog={openChangeFlagDialog}
+                      onToggleRecommend={handleToggleRecommend}
+                      onTogglePublish={handleTogglePublish}
+                      onShowInput={showInput}
+                      onInputConfirm={handleInputConfirm}
+                      onTagClose={handleTagClose}
+                      onEnterKeyPress={handleEnterKeyPress}
+                      onInputChange={handleInputChange}
+                    />
+                  </motion.div>
+                ))}
+              </RefreshingContent>
+            ) : (
+              <motion.div 
+                className="text-center min-h-[90vh] py-12 text-[rgb(var(--text-muted))] dark:text-[rgb(var(--text-muted))]"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.5 }}
               >
-                <BlogCard
-                  blog={blog}
-                  updateRecommendLoading={updateRecommendLoading}
-                  updatePublishedLoading={updatePublishedLoading}
-                  inputRef={editInputRef}
-                  onOpenEditDialog={openEditBlogDialog}
-                  onOpenPicDialog={openEditPicDialog}
-                  onRemoveBlog={handleRemoveBlog}
-                  onOpenTypeDialog={openChangeTypeDialog}
-                  onOpenFlagDialog={openChangeFlagDialog}
-                  onToggleRecommend={handleToggleRecommend}
-                  onTogglePublish={handleTogglePublish}
-                  onShowInput={showInput}
-                  onInputConfirm={handleInputConfirm}
-                  onTagClose={handleTagClose}
-                  onEnterKeyPress={handleEnterKeyPress}
-                  onInputChange={handleInputChange}
-                />
+                <FolderOpen className="h-12 w-12 mx-auto mt-20 mb-4 opacity-50" />
               </motion.div>
-            ))
-          ) : (
-            <motion.div 
-              className="text-center min-h-[90vh] py-12 text-[rgb(var(--text-muted))] dark:text-[rgb(var(--text-muted))]"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.5 }}
-            >
-              <FolderOpen className="h-12 w-12 mx-auto mt-20 mb-4 opacity-50" />
-            </motion.div>
-          )}
-        </AnimatePresence>
+            )}
+          </AnimatePresence>
+        </SkeletonScope>
 
         {/* 分页 */}
         <AnimatePresence>
@@ -605,19 +596,6 @@ export default function BlogManagementPage() {
         )}
       </AnimatePresence>
 
-      {/* 全局加载指示器（仅在有数据时的操作加载中显示，避免与骨架屏重复） */}
-      <AnimatePresence>
-        {loading && blogList.length > 0 && (
-          <motion.div 
-            className="fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-40"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-          >
-            <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-[rgb(var(--primary))] dark:border-[rgb(var(--primary))]"></div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </motion.div>
   )
 }

@@ -1,5 +1,7 @@
 'use client'
 
+// 同一组件骨架模式：布局只渲染一份，列表行/播放信息/控制条通过 skeleton 态切换为 SkeletonBlock。
+
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import {
   SkipBack,
@@ -18,10 +20,48 @@ import { parseLrc, shuffleArray } from './utils'
 import { PLAYLIST_ID, MUSIC_API_BASE, DEFAULT_VOLUME, LYRIC_SCROLL_DURATION, LYRIC_SCROLL_POSITION, USER_SCROLL_TIMEOUT, MOBILE_BREAKPOINT } from './constants'
 import { STORAGE_KEYS } from '@/lib/constants'
 import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import { SkeletonScope, SkeletonSlot, useSkeletonMode } from '@/components/shared/SkeletonMode'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
 import Image from 'next/image'
 
 export { Song, LyricLine, PlayMode }
+
+const MUSIC_ROOT_CLASS =
+  'flex flex-col h-[calc(100dvh-3.5rem)] lg:h-[calc(100vh-3.5rem)] overflow-hidden'
+
+const MUSIC_PLAYLIST_PANEL_CLASS = `
+  fixed inset-x-0 top-14 bottom-[4.5rem] z-20 bg-[rgb(var(--bg))]
+  overflow-y-auto scrollbar-hide
+  transition-all duration-300 ease-out
+  lg:static lg:opacity-100 lg:translate-y-0 lg:visible lg:block
+  lg:top-auto lg:bottom-auto lg:z-auto lg:w-[42%] lg:min-w-[320px]
+  lg:flex-shrink-0 lg:h-full lg:bg-transparent
+`
+
+const LYRIC_SKELETON_LINES: Array<{ width: number; current?: boolean }> = [
+  { width: 58 },
+  { width: 36 },
+  { width: 52, current: true },
+  { width: 42 },
+  { width: 55 },
+  { width: 34 },
+  { width: 48 }
+]
+
+const MODE_ICONS: Record<PlayMode, { icon: typeof Repeat; label: string }> = {
+  list: { icon: Repeat, label: '列表循环' },
+  single: { icon: Repeat1, label: '单曲循环' },
+  random: { icon: Shuffle, label: '随机播放' }
+}
+
+function formatTime(s: number): string {
+  const m = Math.floor(s / 60)
+  return `${m}:${Math.floor(s % 60).toString().padStart(2, '0')}`
+}
+
+function formatRate(rate: number): string {
+  return `${Number.isInteger(rate) ? rate.toFixed(1) : rate}×`
+}
 
 function musicApiUrl(params: Record<string, string>): string {
   return `${MUSIC_API_BASE}?${new URLSearchParams(params)}`
@@ -523,18 +563,6 @@ export default function MusicClient() {
 
   const currentSong = currentIndex >= 0 ? songs[currentIndex] : null
   const progressPct = duration ? (currentTime / duration) * 100 : 0
-  const fmt = (s: number) => {
-    const m = Math.floor(s / 60)
-    return `${m}:${Math.floor(s % 60).toString().padStart(2, '0')}`
-  }
-  const fmtRate = (rate: number) => `${Number.isInteger(rate) ? rate.toFixed(1) : rate}×`
-
-  const modeIcons: Record<PlayMode, { icon: typeof Repeat; label: string }> = {
-    list: { icon: Repeat, label: '列表循环' },
-    single: { icon: Repeat1, label: '单曲循环' },
-    random: { icon: Shuffle, label: '随机播放' }
-  }
-  const ModeIcon = modeIcons[playMode].icon
 
   const currentLyricIndex = useMemo(() => {
     if (lyrics.length === 0) return -1
@@ -546,498 +574,613 @@ export default function MusicClient() {
     return -1
   }, [lyrics, currentTime])
 
+  const playerLayout = (
+    <>
+      {/* 主内容区 */}
+      <div className="flex flex-col lg:flex-row flex-1 min-h-0">
+        {/* 左侧：播放列表（移动端带滑入动效） */}
+        <PlaylistPanel
+          songs={songs}
+          currentIndex={currentIndex}
+          playing={playing}
+          showPlaylist={showPlaylist}
+          onSelect={playSong}
+        />
+
+        {/* 右侧：播放器 */}
+        <PlayerPanel
+          currentSong={currentSong}
+          lyrics={lyrics}
+          currentLyricIndex={currentLyricIndex}
+          currentTime={currentTime}
+          rafTimeRef={rafTimeRef}
+          lyricsRef={lyricsRef}
+          onLyricClick={handleLyricClick}
+          onUserScroll={handleUserScroll}
+        />
+      </div>
+
+      {/* 底部控制条 */}
+      <ControlBar
+        currentTime={currentTime}
+        duration={duration}
+        progressPct={progressPct}
+        playing={playing}
+        playMode={playMode}
+        volume={volume}
+        playRate={playRate}
+        showVolume={showVolume}
+        showRate={showRate}
+        progressRef={progressRef}
+        onProgressPointerDown={handlePointerDown}
+        onTogglePlay={togglePlay}
+        onPrev={prev}
+        onNext={next}
+        onToggleMode={toggleMode}
+        onToggleVolume={() => setShowVolume(!showVolume)}
+        onVolumeChange={setVolume}
+        onToggleRate={() => setShowRate(!showRate)}
+        onRateSelect={(rate) => {
+          setPlayRate(rate)
+          setShowRate(false)
+        }}
+        onTogglePlaylist={() => setShowPlaylist(!showPlaylist)}
+      />
+    </>
+  )
+
   return (
     <div className="w-full relative z-10 flex flex-col">
       <audio ref={audioRef} preload="auto" />
 
-      {showSkeleton && <MusicSkeleton />}
       {!showSkeleton && status === 'error' && <MusicError />}
 
-      {!showSkeleton && status === 'ready' && (
-        <div className="flex flex-col h-[calc(100dvh-3.5rem)] lg:h-[calc(100vh-3.5rem)] overflow-hidden">
-          {/* 主内容区 */}
-          <div className="flex flex-col lg:flex-row flex-1 min-h-0">
-            {/* 左侧：播放列表（移动端带滑入动效） */}
-            <div
-              className={`
-                fixed inset-x-0 top-14 bottom-[4.5rem] z-20 bg-[rgb(var(--bg))]
-                overflow-y-auto scrollbar-hide
-                transition-all duration-300 ease-out
-                ${showPlaylist ? 'opacity-100 translate-y-0 visible' : 'opacity-0 translate-y-4 invisible'}
-                lg:static lg:opacity-100 lg:translate-y-0 lg:visible lg:block
-                lg:top-auto lg:bottom-auto lg:z-auto lg:w-[42%] lg:min-w-[320px]
-                lg:flex-shrink-0 lg:h-full lg:bg-transparent
-              `}
-            >
-              <ol className="divide-y divide-[rgb(var(--border))]/40">
-                {songs.map((song, i) => (
-                  <li
-                    key={song.id || i}
-                    onClick={() => playSong(i)}
-                    className={`flex items-center justify-between px-4 lg:px-5 py-2.5 cursor-pointer transition-colors text-sm ${
-                      i === currentIndex
-                        ? 'bg-[rgb(var(--primary))]/8 text-[rgb(var(--primary))]'
-                        : 'text-[rgb(var(--text))] hover:bg-[rgb(var(--hover))]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <span className="w-5 text-center flex-shrink-0 text-xs tabular-nums text-[rgb(var(--text-muted))]">
-                        {i === currentIndex && playing ? (
-                          <span className="inline-flex gap-px items-end h-3">
-                            <span
-                              className="w-0.5 bg-[rgb(var(--primary))] rounded-full animate-pulse"
-                              style={{ height: '60%' }}
-                            />
-                            <span
-                              className="w-0.5 bg-[rgb(var(--primary))] rounded-full animate-pulse"
-                              style={{ height: '100%', animationDelay: '.15s' }}
-                            />
-                            <span
-                              className="w-0.5 bg-[rgb(var(--primary))] rounded-full animate-pulse"
-                              style={{ height: '40%', animationDelay: '.3s' }}
-                            />
-                          </span>
-                        ) : (
-                          i + 1
-                        )}
-                      </span>
-                      <span className="truncate">{song.title}</span>
-                    </div>
-                    <span className="text-xs text-[rgb(var(--text-muted))] ml-2 flex-shrink-0 truncate max-w-[120px]">
-                      {song.author}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            </div>
-
-            {/* 右侧：播放器 */}
-            <div className="flex-1 flex flex-col items-center px-4 sm:px-8 py-4 lg:py-6 lg:border-l border-[rgb(var(--border))] min-h-0 overflow-y-auto lg:overflow-hidden">
-              {/* 封面 */}
-              <div className="relative w-48 h-48 sm:w-52 sm:h-52 lg:w-56 lg:h-56 rounded-xl overflow-hidden bg-[rgb(var(--card))] border border-[rgb(var(--border))] mb-4">
-                {currentSong ? (
-                  <Image
-                    src={coverUrl(currentSong)}
-                    alt={currentSong.title}
-                    fill
-                    sizes="(max-width: 640px) 192px, 224px"
-                    className="object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-[rgb(var(--text-muted))]">
-                    <ListMusic className="w-16 h-16" strokeWidth={1} />
-                  </div>
-                )}
-              </div>
-
-              {/* 标题 */}
-              <h2 className="text-xl lg:text-2xl font-bold text-[rgb(var(--text))] text-center mb-1">
-                {currentSong?.title || '选择一首歌'}
-              </h2>
-              <p className="text-base text-[rgb(var(--text-muted))] text-center mb-2">
-                {currentSong?.author || '—'}
-              </p>
-
-              {/* 歌词 */}
-              <div
-                className="w-full max-w-2xl flex-1 min-h-0 overflow-y-auto overflow-x-hidden scrollbar-hide text-center py-2 px-6"
-                ref={lyricsRef}
-                onWheel={handleUserScroll}
-                onTouchStart={handleUserScroll}
-              >
-                {lyrics.length > 0 ? (
-                  lyrics.map((l, i) => {
-                    const isCurrent = i === currentLyricIndex
-                    const isPast = i < currentLyricIndex
-
-                    return (
-                      <div
-                        key={i}
-                        onClick={() => handleLyricClick(l.time)}
-                        className={`
-                          transition-all duration-300 cursor-pointer select-none
-                          py-2 lg:py-2.5 px-2 rounded-lg
-                          hover:bg-[rgb(var(--hover))]/50 active:bg-[rgb(var(--hover))]
-                          ${
-                            isCurrent
-                              ? 'text-[rgb(var(--text))] font-bold text-xl lg:text-2xl'
-                              : isPast
-                              ? 'text-[rgb(var(--text-muted))]/35 text-sm lg:text-base'
-                              : 'text-[rgb(var(--text-muted))]/50 text-sm lg:text-base'
-                          }
-                        `}
-                        style={
-                          isCurrent
-                            ? {
-                                textShadow:
-                                  '0 0 5px rgb(var(--primary) / 0.15), 0 0 10px rgb(var(--primary) / 0.1)'
-                              }
-                            : undefined
-                        }
-                      >
-                        <div className="leading-relaxed">
-                          {l.words.length > 0 ? (
-                            <span className="inline-flex flex-wrap justify-center">
-                              {l.words.map((word, wi) => {
-                                const time = rafTimeRef.current || currentTime
-                                const isWordActive = time >= word.start
-                                const isWordPast = time >= word.end
-                                let progress = 0
-                                if (isWordPast) {
-                                  progress = 1
-                                } else if (isWordActive) {
-                                  const dur = word.end - word.start
-                                  progress = dur > 0 ? Math.min(1, (time - word.start) / dur) : 1
-                                }
-
-                                return (
-                                  <span key={wi} className="relative inline-block">
-                                    <span
-                                      className={`
-                                        transition-colors duration-100
-                                        ${isCurrent ? 'text-[rgb(var(--text-muted))]/30' : ''}
-                                      `}
-                                    >
-                                      {word.text}
-                                    </span>
-                                    {isCurrent && (
-                                      <span
-                                        className="absolute inset-0 text-[rgb(var(--primary))] overflow-hidden whitespace-nowrap"
-                                        style={{
-                                          clipPath: `inset(0 ${(1 - progress) * 100}% 0 0)`
-                                        }}
-                                      >
-                                        {word.text}
-                                      </span>
-                                    )}
-                                  </span>
-                                )
-                              })}
-                            </span>
-                          ) : (
-                            l.text
-                          )}
-                        </div>
-                        {l.translation && (
-                          <div
-                            className={`
-                            text-xs lg:text-sm mt-1 transition-all duration-300
-                            ${
-                              isCurrent
-                                ? 'text-[rgb(var(--text-muted))]/60'
-                                : 'text-[rgb(var(--text-muted))]/30'
-                            }
-                          `}
-                          >
-                            {l.translation}
-                          </div>
-                        )}
-                      </div>
-                    )
-                  })
-                ) : (
-                  <div className="flex items-center justify-center text-sm text-[rgb(var(--text-muted))]/50 py-8">
-                    {currentSong ? '暂无歌词' : '从左侧播放列表选择歌曲'}
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* 底部控制条 */}
-          <div className="px-4 py-3 bg-[rgb(var(--bg))]/90 backdrop-blur-sm border-t border-[rgb(var(--border))] z-20">
-            {/* 进度条 */}
-            <div className="flex items-center gap-2 text-xs text-[rgb(var(--text-muted))] mb-2">
-              <span className="w-10 text-right tabular-nums">{fmt(currentTime)}</span>
-              <div
-                ref={progressRef}
-                onPointerDown={handlePointerDown}
-                className="flex-1 h-1.5 bg-[rgb(var(--border))] rounded-full cursor-pointer relative touch-none select-none"
-              >
-                <div
-                  className="absolute inset-y-0 left-0 bg-[rgb(var(--primary))] rounded-full"
-                  style={{ width: `${progressPct}%` }}
-                />
-                <div
-                  className="absolute top-1/2 -translate-y-1/2 w-3 h-3 bg-[rgb(var(--primary))] rounded-full shadow-sm"
-                  style={{ left: `calc(${progressPct}% - 6px)` }}
-                />
-              </div>
-              <span className="w-10 tabular-nums">{fmt(duration)}</span>
-            </div>
-
-            {/* 按钮 */}
-            <div className="flex items-center justify-between relative">
-              <div className="flex items-center gap-1 lg:hidden">
-                <button
-                  onClick={toggleMode}
-                  className="p-2 text-[rgb(var(--text-muted))] hover:text-[rgb(var(--text))] transition-colors"
-                  title={modeIcons[playMode].label}
-                >
-                  <ModeIcon className="w-5 h-5" />
-                </button>
-                <div className="relative">
-                  <button
-                    onClick={() => setShowVolume(!showVolume)}
-                    className="p-2 text-[rgb(var(--text-muted))] hover:text-[rgb(var(--text))] transition-colors"
-                  >
-                    {volume === 0 ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
-                  </button>
-                  {showVolume && (
-                    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 rounded-lg bg-[rgb(var(--card))] border border-[rgb(var(--border))] shadow">
-                      <input
-                        type="range"
-                        min="0"
-                        max="1"
-                        step="0.05"
-                        value={volume}
-                        onChange={e => setVolume(parseFloat(e.target.value))}
-                        className="h-24 accent-[rgb(var(--primary))] cursor-pointer"
-                        style={{ writingMode: 'vertical-lr', direction: 'rtl' }}
-                      />
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="hidden lg:flex items-center gap-2">
-                <div className="relative">
-                  <button
-                    onClick={() => setShowVolume(!showVolume)}
-                    className="p-2 text-[rgb(var(--text-muted))] hover:text-[rgb(var(--text))] transition-colors"
-                  >
-                    {volume === 0 ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
-                  </button>
-                  {showVolume && (
-                    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 rounded-lg bg-[rgb(var(--card))] border border-[rgb(var(--border))] shadow">
-                      <input
-                        type="range"
-                        min="0"
-                        max="1"
-                        step="0.05"
-                        value={volume}
-                        onChange={e => setVolume(parseFloat(e.target.value))}
-                        className="h-24 accent-[rgb(var(--primary))] cursor-pointer"
-                        style={{ writingMode: 'vertical-lr', direction: 'rtl' }}
-                      />
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-3">
-                <button
-                  onClick={prev}
-                  className="p-1.5 text-[rgb(var(--text-muted))] hover:text-[rgb(var(--text))] transition-colors"
-                >
-                  <SkipBack className="w-6 h-6" />
-                </button>
-                <button
-                  onClick={togglePlay}
-                  className="p-3 rounded-full bg-[rgb(var(--primary))] text-white hover:opacity-85 transition-opacity shadow-md"
-                >
-                  {playing ? <Pause className="w-6 h-6" /> : <Play className="w-6 h-6" />}
-                </button>
-                <button
-                  onClick={next}
-                  className="p-1.5 text-[rgb(var(--text-muted))] hover:text-[rgb(var(--text))] transition-colors"
-                >
-                  <SkipForward className="w-6 h-6" />
-                </button>
-              </div>
-
-              <div className="flex items-center">
-                <div className="relative">
-                  <button
-                    onClick={() => setShowRate(!showRate)}
-                    className="p-2 text-xs font-medium tabular-nums text-[rgb(var(--text-muted))] hover:text-[rgb(var(--text))] transition-colors"
-                    title="播放速度"
-                  >
-                    {fmtRate(playRate)}
-                  </button>
-                  {showRate && (
-                    <div className="absolute bottom-full right-0 mb-2 py-1 rounded-lg bg-[rgb(var(--card))] border border-[rgb(var(--border))] shadow-lg z-30 min-w-[112px]">
-                      {[0.5, 0.75, 1, 1.25, 1.5, 2].map(rate => (
-                        <button
-                          key={rate}
-                          onClick={() => {
-                            setPlayRate(rate)
-                            setShowRate(false)
-                          }}
-                          className={`w-full text-left px-3 py-1.5 text-xs tabular-nums transition-colors ${
-                            rate === playRate
-                              ? 'text-[rgb(var(--primary))] font-semibold'
-                              : 'text-[rgb(var(--text))] hover:bg-[rgb(var(--hover))]'
-                          }`}
-                        >
-                          {fmtRate(rate)}{rate === 1 ? '（默认）' : ''}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <button
-                  onClick={() => setShowPlaylist(!showPlaylist)}
-                  className="p-2 text-[rgb(var(--text-muted))] hover:text-[rgb(var(--text))] transition-colors lg:hidden"
-                >
-                  <ListMusic className="w-5 h-5" />
-                </button>
-                <button
-                  onClick={toggleMode}
-                  className="hidden lg:block p-2 text-[rgb(var(--text-muted))] hover:text-[rgb(var(--text))] transition-colors"
-                  title={modeIcons[playMode].label}
-                >
-                  <ModeIcon className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <SkeletonScope active={showSkeleton}>
+        {showSkeleton ? (
+          <SkeletonGroup className={MUSIC_ROOT_CLASS} label="正在加载音乐">
+            {playerLayout}
+          </SkeletonGroup>
+        ) : status === 'ready' ? (
+          <div className={MUSIC_ROOT_CLASS}>{playerLayout}</div>
+        ) : null}
+      </SkeletonScope>
     </div>
   )
 }
 
-function MusicSkeleton() {
-  const lyricLines: Array<{ width: number; current?: boolean }> = [
-    { width: 58 },
-    { width: 36 },
-    { width: 52, current: true },
-    { width: 42 },
-    { width: 55 },
-    { width: 34 },
-    { width: 48 }
-  ]
+// ============ 播放列表 ============
+
+interface PlaylistPanelProps {
+  songs: Song[]
+  currentIndex: number
+  playing: boolean
+  showPlaylist: boolean
+  onSelect: (index: number) => void
+}
+
+function PlaylistPanel({ songs, currentIndex, playing, showPlaylist, onSelect }: PlaylistPanelProps) {
+  const skeleton = useSkeletonMode()
+  const visibility = skeleton
+    ? 'opacity-0 translate-y-4 invisible'
+    : showPlaylist
+      ? 'opacity-100 translate-y-0 visible'
+      : 'opacity-0 translate-y-4 invisible'
+  const rowCount = skeleton ? 12 : songs.length
 
   return (
-    <SkeletonGroup
-      className="flex flex-col h-[calc(100dvh-3.5rem)] lg:h-[calc(100vh-3.5rem)] overflow-hidden"
-      label="正在加载音乐"
+    <div className={`${MUSIC_PLAYLIST_PANEL_CLASS} ${visibility}`}>
+      <ol className="divide-y divide-[rgb(var(--border))]/40">
+        {Array.from({ length: rowCount }).map((_, i) => (
+          <PlaylistRow
+            key={skeleton ? `skeleton-${i}` : songs[i].id || i}
+            index={i}
+            song={skeleton ? undefined : songs[i]}
+            active={i === currentIndex}
+            playing={playing}
+            onClick={skeleton ? undefined : () => onSelect(i)}
+          />
+        ))}
+      </ol>
+    </div>
+  )
+}
+
+function PlaylistRow({
+  index,
+  song,
+  active,
+  playing,
+  onClick,
+}: {
+  index: number
+  song?: Song
+  active: boolean
+  playing: boolean
+  onClick?: () => void
+}) {
+  const skeleton = useSkeletonMode()
+
+  return (
+    <li
+      onClick={onClick}
+      className={`flex items-center justify-between px-4 lg:px-5 py-2.5 text-sm ${
+        skeleton
+          ? ''
+          : `cursor-pointer transition-colors ${
+              active
+                ? 'bg-[rgb(var(--primary))]/8 text-[rgb(var(--primary))]'
+                : 'text-[rgb(var(--text))] hover:bg-[rgb(var(--hover))]'
+            }`
+      }`}
     >
-      <div className="flex flex-col lg:flex-row flex-1 min-h-0">
-        {/* 左侧：播放列表 */}
-        <div
-          className="
-            fixed inset-x-0 top-14 bottom-[4.5rem] z-20 bg-[rgb(var(--bg))]
-            overflow-y-auto scrollbar-hide
-            transition-all duration-300 ease-out
-            opacity-0 translate-y-4 invisible
-            lg:static lg:opacity-100 lg:translate-y-0 lg:visible lg:block
-            lg:top-auto lg:bottom-auto lg:z-auto lg:w-[42%] lg:min-w-[320px]
-            lg:flex-shrink-0 lg:h-full lg:bg-transparent
-          "
-        >
-          <ol className="divide-y divide-[rgb(var(--border))]/40">
-            {Array.from({ length: 12 }).map((_, i) => (
-              <li
-                key={i}
-                className="flex items-center justify-between px-4 lg:px-5 py-2.5 text-sm"
-              >
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <span className="w-5 text-center flex-shrink-0 text-xs tabular-nums">
-                    <SkeletonBlock className="mx-auto h-3 w-3" />
-                  </span>
-                  <SkeletonBlock className="h-4 w-40 min-w-0 max-w-[65%]" />
-                </div>
-                <span className="ml-2 flex-shrink-0 max-w-[120px]">
-                  <SkeletonBlock className="h-3 w-16" />
-                </span>
-              </li>
-            ))}
-          </ol>
-        </div>
-
-        {/* 右侧：播放器 */}
-        <div className="flex-1 flex flex-col items-center px-4 sm:px-8 py-4 lg:py-6 lg:border-l border-[rgb(var(--border))] min-h-0 overflow-y-auto lg:overflow-hidden">
-          {/* 封面 */}
-          <div className="relative w-48 h-48 sm:w-52 sm:h-52 lg:w-56 lg:h-56 rounded-xl overflow-hidden bg-[rgb(var(--card))] border border-[rgb(var(--border))] mb-4">
-            <SkeletonBlock className="h-full w-full" />
-          </div>
-
-          {/* 标题 */}
-          <h2 className="text-xl lg:text-2xl font-bold text-[rgb(var(--text))] text-center mb-1">
-            <SkeletonBlock className="mx-auto h-7 w-48 max-w-[70%] lg:h-8" />
-          </h2>
-          <p className="text-base text-[rgb(var(--text-muted))] text-center mb-2">
-            <SkeletonBlock className="mx-auto h-5 w-24" />
-          </p>
-
-          {/* 歌词 */}
-          <div className="w-full max-w-2xl flex-1 min-h-0 overflow-y-auto overflow-x-hidden scrollbar-hide text-center py-2 px-6">
-            {lyricLines.map((line, i) => (
-              <div key={i} className="flex justify-center">
-                <div
-                  className="py-2 lg:py-2.5 px-2 rounded-lg"
-                  style={{ width: `${line.width}%` }}
-                >
-                  <SkeletonBlock
-                    className={`w-full ${
-                      line.current ? 'h-5 lg:h-6' : 'h-3.5 lg:h-4'
-                    }`}
+      <div className="flex items-center gap-3 min-w-0 flex-1">
+        <span className="w-5 text-center flex-shrink-0 text-xs tabular-nums text-[rgb(var(--text-muted))]">
+          <SkeletonSlot fallback={<SkeletonBlock className="mx-auto h-3 w-3" />}>
+            {() =>
+              active && playing ? (
+                <span className="inline-flex gap-px items-end h-3">
+                  <span
+                    className="w-0.5 bg-[rgb(var(--primary))] rounded-full animate-pulse"
+                    style={{ height: '60%' }}
                   />
-                </div>
+                  <span
+                    className="w-0.5 bg-[rgb(var(--primary))] rounded-full animate-pulse"
+                    style={{ height: '100%', animationDelay: '.15s' }}
+                  />
+                  <span
+                    className="w-0.5 bg-[rgb(var(--primary))] rounded-full animate-pulse"
+                    style={{ height: '40%', animationDelay: '.3s' }}
+                  />
+                </span>
+              ) : (
+                index + 1
+              )
+            }
+          </SkeletonSlot>
+        </span>
+        {skeleton ? (
+          <SkeletonBlock className="h-4 w-40 min-w-0 max-w-[65%]" />
+        ) : (
+          <span className="truncate">{song?.title}</span>
+        )}
+      </div>
+      {skeleton ? (
+        <SkeletonBlock className="h-3 w-16 ml-2 flex-shrink-0" />
+      ) : (
+        <span className="text-xs text-[rgb(var(--text-muted))] ml-2 flex-shrink-0 truncate max-w-[120px]">
+          {song?.author}
+        </span>
+      )}
+    </li>
+  )
+}
+
+// ============ 右侧播放器 ============
+
+interface PlayerPanelProps {
+  currentSong: Song | null
+  lyrics: LyricLine[]
+  currentLyricIndex: number
+  currentTime: number
+  rafTimeRef: { current: number }
+  lyricsRef: React.RefObject<HTMLDivElement>
+  onLyricClick: (time: number) => void
+  onUserScroll: () => void
+}
+
+function PlayerPanel({
+  currentSong,
+  lyrics,
+  currentLyricIndex,
+  currentTime,
+  rafTimeRef,
+  lyricsRef,
+  onLyricClick,
+  onUserScroll,
+}: PlayerPanelProps) {
+  const skeleton = useSkeletonMode()
+
+  return (
+    <div className="flex-1 flex flex-col items-center px-4 sm:px-8 py-4 lg:py-6 lg:border-l border-[rgb(var(--border))] min-h-0 overflow-y-auto lg:overflow-hidden">
+      {/* 封面 */}
+      <div className="relative w-48 h-48 sm:w-52 sm:h-52 lg:w-56 lg:h-56 rounded-xl overflow-hidden bg-[rgb(var(--card))] border border-[rgb(var(--border))] mb-4">
+        <SkeletonSlot fallback={<SkeletonBlock className="h-full w-full" />}>
+          {() =>
+            currentSong ? (
+              <Image
+                src={coverUrl(currentSong)}
+                alt={currentSong.title}
+                fill
+                sizes="(max-width: 640px) 192px, 224px"
+                className="object-cover"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-[rgb(var(--text-muted))]">
+                <ListMusic className="w-16 h-16" strokeWidth={1} />
               </div>
-            ))}
-          </div>
-        </div>
+            )
+          }
+        </SkeletonSlot>
       </div>
 
-      {/* 底部控制条 */}
-      <div className="px-4 py-3 bg-[rgb(var(--bg))]/90 backdrop-blur-sm border-t border-[rgb(var(--border))] z-20">
-        {/* 进度条 */}
-        <div className="flex items-center gap-2 text-xs text-[rgb(var(--text-muted))] mb-2">
-          <span className="w-10 text-right tabular-nums">
-            <SkeletonBlock className="ml-auto h-3 w-8" />
-          </span>
+      {/* 标题 */}
+      <h2 className="text-xl lg:text-2xl font-bold text-[rgb(var(--text))] text-center mb-1">
+        <SkeletonSlot fallback={<SkeletonBlock className="mx-auto h-7 w-48 max-w-[70%] lg:h-8" />}>
+          {() => currentSong?.title || '选择一首歌'}
+        </SkeletonSlot>
+      </h2>
+      <p className="text-base text-[rgb(var(--text-muted))] text-center mb-2">
+        <SkeletonSlot fallback={<SkeletonBlock className="mx-auto h-5 w-24" />}>
+          {() => currentSong?.author || '—'}
+        </SkeletonSlot>
+      </p>
+
+      {/* 歌词 */}
+      <div
+        className="w-full max-w-2xl flex-1 min-h-0 overflow-y-auto overflow-x-hidden scrollbar-hide text-center py-2 px-6"
+        ref={skeleton ? undefined : lyricsRef}
+        onWheel={skeleton ? undefined : onUserScroll}
+        onTouchStart={skeleton ? undefined : onUserScroll}
+      >
+        {skeleton ? (
+          LYRIC_SKELETON_LINES.map((line, i) => (
+            <div key={i} className="flex justify-center">
+              <div
+                className="py-2 lg:py-2.5 px-2 rounded-lg"
+                style={{ width: `${line.width}%` }}
+              >
+                <SkeletonBlock
+                  className={`w-full ${line.current ? 'h-5 lg:h-6' : 'h-3.5 lg:h-4'}`}
+                />
+              </div>
+            </div>
+          ))
+        ) : lyrics.length > 0 ? (
+          lyrics.map((l, i) => {
+            const isCurrent = i === currentLyricIndex
+            const isPast = i < currentLyricIndex
+
+            return (
+              <div
+                key={i}
+                onClick={() => onLyricClick(l.time)}
+                className={`
+                  transition-all duration-300 cursor-pointer select-none
+                  py-2 lg:py-2.5 px-2 rounded-lg
+                  hover:bg-[rgb(var(--hover))]/50 active:bg-[rgb(var(--hover))]
+                  ${
+                    isCurrent
+                      ? 'text-[rgb(var(--text))] font-bold text-xl lg:text-2xl'
+                      : isPast
+                      ? 'text-[rgb(var(--text-muted))]/35 text-sm lg:text-base'
+                      : 'text-[rgb(var(--text-muted))]/50 text-sm lg:text-base'
+                  }
+                `}
+                style={
+                  isCurrent
+                    ? {
+                        textShadow:
+                          '0 0 5px rgb(var(--primary) / 0.15), 0 0 10px rgb(var(--primary) / 0.1)'
+                      }
+                    : undefined
+                }
+              >
+                <div className="leading-relaxed">
+                  {l.words.length > 0 ? (
+                    <span className="inline-flex flex-wrap justify-center">
+                      {l.words.map((word, wi) => {
+                        const time = rafTimeRef.current || currentTime
+                        const isWordActive = time >= word.start
+                        const isWordPast = time >= word.end
+                        let progress = 0
+                        if (isWordPast) {
+                          progress = 1
+                        } else if (isWordActive) {
+                          const dur = word.end - word.start
+                          progress = dur > 0 ? Math.min(1, (time - word.start) / dur) : 1
+                        }
+
+                        return (
+                          <span key={wi} className="relative inline-block">
+                            <span
+                              className={`
+                                transition-colors duration-100
+                                ${isCurrent ? 'text-[rgb(var(--text-muted))]/30' : ''}
+                              `}
+                            >
+                              {word.text}
+                            </span>
+                            {isCurrent && (
+                              <span
+                                className="absolute inset-0 text-[rgb(var(--primary))] overflow-hidden whitespace-nowrap"
+                                style={{
+                                  clipPath: `inset(0 ${(1 - progress) * 100}% 0 0)`
+                                }}
+                              >
+                                {word.text}
+                              </span>
+                            )}
+                          </span>
+                        )
+                      })}
+                    </span>
+                  ) : (
+                    l.text
+                  )}
+                </div>
+                {l.translation && (
+                  <div
+                    className={`
+                    text-xs lg:text-sm mt-1 transition-all duration-300
+                    ${
+                      isCurrent
+                        ? 'text-[rgb(var(--text-muted))]/60'
+                        : 'text-[rgb(var(--text-muted))]/30'
+                    }
+                  `}
+                  >
+                    {l.translation}
+                  </div>
+                )}
+              </div>
+            )
+          })
+        ) : (
+          <div className="flex items-center justify-center text-sm text-[rgb(var(--text-muted))]/50 py-8">
+            {currentSong ? '暂无歌词' : '从左侧播放列表选择歌曲'}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ============ 底部控制条 ============
+
+interface ControlBarProps {
+  currentTime: number
+  duration: number
+  progressPct: number
+  playing: boolean
+  playMode: PlayMode
+  volume: number
+  playRate: number
+  showVolume: boolean
+  showRate: boolean
+  progressRef: React.RefObject<HTMLDivElement>
+  onProgressPointerDown: (e: React.PointerEvent) => void
+  onTogglePlay: () => void
+  onPrev: () => void
+  onNext: () => void
+  onToggleMode: () => void
+  onToggleVolume: () => void
+  onVolumeChange: (value: number) => void
+  onToggleRate: () => void
+  onRateSelect: (rate: number) => void
+  onTogglePlaylist: () => void
+}
+
+function ControlBar({
+  currentTime,
+  duration,
+  progressPct,
+  playing,
+  playMode,
+  volume,
+  playRate,
+  showVolume,
+  showRate,
+  progressRef,
+  onProgressPointerDown,
+  onTogglePlay,
+  onPrev,
+  onNext,
+  onToggleMode,
+  onToggleVolume,
+  onVolumeChange,
+  onToggleRate,
+  onRateSelect,
+  onTogglePlaylist,
+}: ControlBarProps) {
+  const skeleton = useSkeletonMode()
+  const ModeIcon = MODE_ICONS[playMode].icon
+
+  return (
+    <div
+      className={`px-4 py-3 bg-[rgb(var(--bg))]/90 backdrop-blur-sm border-t border-[rgb(var(--border))] z-20 ${
+        skeleton ? 'pointer-events-none' : ''
+      }`}
+    >
+      {/* 进度条 */}
+      <div className="flex items-center gap-2 text-xs text-[rgb(var(--text-muted))] mb-2">
+        <span className="w-10 text-right tabular-nums">
+          <SkeletonSlot fallback={<SkeletonBlock className="ml-auto h-3 w-8" />}>
+            {() => formatTime(currentTime)}
+          </SkeletonSlot>
+        </span>
+        {skeleton ? (
           <div className="flex-1 h-1.5 bg-[rgb(var(--border))] rounded-full" />
-          <span className="w-10 tabular-nums">
-            <SkeletonBlock className="h-3 w-8" />
-          </span>
+        ) : (
+          <div
+            ref={progressRef}
+            onPointerDown={onProgressPointerDown}
+            className="flex-1 h-1.5 bg-[rgb(var(--border))] rounded-full cursor-pointer relative touch-none select-none"
+          >
+            <div
+              className="absolute inset-y-0 left-0 bg-[rgb(var(--primary))] rounded-full"
+              style={{ width: `${progressPct}%` }}
+            />
+            <div
+              className="absolute top-1/2 -translate-y-1/2 w-3 h-3 bg-[rgb(var(--primary))] rounded-full shadow-sm"
+              style={{ left: `calc(${progressPct}% - 6px)` }}
+            />
+          </div>
+        )}
+        <span className="w-10 tabular-nums">
+          <SkeletonSlot fallback={<SkeletonBlock className="h-3 w-8" />}>
+            {() => formatTime(duration)}
+          </SkeletonSlot>
+        </span>
+      </div>
+
+      {/* 按钮 */}
+      <div className="flex items-center justify-between relative">
+        <div className="flex items-center gap-1 lg:hidden">
+          <button
+            onClick={onToggleMode}
+            disabled={skeleton}
+            className="p-2 text-[rgb(var(--text-muted))] hover:text-[rgb(var(--text))] transition-colors"
+            title={MODE_ICONS[playMode].label}
+          >
+            <SkeletonSlot fallback={<SkeletonBlock className="h-5 w-5" />}>
+              {() => <ModeIcon className="w-5 h-5" />}
+            </SkeletonSlot>
+          </button>
+          <div className="relative">
+            <button
+              onClick={onToggleVolume}
+              disabled={skeleton}
+              className="p-2 text-[rgb(var(--text-muted))] hover:text-[rgb(var(--text))] transition-colors"
+            >
+              <SkeletonSlot fallback={<SkeletonBlock className="h-5 w-5" />}>
+                {() =>
+                  volume === 0 ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />
+                }
+              </SkeletonSlot>
+            </button>
+            {showVolume && !skeleton && (
+              <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 rounded-lg bg-[rgb(var(--card))] border border-[rgb(var(--border))] shadow">
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={volume}
+                  onChange={e => onVolumeChange(parseFloat(e.target.value))}
+                  className="h-24 accent-[rgb(var(--primary))] cursor-pointer"
+                  style={{ writingMode: 'vertical-lr', direction: 'rtl' }}
+                />
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* 按钮 */}
-        <div className="flex items-center justify-between relative">
-          <div className="flex items-center gap-1 lg:hidden">
-            <div className="p-2">
-              <SkeletonBlock className="h-5 w-5" />
-            </div>
-            <div className="p-2">
-              <SkeletonBlock className="h-5 w-5" />
-            </div>
+        <div className="hidden lg:flex items-center gap-2">
+          <div className="relative">
+            <button
+              onClick={onToggleVolume}
+              disabled={skeleton}
+              className="p-2 text-[rgb(var(--text-muted))] hover:text-[rgb(var(--text))] transition-colors"
+            >
+              <SkeletonSlot fallback={<SkeletonBlock className="h-5 w-5" />}>
+                {() =>
+                  volume === 0 ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />
+                }
+              </SkeletonSlot>
+            </button>
+            {showVolume && !skeleton && (
+              <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 rounded-lg bg-[rgb(var(--card))] border border-[rgb(var(--border))] shadow">
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={volume}
+                  onChange={e => onVolumeChange(parseFloat(e.target.value))}
+                  className="h-24 accent-[rgb(var(--primary))] cursor-pointer"
+                  style={{ writingMode: 'vertical-lr', direction: 'rtl' }}
+                />
+              </div>
+            )}
           </div>
+        </div>
 
-          <div className="hidden lg:flex items-center gap-2">
-            <div className="p-2">
-              <SkeletonBlock className="h-5 w-5" />
-            </div>
-          </div>
+        <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-3">
+          <button
+            onClick={onPrev}
+            disabled={skeleton}
+            className="p-1.5 text-[rgb(var(--text-muted))] hover:text-[rgb(var(--text))] transition-colors"
+          >
+            <SkeletonSlot fallback={<SkeletonBlock className="h-6 w-6" />}>
+              {() => <SkipBack className="w-6 h-6" />}
+            </SkeletonSlot>
+          </button>
+          <button
+            onClick={onTogglePlay}
+            disabled={skeleton}
+            className={`p-3 rounded-full ${
+              skeleton
+                ? ''
+                : 'bg-[rgb(var(--primary))] text-white hover:opacity-85 transition-opacity shadow-md'
+            }`}
+          >
+            <SkeletonSlot fallback={<SkeletonBlock className="h-6 w-6" />}>
+              {() => (playing ? <Pause className="w-6 h-6" /> : <Play className="w-6 h-6" />)}
+            </SkeletonSlot>
+          </button>
+          <button
+            onClick={onNext}
+            disabled={skeleton}
+            className="p-1.5 text-[rgb(var(--text-muted))] hover:text-[rgb(var(--text))] transition-colors"
+          >
+            <SkeletonSlot fallback={<SkeletonBlock className="h-6 w-6" />}>
+              {() => <SkipForward className="w-6 h-6" />}
+            </SkeletonSlot>
+          </button>
+        </div>
 
-          <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-3">
-            <div className="p-1.5">
-              <SkeletonBlock className="h-6 w-6" />
-            </div>
-            <div className="p-3 rounded-full">
-              <SkeletonBlock className="h-6 w-6" />
-            </div>
-            <div className="p-1.5">
-              <SkeletonBlock className="h-6 w-6" />
-            </div>
+        <div className="flex items-center">
+          <div className="relative">
+            <button
+              onClick={onToggleRate}
+              disabled={skeleton}
+              className="p-2 text-xs font-medium tabular-nums text-[rgb(var(--text-muted))] hover:text-[rgb(var(--text))] transition-colors"
+              title="播放速度"
+            >
+              <SkeletonSlot fallback={<SkeletonBlock className="h-4 w-8" />}>
+                {() => formatRate(playRate)}
+              </SkeletonSlot>
+            </button>
+            {showRate && !skeleton && (
+              <div className="absolute bottom-full right-0 mb-2 py-1 rounded-lg bg-[rgb(var(--card))] border border-[rgb(var(--border))] shadow-lg z-30 min-w-[112px]">
+                {[0.5, 0.75, 1, 1.25, 1.5, 2].map(rate => (
+                  <button
+                    key={rate}
+                    onClick={() => onRateSelect(rate)}
+                    className={`w-full text-left px-3 py-1.5 text-xs tabular-nums transition-colors ${
+                      rate === playRate
+                        ? 'text-[rgb(var(--primary))] font-semibold'
+                        : 'text-[rgb(var(--text))] hover:bg-[rgb(var(--hover))]'
+                    }`}
+                  >
+                    {formatRate(rate)}{rate === 1 ? '（默认）' : ''}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-
-          <div className="flex items-center">
-            <div className="p-2">
-              <SkeletonBlock className="h-4 w-8" />
-            </div>
-            <div className="p-2 lg:hidden">
-              <SkeletonBlock className="h-5 w-5" />
-            </div>
-            <div className="hidden lg:block p-2">
-              <SkeletonBlock className="h-5 w-5" />
-            </div>
-          </div>
+          <button
+            onClick={onTogglePlaylist}
+            disabled={skeleton}
+            className="p-2 text-[rgb(var(--text-muted))] hover:text-[rgb(var(--text))] transition-colors lg:hidden"
+          >
+            <SkeletonSlot fallback={<SkeletonBlock className="h-5 w-5" />}>
+              {() => <ListMusic className="w-5 h-5" />}
+            </SkeletonSlot>
+          </button>
+          <button
+            onClick={onToggleMode}
+            disabled={skeleton}
+            className="hidden lg:block p-2 text-[rgb(var(--text-muted))] hover:text-[rgb(var(--text))] transition-colors"
+            title={MODE_ICONS[playMode].label}
+          >
+            <SkeletonSlot fallback={<SkeletonBlock className="h-5 w-5" />}>
+              {() => <ModeIcon className="w-5 h-5" />}
+            </SkeletonSlot>
+          </button>
         </div>
       </div>
-    </SkeletonGroup>
+    </div>
   )
 }
 

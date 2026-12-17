@@ -4,7 +4,13 @@ import Image from 'next/image'
 import { BookOpen, Plus, Trash2, Edit3 } from 'lucide-react'
 import { Work } from '../../types'
 import { getIcon } from '../../utils'
-import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import { SkeletonBlock } from '@/components/shared/Skeleton'
+import {
+  RefreshingContent,
+  SkeletonScope,
+  SkeletonSlot,
+  resolveLoadingState,
+} from '@/components/shared/SkeletonMode'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
 
 interface WorksTabProps {
@@ -17,7 +23,15 @@ interface WorksTabProps {
 
 export function WorksTab({ works, loading, onAdd, onEdit, onDelete }: WorksTabProps) {
   const forceSkeleton = useSkeletonPreview()
-  const showSkeleton = forceSkeleton || loading
+  const hasData = works.length > 0
+  const { showSkeleton, isRefreshing } = resolveLoadingState({
+    loading,
+    hasData,
+    forceSkeleton,
+  })
+  const workRows: Array<{ key: string | number; work?: Work; index: number }> = showSkeleton
+    ? Array.from({ length: 10 }, (_, index) => ({ key: `skeleton-${index}`, index }))
+    : works.map((work, index) => ({ key: work.id, work, index }))
   return (
     <div className="bg-[rgb(var(--card))] backdrop-blur-sm rounded-b-xl shadow-sm border border-[rgb(var(--border))] border-t-0 overflow-hidden">
       <div className="py-3 px-6 border-b border-[rgb(var(--border))] flex justify-between items-center">
@@ -35,87 +49,115 @@ export function WorksTab({ works, loading, onAdd, onEdit, onDelete }: WorksTabPr
       </div>
 
       <div className="p-2 lg:p-4 min-h-[90vh]">
-        {showSkeleton ? (
-          <SkeletonGroup
-            label="作品加载中"
-            className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"
-          >
-            {Array.from({ length: 10 }).map((_, index) => (
-              <div
-                key={index}
-                className="bg-[rgb(var(--card))] rounded-xl border border-[rgb(var(--border))] overflow-hidden relative w-full max-w-[240px] mx-auto"
-              >
-                <SkeletonBlock className="absolute top-2 right-2 h-5 w-5 rounded-full z-10" />
-                <SkeletonBlock className="absolute top-2 left-2 h-5 w-5 rounded-full z-10" />
-                <SkeletonBlock className="h-32 w-full rounded-none" />
-                <div className="p-3">
-                  <div className="flex items-center mb-2">
-                    <SkeletonBlock className="mr-2 h-4 w-4 rounded-sm" />
-                    <SkeletonBlock className="h-4 w-24" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <SkeletonBlock className="h-3 w-full" />
-                    <SkeletonBlock className="h-3 w-4/5" />
-                  </div>
-                </div>
-              </div>
-            ))}
-          </SkeletonGroup>
-        ) : works.length === 0 ? (
+        {!showSkeleton && works.length === 0 ? (
           <div className="text-center py-10 text-[rgb(var(--text-muted))]">暂无作品数据</div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-            {works.map((work, index) => (
+          <RefreshingContent refreshing={isRefreshing}>
+            <SkeletonScope active={showSkeleton}>
               <div
-                key={work.id}
-                className="bg-[rgb(var(--card))] rounded-xl border border-[rgb(var(--border))] overflow-hidden transition-all duration-300 hover:bg-[rgb(var(--hover))] hover:shadow-lg relative w-full max-w-[240px] mx-auto"
+                className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"
+                role={showSkeleton ? 'status' : undefined}
+                aria-busy={showSkeleton || undefined}
+                aria-label={showSkeleton ? '作品加载中' : undefined}
               >
-                <button
-                  onClick={e => {
-                    e.stopPropagation()
-                    onDelete(index, work.id)
-                  }}
-                  className="absolute top-2 right-2 bg-[rgb(var(--overlay))]/50 rounded-full p-1 text-slate-300 hover:text-red-500 transition-colors z-10"
-                >
-                  <Trash2 className="h-3 w-3" />
-                </button>
-                <button
-                  onClick={e => {
-                    e.stopPropagation()
-                    onEdit(work, index)
-                  }}
-                  className="absolute top-2 left-2 bg-[rgb(var(--overlay))]/50 rounded-full p-1 text-slate-300 hover:text-[rgb(var(--primary))] transition-colors z-10"
-                >
-                  <Edit3 className="h-3 w-3" />
-                </button>
+                {workRows.map(row => (
+                  <div
+                    key={row.key}
+                    className="bg-[rgb(var(--card))] rounded-xl border border-[rgb(var(--border))] overflow-hidden transition-all duration-300 hover:bg-[rgb(var(--hover))] hover:shadow-lg relative w-full max-w-[240px] mx-auto"
+                  >
+                    <SkeletonSlot
+                      fallback={
+                        <SkeletonBlock className="absolute top-2 right-2 h-5 w-5 rounded-full z-10" />
+                      }
+                    >
+                      {() => (
+                        <button
+                          onClick={e => {
+                            e.stopPropagation()
+                            onDelete(row.index, row.work!.id)
+                          }}
+                          className="absolute top-2 right-2 bg-[rgb(var(--overlay))]/50 rounded-full p-1 text-slate-300 hover:text-red-500 transition-colors z-10"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      )}
+                    </SkeletonSlot>
+                    <SkeletonSlot
+                      fallback={
+                        <SkeletonBlock className="absolute top-2 left-2 h-5 w-5 rounded-full z-10" />
+                      }
+                    >
+                      {() => (
+                        <button
+                          onClick={e => {
+                            e.stopPropagation()
+                            onEdit(row.work!, row.index)
+                          }}
+                          className="absolute top-2 left-2 bg-[rgb(var(--overlay))]/50 rounded-full p-1 text-slate-300 hover:text-[rgb(var(--primary))] transition-colors z-10"
+                        >
+                          <Edit3 className="h-3 w-3" />
+                        </button>
+                      )}
+                    </SkeletonSlot>
 
-                <a
-                  href={work.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="block h-32 overflow-hidden relative"
-                >
-                  <Image
-                    src={work.pic_url || '/default-image.png'}
-                    alt={work.name}
-                    fill
-                    className="object-cover w-full h-full transition-transform duration-700 hover:scale-110"
-                  />
-                </a>
-                <div className="p-3">
-                  <div className="flex items-center mb-2">
-                    <span className="mr-2 text-[rgb(var(--primary))]">{getIcon(work.icon_src)}</span>
-                    <h3 className="text-sm sm:text-base font-semibold text-[rgb(var(--text))]">
-                      {work.name}
-                    </h3>
+                    <SkeletonSlot
+                      fallback={<SkeletonBlock className="h-32 w-full rounded-none" />}
+                    >
+                      {() => (
+                        <a
+                          href={row.work!.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block h-32 overflow-hidden relative"
+                        >
+                          <Image
+                            src={row.work!.pic_url || '/default-image.png'}
+                            alt={row.work!.name}
+                            fill
+                            className="object-cover w-full h-full transition-transform duration-700 hover:scale-110"
+                          />
+                        </a>
+                      )}
+                    </SkeletonSlot>
+                    <div className="p-3">
+                      <div className="flex items-center mb-2">
+                        <SkeletonSlot
+                          fallback={<SkeletonBlock className="mr-2 h-4 w-4 rounded-sm" />}
+                        >
+                          {() => (
+                            <span className="mr-2 text-[rgb(var(--primary))]">
+                              {getIcon(row.work!.icon_src)}
+                            </span>
+                          )}
+                        </SkeletonSlot>
+                        <SkeletonSlot fallback={<SkeletonBlock className="h-4 w-24" />}>
+                          {() => (
+                            <h3 className="text-sm sm:text-base font-semibold text-[rgb(var(--text))]">
+                              {row.work!.name}
+                            </h3>
+                          )}
+                        </SkeletonSlot>
+                      </div>
+                      <SkeletonSlot
+                        fallback={
+                          <div className="space-y-1.5">
+                            <SkeletonBlock className="h-3 w-full" />
+                            <SkeletonBlock className="h-3 w-4/5" />
+                          </div>
+                        }
+                      >
+                        {() => (
+                          <p className="text-[rgb(var(--text-muted))] text-xs sm:text-sm line-clamp-2">
+                            {row.work!.desc}
+                          </p>
+                        )}
+                      </SkeletonSlot>
+                    </div>
                   </div>
-                  <p className="text-[rgb(var(--text-muted))] text-xs sm:text-sm line-clamp-2">
-                    {work.desc}
-                  </p>
-                </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </SkeletonScope>
+          </RefreshingContent>
         )}
       </div>
     </div>

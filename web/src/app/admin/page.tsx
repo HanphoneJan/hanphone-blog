@@ -1,7 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { motion, type Variants } from 'framer-motion'
+import { useState, useEffect, type CSSProperties, type ReactNode } from 'react'
 import dynamic from 'next/dynamic'
 import { ENDPOINTS } from '@/lib/api'
 import { BarChart3, FileText, ThumbsUp, MessageSquare, Eye, MapPin, Globe2, List, Trash2 } from 'lucide-react'
@@ -9,6 +8,7 @@ import { API_CODE } from '@/lib/constants'
 import apiClient from '@/lib/utils' // 导入axios实例
 import ConfirmDialog from '@/components/shared/ConfirmDialog'
 import { SkeletonBlock, SkeletonGroup } from '@/components/shared/Skeleton'
+import { SkeletonScope, SkeletonSlot } from '@/components/shared/SkeletonMode'
 import { alertSuccess } from '@/lib/Alert'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
 
@@ -19,48 +19,11 @@ const TypeChart = dynamic(() => import('@/components/charts/TypeChart').then((m)
 const VisitorMap = dynamic(() => import('@/components/charts/VisitorMap').then((m) => m.default), { ssr: false })
 const VisitorWorldMap = dynamic(() => import('@/components/charts/VisitorWorldMap').then((m) => m.default), { ssr: false })
 
-// 动画变体定义
-const pageVariants: Variants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.1,
-      delayChildren: 0.1
-    }
-  }
-}
-
-const cardVariants: Variants = {
-  hidden: { opacity: 0, scale: 0.95, y: 20 },
-  visible: {
-    opacity: 1,
-    scale: 1,
-    y: 0,
-    transition: {
-      duration: 0.4,
-      ease: [0.25, 0.1, 0.25, 1]
-    }
-  }
-}
-
-const fadeInUpVariants: Variants = {
-  hidden: { opacity: 0, y: 20 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: {
-      duration: 0.5,
-      ease: [0.25, 0.1, 0.25, 1]
-    }
-  }
-}
-
 // 定义类型
 interface StatData {
   title: string
   value: number
-  icon: React.ReactNode
+  icon: ReactNode
 }
 
 const CHART_BAR_HEIGHTS = [
@@ -124,6 +87,58 @@ function ChartMapSkeleton() {
       <SkeletonBlock className="absolute left-[18%] top-[58%] h-[20%] w-[20%] rounded-[45%]" />
       <SkeletonBlock className="absolute left-[60%] top-[62%] h-[18%] w-[16%] rounded-[45%]" />
     </SkeletonGroup>
+  )
+}
+
+interface ChartCardProps {
+  title: string
+  icon: ReactNode
+  titleClassName?: string
+  headerClassName?: string
+  headerRight?: ReactNode
+  aboveChart?: ReactNode
+  afterChart?: ReactNode
+  className?: string
+  showSkeleton: boolean
+  ready: boolean
+  skeleton: ReactNode
+  heightStyle: CSSProperties
+  children: ReactNode
+}
+
+/** 图表卡片外壳：真实图表与骨架共用同一容器和标题栏，骨架只替换内容区 */
+function ChartCard({
+  title,
+  icon,
+  titleClassName = 'text-base sm:text-lg',
+  headerClassName = 'flex items-center mb-4 sm:mb-6',
+  headerRight,
+  aboveChart,
+  afterChart,
+  className = '',
+  showSkeleton,
+  ready,
+  skeleton,
+  heightStyle,
+  children,
+}: ChartCardProps) {
+  return (
+    <div
+      className={`bg-[rgb(var(--card))] backdrop-blur-sm rounded-xl shadow-sm border border-[rgb(var(--border))] p-4 sm:p-6 transition-all duration-150 hover:shadow-lg ${className}`}
+    >
+      <div className={headerClassName}>
+        <div className="flex items-center">
+          {icon}
+          <h2 className={`font-semibold text-[rgb(var(--primary))] ${titleClassName}`}>{title}</h2>
+        </div>
+        {headerRight}
+      </div>
+      {aboveChart}
+      <div className="w-full overflow-hidden" style={heightStyle}>
+        {showSkeleton ? skeleton : ready ? children : null}
+      </div>
+      {afterChart}
+    </div>
   )
 }
 
@@ -307,26 +322,11 @@ export default function DashboardPage() {
     return 300
   }
 
-  // 生成骨架屏元素
-  const renderSkeleton = () => {
-    // 使用默认值或根据实际屏幕尺寸调整
-    const currentWidth = screenWidth || 1200
-    const titleWidth = currentWidth < 640 ? 'w-20' : 'w-24'
-    const valueWidth = currentWidth < 640 ? 'w-28' : 'w-32'
-    const valueHeight = currentWidth < 640 ? 'h-7' : 'h-8'
-
-    return (
-      <div className="h-full flex flex-col justify-between" aria-hidden="true">
-        <div>
-          <SkeletonBlock className="h-5 w-5" />
-        </div>
-        <div className="mt-2">
-          <SkeletonBlock className={`h-4 sm:h-5 ${titleWidth}`} />
-          <SkeletonBlock className={`mt-1 sm:mt-2 ${valueHeight} ${valueWidth}`} />
-        </div>
-      </div>
-    )
-  }
+  // 骨架占位尺寸
+  const currentWidth = screenWidth || 1200
+  const titleWidth = currentWidth < 640 ? 'w-20' : 'w-24'
+  const valueWidth = currentWidth < 640 ? 'w-28' : 'w-32'
+  const valueHeight = currentWidth < 640 ? 'h-7' : 'h-8'
 
   // 图表容器高度，避免布局抖动
   const chartContainerStyle = {
@@ -340,238 +340,231 @@ export default function DashboardPage() {
   }
 
   return (
-    <motion.div 
-      className="font-sans min-h-screen flex flex-col bg-[rgb(var(--bg))] text-[rgb(var(--text))] relative overflow-hidden" 
+    <div
+      className="font-sans min-h-screen flex flex-col bg-[rgb(var(--bg))] text-[rgb(var(--text))] relative overflow-hidden"
       style={{ background: 'linear-gradient(to bottom, rgb(var(--bg)))' }}
-      variants={pageVariants}
-      initial="hidden"
-      animate="visible"
     >
       {/* 背景装饰 - 已移除，保持纯白背景 */}
 
       <main className="flex-1 w-full max-w-7xl mx-auto px-2 py-2 relative z-10">
         {/* 顶部统计卡片 - 响应式网格布局 */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-4 md:mb-6">
-          {stats.map((item, index) => {
-            return (
-              <motion.div
-                key={index}
-                onClick={() => selectCard(index)}
-                className={`bg-[rgb(var(--card))] backdrop-blur-sm rounded-xl shadow-sm border border-[rgb(var(--border))] p-4 sm:p-5 md:p-6 cursor-pointer transition-all duration-150 hover:shadow-lg hover:border-[rgb(var(--primary))]/30 ${
-                  showSkeleton
-                    ? index === selectedCard
-                      ? 'ring-2 ring-[rgb(var(--primary))] border-[rgb(var(--primary))]/30'
+        <SkeletonScope active={showSkeleton}>
+          <div
+            className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-4 md:mb-6"
+            role={showSkeleton ? 'status' : undefined}
+            aria-busy={showSkeleton || undefined}
+            aria-label={showSkeleton ? '正在加载站点统计' : undefined}
+          >
+            {stats.map((item, index) => {
+              return (
+                <div
+                  key={index}
+                  onClick={() => selectCard(index)}
+                  className={`bg-[rgb(var(--card))] backdrop-blur-sm rounded-xl shadow-sm border border-[rgb(var(--border))] p-4 sm:p-5 md:p-6 cursor-pointer transition-all duration-150 hover:shadow-lg hover:border-[rgb(var(--primary))]/30 ${
+                    showSkeleton
+                      ? index === selectedCard
+                        ? 'ring-2 ring-[rgb(var(--primary))] border-[rgb(var(--primary))]/30'
+                        : 'hover:border-[rgb(var(--border))]'
+                      : selectedCard === index
+                      ? 'ring-2 ring-[rgb(var(--primary))]'
                       : 'hover:border-[rgb(var(--border))]'
-                    : selectedCard === index
-                    ? 'ring-2 ring-[rgb(var(--primary))]'
-                    : 'hover:border-[rgb(var(--border))]'
-                }`}
-                style={{ minHeight: (screenWidth || 1200) < 640 ? '120px' : '140px' }}
-                variants={cardVariants}
-                whileTap={{ scale: 0.98 }}
-              >
-                {showSkeleton ? (
-                  renderSkeleton()
-                ) : (
+                  }`}
+                  style={{ minHeight: (screenWidth || 1200) < 640 ? '120px' : '140px' }}
+                >
                   <div className="h-full flex flex-col justify-between">
-                    <div>{item.icon}</div>
+                    <div>
+                      <SkeletonSlot fallback={<SkeletonBlock className="h-5 w-5" />}>
+                        {() => item.icon}
+                      </SkeletonSlot>
+                    </div>
                     <div className="mt-2">
-                      <p className="text-[rgb(var(--text))] text-sm sm:text-base">{item.title}</p>
-                      <h2 className="text-2xl sm:text-3xl font-bold mt-1 sm:mt-2 text-[rgb(var(--primary))]">
-                        {item.value.toLocaleString()}
-                      </h2>
+                      <SkeletonSlot
+                        fallback={<SkeletonBlock className={`h-4 sm:h-5 ${titleWidth}`} />}
+                      >
+                        {() => (
+                          <p className="text-[rgb(var(--text))] text-sm sm:text-base">{item.title}</p>
+                        )}
+                      </SkeletonSlot>
+                      <SkeletonSlot
+                        fallback={
+                          <SkeletonBlock className={`mt-1 sm:mt-2 ${valueHeight} ${valueWidth}`} />
+                        }
+                      >
+                        {() => (
+                          <h2 className="text-2xl sm:text-3xl font-bold mt-1 sm:mt-2 text-[rgb(var(--primary))]">
+                            {item.value.toLocaleString()}
+                          </h2>
+                        )}
+                      </SkeletonSlot>
                     </div>
                   </div>
-                )}
-              </motion.div>
-            )
-          })}
-        </div>
+                </div>
+              )
+            })}
+          </div>
+        </SkeletonScope>
 
         {/* 主要图表区域 */}
-        <motion.div 
-          className="bg-[rgb(var(--card))] backdrop-blur-sm rounded-xl shadow-sm border border-[rgb(var(--border))] p-4 sm:p-6 mb-4 md:mb-6 transition-all duration-300 hover:shadow-lg"
-          variants={fadeInUpVariants}
+        <ChartCard
+          title="网站数据统计"
+          icon={<BarChart3 className="h-5 w-5 mr-2 text-[rgb(var(--primary))]" />}
+          titleClassName="text-lg sm:text-xl"
+          className="mb-4 md:mb-6"
+          showSkeleton={showSkeleton}
+          ready={screenWidth !== null}
+          skeleton={<ChartBarSkeleton />}
+          heightStyle={chartContainerStyle}
         >
-          <div className="flex items-center mb-4 sm:mb-6">
-            <BarChart3 className="h-5 w-5 mr-2 text-[rgb(var(--primary))]" />
-            <h2 className="text-lg sm:text-xl font-semibold text-[rgb(var(--primary))]">网站数据统计</h2>
-          </div>
-          <div className="w-full overflow-hidden" style={chartContainerStyle}>
-            {showSkeleton ? (
-              <ChartBarSkeleton />
-            ) : screenWidth !== null ? ( // 只在获取到实际屏幕宽度后渲染图表
-              <BlogChart psMsg={selectedCard} style={{ width: '100%', height: '100%' }} />
-            ) : null}
-          </div>
-        </motion.div>
+          <BlogChart psMsg={selectedCard} style={{ width: '100%', height: '100%' }} />
+        </ChartCard>
 
         {/* 三个小图表区域 - 响应式布局 */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 mb-6 md:mb-10">
-          <motion.div 
-            className="bg-[rgb(var(--card))] backdrop-blur-sm rounded-xl shadow-sm border border-[rgb(var(--border))] p-4 sm:p-6 transition-all duration-150 hover:shadow-lg"
-            variants={fadeInUpVariants}
+          <ChartCard
+            title="标签分布"
+            icon={<FileText className="h-5 w-5 mr-2 text-[rgb(var(--primary))]" />}
+            showSkeleton={showSkeleton}
+            ready={screenWidth !== null}
+            skeleton={<ChartPieSkeleton />}
+            heightStyle={smallChartContainerStyle}
           >
-            <div className="flex items-center mb-4 sm:mb-6">
-              <FileText className="h-5 w-5 mr-2 text-[rgb(var(--primary))]" />
-              <h2 className="text-base sm:text-lg font-semibold text-[rgb(var(--primary))]">标签分布</h2>
-            </div>
-            <div className="w-full overflow-hidden" style={smallChartContainerStyle}>
-              {showSkeleton ? (
-                <ChartPieSkeleton />
-              ) : screenWidth !== null ? (
-                <TagChart style={{ width: '100%', height: '100%' }} />
-              ) : null}
-            </div>
-          </motion.div>
+            <TagChart style={{ width: '100%', height: '100%' }} />
+          </ChartCard>
 
-          <motion.div 
-            className="bg-[rgb(var(--card))] backdrop-blur-sm rounded-xl shadow-sm border border-[rgb(var(--border))] p-4 sm:p-6 transition-all duration-150 hover:shadow-lg"
-            variants={fadeInUpVariants}
+          <ChartCard
+            title="类型分布"
+            icon={<FileText className="h-5 w-5 mr-2 text-[rgb(var(--primary))]" />}
+            showSkeleton={showSkeleton}
+            ready={screenWidth !== null}
+            skeleton={<ChartPieSkeleton />}
+            heightStyle={smallChartContainerStyle}
           >
-            <div className="flex items-center mb-4 sm:mb-6">
-              <FileText className="h-5 w-5 mr-2 text-[rgb(var(--primary))]" />
-              <h2 className="text-base sm:text-lg font-semibold text-[rgb(var(--primary))]">类型分布</h2>
-            </div>
-            <div className="w-full overflow-hidden" style={smallChartContainerStyle}>
-              {showSkeleton ? (
-                <ChartPieSkeleton />
-              ) : screenWidth !== null ? (
-                <TypeChart style={{ width: '100%', height: '100%' }} />
-              ) : null}
-            </div>
-          </motion.div>
+            <TypeChart style={{ width: '100%', height: '100%' }} />
+          </ChartCard>
 
-          <motion.div 
-            className="bg-[rgb(var(--card))] backdrop-blur-sm rounded-xl shadow-lg border border-[rgb(var(--border))] p-4 sm:p-6 transition-all duration-150 hover:shadow-lg"
-            variants={fadeInUpVariants}
+          <ChartCard
+            title="访问者分布"
+            icon={<MapPin className="h-5 w-5 mr-2 text-[rgb(var(--primary))]" />}
+            showSkeleton={showSkeleton}
+            ready={screenWidth !== null}
+            skeleton={<ChartMapSkeleton />}
+            heightStyle={smallChartContainerStyle}
           >
-            <div className="flex items-center mb-4 sm:mb-6">
-              <MapPin className="h-5 w-5 mr-2 text-[rgb(var(--primary))]" />
-              <h2 className="text-base sm:text-lg font-semibold text-[rgb(var(--primary))]">访问者分布</h2>
-            </div>
-            <div className="w-full overflow-hidden" style={smallChartContainerStyle}>
-              {showSkeleton ? (
-                <ChartMapSkeleton />
-              ) : screenWidth !== null ? (
-                <VisitorMap style={{ width: '100%', height: '100%' }} />
-              ) : null}
-            </div>
-          </motion.div>
+            <VisitorMap style={{ width: '100%', height: '100%' }} />
+          </ChartCard>
         </div>
 
         {/* 访客 IP 分布（全球）卡片 - 独立整行全宽 */}
-        <motion.div
-          className="bg-[rgb(var(--card))] backdrop-blur-sm rounded-xl shadow-lg border border-[rgb(var(--border))] p-4 sm:p-6 mb-6 md:mb-10 transition-all duration-150 hover:shadow-lg"
-          variants={fadeInUpVariants}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4 sm:mb-6">
-            <div className="flex items-center">
-              <Globe2 className="h-5 w-5 mr-2 text-[rgb(var(--primary))]" />
-              <h2 className="text-base sm:text-lg font-semibold text-[rgb(var(--primary))]">访客 IP 分布（全球）</h2>
-            </div>
+        <ChartCard
+          title="访客 IP 分布（全球）"
+          icon={<Globe2 className="h-5 w-5 mr-2 text-[rgb(var(--primary))]" />}
+          headerClassName="flex flex-wrap items-center justify-between gap-3 mb-4 sm:mb-6"
+          headerRight={
             <button
               onClick={() => setVisitorClearConfirm(true)}
               className="inline-flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg border border-[rgb(var(--border))] text-[rgb(var(--muted-foreground))] hover:text-red-500 hover:border-red-400 transition-colors"
             >
               <Trash2 className="h-3.5 w-3.5" /> 清理数据
             </button>
-          </div>
-          {visitorOverview && (
-            <div className="flex flex-wrap gap-4 mb-3 text-sm">
-              <span className="text-[rgb(var(--muted-foreground))]">访客IP(UV): <b className="text-[rgb(var(--primary))]">{visitorOverview.uv}</b></span>
-              <span className="text-[rgb(var(--muted-foreground))]">访问次数(PV): <b className="text-[rgb(var(--primary))]">{visitorOverview.pv}</b></span>
-              <span className="text-[rgb(var(--muted-foreground))]">未知区域: <b className="text-[rgb(var(--primary))]">{visitorOverview.unknownRegion}</b> ({visitorOverview.unknownRegionPercent}%)</span>
-            </div>
-          )}
-          <div className="w-full overflow-hidden" style={chartContainerStyle}>
-            {showSkeleton ? (
-              <ChartMapSkeleton />
-            ) : screenWidth !== null ? (
-              <VisitorWorldMap style={{ width: '100%', height: '100%' }} refreshKey={visitorRefreshKey} />
-            ) : null}
-          </div>
-
-          {/* IP 明细：筛选 + 排序 + 分页 */}
-          <div className="mt-6">
-            <div className="flex flex-wrap items-center gap-3 mb-3">
-              <div className="flex items-center gap-2">
-                <List className="h-4 w-4 text-[rgb(var(--primary))]" />
-                <h3 className="text-sm font-semibold text-[rgb(var(--primary))]">IP 明细（共 {visitorTotal} 条）</h3>
+          }
+          aboveChart={
+            visitorOverview ? (
+              <div className="flex flex-wrap gap-4 mb-3 text-sm">
+                <span className="text-[rgb(var(--muted-foreground))]">访客IP(UV): <b className="text-[rgb(var(--primary))]">{visitorOverview.uv}</b></span>
+                <span className="text-[rgb(var(--muted-foreground))]">访问次数(PV): <b className="text-[rgb(var(--primary))]">{visitorOverview.pv}</b></span>
+                <span className="text-[rgb(var(--muted-foreground))]">未知区域: <b className="text-[rgb(var(--primary))]">{visitorOverview.unknownRegion}</b> ({visitorOverview.unknownRegionPercent}%)</span>
               </div>
-              <div className="flex-1 min-w-[160px]">
-                <input
-                  value={visitorKeyword}
-                  onChange={(e) => { setVisitorKeyword(e.target.value); resetVisitorPage() }}
-                  placeholder="搜索国家/省份/城市/IP…"
-                  className="w-full text-xs px-3 py-1.5 rounded-lg border border-[rgb(var(--border))] bg-transparent text-[rgb(var(--text))] placeholder:text-[rgb(var(--muted-foreground))] focus:outline-none focus:border-[rgb(var(--primary))]"
-                />
+            ) : null
+          }
+          className="mb-6 md:mb-10"
+          showSkeleton={showSkeleton}
+          ready={screenWidth !== null}
+          skeleton={<ChartMapSkeleton />}
+          heightStyle={chartContainerStyle}
+          afterChart={
+            /* IP 明细：筛选 + 排序 + 分页 */
+            <div className="mt-6">
+              <div className="flex flex-wrap items-center gap-3 mb-3">
+                <div className="flex items-center gap-2">
+                  <List className="h-4 w-4 text-[rgb(var(--primary))]" />
+                  <h3 className="text-sm font-semibold text-[rgb(var(--primary))]">IP 明细（共 {visitorTotal} 条）</h3>
+                </div>
+                <div className="flex-1 min-w-[160px]">
+                  <input
+                    value={visitorKeyword}
+                    onChange={(e) => { setVisitorKeyword(e.target.value); resetVisitorPage() }}
+                    placeholder="搜索国家/省份/城市/IP…"
+                    className="w-full text-xs px-3 py-1.5 rounded-lg border border-[rgb(var(--border))] bg-transparent text-[rgb(var(--text))] placeholder:text-[rgb(var(--muted-foreground))] focus:outline-none focus:border-[rgb(var(--primary))]"
+                  />
+                </div>
+                <select
+                  value={visitorSortBy}
+                  onChange={(e) => { setVisitorSortBy(e.target.value); resetVisitorPage() }}
+                  className="text-xs px-3 py-1.5 rounded-lg border border-[rgb(var(--border))] bg-transparent text-[rgb(var(--text))] focus:outline-none focus:border-[rgb(var(--primary))]"
+                >
+                  <option value="lastVisitTime">按最近访问</option>
+                  <option value="visitCount">按访问次数</option>
+                </select>
+                <button
+                  onClick={() => { setVisitorOrder((o) => (o === 'asc' ? 'desc' : 'asc')); resetVisitorPage() }}
+                  className="inline-flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg border border-[rgb(var(--border))] text-[rgb(var(--muted-foreground))] hover:text-[rgb(var(--primary))] hover:border-[rgb(var(--primary))] transition-colors"
+                >
+                  {visitorOrder === 'asc' ? '升序 ↑' : '降序 ↓'}
+                </button>
               </div>
-              <select
-                value={visitorSortBy}
-                onChange={(e) => { setVisitorSortBy(e.target.value); resetVisitorPage() }}
-                className="text-xs px-3 py-1.5 rounded-lg border border-[rgb(var(--border))] bg-transparent text-[rgb(var(--text))] focus:outline-none focus:border-[rgb(var(--primary))]"
-              >
-                <option value="lastVisitTime">按最近访问</option>
-                <option value="visitCount">按访问次数</option>
-              </select>
-              <button
-                onClick={() => { setVisitorOrder((o) => (o === 'asc' ? 'desc' : 'asc')); resetVisitorPage() }}
-                className="inline-flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg border border-[rgb(var(--border))] text-[rgb(var(--muted-foreground))] hover:text-[rgb(var(--primary))] hover:border-[rgb(var(--primary))] transition-colors"
-              >
-                {visitorOrder === 'asc' ? '升序 ↑' : '降序 ↓'}
-              </button>
-            </div>
 
-            {visitorIpList.length > 0 ? (
-              <>
-                <div className="max-h-96 overflow-auto">
-                  <table className="w-full text-xs text-[rgb(var(--muted-foreground))]">
-                    <thead>
-                      <tr className="border-b border-[rgb(var(--border))] text-left">
-                        <th className="py-1 pr-2">IP</th><th className="py-1 pr-2">国家</th><th className="py-1 pr-2">省份</th>
-                        <th className="py-1 pr-2">城市</th><th className="py-1 pr-2">次数</th><th className="py-1">最近访问</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {visitorIpList.map((v: any) => (
-                        <tr key={v.id} className="border-b border-[rgb(var(--border))]/50">
-                          <td className="py-1 pr-2 font-mono">{v.ip}</td>
-                          <td className="py-1 pr-2">{v.country ?? '-'}</td>
-                          <td className="py-1 pr-2">{v.province ?? '-'}</td>
-                          <td className="py-1 pr-2">{v.city ?? '-'}</td>
-                          <td className="py-1 pr-2">{v.visitCount}</td>
-                          <td className="py-1">{v.lastVisitTime ? new Date(v.lastVisitTime).toLocaleString() : '-'}</td>
+              {visitorIpList.length > 0 ? (
+                <>
+                  <div className="max-h-96 overflow-auto">
+                    <table className="w-full text-xs text-[rgb(var(--muted-foreground))]">
+                      <thead>
+                        <tr className="border-b border-[rgb(var(--border))] text-left">
+                          <th className="py-1 pr-2">IP</th><th className="py-1 pr-2">国家</th><th className="py-1 pr-2">省份</th>
+                          <th className="py-1 pr-2">城市</th><th className="py-1 pr-2">次数</th><th className="py-1">最近访问</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <div className="flex items-center justify-between mt-3 text-xs text-[rgb(var(--muted-foreground))]">
-                  <span>第 {visitorPage} 页</span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => setVisitorPage((p) => Math.max(1, p - 1))}
-                      disabled={visitorPage <= 1}
-                      className="px-3 py-1 rounded-lg border border-[rgb(var(--border))] disabled:opacity-40 hover:text-[rgb(var(--primary))] hover:border-[rgb(var(--primary))] transition-colors"
-                    >
-                      上一页
-                    </button>
-                    <button
-                      onClick={() => setVisitorPage((p) => p + 1)}
-                      disabled={visitorPage * visitorPageSize >= visitorTotal}
-                      className="px-3 py-1 rounded-lg border border-[rgb(var(--border))] disabled:opacity-40 hover:text-[rgb(var(--primary))] hover:border-[rgb(var(--primary))] transition-colors"
-                    >
-                      下一页
-                    </button>
+                      </thead>
+                      <tbody>
+                        {visitorIpList.map((v: any) => (
+                          <tr key={v.id} className="border-b border-[rgb(var(--border))]/50">
+                            <td className="py-1 pr-2 font-mono">{v.ip}</td>
+                            <td className="py-1 pr-2">{v.country ?? '-'}</td>
+                            <td className="py-1 pr-2">{v.province ?? '-'}</td>
+                            <td className="py-1 pr-2">{v.city ?? '-'}</td>
+                            <td className="py-1 pr-2">{v.visitCount}</td>
+                            <td className="py-1">{v.lastVisitTime ? new Date(v.lastVisitTime).toLocaleString() : '-'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
-                </div>
-              </>
-            ) : (
-              <p className="text-xs text-[rgb(var(--muted-foreground))] py-4 text-center">暂无访客 IP 数据</p>
-            )}
-          </div>
-        </motion.div>
+                  <div className="flex items-center justify-between mt-3 text-xs text-[rgb(var(--muted-foreground))]">
+                    <span>第 {visitorPage} 页</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setVisitorPage((p) => Math.max(1, p - 1))}
+                        disabled={visitorPage <= 1}
+                        className="px-3 py-1 rounded-lg border border-[rgb(var(--border))] disabled:opacity-40 hover:text-[rgb(var(--primary))] hover:border-[rgb(var(--primary))] transition-colors"
+                      >
+                        上一页
+                      </button>
+                      <button
+                        onClick={() => setVisitorPage((p) => p + 1)}
+                        disabled={visitorPage * visitorPageSize >= visitorTotal}
+                        className="px-3 py-1 rounded-lg border border-[rgb(var(--border))] disabled:opacity-40 hover:text-[rgb(var(--primary))] hover:border-[rgb(var(--primary))] transition-colors"
+                      >
+                        下一页
+                      </button>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <p className="text-xs text-[rgb(var(--muted-foreground))] py-4 text-center">暂无访客 IP 数据</p>
+              )}
+            </div>
+          }
+        >
+          <VisitorWorldMap style={{ width: '100%', height: '100%' }} refreshKey={visitorRefreshKey} />
+        </ChartCard>
 
         {/* 清理访客数据确认对话框 */}
         <ConfirmDialog
@@ -585,6 +578,6 @@ export default function DashboardPage() {
           onCancel={() => setVisitorClearConfirm(false)}
         />
       </main>
-    </motion.div>
+    </div>
   )
 }

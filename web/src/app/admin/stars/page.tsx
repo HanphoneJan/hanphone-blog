@@ -1,13 +1,18 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { motion } from 'framer-motion'
 import { Loader2, RefreshCw, Search, Pin, PinOff, Plus, X, Save, Star, ExternalLink } from 'lucide-react'
 import apiClient from '@/lib/utils'
 import { ENDPOINTS } from '@/lib/api'
 import { API_CODE } from '@/lib/constants'
+import { SkeletonBlock } from '@/components/shared/Skeleton'
+import {
+  RefreshingContent,
+  SkeletonScope,
+  SkeletonSlot,
+  resolveLoadingState,
+} from '@/components/shared/SkeletonMode'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
-import StarsSkeleton from './StarsSkeleton'
 
 interface AdminStar {
   id: number
@@ -64,7 +69,12 @@ export default function AdminStarsPage() {
   const [pinningId, setPinningId] = useState<number | null>(null)
   const [triggering, setTriggering] = useState(false)
   const forceSkeleton = useSkeletonPreview()
-  const showSkeleton = forceSkeleton || loading
+  const hasData = stars.length > 0
+  const { showSkeleton, isRefreshing } = resolveLoadingState({
+    loading,
+    hasData,
+    forceSkeleton,
+  })
 
   const loadStars = useCallback(async () => {
     try {
@@ -231,14 +241,13 @@ export default function AdminStarsPage() {
     }
   }
 
+  const starRows: Array<{ key: string | number; star?: AdminStar }> = showSkeleton
+    ? Array.from({ length: 5 }, (_, index) => ({ key: `skeleton-${index}` }))
+    : pageRows.map(star => ({ key: star.id, star }))
+
   return (
     <div className="p-4 max-w-6xl mx-auto">
-      <motion.div
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
-        className="flex flex-wrap items-center justify-between gap-3 mb-4"
-      >
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div className="flex items-center gap-2">
           <Star className="w-5 h-5 text-[rgb(var(--primary))]" />
           <h1 className="text-xl font-bold text-[rgb(var(--text))]">Stars 管理</h1>
@@ -261,7 +270,7 @@ export default function AdminStarsPage() {
           )}
           {running ? '采集中…' : '手动触发采集'}
         </button>
-      </motion.div>
+      </div>
 
       {(error || message) && (
         <div
@@ -296,128 +305,184 @@ export default function AdminStarsPage() {
         </div>
       </div>
 
-      {showSkeleton ? (
-        <StarsSkeleton />
-      ) : pageRows.length === 0 ? (
+      {!showSkeleton && pageRows.length === 0 ? (
         <div className="py-16 text-center text-sm text-[rgb(var(--text-muted))]">
           {stars.length === 0 ? '暂无数据，请先点击「手动触发采集」' : '没有找到匹配的仓库'}
         </div>
       ) : (
-        <div className="space-y-3">
-          {pageRows.map((star) => {
-            const draft = tagDrafts[star.id] ?? star.tags
-            const dirty =
-              draft.length !== star.tags.length || draft.some((tag, index) => tag !== star.tags[index])
-            return (
-              <div
-                key={star.id}
-                className="rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--card))] p-3"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <a
-                        href={star.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-sm font-semibold text-[rgb(var(--text))] hover:text-[rgb(var(--primary))]"
-                      >
-                        {star.fullName}
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
-                      {star.language && (
-                        <span className="text-xs px-1.5 py-0.5 rounded bg-[rgb(var(--hover))] text-[rgb(var(--text-muted))]">
-                          {star.language}
-                        </span>
-                      )}
-                      <span className="text-xs text-[rgb(var(--text-muted))]">
-                        ★ {star.stars?.toLocaleString() ?? 0}
-                      </span>
-                    </div>
-                    {star.description && (
-                      <p className="mt-1 text-xs text-[rgb(var(--text-muted))] line-clamp-2">
-                        {star.description}
-                      </p>
-                    )}
-                  </div>
-                  <button
-                    onClick={() => togglePinned(star)}
-                    disabled={pinningId === star.id}
-                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs border transition-colors disabled:opacity-60 ${
-                      star.pinned
-                        ? 'border-[rgb(var(--primary))] text-[rgb(var(--primary))] bg-[rgb(var(--hover))]'
-                        : 'border-[rgb(var(--border))] text-[rgb(var(--text-muted))] hover:bg-[rgb(var(--hover))]'
-                    }`}
-                    title={star.pinned ? '取消置顶' : '置顶'}
-                  >
-                    {pinningId === star.id ? (
-                      <Loader2 className="w-3 h-3 animate-spin" />
-                    ) : star.pinned ? (
-                      <Pin className="w-3 h-3" />
-                    ) : (
-                      <PinOff className="w-3 h-3" />
-                    )}
-                    {star.pinned ? '已置顶' : '置顶'}
-                  </button>
-                </div>
-
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  {draft.map((tag) => (
-                    <span
-                      key={tag}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-[rgb(var(--hover))] text-[rgb(var(--text))]"
-                    >
-                      {tag}
-                      <button
-                        onClick={() => removeTag(star, tag)}
-                        className="text-[rgb(var(--text-muted))] hover:text-red-500"
-                        title="移除标签"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
-                  ))}
-                  <div className="inline-flex items-center gap-1">
-                    <input
-                      type="text"
-                      value={tagInputs[star.id] ?? ''}
-                      onChange={(e) => setTagInputs((prev) => ({ ...prev, [star.id]: e.target.value }))}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault()
-                          addTag(star)
+        <RefreshingContent refreshing={isRefreshing}>
+          <SkeletonScope active={showSkeleton}>
+            <div
+              className="space-y-3"
+              role={showSkeleton ? 'status' : undefined}
+              aria-busy={showSkeleton || undefined}
+              aria-label={showSkeleton ? '仓库列表加载中' : undefined}
+            >
+              {starRows.map(row => (
+                <div
+                  key={row.key}
+                  className="rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--card))] p-3"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <SkeletonSlot fallback={<SkeletonBlock className="h-4 w-44 max-w-full" />}>
+                          {() => (
+                            <a
+                              href={row.star!.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-sm font-semibold text-[rgb(var(--text))] hover:text-[rgb(var(--primary))]"
+                            >
+                              {row.star!.fullName}
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
+                        </SkeletonSlot>
+                        <SkeletonSlot fallback={<SkeletonBlock className="h-5 w-14 rounded" />}>
+                          {() =>
+                            row.star!.language ? (
+                              <span className="text-xs px-1.5 py-0.5 rounded bg-[rgb(var(--hover))] text-[rgb(var(--text-muted))]">
+                                {row.star!.language}
+                              </span>
+                            ) : null
+                          }
+                        </SkeletonSlot>
+                        <SkeletonSlot fallback={<SkeletonBlock className="h-3 w-12" />}>
+                          {() => (
+                            <span className="text-xs text-[rgb(var(--text-muted))]">
+                              ★ {row.star!.stars?.toLocaleString() ?? 0}
+                            </span>
+                          )}
+                        </SkeletonSlot>
+                      </div>
+                      <SkeletonSlot
+                        fallback={
+                          <div className="mt-1 space-y-1.5">
+                            <SkeletonBlock className="h-3 w-full max-w-xl" />
+                            <SkeletonBlock className="h-3 w-2/3 max-w-md" />
+                          </div>
                         }
-                      }}
-                      placeholder="新标签，回车添加"
-                      className="w-32 px-2 py-0.5 rounded-md text-xs bg-[rgb(var(--bg))] border border-[rgb(var(--border))] text-[rgb(var(--text))] outline-none focus:border-[rgb(var(--primary))]"
-                    />
-                    <button
-                      onClick={() => addTag(star)}
-                      className="inline-flex items-center justify-center w-6 h-6 rounded-md border border-[rgb(var(--border))] text-[rgb(var(--text-muted))] hover:bg-[rgb(var(--hover))]"
-                      title="添加标签"
+                      >
+                        {() =>
+                          row.star!.description ? (
+                            <p className="mt-1 text-xs text-[rgb(var(--text-muted))] line-clamp-2">
+                              {row.star!.description}
+                            </p>
+                          ) : null
+                        }
+                      </SkeletonSlot>
+                    </div>
+                    <SkeletonSlot
+                      fallback={<SkeletonBlock className="h-6 w-16 rounded-md shrink-0" />}
                     >
-                      <Plus className="w-3 h-3" />
-                    </button>
-                  </div>
-                  {dirty && (
-                    <button
-                      onClick={() => saveTags(star)}
-                      disabled={savingTagsId === star.id}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium bg-[rgb(var(--primary))] text-white hover:bg-[rgb(var(--primary-hover))] disabled:opacity-60"
-                    >
-                      {savingTagsId === star.id ? (
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                      ) : (
-                        <Save className="w-3 h-3" />
+                      {() => (
+                        <button
+                          onClick={() => togglePinned(row.star!)}
+                          disabled={pinningId === row.star!.id}
+                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs border transition-colors disabled:opacity-60 ${
+                            row.star!.pinned
+                              ? 'border-[rgb(var(--primary))] text-[rgb(var(--primary))] bg-[rgb(var(--hover))]'
+                              : 'border-[rgb(var(--border))] text-[rgb(var(--text-muted))] hover:bg-[rgb(var(--hover))]'
+                          }`}
+                          title={row.star!.pinned ? '取消置顶' : '置顶'}
+                        >
+                          {pinningId === row.star!.id ? (
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                          ) : row.star!.pinned ? (
+                            <Pin className="w-3 h-3" />
+                          ) : (
+                            <PinOff className="w-3 h-3" />
+                          )}
+                          {row.star!.pinned ? '已置顶' : '置顶'}
+                        </button>
                       )}
-                      保存标签
-                    </button>
-                  )}
+                    </SkeletonSlot>
+                  </div>
+
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <SkeletonSlot
+                      fallback={
+                        <>
+                          <SkeletonBlock className="h-5 w-16 rounded-full" />
+                          <SkeletonBlock className="h-5 w-20 rounded-full" />
+                          <SkeletonBlock className="h-5 w-14 rounded-full" />
+                          <SkeletonBlock className="h-6 w-32 rounded-md" />
+                          <SkeletonBlock className="h-6 w-6 rounded-md" />
+                        </>
+                      }
+                    >
+                      {() => {
+                        const star = row.star!
+                        const draft = tagDrafts[star.id] ?? star.tags
+                        const dirty =
+                          draft.length !== star.tags.length ||
+                          draft.some((tag, index) => tag !== star.tags[index])
+                        return (
+                          <>
+                            {draft.map(tag => (
+                              <span
+                                key={tag}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-[rgb(var(--hover))] text-[rgb(var(--text))]"
+                              >
+                                {tag}
+                                <button
+                                  onClick={() => removeTag(star, tag)}
+                                  className="text-[rgb(var(--text-muted))] hover:text-red-500"
+                                  title="移除标签"
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                              </span>
+                            ))}
+                            <div className="inline-flex items-center gap-1">
+                              <input
+                                type="text"
+                                value={tagInputs[star.id] ?? ''}
+                                onChange={e =>
+                                  setTagInputs(prev => ({ ...prev, [star.id]: e.target.value }))
+                                }
+                                onKeyDown={e => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault()
+                                    addTag(star)
+                                  }
+                                }}
+                                placeholder="新标签，回车添加"
+                                className="w-32 px-2 py-0.5 rounded-md text-xs bg-[rgb(var(--bg))] border border-[rgb(var(--border))] text-[rgb(var(--text))] outline-none focus:border-[rgb(var(--primary))]"
+                              />
+                              <button
+                                onClick={() => addTag(star)}
+                                className="inline-flex items-center justify-center w-6 h-6 rounded-md border border-[rgb(var(--border))] text-[rgb(var(--text-muted))] hover:bg-[rgb(var(--hover))]"
+                                title="添加标签"
+                              >
+                                <Plus className="w-3 h-3" />
+                              </button>
+                            </div>
+                            {dirty && (
+                              <button
+                                onClick={() => saveTags(star)}
+                                disabled={savingTagsId === star.id}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium bg-[rgb(var(--primary))] text-white hover:bg-[rgb(var(--primary-hover))] disabled:opacity-60"
+                              >
+                                {savingTagsId === star.id ? (
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                ) : (
+                                  <Save className="w-3 h-3" />
+                                )}
+                                保存标签
+                              </button>
+                            )}
+                          </>
+                        )
+                      }}
+                    </SkeletonSlot>
+                  </div>
                 </div>
-              </div>
-            )
-          })}
-        </div>
+              ))}
+            </div>
+          </SkeletonScope>
+        </RefreshingContent>
       )}
 
       {!showSkeleton && totalPages > 1 && (
