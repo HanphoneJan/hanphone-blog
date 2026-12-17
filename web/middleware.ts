@@ -20,6 +20,14 @@ export function middleware(request: NextRequest) {
   const url = request.nextUrl
   const hostname = request.headers.get('host') || ''
 
+  // 0. 仅开发环境的骨架实验室，生产直接返回 404（避免流式 notFound 先发出 200 状态）
+  if (
+    process.env.NODE_ENV === 'production' &&
+    (url.pathname === '/dev/skeleton-lab' || url.pathname.startsWith('/dev/skeleton-lab/'))
+  ) {
+    return new NextResponse('Not Found', { status: 404 })
+  }
+
   // 1. 301重定向：非www域名重定向到www域名
   // 只在生产环境且不是localhost时执行
   // 注意：hanphone.top 的请求不会到达此 middleware，因为由独立 Nginx 配置处理
