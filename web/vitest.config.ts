@@ -19,6 +19,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
+    // tests/** 是 Playwright 结构回归用例，不能被 Vitest 收集
+    exclude: ['tests/**', '**/node_modules/**', '**/dist/**'],
     setupFiles: ['./src/test/setup.ts'],
     coverage: {
       provider: 'v8',
