@@ -438,6 +438,7 @@ export const ROUTES = {
   ADMIN_LINKS: '/admin/links',
   ADMIN_PERSONAL: '/admin/personal',
   ADMIN_INSIGHT: '/admin/insight',
+  ADMIN_STARS: '/admin/stars',
   TERMS: '/terms',
   PRIVACY: '/privacy'
 } as const

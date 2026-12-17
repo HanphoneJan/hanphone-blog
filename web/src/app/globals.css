@@ -1978,4 +1978,29 @@ html.fonts-loading body * {
   height: calc(100dvh - 64px);
 }
 
-
+/* 原文档站 GitHub Stars / 开源项目两页的 CSS Modules 按 Docusaurus Infima 变量写成，
+   这里把用到的 --ifm-* 接到 blog 主题变量上，四种主题自动跟随 */
+.showcase-scope {
+  --ifm-color-primary: rgb(var(--primary));
+  --ifm-color-primary-dark: rgb(var(--primary-hover));
+  --ifm-color-primary-darker: rgb(var(--primary-hover));
+  --ifm-color-primary-darkest: rgb(var(--primary-hover));
+  --ifm-color-primary-light: rgb(var(--primary));
+  --ifm-color-primary-lighter: rgb(var(--primary));
+  --ifm-color-primary-lightest: rgb(var(--hover));
+  --ifm-color-primary-contrast-background: rgb(var(--hover));
+  --ifm-color-emphasis-100: rgb(var(--card));
+  --ifm-color-emphasis-200: rgb(var(--card));
+  --ifm-color-emphasis-300: rgb(var(--border));
+  --ifm-color-emphasis-400: rgb(var(--border));
+  --ifm-color-emphasis-500: rgb(var(--text-muted));
+  --ifm-color-emphasis-600: rgb(var(--text-muted));
+  --ifm-color-emphasis-700: rgb(var(--text-muted));
+  --ifm-color-emphasis-800: rgb(var(--text));
+  --ifm-background-color: rgb(var(--bg));
+  --ifm-background-surface-color: rgb(var(--card));
+  --ifm-font-color-base: rgb(var(--text));
+  --ifm-heading-color: rgb(var(--text));
+  --ifm-color-content-secondary: rgb(var(--text-muted));
+  --ifm-link-color: rgb(var(--primary));
+}

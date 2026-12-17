@@ -14,6 +14,8 @@ const STATIC_PAGES: MetadataRoute.Sitemap = [
   { url: `${SITE_URL}/blog`, priority: 0.8, changeFrequency: 'daily' },
   { url: `${SITE_URL}/essays`, priority: 0.6, changeFrequency: 'weekly' },
   { url: `${SITE_URL}/projects`, priority: 0.6, changeFrequency: 'yearly' },
+  { url: `${SITE_URL}/stars`, priority: 0.6, changeFrequency: 'daily' },
+  { url: `${SITE_URL}/opensource`, priority: 0.6, changeFrequency: 'weekly' },
   { url: `${SITE_URL}/about`, priority: 0.6, changeFrequency: 'monthly' },
 
   // 低频/工具页面

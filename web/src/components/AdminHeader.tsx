@@ -25,6 +25,7 @@ import {
   Heart,
   Zap,
   Radar,
+  Star,
   Loader2
 } from 'lucide-react'
 import { useUser } from '@/contexts/UserContext'
@@ -130,7 +131,8 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({ children }) => {  const route
     { id: 10, path: ROUTES.ADMIN_USERS, authName: ADMIN_NAV_LABELS.USER_MANAGE, icon: <User size={20} /> },
     { id: 11, path: ROUTES.ADMIN_LINKS, authName: ADMIN_NAV_LABELS.LINK_MANAGE, icon: <LinkIcon size={20} /> },
     { id: 12, path: ROUTES.ADMIN_INSIGHT, authName: ADMIN_NAV_LABELS.INSIGHT, icon: <Radar size={20} /> },
-    { id: 13, path: ROUTES.ADMIN_PERSONAL, authName: ADMIN_NAV_LABELS.PERSONAL_CENTER, icon: <UserCircle size={20} /> }
+    { id: 13, path: ROUTES.ADMIN_STARS, authName: ADMIN_NAV_LABELS.STARS, icon: <Star size={20} /> },
+    { id: 14, path: ROUTES.ADMIN_PERSONAL, authName: ADMIN_NAV_LABELS.PERSONAL_CENTER, icon: <UserCircle size={20} /> }
   ]
 
   // 计算下拉框位置

@@ -36,7 +36,9 @@ import {
   Music,
   TrendingUp,
   Bell,
-  Bookmark
+  Bookmark,
+  Star,
+  FolderGit2
 } from 'lucide-react'
 import { useUser } from '@/contexts/UserContext'
 import RegisterForm from './RegisterForm'
@@ -187,7 +189,9 @@ const Header: React.FC = () => {
       { id: 51, authName: '文库', enName: 'docs', path: 'docs' },
       { id: 52, authName: '照片墙', enName: 'photo-wall', path: 'atlas', newTab: true },
       { id: 53, authName: '音乐库', enName: 'music', path: 'music' },
-      { id: 54, authName: '热点聚合', enName: 'insight', path: 'insight' }
+      { id: 54, authName: '热点聚合', enName: 'insight', path: 'insight' },
+      { id: 55, authName: 'GitHub Stars', enName: 'stars', path: 'stars' },
+      { id: 56, authName: '开源项目', enName: 'opensource', path: 'opensource' }
     ]},
     { id: 6, authName: '交流', enName: 'community', path: '', children: [
       { id: 61, authName: '留言', enName: 'messages', path: 'messages' },
@@ -226,6 +230,10 @@ const Header: React.FC = () => {
         return <Music className="w-4 h-4" />
       case 54:
         return <TrendingUp className="w-4 h-4" />
+      case 55:
+        return <Star className="w-4 h-4" />
+      case 56:
+        return <FolderGit2 className="w-4 h-4" />
       case 6:
         return <MessageCircle className="w-4 h-4" />
       case 61:

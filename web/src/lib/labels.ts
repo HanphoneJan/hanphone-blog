@@ -140,7 +140,8 @@ export const ADMIN_NAV_LABELS = {
   USER_MANAGE: '用户管理',
   LINK_MANAGE: '友链管理',
   PERSONAL_CENTER: '个人中心',
-  INSIGHT: '聚合数据'
+  INSIGHT: '聚合数据',
+  STARS: 'Stars 管理'
 } as const
 
 // ==================== 个人主页 ====================
