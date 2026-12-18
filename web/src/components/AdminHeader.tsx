@@ -5,43 +5,27 @@ import { useRouter, usePathname } from 'next/navigation'
 import Link, { useLinkStatus } from 'next/link'
 import Image from 'next/image'
 import {
-  Home,
-  FileText,
-  User,
-  PenTool,
-  Bookmark,
-  Tag,
-  MessageSquare,
-  Notebook,
-  Briefcase,
-  UserCircle,
-  Image as ImageIcon,
-  BookOpen,
-  Menu,
-  X,
-  Link as LinkIcon,
-  Sun,
-  Moon,
+  ChevronDown,
   Heart,
-  Zap,
-  Radar,
-  Star,
-  Loader2
+  Loader2,
+  Menu,
+  Moon,
+  Sun,
+  X,
+  Zap
 } from 'lucide-react'
 import { useUser } from '@/contexts/UserContext'
 import { useTheme } from '@/contexts/ThemeProvider'
 import { ROUTES, ASSETS, HOME_CONFIG, TIME, Z_INDEX } from '@/lib/constants'
-import { ADMIN_NAV_LABELS } from '@/lib/labels'
+import {
+  ADMIN_NAV_GROUPS,
+  findActiveAdminGroupKey,
+  isAdminNavItemActive,
+  type AdminNavGroupKey
+} from '@/lib/adminNavigation'
 
 interface AdminHeaderProps {
   children?: React.ReactNode
-}
-
-interface MenuItem {
-  id: number
-  path: string
-  authName: string
-  icon: React.ReactNode
 }
 
 interface NavItemInnerProps {
@@ -91,6 +75,7 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({ children }) => {  const route
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   // 新增状态管理客户端hydration后的视图判断
   const [isClientHydrated, setIsClientHydrated] = useState(false)
+  const [expandedMobileGroups, setExpandedMobileGroups] = useState<Set<AdminNavGroupKey>>(new Set())
   // 新增：控制主题切换放射动画的状态
   const [animateThemeToggle, setAnimateThemeToggle] = useState(false)
 
@@ -117,24 +102,6 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({ children }) => {  const route
   const { userInfo, onLogout } = useUser()
   const { theme, toggleTheme } = useTheme()
 
-  const menulist: MenuItem[] = [
-    { id: 0, path: ROUTES.ADMIN_DEFAULT, authName: ADMIN_NAV_LABELS.HOME, icon: <Home size={20} /> },
-    { id: 1, path: ROUTES.ADMIN_BLOG_INPUT, authName: ADMIN_NAV_LABELS.WRITE_BLOG, icon: <PenTool size={20} /> },
-    { id: 2, path: ROUTES.ADMIN_BLOGS, authName: ADMIN_NAV_LABELS.BLOG_MANAGE, icon: <FileText size={20} /> },
-    { id: 3, path: ROUTES.ADMIN_TYPES, authName: ADMIN_NAV_LABELS.TYPE_MANAGE, icon: <Bookmark size={20} /> },
-    { id: 4, path: ROUTES.ADMIN_TAGS, authName: ADMIN_NAV_LABELS.TAG_MANAGE, icon: <Tag size={20} /> },
-    { id: 5, path: ROUTES.ADMIN_ESSAYS, authName: ADMIN_NAV_LABELS.ESSAY_MANAGE, icon: <Notebook size={20} /> },
-    { id: 6, path: ROUTES.ADMIN_COMMENTS, authName: ADMIN_NAV_LABELS.COMMENT_MANAGE, icon: <MessageSquare size={20} /> },
-    { id: 7, path: ROUTES.ADMIN_PROJECTS, authName: ADMIN_NAV_LABELS.PROJECT_MANAGE, icon: <Briefcase size={20} /> },
-    { id: 8, path: ROUTES.ADMIN_BLOG_FILES, authName: ADMIN_NAV_LABELS.FILE_MANAGE, icon: <ImageIcon size={20} /> },
-    { id: 9, path: ROUTES.ADMIN_DOCS, authName: ADMIN_NAV_LABELS.DOC_MANAGE, icon: <BookOpen size={20} /> },
-    { id: 10, path: ROUTES.ADMIN_USERS, authName: ADMIN_NAV_LABELS.USER_MANAGE, icon: <User size={20} /> },
-    { id: 11, path: ROUTES.ADMIN_LINKS, authName: ADMIN_NAV_LABELS.LINK_MANAGE, icon: <LinkIcon size={20} /> },
-    { id: 12, path: ROUTES.ADMIN_INSIGHT, authName: ADMIN_NAV_LABELS.INSIGHT, icon: <Radar size={20} /> },
-    { id: 13, path: ROUTES.ADMIN_STARS, authName: ADMIN_NAV_LABELS.STARS, icon: <Star size={20} /> },
-    { id: 14, path: ROUTES.ADMIN_PERSONAL, authName: ADMIN_NAV_LABELS.PERSONAL_CENTER, icon: <UserCircle size={20} /> }
-  ]
-
   // 计算下拉框位置
   const getDropdownPosition = () => {
     if (typeof window === 'undefined' || !avatarRef.current) {
@@ -153,7 +120,11 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({ children }) => {  const route
   }
 
   const calculateWidth = () => {
-    return isCollapse ? '64px' : '150px'
+    return isCollapse ? '64px' : '208px'
+  }
+
+  const toggleMobileGroup = (key: AdminNavGroupKey) => {
+    setExpandedMobileGroups(prev => (prev.has(key) ? new Set() : new Set([key])))
   }
 
   const toggleMenu = () => {
@@ -189,12 +160,13 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({ children }) => {  const route
     }
   }
 
-  // 归一化路径（忽略尾斜杠）判断当前激活项
-  const normalizePath = (p: string) => {
-    const t = p.replace(/\/+$/, '')
-    return t === '' ? '/' : t
-  }
-  const isActive = (path: string) => normalizePath(pathname) === normalizePath(path)
+  // 移动端手风琴默认只展开当前页面所在分组
+  useEffect(() => {
+    const activeGroup = findActiveAdminGroupKey(pathname)
+    if (activeGroup) {
+      setExpandedMobileGroups(new Set([activeGroup]))
+    }
+  }, [pathname])
 
   // 点击页面其他区域关闭下拉框
   useEffect(() => {
@@ -343,34 +315,85 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({ children }) => {  const route
               : 'h-full'
           }`}
         >
-          <ul className="py-4">
-            {menulist.map(item => {
-              const active = isActive(item.path)
+          <div className="py-4">
+            {ADMIN_NAV_GROUPS.map((group, groupIndex) => {
+              const activeGroup = group.items.some(item => isAdminNavItemActive(item, pathname))
+              const mobileExpanded = expandedMobileGroups.has(group.key)
+              const showItems = !isMobileView || mobileExpanded
+
               return (
-                <li key={item.id} className="mx-2">
-                  <Link
-                    href={item.path}
-                    prefetch
-                    onClick={closeMobileMenu}
-                    className={`flex items-center py-3 px-4 rounded-lg transition-all duration-300 ${
-                      active
-                        ? 'bg-[rgb(var(--primary))] text-white'
-                        : 'text-[rgb(var(--text))] hover:bg-[rgb(var(--hover))]'
-                    }`}
-                  >
-                    <NavItemInner
-                      active={active}
-                      icon={item.icon}
-                      label={item.authName}
-                      isCollapse={isCollapse}
-                      isMobileView={isMobileView}
-                      onPending={handleNavPending}
-                    />
-                  </Link>
-                </li>
+                <div key={group.key}>
+                  {/* 桌面端：展开显示分组标题，收起只保留分组分隔线 */}
+                  {!isMobileView && !isCollapse && (
+                    <div
+                      className={`px-4 pb-1 text-[11px] font-medium tracking-wider text-[rgb(var(--text-muted))] ${
+                        groupIndex === 0 ? 'pt-0' : 'pt-4'
+                      }`}
+                    >
+                      {group.label}
+                    </div>
+                  )}
+                  {!isMobileView && isCollapse && groupIndex > 0 && (
+                    <div className="mx-3 my-2 border-t border-[rgb(var(--border))]" />
+                  )}
+
+                  {/* 移动端：分组手风琴，只展开一个分组 */}
+                  {isMobileView && (
+                    <button
+                      type="button"
+                      onClick={() => toggleMobileGroup(group.key)}
+                      aria-expanded={mobileExpanded}
+                      className={`mx-2 mt-1 flex w-[calc(100%-1rem)] items-center justify-between rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
+                        activeGroup
+                          ? 'text-[rgb(var(--primary))]'
+                          : 'text-[rgb(var(--text-muted))] hover:bg-[rgb(var(--hover))]'
+                      }`}
+                    >
+                      <span>{group.label}</span>
+                      <ChevronDown
+                        className={`h-4 w-4 transition-transform duration-200 ${
+                          mobileExpanded ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                  )}
+
+                  {showItems && (
+                    <ul className={isMobileView ? 'pb-1' : ''}>
+                      {group.items.map(item => {
+                        const active = isAdminNavItemActive(item, pathname)
+                        const Icon = item.icon
+                        return (
+                          <li key={item.key} className="mx-2">
+                            <Link
+                              href={item.href}
+                              prefetch
+                              title={item.label}
+                              onClick={closeMobileMenu}
+                              className={`flex items-center py-3 px-4 rounded-lg transition-all duration-300 ${
+                                active
+                                  ? 'bg-[rgb(var(--primary))] text-white'
+                                  : 'text-[rgb(var(--text))] hover:bg-[rgb(var(--hover))]'
+                              }`}
+                            >
+                              <NavItemInner
+                                active={active}
+                                icon={<Icon size={20} />}
+                                label={item.label}
+                                isCollapse={isCollapse}
+                                isMobileView={isMobileView}
+                                onPending={handleNavPending}
+                              />
+                            </Link>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )}
+                </div>
               )
             })}
-          </ul>
+          </div>
         </nav>
       </aside>
 

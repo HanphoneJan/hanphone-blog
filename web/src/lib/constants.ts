@@ -425,14 +425,14 @@ export const ROUTES = {
   // 管理后台默认首页
   ADMIN_DEFAULT: '/admin/',
   // 管理后台子路径
-  ADMIN_BLOG_INPUT: '/admin/blog-input',
+  ADMIN_BLOG_INPUT: '/admin/blogs/new',
   ADMIN_BLOGS: '/admin/blogs',
-  ADMIN_TYPES: '/admin/types',
-  ADMIN_TAGS: '/admin/tags',
+  ADMIN_TYPES: '/admin/blogs/categories',
+  ADMIN_TAGS: '/admin/blogs/tags',
   ADMIN_ESSAYS: '/admin/essays',
   ADMIN_COMMENTS: '/admin/comments',
   ADMIN_PROJECTS: '/admin/projects',
-  ADMIN_BLOG_FILES: '/admin/blog-files',
+  ADMIN_BLOG_FILES: '/admin/files',
   ADMIN_DOCS: '/admin/docs',
   ADMIN_USERS: '/admin/users',
   ADMIN_LINKS: '/admin/links',

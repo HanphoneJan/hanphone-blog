@@ -131,19 +131,20 @@ web/src/
 | 路由 | 文件 | 说明 |
 |------|------|------|
 | `/admin` | page.tsx | 后台首页/仪表盘 |
-| `/admin/blogs` | blogs/page.tsx | 博客列表管理 |
-| `/admin/blog-input` | blog-input/page.tsx | 博客编辑/新建 |
-| `/admin/blog-files` | blog-files/page.tsx | 博客文件管理 |
+| `/admin/blogs` | blogs/page.tsx | 博客列表管理（顶部二级导航：列表/分类/标签） |
+| `/admin/blogs/new` | blogs/new/page.tsx | 撰写博客 |
+| `/admin/blogs/categories` | blogs/categories/page.tsx | 博客分类管理 |
+| `/admin/blogs/tags` | blogs/tags/page.tsx | 博客标签管理 |
+| `/admin/files` | files/page.tsx | 文件管理 |
 | `/admin/docs` | docs/page.tsx | 文档管理 |
 | `/admin/essays` | essays/page.tsx | 随笔管理 |
 | `/admin/links` | links/page.tsx | 友情链接管理 |
 | `/admin/projects` | projects/page.tsx | 项目管理 |
-| `/admin/tags` | tags/page.tsx | 标签管理 |
-| `/admin/types` | types/page.tsx | 分类管理 |
 | `/admin/users` | users/page.tsx | 用户管理 |
 | `/admin/comments` | comments/page.tsx | 评论管理 |
 | `/admin/personal` | personal/page.tsx | 个人资料设置 |
-| `/admin/insight` | insight/page.tsx | 聚合数据（手动采集 / 信源健康 / AI 摘要配置） |
+| `/admin/insight` | insight/page.tsx | 热点聚合（手动采集 / 信源健康 / AI 摘要配置） |
+| `/admin/stars` | stars/page.tsx | GitHub Stars 展示管理 |
 
 ---
 
