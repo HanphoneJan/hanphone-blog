@@ -7,12 +7,6 @@ import {
   Search,
   Menu,
   User,
-  Home,
-  FileText,
-  Github,
-  MessageSquare,
-  MessageCircle,
-  UserCircle,
   X,
   LogOut,
   Settings,
@@ -20,25 +14,13 @@ import {
   Moon,
   Heart,
   Zap,
-  Link,
   UserPen,
   MonitorSmartphone,
   ImageIcon,
-  BookOpen,
-  Archive,
-  Share2,
   ChevronDown,
-  Send,
   LogIn,
-  Wrench,
-  Gamepad2,
-  Code,
-  Music,
-  TrendingUp,
   Bell,
-  Bookmark,
-  Star,
-  FolderGit2
+  Bookmark
 } from 'lucide-react'
 import { useUser } from '@/contexts/UserContext'
 import RegisterForm from './RegisterForm'
@@ -48,20 +30,12 @@ import { ENDPOINTS } from '@/lib/api'
 import apiClient from '@/lib/utils'
 import { useTheme } from '@/contexts/ThemeProvider'
 import { alertSuccess } from '@/lib/Alert'
-import { ASSETS, ROUTES, API_CODE, TIME } from '@/lib/constants'
+import { ASSETS, API_CODE, TIME } from '@/lib/constants'
 import { AUTH_LABELS } from '@/lib/labels'
 import UserInfoForm from './UserInfoForm'
 import BackgroundSettings from './BackgroundSettings'
 import ModalOverlay from './shared/ModalOverlay'
-
-interface MenuItem {
-  id: number
-  authName: string
-  path: string
-  enName: string
-  children?: MenuItem[]
-  newTab?: boolean
-}
+import { MENU_ITEMS, type MenuItem } from '@/lib/navigation'
 
 interface SearchResult {
   id: number
@@ -117,7 +91,6 @@ const Header: React.FC = () => {
   const desktopNavRef = useRef<HTMLElement | null>(null)
   const [userOptionVisible, setUserOptionVisible] = useState<boolean>(false)
   const [mobileSearchVisible, setMobileSearchVisible] = useState<boolean>(false)
-  const [isClient, setIsClient] = useState<boolean>(false)
   const [userInfoFormVisible, setUserInfoFormVisible] = useState<boolean>(false)
   const [backgroundSettingsOpen, setBackgroundSettingsOpen] = useState(false)
   const [isScrolled, setIsScrolled] = useState(false)
@@ -161,8 +134,6 @@ const Header: React.FC = () => {
   }, [isHomePage])
 
   useEffect(() => {
-    setIsClient(true)
-
     if (mobileSearchVisible && mobileSearchInputRef.current) {
       mobileSearchInputRef.current.focus()
     }
@@ -174,81 +145,9 @@ const Header: React.FC = () => {
     }
   }, [mobileSearchVisible])
 
-  // 菜单列表数据
-  const menuList: MenuItem[] = [
-    { id: 1, authName: '首页', enName: 'home', path: '' },
-    { id: 2, authName: '归档', enName: 'archive', path: 'blog' },
-    { id: 3, authName: '项目', enName: 'projects', path: 'projects', children: [
-      { id: 31, authName: '完整项目', enName: 'full-projects', path: 'projects' },
-      { id: 32, authName: '工具箱', enName: 'tools', path: 'tools' },
-      { id: 33, authName: '小游戏', enName: 'games', path: 'games' },
-      { id: 34, authName: '小练习', enName: 'play', path: 'play' }
-    ]},
-    { id: 4, authName: '随笔', enName: 'essays', path: 'essays' },
-    { id: 5, authName: '分享', enName: 'share', path: '', children: [
-      { id: 51, authName: '文库', enName: 'docs', path: 'docs' },
-      { id: 52, authName: '照片墙', enName: 'photo-wall', path: 'atlas', newTab: true },
-      { id: 53, authName: '音乐库', enName: 'music', path: 'music' },
-      { id: 54, authName: '热点聚合', enName: 'insight', path: 'insight' },
-      { id: 55, authName: 'GitHub Stars', enName: 'stars', path: 'stars' },
-      { id: 56, authName: '开源项目', enName: 'opensource', path: 'opensource' }
-    ]},
-    { id: 6, authName: '交流', enName: 'community', path: '', children: [
-      { id: 61, authName: '留言', enName: 'messages', path: 'messages' },
-      { id: 62, authName: '聊天室', enName: 'chat', path: 'chat/public', newTab: true },
-      { id: 63, authName: '私信', enName: 'private-messages', path: 'chat', newTab: true }
-    ]},
-    { id: 7, authName: '友链', enName: 'links', path: 'links' },
-    { id: 8, authName: '关于', enName: 'about', path: 'about' }
-  ]
-
-  const getMenuIcon = (id: number) => {
-    switch (id) {
-      case 1:
-        return <Home className="w-4 h-4" />
-      case 2:
-        return <Archive className="w-4 h-4" />
-      case 3:
-        return <Github className="w-4 h-4" />
-      case 31:
-        return <Github className="w-4 h-4" />
-      case 32:
-        return <Wrench className="w-4 h-4" />
-      case 33:
-        return <Gamepad2 className="w-4 h-4" />
-      case 34:
-        return <Code className="w-4 h-4" />
-      case 4:
-        return <FileText className="w-4 h-4" />
-      case 5:
-        return <Share2 className="w-4 h-4" />
-      case 51:
-        return <BookOpen className="w-4 h-4" />
-      case 52:
-        return <ImageIcon className="w-4 h-4" />
-      case 53:
-        return <Music className="w-4 h-4" />
-      case 54:
-        return <TrendingUp className="w-4 h-4" />
-      case 55:
-        return <Star className="w-4 h-4" />
-      case 56:
-        return <FolderGit2 className="w-4 h-4" />
-      case 6:
-        return <MessageCircle className="w-4 h-4" />
-      case 61:
-        return <MessageSquare className="w-4 h-4" />
-      case 62:
-        return <MessageCircle className="w-4 h-4" />
-      case 63:
-        return <Send className="w-4 h-4" />
-      case 7:
-        return <Link className="w-4 h-4" />
-      case 8:
-        return <UserCircle className="w-4 h-4" />
-      default:
-        return <User className="w-4 h-4" />
-    }
+  const getMenuIcon = (item: MenuItem) => {
+    const Icon = item.icon
+    return <Icon className="w-4 h-4" />
   }
 
   const fetchSearchResults = useCallback(async (query: string): Promise<SearchResult[]> => {
@@ -770,7 +669,7 @@ const Header: React.FC = () => {
           className="mt-12 flex justify-between items-center"
         ></div>
         <nav className="p-2">
-          {menuList.map(item => {
+          {MENU_ITEMS.map(item => {
             const hasChildren = !!item.children?.length
             const isExpanded = expandedMobileMenu === item.id
             return (
@@ -789,7 +688,7 @@ const Header: React.FC = () => {
                       : 'text-[rgb(var(--text))] hover:bg-[rgb(var(--hover))]'
                   }`}
                 >
-                  {getMenuIcon(item.id)}
+                  {getMenuIcon(item)}
                   <span className="ml-3 font-medium">{item.authName}</span>
                   {hasChildren && (
                     <ChevronDown className={`w-4 h-4 ml-auto transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`} />
@@ -819,7 +718,7 @@ const Header: React.FC = () => {
                                 : 'text-[rgb(var(--text-muted))] hover:bg-[rgb(var(--hover))] hover:text-[rgb(var(--text))]'
                             }`}
                           >
-                            {getMenuIcon(child.id)}
+                            {getMenuIcon(child)}
                             <span className="ml-3 font-medium">{child.authName}</span>
                           </motion.button>
                         )
@@ -891,7 +790,7 @@ const Header: React.FC = () => {
                 isTransparent ? '' : 'bg-[rgb(var(--card))]/20 border border-[rgb(var(--border))]/30'
               }`}
             >
-              {menuList.map(item => {
+              {MENU_ITEMS.map(item => {
                 const hasChildren = !!item.children?.length
                 const isActive = isMenuActive(item)
                 if (hasChildren) {
@@ -916,7 +815,7 @@ const Header: React.FC = () => {
                               : 'hover:bg-[rgb(var(--hover))] text-[rgb(var(--text))]'
                         } min-[1100px]:px-2.5 min-[1100px]:py-1.5 px-2 py-1.5 ${item.enName}`}
                       >
-                        {getMenuIcon(item.id)}
+                        {getMenuIcon(item)}
                         <span className="ml-1.5 font-medium text-sm hidden min-[1100px]:inline">{item.authName}</span>
                         <ChevronDown className="w-3 h-3 ml-0.5 hidden min-[1100px]:inline opacity-70" />
                       </button>
@@ -947,7 +846,7 @@ const Header: React.FC = () => {
                                     : 'text-[rgb(var(--text))] hover:bg-[rgb(var(--hover))]'
                               }`}
                             >
-                              {getMenuIcon(child.id)}
+                              {getMenuIcon(child)}
                               <span className="ml-2">{child.authName}</span>
                             </motion.button>
                           )
@@ -971,7 +870,7 @@ const Header: React.FC = () => {
                           : 'hover:bg-[rgb(var(--hover))] text-[rgb(var(--text))]'
                     } min-[1100px]:px-2.5 min-[1100px]:py-1.5 px-2 py-1.5 ${item.enName}`}
                   >
-                    {getMenuIcon(item.id)}
+                    {getMenuIcon(item)}
                     <span className="ml-1.5 font-medium text-sm hidden min-[1100px]:inline">{item.authName}</span>
                   </button>
                 )
