@@ -2004,3 +2004,19 @@ html.fonts-loading body * {
   --ifm-color-content-secondary: rgb(var(--text-muted));
   --ifm-link-color: rgb(var(--primary));
 }
+
+/* 管理后台侧栏细滚动条：颜色跟随主题 --border */
+.admin-sidebar-nav {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--border)) transparent;
+}
+.admin-sidebar-nav::-webkit-scrollbar {
+  width: 5px;
+}
+.admin-sidebar-nav::-webkit-scrollbar-track {
+  background: transparent;
+}
+.admin-sidebar-nav::-webkit-scrollbar-thumb {
+  background: rgb(var(--border));
+  border-radius: 9999px;
+}

@@ -36,6 +36,10 @@ export const EXTERNAL_LINKS = {
   docs: {
     href: 'https://docs.hanphone.cn',
     text: '技术文档站'
+  },
+  releases: {
+    href: 'https://github.com/HanphoneJan/hanphone-blog/releases',
+    text: '客户端下载'
   }
 } as const
 

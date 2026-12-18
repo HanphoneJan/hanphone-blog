@@ -126,6 +126,15 @@ web/src/
 | `/bookmarks` | bookmarks/page.tsx | 我的收藏（博客/随笔/文档；需登录；noIndex） |
 | `/sessions` | sessions/page.tsx | 登录设备（当前设备高亮、单个下线；需登录；noIndex） |
 
+### 认证路由 (app/(auth)/)
+
+| 路由 | 文件 | 说明 |
+|------|------|------|
+| `/login` | login/page.tsx | 独立登录页（复用 `LoginForm` 的 `mode="page"` 双态）；支持 `?next=` 登录后回跳，noIndex |
+| `/register` | register/page.tsx | 独立注册页（复用 `RegisterForm` 的 `mode="page"` 双态）；支持 `?next=`，noIndex |
+
+> 主站 Header 里的登录/注册弹窗仍复用同一对表单组件的默认 `mode="modal"`；后台 401 跳 `/login?next=...`，`/admin/*` 由 `AdminGuard` 在客户端校验登录态（等 `UserContext.authReady` 后判断，避免刷新时误踢）。
+
 ### 管理后台 (app/admin/)
 
 | 路由 | 文件 | 说明 |

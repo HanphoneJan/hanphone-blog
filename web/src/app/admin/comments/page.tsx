@@ -7,7 +7,7 @@ import Link from 'next/link'
 import { ENDPOINTS } from '@/lib/api'
 import apiClient from '@/lib/utils'
 import { showAlert } from '@/lib/Alert'
-import {  ASSETS , API_CODE } from '@/lib/constants'
+import {  ASSETS , API_CODE, ROUTES } from '@/lib/constants'
 import { ADMIN_COMMENT_LABELS } from '@/lib/labels'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { SkeletonBlock } from '@/components/shared/Skeleton'
@@ -370,7 +370,7 @@ export default function CommentsPage() {
                                   <>
                                     <span>回复了</span>
                                     <Link
-                                      href={`/blogInfo?id=${row.comment!.blog.id}`}
+                                      href={ROUTES.BLOG_DETAIL(row.comment!.blog.id)}
                                       className="text-[rgb(var(--primary))] hover:underline ml-1 max-w-[200px] truncate"
                                     >
                                       {row.comment!.blog.title}

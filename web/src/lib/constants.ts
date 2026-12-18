@@ -447,7 +447,9 @@ export const ROUTES = {
 export const ASSETS = {
   DEFAULT_AVATAR: '/default-avatar.png',
   BACKGROUND_WEBP: '/background.webp',
-  BACKGROUND_JPEG: '/background.jpeg'
+  BACKGROUND_JPEG: '/background.jpeg',
+  /** 站点图标（PWA 192px），后台侧栏品牌区使用 */
+  LOGO: '/icon-192x192.png'
 } as const
 
 // ==================== 页脚/联系信息 ====================
@@ -468,7 +470,9 @@ export const FOOTER_CONFIG = {
   ICP_URL: process.env.NEXT_PUBLIC_FOOTER_ICP_URL || 'https://beian.miit.gov.cn/',
   ICP_NUMBER: process.env.NEXT_PUBLIC_FOOTER_ICP_NUMBER || '粤ICP备2024325722号-2',
   PSB_URL: process.env.NEXT_PUBLIC_FOOTER_PSB_URL || 'https://beian.mps.gov.cn/#/query/webSearch?code=44128302000378',
-  PSB_NUMBER: process.env.NEXT_PUBLIC_FOOTER_PSB_NUMBER || '粤公网安备44128302000378号'
+  PSB_NUMBER: process.env.NEXT_PUBLIC_FOOTER_PSB_NUMBER || '粤公网安备44128302000378号',
+  /** 仓库 Releases 页（客户端下载与版本说明） */
+  RELEASES: 'https://github.com/HanphoneJan/hanphone-blog/releases'
 } as const
 
 // ==================== 分页配置 ====================

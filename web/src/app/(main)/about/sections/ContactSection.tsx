@@ -2,7 +2,7 @@
 
 import { motion, useInView } from 'framer-motion'
 import { useRef } from 'react'
-import { MessageCircle, BookImage, ExternalLink } from 'lucide-react'
+import { MessageCircle, BookImage, ExternalLink, Download } from 'lucide-react'
 import Link from 'next/link'
 
 interface ContactSectionProps {
@@ -20,7 +20,12 @@ export default function ContactSection({ externalLinks, internalLinks }: Contact
   const items = [
     ...(internalLinks.atlas ? [{ icon: <BookImage className="w-4 h-4" />, label: internalLinks.atlas.text, href: internalLinks.atlas.href, external: false }] : []),
     ...(internalLinks.privateChat ? [{ icon: <MessageCircle className="w-4 h-4" />, label: internalLinks.privateChat.text, href: internalLinks.privateChat.href, external: false }] : []),
-    ...(externalLinks ? Object.entries(externalLinks).map(([, v]) => ({ icon: <ExternalLink className="w-4 h-4" />, label: v.text, href: v.href, external: true })) : []),
+    ...(externalLinks ? Object.entries(externalLinks).map(([key, v]) => ({
+      icon: key === 'releases' ? <Download className="w-4 h-4" /> : <ExternalLink className="w-4 h-4" />,
+      label: v.text,
+      href: v.href,
+      external: true
+    })) : []),
   ]
 
   const containerVariants = {

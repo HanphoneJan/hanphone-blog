@@ -54,7 +54,7 @@ apiClient.interceptors.response.use(
     if (status === 401) {
       clearLocalAuth()
       if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) {
-        window.location.href = '/login'
+        window.location.href = '/login?next=' + encodeURIComponent(window.location.pathname + window.location.search)
       }
     }
     return Promise.reject(error)

@@ -23,6 +23,8 @@ export interface ImageFieldProps {
   disabled?: boolean
   /** 上传按钮文案 */
   uploadText?: string
+  /** 隐藏右侧独立上传按钮（圆形预览本身可点击，适合头像小图） */
+  hideUploadButton?: boolean
   /** URL 输入框占位 */
   placeholder?: string
   /** 输入框下方的说明文字 */
@@ -51,6 +53,7 @@ export function ImageField({
   accept = 'image/*',
   disabled = false,
   uploadText = '上传图片',
+  hideUploadButton = false,
   placeholder = '或粘贴图片地址，如 https://example.com/a.jpg',
   hint,
   className = '',
@@ -214,24 +217,26 @@ export function ImageField({
         </div>
 
         <div className="min-w-[180px] flex-1 space-y-2">
-          <button
-            type="button"
-            onClick={handlePick}
-            disabled={disabled || busy}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[rgb(var(--muted))]/60 px-3 py-2 text-sm text-[rgb(var(--text))] transition-all hover:bg-[rgb(var(--muted))] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {busy ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                {uploader ? '上传中…' : `上传中… ${progress}%`}
-              </>
-            ) : (
-              <>
-                <Upload className="h-4 w-4" />
-                {uploadText}
-              </>
-            )}
-          </button>
+          {!hideUploadButton && (
+            <button
+              type="button"
+              onClick={handlePick}
+              disabled={disabled || busy}
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[rgb(var(--muted))]/60 px-3 py-2 text-sm text-[rgb(var(--text))] transition-all hover:bg-[rgb(var(--muted))] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {busy ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  {uploader ? '上传中…' : `上传中… ${progress}%`}
+                </>
+              ) : (
+                <>
+                  <Upload className="h-4 w-4" />
+                  {uploadText}
+                </>
+              )}
+            </button>
+          )}
 
           <div className="relative">
             <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[rgb(var(--text-muted))]" />

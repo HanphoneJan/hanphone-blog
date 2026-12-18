@@ -13,6 +13,7 @@ import {
   resolveLoadingState
 } from '@/components/shared/SkeletonMode'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
+import { ROUTES } from '@/lib/constants'
 import type { Blog, Type } from '../types'
 
 interface BlogTableProps {
@@ -110,7 +111,7 @@ function BlogRow({
               blog ? (
                 <>
                   <Link
-                    href={`/blogInfo?id=${blog.id}`}
+                    href={ROUTES.BLOG_DETAIL(blog.id)}
                     className="transition-colors font-medium text-sm text-[rgb(var(--primary))] hover:text-[rgb(var(--primary-hover))] dark:text-[rgb(var(--primary))] dark:hover:text-[rgb(var(--primary-hover))]"
                   >
                     {blog.title}

@@ -24,6 +24,7 @@ interface UserInfo {
 interface UserContextType {
   userInfo: UserInfo | null
   token: string | null
+  authReady: boolean // 登录态已从 localStorage 恢复完成（含过期分支）
   expire: string | null // 新增expire字段
   administrator: boolean
   loginFormVisiable: boolean
@@ -48,6 +49,7 @@ interface UserContextType {
 const UserContext = createContext<UserContextType>({
   userInfo: null,
   token: null,
+  authReady: false,
   expire: null, // 初始化expire默认值
   administrator: false,
   loginFormVisiable: false,
@@ -73,13 +75,25 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const pathname = usePathname()
 
   // 状态初始化
-  const [userInfo, setUserInfo] = useState<UserInfo | null>(null)
+  const [userInfo, setUserInfoState] = useState<UserInfo | null>(null)
   const [token, setToken] = useState<string | null>(null)
+  const [authReady, setAuthReady] = useState(false)
   const [expire, setExpire] = useState<string | null>(null) // 新增expire状态
   const [administrator, setAdministrator] = useState<boolean>(false)
   const [loginFormVisiable, setLoginFormVisiable] = useState<boolean>(false)
   const [registorFormVisiable, setRegistorFormVisiable] = useState<boolean>(false)
   const [pageName, setPageName] = useState<string>('index')
+
+  /**
+   * 统一写入用户信息并同步管理员标记。
+   * 之前用独立 useEffect 监听 userInfo 再 setAdministrator：挂载时该 effect 会先以初始
+   * userInfo=null 执行一次 setAdministrator(false)，覆盖 localStorage 恢复出的管理员状态，
+   * 导致 AdminGuard 误把管理员跳去 /error。改为在写入入口里同步计算。
+   */
+  const setUserInfo = (info: UserInfo | null) => {
+    setUserInfoState(info)
+    setAdministrator(!!info && info.type === USER_TYPE.ADMIN_STRING)
+  }
 
   // 检查token是否过期的辅助函数
   const isTokenExpired = (expireTime: string | null): boolean => {
@@ -142,17 +156,11 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       localStorage.removeItem(STORAGE_KEYS.USER_INFO)
       localStorage.removeItem(STORAGE_KEYS.TOKEN)
       localStorage.removeItem(STORAGE_KEYS.EXPIRE)
+    } finally {
+      // 无论命中过期分支、正常恢复还是解析失败，都标记登录态读取完成
+      setAuthReady(true)
     }
   }, [])
-
-  // 监听用户信息变化，自动更新管理员状态
-  useEffect(() => {
-    if (userInfo) {
-      setAdministrator(userInfo.type === USER_TYPE.ADMIN_STRING)
-    } else {
-      setAdministrator(false)
-    }
-  }, [userInfo])
 
   // 监听expire变化，同步到localStorage
   useEffect(() => {
@@ -258,6 +266,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       value={{
         userInfo,
         token,
+        authReady,
         expire, // 提供expire字段
         administrator,
         loginFormVisiable,

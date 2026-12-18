@@ -5,7 +5,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faGithub, faBilibili } from '@fortawesome/free-brands-svg-icons'
-import { Mail, Eye, Clock, Rss } from 'lucide-react'
+import { Mail, Eye, Clock, Rss, Download } from 'lucide-react'
 import { ENDPOINTS } from '@/lib/api'
 import apiClient from '@/lib/utils'
 import { useTheme } from '@/contexts/ThemeProvider'
@@ -247,6 +247,16 @@ const Footer: React.FC = () => {
             {FOOTER_LABELS.COPYRIGHT(new Date().getFullYear())}
           </p>
           <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-[rgb(var(--text-muted))]">
+            <a
+              href={FOOTER_CONFIG.RELEASES}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="客户端下载 · GitHub Releases"
+              className="inline-flex items-center gap-1 transition-colors duration-300 hover:text-[rgb(var(--primary))]"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              {FOOTER_LABELS.RELEASES}
+            </a>
             <Link href={ROUTES.TERMS} className="transition-colors duration-300 hover:text-[rgb(var(--primary))]">
               {FOOTER_LABELS.TERMS}
             </Link>

@@ -7,6 +7,7 @@ import { TagManager } from './TagManager'
 import { formatDate } from '../utils/blogHelpers'
 import { SkeletonBlock } from '@/components/shared/Skeleton'
 import { SkeletonSlot } from '@/components/shared/SkeletonMode'
+import { ROUTES } from '@/lib/constants'
 import type { Blog } from '../types'
 
 interface BlogCardProps {
@@ -63,7 +64,7 @@ export function BlogCard({
             {() =>
               blog ? (
                 <Link
-                  href={`/blogInfo?id=${blog.id}`}
+                  href={ROUTES.BLOG_DETAIL(blog.id)}
                   className="transition-colors font-medium text-base block truncate text-[rgb(var(--primary))] hover:text-[rgb(var(--primary-hover))] dark:text-[rgb(var(--primary))] dark:hover:text-[rgb(var(--primary-hover))]"
                 >
                   {blog.title}

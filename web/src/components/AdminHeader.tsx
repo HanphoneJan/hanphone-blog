@@ -10,6 +10,8 @@ import {
   Loader2,
   Menu,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Sun,
   X,
   Zap
@@ -54,16 +56,76 @@ function NavItemInner({ active, icon, label, isCollapse, isMobileView, onPending
   return (
     <>
       <span
-        className={`inline-flex items-center justify-center ${
-          isCollapse && !isMobileView ? 'mx-auto' : ''
-        } ${active ? 'text-white' : 'text-[rgb(var(--primary))]'}`}
+        className={`inline-flex shrink-0 items-center justify-center transition-colors group-hover:text-[rgb(var(--primary))] ${
+          active ? 'text-[rgb(var(--primary))]' : 'text-[rgb(var(--primary)/0.8)]'
+        }`}
       >
-        {pending ? <Loader2 size={20} className="animate-spin" /> : icon}
+        {pending ? <Loader2 size={18} className="animate-spin" /> : icon}
       </span>
       {(!isCollapse || isMobileView) && (
-        <span className={`ml-3 ${isMobileView ? 'font-medium' : ''}`}>{label}</span>
+        <span className="truncate">{label}</span>
       )}
     </>
+  )
+}
+
+interface ThemeToggleButtonProps {
+  theme: string
+  animate: boolean
+  onToggle: () => void
+}
+
+/** 主题切换按钮提到组件外部，避免 AdminHeader 每次渲染都重挂载导致焦点丢失 */
+const ThemeToggleButton: React.FC<ThemeToggleButtonProps> = ({ theme, animate, onToggle }) => {
+  const getThemeIcon = () => {
+    switch (theme) {
+      case 'light':
+        return <Sun className="h-5 w-5 text-yellow-500" />
+      case 'dark':
+        return <Moon className="h-5 w-5 text-blue-300" />
+      case 'macaron':
+        return <Heart className="h-5 w-5 text-pink-400" />
+      case 'cyber':
+        return <Zap className="h-5 w-5 text-cyan-400" />
+      default:
+        return <Sun className="h-5 w-5 text-yellow-500" />
+    }
+  }
+
+  const getThemeLabel = () => {
+    switch (theme) {
+      case 'light':
+        return '当前：浅色模式'
+      case 'dark':
+        return '当前：深色模式'
+      case 'macaron':
+        return '当前：马卡龙主题'
+      case 'cyber':
+        return '当前：赛博朋克主题'
+      default:
+        return '切换主题'
+    }
+  }
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={onToggle}
+        className="relative z-10 p-2 rounded-full bg-[rgb(var(--card))] hover:bg-[rgb(var(--hover))] transition-colors"
+        aria-label={getThemeLabel()}
+        title={getThemeLabel()}
+      >
+        {getThemeIcon()}
+      </button>
+      {/* 放射遮罩必须 pointer-events-none，否则 500ms 动画期间会吞掉全屏点击 */}
+      <div
+        aria-hidden="true"
+        className={`fixed inset-0 rounded-full z-100 pointer-events-none transition-all duration-500 ease-out ${
+          animate ? 'opacity-100 scale-200' : 'opacity-0 scale-0'
+        }`}
+      />
+    </div>
   )
 }
 
@@ -75,7 +137,10 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({ children }) => {  const route
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   // 新增状态管理客户端hydration后的视图判断
   const [isClientHydrated, setIsClientHydrated] = useState(false)
-  const [expandedMobileGroups, setExpandedMobileGroups] = useState<Set<AdminNavGroupKey>>(new Set())
+  // 分组默认全部展开；桌面与移动端共用同一份折叠状态
+  const [expandedGroups, setExpandedGroups] = useState<Set<AdminNavGroupKey>>(
+    () => new Set(ADMIN_NAV_GROUPS.map(group => group.key))
+  )
   // 新增：控制主题切换放射动画的状态
   const [animateThemeToggle, setAnimateThemeToggle] = useState(false)
 
@@ -99,7 +164,7 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({ children }) => {  const route
     setNavPending(false)
   }, [pathname])
 
-  const { userInfo, onLogout } = useUser()
+  const { userInfo, token, onLogout } = useUser()
   const { theme, toggleTheme } = useTheme()
 
   // 计算下拉框位置
@@ -123,16 +188,13 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({ children }) => {  const route
     return isCollapse ? '64px' : '208px'
   }
 
-  const toggleMobileGroup = (key: AdminNavGroupKey) => {
-    setExpandedMobileGroups(prev => (prev.has(key) ? new Set() : new Set([key])))
-  }
-
-  const toggleMenu = () => {
-    if (isMobileView) {
-      setIsMobileMenuOpen(!isMobileMenuOpen)
-    } else {
-      setIsCollapse(!isCollapse)
-    }
+  const toggleGroup = (key: AdminNavGroupKey) => {
+    setExpandedGroups(prev => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
   }
 
   const closeMobileMenu = () => {
@@ -147,25 +209,30 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({ children }) => {  const route
     router.push(ROUTES.HOME)
   }
 
+  // 未登录用户从头像菜单进入登录页，登录后可回到当前后台路径
+  const goToLogin = () => {
+    setShowUserOptions(false)
+    closeMobileMenu()
+    router.push('/login?next=' + encodeURIComponent(pathname))
+  }
+
   const screenAdapter = () => {
     const newWidth = window.innerWidth
     setScreenWidth(newWidth)
-    // 在大屏幕上自动展开菜单
-    if (newWidth > 768 && isCollapse) {
-      setIsCollapse(false)
-    }
-    // 在小屏幕上自动关闭移动菜单
+    // 用 setState 的函数式更新，避免空依赖 effect 里闭包捕获到旧的 isCollapse
     if (newWidth > 768) {
+      setIsCollapse(false)
       setIsMobileMenuOpen(false)
     }
   }
 
-  // 移动端手风琴默认只展开当前页面所在分组
+  // 切换路由时确保当前分组是展开的；不影响用户手动折叠的其它分组
   useEffect(() => {
     const activeGroup = findActiveAdminGroupKey(pathname)
-    if (activeGroup) {
-      setExpandedMobileGroups(new Set([activeGroup]))
-    }
+    if (!activeGroup) return
+    setExpandedGroups(prev =>
+      prev.has(activeGroup) ? prev : new Set(prev).add(activeGroup)
+    )
   }, [pathname])
 
   // 点击页面其他区域关闭下拉框
@@ -206,15 +273,11 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({ children }) => {  const route
     }
   }, [])
 
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      setScreenWidth(window.innerWidth)
-    }
-  }, [])
-
   // 仅在客户端hydration完成后才计算视图类型
   const isMobileView = isClientHydrated && screenWidth <= 768
   const isTabletView = isClientHydrated && screenWidth > 768 && screenWidth <= 1024
+  // 桌面端收起成 64px 图标条
+  const isIconBar = isCollapse && !isMobileView
 
   // 获取下拉框位置（仅在下拉框打开时计算，避免每次渲染同步读取布局）
   const dropdownPosition = useMemo(
@@ -222,85 +285,27 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({ children }) => {  const route
     [showUserOptions]
   )
 
-    // 带放射动画的主题切换按钮
-    const ThemeToggleButton = () => {
-      // 点击触发：先开启动画，再切换主题，动画结束后重置状态
-      const handleToggleTheme = () => {
-        setAnimateThemeToggle(true)
-        toggleTheme()
-        // 动画时长 500ms，结束后重置状态避免残留
-        setTimeout(() => setAnimateThemeToggle(false), TIME.LONG_PRESS_DURATION)
-      }
-
-      // 根据主题返回对应的图标和 aria-label
-      const getThemeIcon = () => {
-        switch (theme) {
-          case 'light':
-            return <Sun className="h-5 w-5 text-yellow-500" />
-          case 'dark':
-            return <Moon className="h-5 w-5 text-blue-300" />
-          case 'macaron':
-            return <Heart className="h-5 w-5 text-pink-400" />
-          case 'cyber':
-            return <Zap className="h-5 w-5 text-cyan-400" />
-          default:
-            return <Sun className="h-5 w-5 text-yellow-500" />
-        }
-      }
-
-      const getThemeLabel = () => {
-        switch (theme) {
-          case 'light':
-            return '当前：浅色模式'
-          case 'dark':
-            return '当前：深色模式'
-          case 'macaron':
-            return '当前：马卡龙主题'
-          case 'cyber':
-            return '当前：赛博朋克主题'
-          default:
-            return '切换主题'
-        }
-      }
-
-      return (
-        // 外层容器：相对定位，承载绝对定位的渐变遮罩
-        <div className="relative">
-          {/* 原有主题切换按钮：z-index 10 确保在遮罩上方，不被遮挡 */}
-          <button
-            onClick={handleToggleTheme}
-            className="relative z-10 p-2 rounded-full bg-[rgb(var(--card))] hover:bg-[rgb(var(--hover))] transition-colors"
-            aria-label={getThemeLabel()}
-            title={getThemeLabel()}
-          >
-            {getThemeIcon()}
-          </button>
-
-          {/* 放射渐变遮罩：绝对定位，以按钮为中心扩散 */}
-          <div
-            className={`fixed inset-0 rounded-full z-100 transition-all duration-500 ease-out ${
-              animateThemeToggle
-                ? 'opacity-100 scale-200' // 动画激活：淡入+放大（从中心扩散）
-                : 'opacity-0 scale-0' // 默认状态：隐藏+缩小到中心
-            }`}
-          />
-        </div>
-      )
-    }
+  // 点击触发：先开启动画，再切换主题，动画结束后重置状态
+  const handleThemeToggle = () => {
+    setAnimateThemeToggle(true)
+    toggleTheme()
+    setTimeout(() => setAnimateThemeToggle(false), TIME.LONG_PRESS_DURATION)
+  }
 
   return (
-    <div className="flex w-full h-screen bg-[rgb(var(--bg))] overflow-hidden">
+    <div className="flex w-full h-screen h-dvh bg-[rgb(var(--bg))] overflow-hidden">
       {/* 顶部导航进度条：点击导航、路由切换进行中时立即显示 */}
       <div id="global-loading-bar" className={navPending ? 'active' : ''} aria-hidden="true" />
       <aside
-        className={`z-50 bg-[rgb(var(--bg))] backdrop-blur-sm text-[rgb(var(--text))] transition-all duration-300 shrink-0 border-r border-[rgb(var(--border))] ${
+        className={`z-50 flex shrink-0 flex-col overflow-hidden border-r border-[rgb(var(--border))] bg-[rgb(var(--card))] text-[rgb(var(--text))] backdrop-blur-sm transition-all duration-300 ${
           isMobileView
-            ? 'fixed top-16 left-0 h-[calc(100vh-4rem)] z-45 transform transition-transform duration-300'
+            ? 'fixed left-0 top-14 z-45 h-[calc(100vh-3.5rem)] transform transition-transform duration-300'
             : ''
         }`}
         style={{
           width: isMobileView ? '240px' : calculateWidth(),
-          minHeight: isMobileView ? 'auto' : '100vh',
+          // 移动端用 dvh 升级固定高度，桌面端由外层 flex 拉伸撑满，无需 minHeight
+          height: isMobileView ? 'calc(100dvh - 3.5rem)' : undefined,
           transform: isMobileView
             ? isMobileMenuOpen
               ? 'translateX(0)'
@@ -308,77 +313,135 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({ children }) => {  const route
             : 'none'
         }}
       >
-        <nav
-          className={`${
-            isMobileView
-              ? 'w-full h-full bg-[rgb(var(--card))] border border-[rgb(var(--border))] overflow-y-auto'
-              : 'h-full'
+        {/* 侧栏品牌区 + 桌面收起/展开按钮 */}
+        <div
+          className={`flex shrink-0 items-center gap-2.5 border-b border-[rgb(var(--border))] py-3 ${
+            isIconBar ? 'justify-center px-0' : 'px-3'
           }`}
         >
-          <div className="py-4">
+          {!isIconBar && (
+            <>
+              <span className="relative h-8 w-8 shrink-0 overflow-hidden rounded-lg border border-[rgb(var(--border))] bg-white">
+                <Image
+                  src={ASSETS.LOGO}
+                  alt="云林有风"
+                  fill
+                  sizes="32px"
+                  className="object-cover"
+                />
+              </span>
+              <div className="min-w-0 flex-1 leading-tight">
+                <p className="truncate text-[13px] font-semibold text-[rgb(var(--text))]">云林有风</p>
+                <p className="truncate text-[11px] text-[rgb(var(--text-muted))]">管理后台</p>
+              </div>
+            </>
+          )}
+          {!isMobileView && (
+            <button
+              type="button"
+              onClick={() => setIsCollapse(prev => !prev)}
+              aria-label={isCollapse ? '展开侧栏' : '收起侧栏'}
+              aria-expanded={!isCollapse}
+              title={isCollapse ? '展开侧栏' : '收起侧栏'}
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[rgb(var(--text-muted))] transition-colors hover:bg-[rgb(var(--hover))] hover:text-[rgb(var(--primary))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--primary))]"
+            >
+              {isCollapse ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+            </button>
+          )}
+        </div>
+
+        <nav
+          className={`admin-sidebar-nav ${
+            isMobileView
+              ? 'h-full w-full overflow-y-auto'
+              : 'min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]'
+          }`}
+        >
+          <div className="py-3">
             {ADMIN_NAV_GROUPS.map((group, groupIndex) => {
               const activeGroup = group.items.some(item => isAdminNavItemActive(item, pathname))
-              const mobileExpanded = expandedMobileGroups.has(group.key)
-              const showItems = !isMobileView || mobileExpanded
+              const expanded = expandedGroups.has(group.key)
+              // 侧栏收成图标条时必须显示全部图标，否则被折叠分组会整组消失
+              const showItems = isIconBar ? true : expanded
 
               return (
                 <div key={group.key}>
-                  {/* 桌面端：展开显示分组标题，收起只保留分组分隔线 */}
+                  {/* 桌面端：分组标题可点击折叠/展开；侧栏收起时只保留分隔线 */}
                   {!isMobileView && !isCollapse && (
-                    <div
-                      className={`px-4 pb-1 text-[11px] font-medium tracking-wider text-[rgb(var(--text-muted))] ${
-                        groupIndex === 0 ? 'pt-0' : 'pt-4'
+                    <button
+                      type="button"
+                      onClick={() => toggleGroup(group.key)}
+                      aria-expanded={expanded}
+                      className={`group mx-2 flex w-[calc(100%-1rem)] items-center justify-between rounded-lg px-3 pb-1.5 text-xs font-semibold tracking-wider text-[rgb(var(--text-muted))] transition-colors hover:text-[rgb(var(--primary))] ${
+                        groupIndex === 0 ? 'pt-1' : 'pt-4'
                       }`}
                     >
-                      {group.label}
-                    </div>
+                      <span>{group.label}</span>
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 shrink-0 opacity-55 transition-all duration-200 group-hover:opacity-100 ${
+                          expanded ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
                   )}
                   {!isMobileView && isCollapse && groupIndex > 0 && (
                     <div className="mx-3 my-2 border-t border-[rgb(var(--border))]" />
                   )}
 
-                  {/* 移动端：分组手风琴，只展开一个分组 */}
+                  {/* 移动端：分组标题同样可独立折叠/展开 */}
                   {isMobileView && (
                     <button
                       type="button"
-                      onClick={() => toggleMobileGroup(group.key)}
-                      aria-expanded={mobileExpanded}
-                      className={`mx-2 mt-1 flex w-[calc(100%-1rem)] items-center justify-between rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
+                      onClick={() => toggleGroup(group.key)}
+                      aria-expanded={expanded}
+                      className={`group mx-2 mt-1 flex w-[calc(100%-1rem)] items-center justify-between rounded-lg px-3 py-2 text-xs font-semibold tracking-wider transition-colors ${
                         activeGroup
                           ? 'text-[rgb(var(--primary))]'
-                          : 'text-[rgb(var(--text-muted))] hover:bg-[rgb(var(--hover))]'
+                          : 'text-[rgb(var(--text-muted))] hover:text-[rgb(var(--primary))]'
                       }`}
                     >
                       <span>{group.label}</span>
                       <ChevronDown
-                        className={`h-4 w-4 transition-transform duration-200 ${
-                          mobileExpanded ? 'rotate-180' : ''
+                        className={`h-3.5 w-3.5 shrink-0 opacity-55 transition-all duration-200 group-hover:opacity-100 ${
+                          expanded ? 'rotate-180' : ''
                         }`}
                       />
                     </button>
                   )}
 
                   {showItems && (
-                    <ul className={isMobileView ? 'pb-1' : ''}>
+                    <ul className={`${isMobileView ? 'pb-1' : ''} mt-0.5 space-y-0.5 px-2`}>
                       {group.items.map(item => {
                         const active = isAdminNavItemActive(item, pathname)
                         const Icon = item.icon
                         return (
-                          <li key={item.key} className="mx-2">
+                          <li key={item.key}>
                             <Link
                               href={item.href}
                               prefetch
                               title={item.label}
+                              aria-current={active ? 'page' : undefined}
                               onClick={closeMobileMenu}
-                              className={`flex items-center py-3 px-4 rounded-lg transition-all duration-300 ${
+                              className={`group relative flex items-center rounded-xl text-sm transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--primary))] ${
+                                isIconBar
+                                  ? 'mx-auto h-10 w-10 justify-center px-0'
+                                  : 'h-11 gap-3 px-3'
+                              } ${
                                 active
-                                  ? 'bg-[rgb(var(--primary))] text-white'
-                                  : 'text-[rgb(var(--text))] hover:bg-[rgb(var(--hover))]'
+                                  ? 'bg-[rgb(var(--primary)/0.1)] font-semibold text-[rgb(var(--primary))]'
+                                  : 'font-medium text-[rgb(var(--text))] hover:bg-[rgb(var(--hover))]'
                               }`}
                             >
+                              {/* 激活项左侧强调条（非图标条态） */}
+                              {active && !isIconBar && (
+                                <span
+                                  aria-hidden="true"
+                                  className="absolute -left-2 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-[rgb(var(--primary))]"
+                                />
+                              )}
                               <NavItemInner
                                 active={active}
-                                icon={<Icon size={20} />}
+                                icon={<Icon size={18} />}
                                 label={item.label}
                                 isCollapse={isCollapse}
                                 isMobileView={isMobileView}
@@ -398,34 +461,36 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({ children }) => {  const route
       </aside>
 
       <div className="flex-1 flex flex-col overflow-hidden">
-        <header className="bg-[rgb(var(--bg))] backdrop-blur-sm text-[rgb(var(--text))] h-14 flex items-center justify-between px-4 sm:px-6 z-20">
-          <div
-            className="cursor-pointer text-[rgb(var(--primary))] font-bold tracking-widest transition-colors hover:text-[rgb(var(--primary)/0.8)] p-2"
-            onClick={toggleMenu}
-            aria-label={isMobileMenuOpen ? '关闭菜单' : '打开菜单'}
-          >
-            {isMobileView ? (
-              isMobileMenuOpen ? (
-                <X size={24} />
-              ) : (
-                <Menu size={24} />
-              )
-            ) : (
-              <span>|||</span>
+        <header className="bg-[rgb(var(--bg))] backdrop-blur-sm text-[rgb(var(--text))] h-14 z-20 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 sm:px-6">
+          <div className="flex items-center justify-self-start">
+            {isMobileView && (
+              <button
+                type="button"
+                onClick={() => setIsMobileMenuOpen(prev => !prev)}
+                aria-label={isMobileMenuOpen ? '关闭菜单' : '打开菜单'}
+                aria-expanded={isMobileMenuOpen}
+                className="grid h-9 w-9 place-items-center rounded-lg text-[rgb(var(--primary))] transition-colors hover:bg-[rgb(var(--hover))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--primary))]"
+              >
+                {isMobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
+              </button>
             )}
           </div>
 
           <div
-            className={`font-semibold text-[rgb(var(--primary))] truncate ${
-              isMobileView ? 'text-base' : isTabletView ? 'text-lg' : 'text-xl'
+            className={`justify-self-center truncate font-semibold text-[rgb(var(--primary))] ${
+              isMobileView ? 'max-w-[55vw] text-base' : isTabletView ? 'text-lg' : 'text-xl'
             }`}
           >
             博客后台管理系统
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 justify-self-end">
             {/* 主题切换按钮 */}
-            <ThemeToggleButton />
+            <ThemeToggleButton
+              theme={theme}
+              animate={animateThemeToggle}
+              onToggle={handleThemeToggle}
+            />
             
             <div
               ref={avatarRef}
@@ -472,15 +537,24 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({ children }) => {  const route
               >
                 返回首页
               </div>
-              <div
-                className="px-4 py-2 text-sm text-[rgb(var(--text))] hover:bg-[rgb(var(--hover))] cursor-pointer transition-colors"
-                onClick={() => {
-                  onLogout()
-                  setShowUserOptions(false)
-                }}
-              >
-                退出登录
-              </div>
+              {token ? (
+                <div
+                  className="px-4 py-2 text-sm text-[rgb(var(--text))] hover:bg-[rgb(var(--hover))] cursor-pointer transition-colors"
+                  onClick={() => {
+                    onLogout()
+                    setShowUserOptions(false)
+                  }}
+                >
+                  退出登录
+                </div>
+              ) : (
+                <div
+                  className="px-4 py-2 text-sm text-[rgb(var(--text))] hover:bg-[rgb(var(--hover))] cursor-pointer transition-colors"
+                  onClick={goToLogin}
+                >
+                  登录
+                </div>
+              )}
             </div>,
             document.body // 挂载到body元素
           )}

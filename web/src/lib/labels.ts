@@ -122,6 +122,7 @@ export const FOOTER_LABELS = {
   TERMS: '用户协议',
   PRIVACY: '隐私条款',
   ICP_PREFIX: '备案号：',
+  RELEASES: '客户端下载',
   COPYRIGHT: (year: number) => `© ${year} By Hanphone. All rights reserved.`
 } as const
 
