@@ -182,6 +182,70 @@ class OidcControllerTest {
         assertEquals("invalid_grant", replay.getBody().get("error"));
     }
 
+
+    @Test
+    void additionalClientHasIsolatedRedirectsAndAudience() throws Exception {
+        String hubClient = "knowledge-hub";
+        String hubSecret = "unit-test-hub-secret-0123456789";
+        String hubRedirect = "https://memory.hanphone.cn/api/v1/auth/oidc/callback";
+        OidcController multi = new OidcController(
+                userService, throttle, keyService,
+                ISSUER, CLIENT_ID, CLIENT_SECRET, REDIRECT_URI,
+                300, 300, 43200, "/api/oidc", true,
+                "unit-test-token-secret-0123456789abcdef",
+                hubClient + "|" + hubSecret + "|" + hubRedirect);
+
+        // knowledge-hub 可以用自己的 redirect_uri；不能借用另一个客户端的回调
+        assertEquals(200, multi.authorizeGet(authGet(baseParams(hubClient, hubRedirect)), null)
+                .getStatusCode().value());
+        assertEquals(400, multi.authorizeGet(authGet(baseParams(hubClient, REDIRECT_URI)), null)
+                .getStatusCode().value());
+        assertEquals(400, multi.authorizeGet(authGet(baseParams(CLIENT_ID, hubRedirect)), null)
+                .getStatusCode().value());
+
+        when(userService.checkUser("admin", "pw", true)).thenReturn(admin);
+        MockHttpServletRequest post = authPost(baseParams(hubClient, hubRedirect));
+        post.addParameter("username", "admin");
+        post.addParameter("password", "pw");
+        ResponseEntity<String> login = multi.authorizePost(post, null);
+        assertEquals(302, login.getStatusCode().value());
+        String location = login.getHeaders().getFirst("Location");
+        assertNotNull(location);
+        assertTrue(location.startsWith(hubRedirect + "?code="));
+        String code = location.substring(location.indexOf("code=") + 5, location.indexOf("&state="));
+
+        // 先用一个独立授权码验证「别的客户端拿到的 code 不能兑换」（该尝试会消费掉 code）
+        MockHttpServletRequest post2 = authPost(baseParams(hubClient, hubRedirect));
+        post2.addParameter("username", "admin");
+        post2.addParameter("password", "pw");
+        ResponseEntity<String> login2 = multi.authorizePost(post2, null);
+        String location2 = login2.getHeaders().getFirst("Location");
+        assertNotNull(location2);
+        String code2 = location2.substring(location2.indexOf("code=") + 5, location2.indexOf("&state="));
+        Map<String, String> wrongForm = new LinkedHashMap<>();
+        wrongForm.put("grant_type", "authorization_code");
+        wrongForm.put("code", code2);
+        wrongForm.put("redirect_uri", hubRedirect);
+        wrongForm.put("code_verifier", VERIFIER);
+        String hubBasic = "Basic " + Base64.getEncoder().encodeToString((hubClient + ":" + hubSecret)
+                .getBytes(StandardCharsets.UTF_8));
+        String otherBasic = "Basic " + Base64.getEncoder().encodeToString((CLIENT_ID + ":" + CLIENT_SECRET)
+                .getBytes(StandardCharsets.UTF_8));
+        assertEquals(400, multi.token(wrongForm, otherBasic).getStatusCode().value());
+
+        Map<String, String> form = new LinkedHashMap<>();
+        form.put("grant_type", "authorization_code");
+        form.put("code", code);
+        form.put("redirect_uri", hubRedirect);
+        form.put("code_verifier", VERIFIER);
+        ResponseEntity<Map<String, Object>> ok = multi.token(form, hubBasic);
+        assertEquals(200, ok.getStatusCode().value());
+        DecodedJWT jwt = JWT.require(Algorithm.RSA256(keyService.getPublicKey(), null))
+                .withIssuer(ISSUER).withAudience(hubClient).build()
+                .verify((String) ok.getBody().get("id_token"));
+        assertEquals("7", jwt.getSubject());
+    }
+
     @Test
     void tokenRejectsWrongSecretRedirectVerifierAndNormalUserGetsViewerGroup() throws Exception {
         String code1 = issueCodeWithPassword("admin", admin);

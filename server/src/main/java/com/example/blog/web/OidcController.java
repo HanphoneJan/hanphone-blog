@@ -7,6 +7,7 @@ import com.example.blog.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -40,7 +41,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Built-in OpenID Connect provider for first-party clients (server-ops-agent).
+ * Built-in OpenID Connect provider for first-party clients (server-ops-agent, knowledge-hub, ...).
  *
  * <p>Supports Authorization Code + PKCE (S256) with:
  * {@code /.well-known/openid-configuration}, {@code /jwks}, {@code /authorize} (login form),
@@ -62,9 +63,7 @@ public class OidcController {
     private final LoginThrottleService loginThrottleService;
     private final OidcKeyService keyService;
     private final String issuer;
-    private final String clientId;
-    private final String clientSecret;
-    private final Set<String> redirectUris;
+    private final Map<String, ClientConfig> clients;
     private final long codeTtlSeconds;
     private final long tokenTtlSeconds;
     private final long sessionTtlSeconds;
@@ -79,6 +78,26 @@ public class OidcController {
             UserService userService,
             LoginThrottleService loginThrottleService,
             OidcKeyService keyService,
+            String issuer,
+            String clientId,
+            String clientSecret,
+            String redirectUris,
+            long codeTtlSeconds,
+            long tokenTtlSeconds,
+            long sessionTtlSeconds,
+            String cookiePath,
+            boolean cookieSecure,
+            String tokenSecret) {
+        this(userService, loginThrottleService, keyService, issuer, clientId, clientSecret,
+                redirectUris, codeTtlSeconds, tokenTtlSeconds, sessionTtlSeconds, cookiePath,
+                cookieSecure, tokenSecret, "");
+    }
+
+    @Autowired
+    public OidcController(
+            UserService userService,
+            LoginThrottleService loginThrottleService,
+            OidcKeyService keyService,
             @Value("${OIDC_ISSUER:https://hanphone.cn/api/oidc}") String issuer,
             @Value("${OIDC_CLIENT_ID:server-ops-agent}") String clientId,
             @Value("${OIDC_CLIENT_SECRET:}") String clientSecret,
@@ -88,23 +107,13 @@ public class OidcController {
             @Value("${OIDC_SESSION_TTL_SECONDS:43200}") long sessionTtlSeconds,
             @Value("${OIDC_COOKIE_PATH:/api/oidc}") String cookiePath,
             @Value("${OIDC_COOKIE_SECURE:true}") boolean cookieSecure,
-            @Value("${TOKEN_SECRET:}") String tokenSecret) {
+            @Value("${TOKEN_SECRET:}") String tokenSecret,
+            @Value("${OIDC_CLIENTS:}") String extraClients) {
         this.userService = userService;
         this.loginThrottleService = loginThrottleService;
         this.keyService = keyService;
         this.issuer = stripTrailingSlash(issuer);
-        this.clientId = clientId == null ? "" : clientId.trim();
-        this.clientSecret = clientSecret == null ? "" : clientSecret;
-        Set<String> uris = new LinkedHashSet<>();
-        if (redirectUris != null) {
-            for (String raw : redirectUris.split(",")) {
-                String u = raw.trim();
-                if (!u.isEmpty()) {
-                    uris.add(u);
-                }
-            }
-        }
-        this.redirectUris = Set.copyOf(uris);
+        this.clients = buildClients(clientId, clientSecret, redirectUris, extraClients);
         this.codeTtlSeconds = Math.max(30, codeTtlSeconds);
         this.tokenTtlSeconds = Math.max(60, tokenTtlSeconds);
         this.sessionTtlSeconds = Math.max(300, sessionTtlSeconds);
@@ -229,10 +238,11 @@ public class OidcController {
         String challenge = trimToEmpty(request.getParameter("code_challenge"));
         String method = trimToEmpty(request.getParameter("code_challenge_method"));
 
-        if (clientId.isEmpty() || !constantEquals(client, clientId)) {
+        ClientConfig clientConfig = clients.get(client);
+        if (clientConfig == null || !constantEquals(client, clientConfig.clientId)) {
             throw new IllegalArgumentException("未知的 client_id");
         }
-        if (!redirectUris.contains(redirectUri)) {
+        if (!clientConfig.redirectUris.contains(redirectUri)) {
             throw new IllegalArgumentException("redirect_uri 未注册");
         }
         if (!"code".equals(responseType)) {
@@ -301,7 +311,9 @@ public class OidcController {
         }
         String cid = basicClient != null ? basicClient : trimToEmpty(form.get("client_id"));
         String csec = basicSecret != null ? basicSecret : (form.get("client_secret") == null ? "" : form.get("client_secret"));
-        if (clientSecret.isEmpty() || !constantEquals(cid, clientId) || !constantEquals(csec, clientSecret)) {
+        ClientConfig clientConfig = clients.get(cid);
+        if (clientConfig == null || !constantEquals(cid, clientConfig.clientId)
+                || !constantEquals(csec, clientConfig.clientSecret)) {
             return oauthError(HttpStatus.UNAUTHORIZED, "invalid_client", "客户端认证失败");
         }
         if (!"authorization_code".equals(trimToEmpty(form.get("grant_type")))) {
@@ -315,6 +327,9 @@ public class OidcController {
         AuthCode authCode = code.isEmpty() ? null : authCodes.remove(code);
         if (authCode == null || now > authCode.expiresAt) {
             return oauthError(HttpStatus.BAD_REQUEST, "invalid_grant", "授权码无效或已过期");
+        }
+        if (!constantEquals(cid, authCode.clientId)) {
+            return oauthError(HttpStatus.BAD_REQUEST, "invalid_grant", "授权码不属于该客户端");
         }
         if (!constantEquals(redirectUri, authCode.redirectUri)) {
             return oauthError(HttpStatus.BAD_REQUEST, "invalid_grant", "redirect_uri 不匹配");
@@ -335,7 +350,7 @@ public class OidcController {
         List<String> groups = groupsFor(user);
         Map<String, Object> claims = new LinkedHashMap<>();
         claims.put("iss", issuer);
-        claims.put("aud", clientId);
+        claims.put("aud", authCode.clientId);
         claims.put("sub", String.valueOf(user.getId()));
         claims.put("iat", nowSec);
         claims.put("exp", nowSec + tokenTtlSeconds);
@@ -457,7 +472,8 @@ public class OidcController {
                 .append("button:hover{background:#1d4ed8}.err{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#fef2f2;color:#b91c1c;font-size:13px}")
                 .append(".foot{margin-top:16px;color:#9ca3af;font-size:12px;line-height:1.6}</style></head><body>")
                 .append("<div class=\"wrap\"><div class=\"card\"><h1>使用博客账号登录</h1>")
-                .append("<p class=\"sub\">授权 <strong>server-ops-agent</strong> 使用你的韩枫博客身份</p>");
+                .append("<p class=\"sub\">授权 <strong>").append(escapeHtml(clientDisplayName(p.clientId)))
+                .append("</strong> 使用你的韩枫博客身份</p>");
         if (error != null && !error.isEmpty()) {
             sb.append("<p class=\"err\">").append(escapeHtml(error)).append("</p>");
         }
@@ -476,9 +492,66 @@ public class OidcController {
                 .append("<label for=\"password\">密码</label>")
                 .append("<input id=\"password\" name=\"password\" type=\"password\" required maxlength=\"256\" autocomplete=\"current-password\">")
                 .append("<button type=\"submit\">登录并授权</button></form>")
-                .append("<p class=\"foot\">登录后会回到授权请求。仅博客管理员映射为运维控制台 admin，普通博客用户映射为 viewer。</p>")
+                .append("<p class=\"foot\">登录后会回到授权请求。</p>")
                 .append("</div></div></body></html>");
         return sb.toString();
+    }
+
+    private static Map<String, ClientConfig> buildClients(
+            String clientId, String clientSecret, String redirectUris, String extraClients) {
+        Map<String, ClientConfig> out = new LinkedHashMap<>();
+        addClient(out, clientId, clientSecret, parseRedirectUris(redirectUris));
+        if (extraClients != null) {
+            for (String raw : extraClients.split(";")) {
+                String entry = raw.trim();
+                if (entry.isEmpty()) {
+                    continue;
+                }
+                String[] parts = entry.split("\\|", -1);
+                if (parts.length != 3) {
+                    throw new IllegalArgumentException(
+                            "OIDC_CLIENTS 条目格式应为 client_id|client_secret|redirect_uri[,redirect_uri]");
+                }
+                addClient(out, parts[0].trim(), parts[1].trim(), parseRedirectUris(parts[2]));
+            }
+        }
+        return Map.copyOf(out);
+    }
+
+    private static void addClient(Map<String, ClientConfig> out, String clientId,
+                                  String clientSecret, Set<String> redirectUris) {
+        String id = trimToEmpty(clientId);
+        String secret = clientSecret == null ? "" : clientSecret;
+        if (id.isEmpty() || secret.isEmpty() || redirectUris.isEmpty()) {
+            return;
+        }
+        if (out.containsKey(id)) {
+            throw new IllegalArgumentException("OIDC 客户端 client_id 重复: " + id);
+        }
+        out.put(id, new ClientConfig(id, secret, Set.copyOf(redirectUris)));
+    }
+
+    private static Set<String> parseRedirectUris(String redirectUris) {
+        Set<String> uris = new LinkedHashSet<>();
+        if (redirectUris != null) {
+            for (String raw : redirectUris.split(",")) {
+                String u = raw.trim();
+                if (!u.isEmpty()) {
+                    uris.add(u);
+                }
+            }
+        }
+        return uris;
+    }
+
+    private static String clientDisplayName(String clientId) {
+        if ("knowledge-hub".equals(clientId)) {
+            return "Knowledge Hub";
+        }
+        if ("server-ops-agent".equals(clientId)) {
+            return "server-ops-agent";
+        }
+        return clientId;
     }
 
     private String renderErrorPage(String message) {
@@ -571,6 +644,9 @@ public class OidcController {
 
     private static String urlEncode(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    private record ClientConfig(String clientId, String clientSecret, Set<String> redirectUris) {
     }
 
     private record AuthParams(String clientId, String redirectUri, String responseType, String scope,
