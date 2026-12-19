@@ -198,3 +198,19 @@ Google 的两个额外约束：
   `APP_OAUTH_RETURN_URL`（留空取 `FRONTEND_URL/api/oauth/app/return`）与 `FRONTEND_URL`。
   兑换码 2 分钟过期，超时重新点登录即可。
 - **chat-server / admin-file 无需改动**：它们只验 access 的签名与过期时间。
+
+## 7. 内置 OIDC Provider（第一方客户端）
+
+供 `server-ops-agent` 等自有应用复用博客账号登录，端点在 `server/src/main/java/com/example/blog/web/OidcController.java`，外部前缀 `https://hanphone.cn/api/oidc`（nginx `/api/` 去前缀转 8090）：
+
+| 端点 | 说明 |
+| --- | --- |
+| `GET /.well-known/openid-configuration` | 发现文档；issuer 由 `OIDC_ISSUER` 配置，必须与公开地址一致 |
+| `GET /jwks` | RSA 公钥（RS256，`kid` 来自 `OIDC_KEY_ID`；私钥 `OIDC_RSA_PRIVATE_KEY_B64`） |
+| `GET|POST /authorize` | 登录表单 + 授权码；仅允许配置的 `client_id` / 精确 `redirect_uri`，强制 `state` + `nonce` + PKCE S256 |
+| `POST /token` | `authorization_code` 换 RS256 `id_token`（5 分钟）与 `access_token`；支持 HTTP Basic 或表单 client 认证；授权码单次使用，校验 PKCE、redirect_uri、密码版本 |
+| `GET /userinfo` | Bearer access_token 返回 `sub`、`preferred_username`、`name`、`email`、`groups` |
+
+- 登录复用博客用户表与 `UserService.checkUser`（Argon2id 哈希与升级逻辑）及 `LoginThrottleService` 用户名维度节流；成功后写 `hp_oidc_session`（HMAC 签名、HttpOnly、Secure、SameSite=Lax、Path=`OIDC_COOKIE_PATH`）支持 12h 内 SSO。改密码后密码版本变化会使旧 cookie/授权码失效。
+- `groups`：博客管理员（`userType=1`）→ `ops-admins`；普通用户 → `ops-users`。`server-ops-agent` 可配置 `role_mapping: {ops-admins: admin, ops-users: viewer}`。
+- 配置见 `server/env.example` 的 `OIDC_*`；授权码/access_token/会话均在进程内存中（单实例部署）；客户端密钥与私钥只放服务器 `.env`（0600），不入库。私钥必须是 PKCS#8 DER 的 base64：`openssl genrsa 2048 | openssl pkcs8 -topk8 -nocrypt -outform DER | base64 -w0`（OpenSSL 3 直接 `genpkey -outform DER` 可能输出 PKCS#1，不能直接使用）。单元测试：`OidcControllerTest`。
