@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { useUser } from '@/contexts/UserContext'
 import { useTheme } from '@/contexts/ThemeProvider'
+import { useSiteConfig } from '@/contexts/SiteConfigContext'
 import { ROUTES, ASSETS, HOME_CONFIG, TIME, Z_INDEX } from '@/lib/constants'
 import {
   ADMIN_NAV_GROUPS,
@@ -130,6 +131,7 @@ const ThemeToggleButton: React.FC<ThemeToggleButtonProps> = ({ theme, animate, o
 }
 
 const AdminHeader: React.FC<AdminHeaderProps> = ({ children }) => {  const router = useRouter()
+  const { config: siteConfig } = useSiteConfig()
   const pathname = usePathname() || ''
   const [isCollapse, setIsCollapse] = useState(false)
   const [screenWidth, setScreenWidth] = useState<number>(HOME_CONFIG.INIT_SCREEN_WIDTH)
@@ -324,14 +326,14 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({ children }) => {  const route
               <span className="relative h-8 w-8 shrink-0 overflow-hidden rounded-lg border border-[rgb(var(--border))] bg-white">
                 <Image
                   src={ASSETS.LOGO}
-                  alt="云林有风"
+                  alt={siteConfig.seo.name}
                   fill
                   sizes="32px"
                   className="object-cover"
                 />
               </span>
               <div className="min-w-0 flex-1 leading-tight">
-                <p className="truncate text-[13px] font-semibold text-[rgb(var(--text))]">云林有风</p>
+                <p className="truncate text-[13px] font-semibold text-[rgb(var(--text))]">{siteConfig.seo.name}</p>
                 <p className="truncate text-[11px] text-[rgb(var(--text-muted))]">管理后台</p>
               </div>
             </>

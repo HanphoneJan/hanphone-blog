@@ -163,7 +163,8 @@ web/
 │   │   │   ├── docs/               # 文档管理
 │   │   │   ├── essays/             # 随笔管理
 │   │   │   ├── links/              # 友链管理
-│   │   │   ├── personal/           # 个人资料
+│   │   │   ├── personal/           # 个人中心（技能/作品/爱好/评价）
+│   │   │   ├── site/               # 站点设置（个人资料/链接/页脚/SEO）
 │   │   │   ├── projects/           # 项目管理
 │   │   │   ├── tags/               # 标签管理
 │   │   │   ├── types/              # 类型定义
@@ -241,7 +242,8 @@ web/
 │   │   ├── constants.ts
 │   │   ├── labels.ts
 │   │   ├── location.ts
-│   │   ├── personal-profile.ts
+│   │   ├── site-config.ts
+│   │   ├── site-config-server.ts
 │   │   ├── seo-config.ts
 │   │   ├── slugify.ts
 │   │   └── utils.ts

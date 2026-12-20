@@ -9,7 +9,8 @@ import { Mail, Eye, Clock, Rss, Download } from 'lucide-react'
 import { ENDPOINTS } from '@/lib/api'
 import apiClient from '@/lib/utils'
 import { useTheme } from '@/contexts/ThemeProvider'
-import { FOOTER_CONFIG, ROUTES, API_CODE } from '@/lib/constants'
+import { useSiteConfig } from '@/contexts/SiteConfigContext'
+import { ROUTES, API_CODE } from '@/lib/constants'
 import { FOOTER_LABELS } from '@/lib/labels'
 import useCachedData from '@/hooks/useCachedData'
 
@@ -20,8 +21,6 @@ interface VisitCountResponse {
   message: string
   data: number
 }
-
-const SITE_START_DATE = process.env.NEXT_PUBLIC_SITE_START_DATE
 
 function formatDuration(ms: number): string {
   const seconds = Math.floor(ms / 1000)
@@ -59,6 +58,9 @@ function formatUptimeDisplay(uptime: string): string {
 
 const Footer: React.FC = () => {
   const { theme } = useTheme()
+  const { config } = useSiteConfig()
+  const footer = config.footer
+  const siteStartDate = footer.siteStartDate
   const [uptime, setUptime] = useState('')
 
   // 访问量走共享缓存（TTL 5 分钟，避免多路由切换重复请求）
@@ -80,9 +82,12 @@ const Footer: React.FC = () => {
   const error = visit.error !== null
 
   useEffect(() => {
-    if (!SITE_START_DATE) return
+    if (!siteStartDate) {
+      setUptime('')
+      return
+    }
 
-    const start = new Date(SITE_START_DATE).getTime()
+    const start = new Date(siteStartDate).getTime()
     if (isNaN(start)) return
 
     const update = () => {
@@ -94,7 +99,7 @@ const Footer: React.FC = () => {
     update()
     const timer = setInterval(update, 1000)
     return () => clearInterval(timer)
-  }, [])
+  }, [siteStartDate])
 
   return (
     <footer className="z-5 relative py-8 mt-3 lg:mt-6 bg-[rgb(var(--bg))] border-t border-[rgb(var(--border))]">
@@ -103,19 +108,23 @@ const Footer: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-8 mb-4">
           {/* 二维码区域 */}
           <div className="md:col-span-2 flex flex-col items-center md:items-start">
-            <div className="bg-card p-2 rounded-lg shadow-lg mb-2 transform transition-transform duration-300 hover:scale-105">
-              <Image
-                src={FOOTER_CONFIG.QR_IMAGE}
-                alt={FOOTER_LABELS.SCAN_QR}
-                className="qr-code"
-                width={140}
-                height={140}
-                sizes="140px"
-              />
-            </div>
-            <p className="text-sm text-[rgb(var(--text-muted))] mt-1 text-center md:text-left">
-              {FOOTER_LABELS.SCAN_QR}
-            </p>
+            {footer.qrImage && (
+              <>
+                <div className="bg-card p-2 rounded-lg shadow-lg mb-2 transform transition-transform duration-300 hover:scale-105">
+                  <Image
+                    src={footer.qrImage}
+                    alt={FOOTER_LABELS.SCAN_QR}
+                    className="qr-code"
+                    width={140}
+                    height={140}
+                    sizes="140px"
+                  />
+                </div>
+                <p className="text-sm text-[rgb(var(--text-muted))] mt-1 text-center md:text-left">
+                  {FOOTER_LABELS.SCAN_QR}
+                </p>
+              </>
+            )}
           </div>
 
           {/* 联系我区域 */}
@@ -125,24 +134,28 @@ const Footer: React.FC = () => {
             </h4>
             <div className="flex flex-col h-full justify-between">
               <div className="flex flex-wrap gap-3 mt-2">
-                <a
-                  href={FOOTER_CONFIG.GITHUB}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="p-2.5 rounded-full transition-all duration-300 transform hover:-translate-y-1 shadow-md flex items-center justify-center bg-[rgb(var(--card))] hover:bg-[rgb(var(--hover))]"
-                  aria-label="GitHub"
-                >
-                  <FontAwesomeIcon icon={faGithub} className="h-4 w-4 text-[rgb(var(--text))]" />
-                </a>
-                <a
-                  href={FOOTER_CONFIG.BILIBILI}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="p-2.5 rounded-full transition-all duration-300 transform hover:-translate-y-1 shadow-md flex items-center justify-center bg-[rgb(var(--card))] hover:bg-[rgb(var(--hover))]"
-                  aria-label="Bilibili"
-                >
-                  <FontAwesomeIcon icon={faBilibili} className="h-4 w-4 text-pink-400" />
-                </a>
+                {footer.github && (
+                  <a
+                    href={footer.github}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="p-2.5 rounded-full transition-all duration-300 transform hover:-translate-y-1 shadow-md flex items-center justify-center bg-[rgb(var(--card))] hover:bg-[rgb(var(--hover))]"
+                    aria-label="GitHub"
+                  >
+                    <FontAwesomeIcon icon={faGithub} className="h-4 w-4 text-[rgb(var(--text))]" />
+                  </a>
+                )}
+                {footer.bilibili && (
+                  <a
+                    href={footer.bilibili}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="p-2.5 rounded-full transition-all duration-300 transform hover:-translate-y-1 shadow-md flex items-center justify-center bg-[rgb(var(--card))] hover:bg-[rgb(var(--hover))]"
+                    aria-label="Bilibili"
+                  >
+                    <FontAwesomeIcon icon={faBilibili} className="h-4 w-4 text-pink-400" />
+                  </a>
+                )}
                 <Link
                   href="/rss"
                   className="p-2.5 rounded-full transition-all duration-300 transform hover:-translate-y-1 shadow-md flex items-center justify-center bg-[rgb(var(--card))] hover:bg-orange-50 dark:hover:bg-orange-900/20"
@@ -151,14 +164,16 @@ const Footer: React.FC = () => {
                 >
                   <Rss className="h-4 w-4 text-orange-500" />
                 </Link>
-                <a
-                  href={`mailto:${FOOTER_CONFIG.EMAIL}`}
-                  className="p-2.5 rounded-full transition-all duration-300 transform hover:-translate-y-1 shadow-md flex items-center justify-center bg-[rgb(var(--card))] hover:bg-[rgb(var(--hover))]"
-                  aria-label="邮箱联系"
-                  title={FOOTER_CONFIG.EMAIL}
-                >
-                  <Mail className="h-4 w-4 text-[rgb(var(--text))]" />
-                </a>
+                {footer.email && (
+                  <a
+                    href={`mailto:${footer.email}`}
+                    className="p-2.5 rounded-full transition-all duration-300 transform hover:-translate-y-1 shadow-md flex items-center justify-center bg-[rgb(var(--card))] hover:bg-[rgb(var(--hover))]"
+                    aria-label="邮箱联系"
+                    title={footer.email}
+                  >
+                    <Mail className="h-4 w-4 text-[rgb(var(--text))]" />
+                  </a>
+                )}
               </div>
             </div>
           </div>
@@ -244,41 +259,50 @@ const Footer: React.FC = () => {
         {/* 底部信息区域 */}
         <div className="flex flex-col md:flex-row justify-between items-center gap-4">
           <p className="text-sm text-center md:text-left text-[rgb(var(--text-muted))]">
-            {FOOTER_LABELS.COPYRIGHT(new Date().getFullYear())}
+            {FOOTER_LABELS.COPYRIGHT(
+              new Date().getFullYear(),
+              config.seo.author.alternateName || config.seo.author.name
+            )}
           </p>
           <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-[rgb(var(--text-muted))]">
-            <a
-              href={FOOTER_CONFIG.RELEASES}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="客户端下载 · GitHub Releases"
-              className="inline-flex items-center gap-1 transition-colors duration-300 hover:text-[rgb(var(--primary))]"
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              {FOOTER_LABELS.RELEASES}
-            </a>
+            {footer.releasesUrl && (
+              <a
+                href={footer.releasesUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="客户端下载 · GitHub Releases"
+                className="inline-flex items-center gap-1 transition-colors duration-300 hover:text-[rgb(var(--primary))]"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                {FOOTER_LABELS.RELEASES}
+              </a>
+            )}
             <Link href={ROUTES.TERMS} className="transition-colors duration-300 hover:text-[rgb(var(--primary))]">
               {FOOTER_LABELS.TERMS}
             </Link>
             <Link href={ROUTES.PRIVACY} className="transition-colors duration-300 hover:text-[rgb(var(--primary))]">
               {FOOTER_LABELS.PRIVACY}
             </Link>
-            <a
-              href={FOOTER_CONFIG.ICP_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="transition-colors duration-300 hover:text-[rgb(var(--primary))]"
-            >
-              {FOOTER_LABELS.ICP_PREFIX}{FOOTER_CONFIG.ICP_NUMBER}
-            </a>
-            <a
-              href={FOOTER_CONFIG.PSB_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="transition-colors duration-300 hover:text-[rgb(var(--primary))]"
-            >
-              {FOOTER_CONFIG.PSB_NUMBER}
-            </a>
+            {footer.icpNumber && (
+              <a
+                href={footer.icpUrl || 'https://beian.miit.gov.cn/'}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="transition-colors duration-300 hover:text-[rgb(var(--primary))]"
+              >
+                {FOOTER_LABELS.ICP_PREFIX}{footer.icpNumber}
+              </a>
+            )}
+            {footer.psbNumber && (
+              <a
+                href={footer.psbUrl || '#'}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="transition-colors duration-300 hover:text-[rgb(var(--primary))]"
+              >
+                {footer.psbNumber}
+              </a>
+            )}
           </div>
         </div>
       </div>

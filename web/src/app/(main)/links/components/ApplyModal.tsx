@@ -1,10 +1,11 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { X, Link2, User, Rss, Palette, FileText, Send, Loader2, Check, Copy } from 'lucide-react'
 import { ENDPOINTS } from '@/lib/api'
 import { SITE_URL } from '@/lib/seo-config'
+import { useSiteConfig } from '@/contexts/SiteConfigContext'
 import { useRequestId } from '@/lib/requestId'
 import { ImageField } from '@/components/shared'
 import { uploadPublicImage } from '@/lib/publicUpload'
@@ -44,74 +45,86 @@ const initialFormData: FormData = {
   applyText: ''
 }
 
-// 示例文本
-const EXAMPLE_TEXT = `支持中文键值对、JSON、YAML 或 Hexo/Butterfly 主题格式：
+type CopyFormat = 'yaml' | 'json' | 'chinese' | 'butterfly'
 
-name: 云林有风
-description: 不骛于虚声
+function buildSiteInfo(siteName: string, description: string, nickname: string) {
+  return {
+    name: siteName,
+    description,
+    url: SITE_URL,
+    link_url: `${SITE_URL}/links`,
+    avatar: `${SITE_URL}/avatar.png`,
+    siteshot: `${SITE_URL}/og-image.png`,
+    rss: `${SITE_URL}/rss.xml`,
+    nickname,
+    color: '#1890ff',
+  }
+}
+
+function buildExampleText(siteName: string, description: string, nickname: string): string {
+  return `支持中文键值对、JSON、YAML 或 Hexo/Butterfly 主题格式：
+
+name: ${siteName}
+description: ${description}
 url: ${SITE_URL}
 link_url: ${SITE_URL}
 avatar: ${SITE_URL}/avatar.png
 siteshot: ${SITE_URL}/og-image.png
 rss: ${SITE_URL}/rss.xml
-nickname: 寒枫
+nickname: ${nickname}
 color: #1890ff
 
 也支持中文写法：名称 / 链接 / 描述 / 头像 / 截图 / 订阅 / 昵称 / 颜色 / 回访地址`
-
-const SITE_INFO = {
-  name: '云林有风',
-  description: '不骛于虚声',
-  url: SITE_URL,
-  link_url: `${SITE_URL}/links`,
-  avatar: `${SITE_URL}/avatar.png`,
-  siteshot: `${SITE_URL}/og-image.png`,
-  rss: `${SITE_URL}/rss.xml`,
-  nickname: '寒枫',
-  color: '#1890ff',
 }
 
-type CopyFormat = 'yaml' | 'json' | 'chinese' | 'butterfly'
-
-const FORMATS: Record<CopyFormat, { label: string; content: string }> = {
-  yaml: {
-    label: 'YAML',
-    content: `name: ${SITE_INFO.name}
-description: ${SITE_INFO.description}
+function buildFormats(siteInfo: ReturnType<typeof buildSiteInfo>): Record<CopyFormat, { label: string; content: string }> {
+  return {
+    yaml: {
+      label: 'YAML',
+      content: `name: ${siteInfo.name}
+description: ${siteInfo.description}
 url: ${SITE_URL}
 link_url: ${SITE_URL}/links
 avatar: ${SITE_URL}/avatar.png
 siteshot: ${SITE_URL}/og-image.png
 rss: ${SITE_URL}/rss.xml
-nickname: ${SITE_INFO.nickname}
-color: "${SITE_INFO.color}"`
-  },
-  json: {
-    label: 'JSON',
-    content: JSON.stringify(SITE_INFO, null, 2)
-  },
-  chinese: {
-    label: '中文键值对',
-    content: `名称: ${SITE_INFO.name}
-描述: ${SITE_INFO.description}
+nickname: ${siteInfo.nickname}
+color: "${siteInfo.color}"`
+    },
+    json: {
+      label: 'JSON',
+      content: JSON.stringify(siteInfo, null, 2)
+    },
+    chinese: {
+      label: '中文键值对',
+      content: `名称: ${siteInfo.name}
+描述: ${siteInfo.description}
 链接: ${SITE_URL}
 回访地址: ${SITE_URL}/links
 头像: ${SITE_URL}/avatar.png
 截图: ${SITE_URL}/og-image.png
 RSS: ${SITE_URL}/rss.xml
-昵称: ${SITE_INFO.nickname}
-装饰色: ${SITE_INFO.color}`
-  },
-  butterfly: {
-    label: 'Butterfly',
-    content: `- name: ${SITE_INFO.name}
+昵称: ${siteInfo.nickname}
+装饰色: ${siteInfo.color}`
+    },
+    butterfly: {
+      label: 'Butterfly',
+      content: `- name: ${siteInfo.name}
   link: ${SITE_URL}
   avatar: ${SITE_URL}/avatar.png
-  descr: ${SITE_INFO.description}`
+  descr: ${siteInfo.description}`
+    }
   }
 }
 
 export default function ApplyModal({ isOpen, onClose, defaultTab = 'copy' }: ApplyModalProps) {
+  const { config } = useSiteConfig()
+  const siteName = config.seo.name
+  const siteDescription = config.profile.signature || config.seo.description
+  const nickname = config.profile.name
+  const siteInfo = useMemo(() => buildSiteInfo(siteName, siteDescription, nickname), [siteName, siteDescription, nickname])
+  const formats = useMemo(() => buildFormats(siteInfo), [siteInfo])
+  const exampleText = useMemo(() => buildExampleText(siteName, siteDescription, nickname), [siteName, siteDescription, nickname])
   const [activeTab, setActiveTab] = useState<TabType>(defaultTab)
   const [formData, setFormData] = useState<FormData>(initialFormData)
   const [loading, setLoading] = useState(false)
@@ -123,7 +136,7 @@ export default function ApplyModal({ isOpen, onClose, defaultTab = 'copy' }: App
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(FORMATS[copyFormat].content)
+      await navigator.clipboard.writeText(formats[copyFormat].content)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
@@ -279,7 +292,7 @@ export default function ApplyModal({ isOpen, onClose, defaultTab = 'copy' }: App
 
               {/* 格式选择 */}
               <div className="flex gap-2">
-                {(Object.entries(FORMATS) as [CopyFormat, { label: string; content: string }][]).map(([key, { label }]) => (
+                {(Object.entries(formats) as [CopyFormat, { label: string; content: string }][]).map(([key, { label }]) => (
                   <button
                     key={key}
                     onClick={() => setCopyFormat(key)}
@@ -297,7 +310,7 @@ export default function ApplyModal({ isOpen, onClose, defaultTab = 'copy' }: App
               {/* 代码预览 */}
               <div className="relative">
                 <pre className="border-2 border-[rgb(var(--text))] bg-[rgb(var(--muted))] p-4 text-xs font-mono whitespace-pre-wrap break-all overflow-x-auto max-h-64">
-                  {FORMATS[copyFormat].content}
+                  {formats[copyFormat].content}
                 </pre>
               </div>
 
@@ -465,7 +478,7 @@ export default function ApplyModal({ isOpen, onClose, defaultTab = 'copy' }: App
               <div className="bg-[rgb(var(--muted))] border-2 border-[rgb(var(--text))] p-4">
                 <p className="text-sm font-bold mb-2">粘贴格式示例：</p>
                 <pre className="text-xs text-[rgb(var(--text-muted))] whitespace-pre-wrap">
-                  {EXAMPLE_TEXT}
+                  {exampleText}
                 </pre>
               </div>
 

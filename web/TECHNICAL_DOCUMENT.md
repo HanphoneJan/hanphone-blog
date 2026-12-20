@@ -87,8 +87,9 @@ web/src/
 │   ├── constants.ts            # 常量定义
 │   ├── labels.ts               # 文案标签
 │   ├── location.ts             # 地理位置
-│   ├── personal-profile.ts     # 个人资料配置
-│   ├── seo-config.ts           # SEO 配置
+│   ├── site-config.ts          # 站点配置类型与兜底默认值
+│   ├── site-config-server.ts   # 服务端读取 /site-config
+│   ├── seo-config.ts           # 统一 Metadata 生成
 │   ├── slugify.ts              # URL  slug 生成
 │   ├── utils.ts                # 通用工具函数
 │   └── Alert.tsx               # 全局弹窗

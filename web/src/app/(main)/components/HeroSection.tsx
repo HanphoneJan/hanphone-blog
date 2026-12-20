@@ -2,10 +2,14 @@
 
 import { useEffect, useRef, useCallback, useState } from 'react'
 import { ASSETS, STORAGE_KEYS, HOME_CONFIG } from '@/lib/constants'
+import { useSiteConfig } from '@/contexts/SiteConfigContext'
 import { isGateActive, whenGateSettled } from '@/lib/font-gate'
 import  BgOverlay  from './BgOverlay'
 
 export function HeroSection() {
+  const { config: siteConfig } = useSiteConfig()
+  const siteName = siteConfig.seo.name
+  const authorName = siteConfig.profile.name
   const heroRef = useRef<HTMLDivElement>(null)
   const bgRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
@@ -68,7 +72,7 @@ export function HeroSection() {
     }
 
     // 副标题打字机效果：循环打字 + 退格
-    const fullSubtitle = '欢迎来到寒枫的博客……'
+    const fullSubtitle = `欢迎来到${authorName}的博客……`
     let idx = 0
     let deleting = false
     let timeoutId: NodeJS.Timeout
@@ -106,7 +110,7 @@ export function HeroSection() {
       mountedRef.current = false
       clearTimeout(timeoutId)
     }
-  }, [fontsReady])
+  }, [fontsReady, authorName, siteName])
 
   // 视差滚动效果
 const updateParallax = useCallback(() => {
@@ -246,7 +250,7 @@ const updateParallax = useCallback(() => {
       {/* 英雄区内容 */}
       <div className="hero-content" style={{ visibility: fontsReady ? 'visible' : 'hidden' }}>
         <h1 className="hero-title" ref={titleRef}>
-          {`云林有风`}
+          {siteName}
         </h1>
         <p className="hero-subtitle">
           {subtitleText}

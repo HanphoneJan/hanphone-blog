@@ -437,6 +437,7 @@ export const ROUTES = {
   ADMIN_USERS: '/admin/users',
   ADMIN_LINKS: '/admin/links',
   ADMIN_PERSONAL: '/admin/personal',
+  ADMIN_SITE: '/admin/site',
   ADMIN_INSIGHT: '/admin/insight',
   ADMIN_STARS: '/admin/stars',
   TERMS: '/terms',
@@ -450,29 +451,6 @@ export const ASSETS = {
   BACKGROUND_JPEG: '/background.jpeg',
   /** 站点图标（PWA 192px），后台侧栏品牌区使用 */
   LOGO: '/icon-192x192.png'
-} as const
-
-// ==================== 页脚/联系信息 ====================
-// 通过环境变量读取，需在 .env 文件中配置
-// NEXT_PUBLIC_FOOTER_QR_IMAGE: 公众号二维码图片地址
-// NEXT_PUBLIC_FOOTER_EMAIL: 联系邮箱
-// NEXT_PUBLIC_FOOTER_GITHUB: GitHub 链接
-// NEXT_PUBLIC_FOOTER_BILIBILI: Bilibili 链接
-// NEXT_PUBLIC_FOOTER_ICP_URL: ICP 备案链接
-// NEXT_PUBLIC_FOOTER_ICP_NUMBER: ICP 备案号
-// NEXT_PUBLIC_FOOTER_PSB_URL: 公安备案链接
-// NEXT_PUBLIC_FOOTER_PSB_NUMBER: 公安备案号
-export const FOOTER_CONFIG = {
-  QR_IMAGE: process.env.NEXT_PUBLIC_FOOTER_QR_IMAGE || 'https://hanphone.top/images/云林有风公众号.jpg',
-  EMAIL: process.env.NEXT_PUBLIC_FOOTER_EMAIL || 'janhizian@qq.com',
-  GITHUB: process.env.NEXT_PUBLIC_FOOTER_GITHUB || 'https://github.com/HanphoneJan/',
-  BILIBILI: process.env.NEXT_PUBLIC_FOOTER_BILIBILI || 'https://space.bilibili.com/649062555/',
-  ICP_URL: process.env.NEXT_PUBLIC_FOOTER_ICP_URL || 'https://beian.miit.gov.cn/',
-  ICP_NUMBER: process.env.NEXT_PUBLIC_FOOTER_ICP_NUMBER || '粤ICP备2024325722号-2',
-  PSB_URL: process.env.NEXT_PUBLIC_FOOTER_PSB_URL || 'https://beian.mps.gov.cn/#/query/webSearch?code=44128302000378',
-  PSB_NUMBER: process.env.NEXT_PUBLIC_FOOTER_PSB_NUMBER || '粤公网安备44128302000378号',
-  /** 仓库 Releases 页（客户端下载与版本说明） */
-  RELEASES: 'https://github.com/HanphoneJan/hanphone-blog/releases'
 } as const
 
 // ==================== 分页配置 ====================

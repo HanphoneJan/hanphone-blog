@@ -1,6 +1,7 @@
 import { ENDPOINTS } from '@/lib/api'
 import {  PAGINATION , API_CODE } from '@/lib/constants'
-import { SITE_CONFIG, SITE_URL } from '@/lib/seo-config'
+import { SITE_URL } from '@/lib/seo-config'
+import { getSiteConfig } from '@/lib/site-config-server'
 import BlogListClient from './BlogListClient'
 import type { Blog, Type, Tag, PageInfo, BlogArchive } from './types'
 
@@ -97,24 +98,26 @@ async function fetchTags(): Promise<Tag[]> {
 
 // 服务端组件
 export default async function BlogListPage() {
-  const [{ blogs, pageInfo }, recommendBlogs, types, tags, archives] = await Promise.all([
+  const [{ blogs, pageInfo }, recommendBlogs, types, tags, archives, siteConfig] = await Promise.all([
     fetchBlogs(),
     fetchRecommendBlogs(),
     fetchTypes(),
     fetchTags(),
-    fetchArchives()
+    fetchArchives(),
+    getSiteConfig()
   ])
+  const seo = siteConfig.seo
 
   // 结构化数据 - CollectionPage
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
     "name": "博客",
-    "description": "浏览寒枫的个人博客，涵盖技术、生活、思考等多个领域的原创内容。",
+    "description": `浏览${seo.author.name}的个人博客，涵盖技术、生活、思考等多个领域的原创内容。`,
     "url": `${SITE_URL}/blog`,
     "isPartOf": {
       "@type": "WebSite",
-      "name": SITE_CONFIG.name,
+      "name": seo.name,
       "url": SITE_URL
     },
     "numberOfItems": pageInfo.total,

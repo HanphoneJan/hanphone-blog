@@ -6,34 +6,42 @@ import { ChatNotifyProvider } from '@/contexts/ChatNotifyProvider'
 import { BookmarkProvider } from '@/contexts/BookmarkContext'
 import { WebsiteJsonLd, PersonJsonLd } from '@/components/JsonLd'
 import { Metadata } from 'next'
-import { SITE_CONFIG, SITE_URL } from '@/lib/seo-config'
+import { SITE_URL } from '@/lib/seo-config'
+import { getSiteConfig } from '@/lib/site-config-server'
 import { PageTransition } from '@/components/shared/PageTransition'
 import { LoadingBar } from '@/components/shared/LoadingBar'
 import { ScrollReset } from './components/ScrollReset'
 import VisitTracker from '@/components/VisitTracker'
 import SkeletonPreviewToggle from '@/components/shared/SkeletonPreviewToggle'
 
-export const metadata: Metadata = {
-  description: SITE_CONFIG.description,
-  keywords: [...SITE_CONFIG.keywords],
-  authors: [{ name: SITE_CONFIG.author.name }],
-  openGraph: {
-    title: `云林有风 | 寒枫的博客`,
-    description: SITE_CONFIG.description,
-    type: 'website',
-    url: SITE_URL,
-    siteName: SITE_CONFIG.name,
-    locale: SITE_CONFIG.locale,
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: `云林有风 | 寒枫的博客`,
-    description: SITE_CONFIG.description,
-  },
-  robots: {
-    index: true,
-    follow: true,
-  },
+export const revalidate = 300
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { seo } = await getSiteConfig()
+  const title = `${seo.name} | ${seo.author.name}的博客`
+  return {
+    description: seo.description,
+    keywords: [...seo.keywords],
+    authors: [{ name: seo.author.name }],
+    openGraph: {
+      title,
+      description: seo.description,
+      type: 'website',
+      url: SITE_URL,
+      siteName: seo.name,
+      locale: seo.locale,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description: seo.description,
+      creator: seo.social.twitter || undefined,
+    },
+    robots: {
+      index: true,
+      follow: true,
+    },
+  }
 }
 
 export default function MainLayout({
@@ -56,8 +64,6 @@ export default function MainLayout({
           <ScrollReset />
 
           <Header />
-
-
 
           <div className="main-content flex-1 flex flex-col min-h-0 pt-14">
             {/* 背景图：默认 WebP/JPEG，支持 localStorage 自定义 */}

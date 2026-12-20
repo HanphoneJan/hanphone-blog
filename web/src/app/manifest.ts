@@ -1,10 +1,12 @@
 import type { MetadataRoute } from 'next'
+import { getSiteConfig } from '@/lib/site-config-server'
 
-export default function manifest(): MetadataRoute.Manifest {
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  const { seo } = await getSiteConfig()
   return {
-    name: '寒枫的博客',
-    short_name: '寒枫博客',
-    description: '欢迎来到寒枫的博客，这里是我的个人网站，分享我的技术文章和生活点滴。',
+    name: seo.name,
+    short_name: seo.shortName || seo.name,
+    description: seo.description,
     start_url: '/',
     display: 'standalone',
     theme_color: '#f8fafc',

@@ -1,13 +1,19 @@
-import { SITE_CONFIG, SITE_URL, createMetadata } from '@/lib/seo-config'
+import { SITE_URL, createMetadata } from '@/lib/seo-config'
+import { getSiteConfig } from '@/lib/site-config-server'
 import { Rss, ExternalLink, BookOpen, FileText, StickyNote, Briefcase, FolderOpen } from 'lucide-react'
 import Link from 'next/link'
 import CopyButton from './components/CopyButton'
 
-export const metadata = createMetadata(
-  'RSS 订阅',
-  `订阅 ${SITE_CONFIG.name} 的 RSS 源，及时获取博客、随笔、项目、文档等最新内容`,
-  { path: '/rss', keywords: ['RSS', '订阅', 'Feed'] }
-)
+export const revalidate = 300
+
+export async function generateMetadata() {
+  const { seo } = await getSiteConfig()
+  return createMetadata(
+    'RSS 订阅',
+    `订阅 ${seo.name} 的 RSS 源，及时获取博客、随笔、项目、文档等最新内容`,
+    { path: '/rss', keywords: ['RSS', '订阅', 'Feed'] }
+  )
+}
 
 const CONTENT_TYPES = [
   { icon: FileText, name: '博客', desc: '技术文章、学习笔记、经验分享', color: 'text-[rgb(var(--color-7))]', bgColor: 'bg-[rgb(var(--color-7)/0.1)]' },

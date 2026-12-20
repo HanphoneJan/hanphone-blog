@@ -3,6 +3,7 @@
 import { motion, type Variants } from 'framer-motion'
 import Link from 'next/link'
 import { FileText, Shield, User, Clock, Mail, Cookie, Lock } from 'lucide-react'
+import { useSiteConfig } from '@/contexts/SiteConfigContext'
 
 // 动画变体定义
 const containerVariants: Variants = {
@@ -52,6 +53,8 @@ const sectionVariants: Variants = {
 }
 
 export default function PrivacyClient() {
+  const { config } = useSiteConfig()
+  const contactEmail = config.seo.author.email || config.footer.email
   const sections = [
     {
       id: 1,
@@ -119,7 +122,7 @@ export default function PrivacyClient() {
       title: '联系我们',
       icon: Mail,
       content: '如果您对本隐私政策有任何疑问或建议，请通过以下方式联系我们：',
-      contact: 'janhizian@qq.com'
+      contact: contactEmail
     }
   ]
 
@@ -221,7 +224,7 @@ export default function PrivacyClient() {
           <div className="flex flex-col md:flex-row justify-between items-center">
             <div className="mb-4 md:mb-0">
               <p className="text-[rgb(var(--text-muted))]">
-                © {new Date().getFullYear()} 寒枫的个人博客. 保留所有权利.
+                © {new Date().getFullYear()} {config.seo.name}. 保留所有权利.
               </p>
             </div>
             <div className="flex space-x-6">

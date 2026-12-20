@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { Laptop, ShieldCheck, ArrowLeft } from 'lucide-react'
 import { useUser } from '@/contexts/UserContext'
+import { useSiteConfig } from '@/contexts/SiteConfigContext'
 import { STORAGE_KEYS } from '@/lib/constants'
 
 /**
@@ -14,6 +15,7 @@ import { STORAGE_KEYS } from '@/lib/constants'
  */
 export default function DesktopLoginPage() {
   const { token, userInfo, refreshAccessToken } = useUser()
+  const { config } = useSiteConfig()
   const [code, setCode] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -84,7 +86,7 @@ export default function DesktopLoginPage() {
             </div>
             <div>
               <h1 className="text-xl font-bold">桌面版登录</h1>
-              <p className="text-xs text-[rgb(var(--text-muted))]">云林有风 · 网页登录态授权</p>
+              <p className="text-xs text-[rgb(var(--text-muted))]">{config.seo.name} · 网页登录态授权</p>
             </div>
           </div>
 

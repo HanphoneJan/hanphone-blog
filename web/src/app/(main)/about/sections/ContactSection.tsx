@@ -2,15 +2,12 @@
 
 import { motion, useInView } from 'framer-motion'
 import { useRef } from 'react'
-import { MessageCircle, BookImage, ExternalLink, Download } from 'lucide-react'
+import { MessageCircle, BookImage, ExternalLink, Download, Link2 } from 'lucide-react'
 import Link from 'next/link'
 
 interface ContactSectionProps {
   externalLinks?: Record<string, { href: string; text: string }>
-  internalLinks: {
-    atlas?: { href: string; text: string }
-    privateChat?: { href: string; text: string }
-  }
+  internalLinks: Record<string, { href: string; text: string }>
 }
 
 export default function ContactSection({ externalLinks, internalLinks }: ContactSectionProps) {
@@ -18,14 +15,18 @@ export default function ContactSection({ externalLinks, internalLinks }: Contact
   const isInView = useInView(ref, { once: true, margin: "-50px" })
 
   const items = [
-    ...(internalLinks.atlas ? [{ icon: <BookImage className="w-4 h-4" />, label: internalLinks.atlas.text, href: internalLinks.atlas.href, external: false }] : []),
-    ...(internalLinks.privateChat ? [{ icon: <MessageCircle className="w-4 h-4" />, label: internalLinks.privateChat.text, href: internalLinks.privateChat.href, external: false }] : []),
-    ...(externalLinks ? Object.entries(externalLinks).map(([key, v]) => ({
+    ...Object.entries(internalLinks || {}).map(([key, value]) => ({
+      icon: key === 'atlas' ? <BookImage className="w-4 h-4" /> : key === 'privateChat' ? <MessageCircle className="w-4 h-4" /> : <Link2 className="w-4 h-4" />,
+      label: value.text,
+      href: value.href,
+      external: false,
+    })),
+    ...Object.entries(externalLinks || {}).map(([key, value]) => ({
       icon: key === 'releases' ? <Download className="w-4 h-4" /> : <ExternalLink className="w-4 h-4" />,
-      label: v.text,
-      href: v.href,
-      external: true
-    })) : []),
+      label: value.text,
+      href: value.href,
+      external: true,
+    })),
   ]
 
   const containerVariants = {

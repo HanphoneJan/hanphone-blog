@@ -1,5 +1,7 @@
 import { ENDPOINTS } from '@/lib/api'
-import { SITE_CONFIG, SITE_URL } from '@/lib/seo-config'
+import { SITE_URL } from '@/lib/seo-config'
+import { getSiteConfig } from '@/lib/site-config-server'
+import { DEFAULT_SITE_CONFIG, type SiteSeoConfig } from '@/lib/site-config'
 import { cachedGetDocMeta } from '@/app/(main)/docs/lib/docLoader'
 import { cache } from 'react'
 
@@ -150,7 +152,7 @@ function generateRssItem(item: RssItem): string {
 // ==================== 内容转换函数 ====================
 
 // 博客转RSS item
-function blogToRssItem(blog: Blog): RssItem {
+function blogToRssItem(blog: Blog, defaultAuthor: string): RssItem {
   const content = blog.content || ''
   const description = blog.description || content.slice(0, 200).replace(/<[^>]*>/g, '')
   
@@ -162,7 +164,7 @@ function blogToRssItem(blog: Blog): RssItem {
     description: description,
     contentEncoded: content || undefined,
     category: blog.type?.name || '博客',
-    author: blog.user?.nickname || SITE_CONFIG.author.name,
+    author: blog.user?.nickname || defaultAuthor,
     enclosure: blog.firstPicture
       ? { url: blog.firstPicture, type: 'image/jpeg' }
       : undefined,
@@ -170,7 +172,7 @@ function blogToRssItem(blog: Blog): RssItem {
 }
 
 // 随笔转RSS item
-function essayToRssItem(essay: Essay): RssItem {
+function essayToRssItem(essay: Essay, author: string): RssItem {
   const content = essay.content || ''
   const description = essay.description || content.slice(0, 200).replace(/<[^>]*>/g, '') || '随笔内容'
   
@@ -182,12 +184,12 @@ function essayToRssItem(essay: Essay): RssItem {
     description: description,
     contentEncoded: content || undefined,
     category: '随笔',
-    author: SITE_CONFIG.author.name,
+    author,
   }
 }
 
 // 项目转RSS item
-function projectToRssItem(project: Project): RssItem {
+function projectToRssItem(project: Project, author: string): RssItem {
   const typeMap: Record<number, string> = {
     0: '个人项目',
     1: '团队项目',
@@ -201,7 +203,7 @@ function projectToRssItem(project: Project): RssItem {
     pubDate: new Date(project.createTime || Date.now()).toUTCString(),
     description: project.description || '项目展示',
     category: typeMap[project.type] || '项目',
-    author: SITE_CONFIG.author.name,
+    author,
     enclosure: project.coverImage
       ? { url: project.coverImage, type: 'image/jpeg' }
       : undefined,
@@ -209,7 +211,10 @@ function projectToRssItem(project: Project): RssItem {
 }
 
 // 文档转RSS item
-function docToRssItem(doc: { id: string; title: string; description: string; filename: string; createTime: string }): RssItem {
+function docToRssItem(
+  doc: { id: string; title: string; description: string; filename: string; createTime: string },
+  author: string
+): RssItem {
   const filenameWithoutExt = doc.filename.replace(/\.[^.]+$/, '')
   
   return {
@@ -219,7 +224,7 @@ function docToRssItem(doc: { id: string; title: string; description: string; fil
     pubDate: new Date(doc.createTime).toUTCString(),
     description: doc.description || `文档: ${doc.title}`,
     category: '文档',
-    author: SITE_CONFIG.author.name,
+    author,
   }
 }
 
@@ -227,29 +232,31 @@ function docToRssItem(doc: { id: string; title: string; description: string; fil
 
 // 使用 React cache 进行请求级缓存
 const fetchAllRssData = cache(async () => {
-  const [blogs, essays, projects, docMeta] = await Promise.all([
+  const [{ seo }, blogs, essays, projects, docMeta] = await Promise.all([
+    getSiteConfig(),
     fetchAllBlogs(),
     fetchAllEssays(),
     fetchAllProjects(),
     cachedGetDocMeta().catch(() => ({ docs: [] })),
   ])
+  const author = seo.author.name
 
   // 转换所有内容为 RSS items
-  const blogItems = blogs.map(blogToRssItem)
-  const essayItems = essays.map(essayToRssItem)
-  const projectItems = projects.map(projectToRssItem)
-  const docItems = docMeta.docs.map(docToRssItem)
+  const blogItems = blogs.map(blog => blogToRssItem(blog, author))
+  const essayItems = essays.map(essay => essayToRssItem(essay, author))
+  const projectItems = projects.map(project => projectToRssItem(project, author))
+  const docItems = docMeta.docs.map(doc => docToRssItem(doc, author))
 
   // 合并所有内容并按发布时间排序（最新的在前）
   const allItems = [...blogItems, ...essayItems, ...projectItems, ...docItems]
     .sort((a, b) => new Date(b.pubDate).getTime() - new Date(a.pubDate).getTime())
 
   // 限制返回最近 100 条，避免 RSS 文件过大
-  return allItems.slice(0, 100)
+  return { items: allItems.slice(0, 100), seo }
 })
 
 // 生成完整的 RSS XML
-function generateRssXml(items: RssItem[]): string {
+function generateRssXml(items: RssItem[], seo: SiteSeoConfig): string {
   const now = new Date().toUTCString()
   const itemsXml = items.map(generateRssItem).join('')
 
@@ -259,22 +266,22 @@ function generateRssXml(items: RssItem[]): string {
      xmlns:content="http://purl.org/rss/1.0/modules/content/"
      xmlns:dc="http://purl.org/dc/elements/1.1/">
   <channel>
-    <title>${escapeXml('寒枫的博客')}</title>
+    <title>${escapeXml(seo.name)}</title>
     <link>${SITE_URL}</link>
-    <description>${escapeXml(SITE_CONFIG.description)}</description>
-    <language>${SITE_CONFIG.language}</language>
+    <description>${escapeXml(seo.description)}</description>
+    <language>${seo.language}</language>
     <lastBuildDate>${now}</lastBuildDate>
     <generator>Next.js RSS Feed Generator</generator>
     <atom:link href="${SITE_URL}/rss.xml" rel="self" type="application/rss+xml" />
     <image>
-      <url>${SITE_URL}${SITE_CONFIG.images.favicon}</url>
-      <title>${escapeXml('寒枫的博客')}</title>
+      <url>${SITE_URL}${seo.images.favicon}</url>
+      <title>${escapeXml(seo.name)}</title>
       <link>${SITE_URL}</link>
     </image>
-    <copyright>Copyright ${new Date().getFullYear()} ${escapeXml(SITE_CONFIG.author.name)}</copyright>
-    <webMaster>${SITE_CONFIG.author.email} (${escapeXml(SITE_CONFIG.author.name)})</webMaster>
-    <managingEditor>${SITE_CONFIG.author.email} (${escapeXml(SITE_CONFIG.author.name)})</managingEditor>
-    <dc:creator>${escapeXml(SITE_CONFIG.author.name)}</dc:creator>
+    <copyright>Copyright ${new Date().getFullYear()} ${escapeXml(seo.author.name)}</copyright>
+    <webMaster>${seo.author.email} (${escapeXml(seo.author.name)})</webMaster>
+    <managingEditor>${seo.author.email} (${escapeXml(seo.author.name)})</managingEditor>
+    <dc:creator>${escapeXml(seo.author.name)}</dc:creator>
     ${itemsXml}
   </channel>
 </rss>`
@@ -284,8 +291,8 @@ function generateRssXml(items: RssItem[]): string {
 
 export async function GET() {
   try {
-    const items = await fetchAllRssData()
-    const rssXml = generateRssXml(items)
+    const { items, seo } = await fetchAllRssData()
+    const rssXml = generateRssXml(items, seo)
 
     return new Response(rssXml, {
       headers: {
@@ -297,7 +304,7 @@ export async function GET() {
     console.error('Failed to generate RSS:', error)
     
     // 返回一个基本的 RSS 作为 fallback
-    const fallbackXml = generateRssXml([])
+    const fallbackXml = generateRssXml([], DEFAULT_SITE_CONFIG.seo)
     return new Response(fallbackXml, {
       headers: {
         'Content-Type': 'application/xml; charset=utf-8',

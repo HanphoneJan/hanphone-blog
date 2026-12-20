@@ -9,6 +9,7 @@ import { ENDPOINTS } from '@/lib/api'
 import { authLogin } from '@/lib/authApi'
 import { useUser } from '@/contexts/UserContext'
 import { useTheme } from '@/contexts/ThemeProvider'
+import { useSiteConfig } from '@/contexts/SiteConfigContext'
 import { alertSuccess, alertError } from '@/lib/Alert'
 import ModalOverlay from '@/components/shared/ModalOverlay'
 import { useGoogleAuth } from '@/hooks/useGoogleAuth'
@@ -64,6 +65,8 @@ const AuthForm: React.FC<AuthFormProps> = ({
   const router = useRouter()
   const { setUserInfo, setToken, onShowRegister, setExpire } = useUser()
   const { theme } = useTheme()
+  const { config } = useSiteConfig()
+  const siteName = config.seo.name
   const [isResetMode, setIsResetMode] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const formRef = useRef<HTMLFormElement>(null)
@@ -765,7 +768,7 @@ const AuthForm: React.FC<AuthFormProps> = ({
         <div className="w-full max-w-md">
           <div className="mb-6 text-center">
             <Link href="/" className="text-xl font-semibold text-[rgb(var(--primary))]">
-              云林有风
+              {siteName}
             </Link>
           </div>
           {cardContent}

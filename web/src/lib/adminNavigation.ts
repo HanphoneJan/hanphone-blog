@@ -8,6 +8,7 @@ import {
   MessageSquare,
   Notebook,
   Radar,
+  Settings,
   Star,
   User,
   UserCircle,
@@ -78,7 +79,8 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     label: '系统',
     items: [
       { key: 'users', label: '用户', href: ROUTES.ADMIN_USERS, icon: User },
-      { key: 'personal', label: '个人中心', href: ROUTES.ADMIN_PERSONAL, icon: UserCircle }
+      { key: 'personal', label: '个人中心', href: ROUTES.ADMIN_PERSONAL, icon: UserCircle },
+      { key: 'site', label: '站点设置', href: ROUTES.ADMIN_SITE, icon: Settings }
     ]
   }
 ]

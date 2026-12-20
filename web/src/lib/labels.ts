@@ -123,7 +123,7 @@ export const FOOTER_LABELS = {
   PRIVACY: '隐私条款',
   ICP_PREFIX: '备案号：',
   RELEASES: '客户端下载',
-  COPYRIGHT: (year: number) => `© ${year} By Hanphone. All rights reserved.`
+  COPYRIGHT: (year: number, owner = 'Hanphone') => `© ${year} By ${owner}. All rights reserved.`
 } as const
 
 // ==================== 管理后台导航 ====================

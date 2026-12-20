@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import Image from 'next/image'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faGithub, faBilibili } from '@fortawesome/free-brands-svg-icons'
+import { faGithub, faBilibili, faXTwitter, faYoutube } from '@fortawesome/free-brands-svg-icons'
 import { Mail } from 'lucide-react'
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import { usePersonalProfile } from '@/hooks/usePersonalProfile'
@@ -17,10 +17,13 @@ interface ProfileCardProps {
 const PLATFORM_ICONS: Record<string, IconDefinition> = {
   github: faGithub,
   bilibili: faBilibili,
+  x: faXTwitter,
+  youtube: faYoutube,
 }
 
 const PLATFORM_ICON_COLORS: Record<string, string> = {
   bilibili: '#FB7299',
+  youtube: '#ef4444',
 }
 
 function SocialLinks({ links }: { links: { platform: string; url: string; label: string }[] }) {

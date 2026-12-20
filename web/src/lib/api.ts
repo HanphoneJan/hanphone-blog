@@ -66,6 +66,7 @@ export const ENDPOINTS = {
   DOC_VIEW: (docId: string) => `${API_BASE_URL}/docs/${docId}/view`,
   DOCS_HOT: `${API_BASE_URL}/docs/hot`,
   DOCS_RECOMMENDED: `${API_BASE_URL}/docs/recommended`,
+  SITE_CONFIG: `${API_BASE_URL}/site-config`,
   // 站内通知（均需登录，apiClient 会自动带 Token）
   NOTIFICATIONS: {
     LIST: (page = 1, size = 20) => `${API_BASE_URL}/notifications?page=${page}&size=${size}`,
@@ -203,6 +204,7 @@ export const ENDPOINTS = {
     ESSAYS: `${API_BASE_URL}/admin/essays`,
     DEAL_DELETED_TAG: `${API_BASE_URL}/admin/dealDeletedTag`,
     MCP_KEYS: `${API_BASE_URL}/admin/mcp-keys`,
+    SITE_CONFIG: `${API_BASE_URL}/admin/site-config`,
     VISITOR_AREA_LIST: `${API_BASE_URL}/admin/visitor/area-list`,
     VISITOR_OVERVIEW: `${API_BASE_URL}/admin/visitor/overview`,
     VISITOR_IP_LIST: `${API_BASE_URL}/admin/visitor/ip-list`,

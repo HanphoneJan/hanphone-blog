@@ -1,4 +1,5 @@
-import { SITE_CONFIG, SITE_URL } from '@/lib/seo-config'
+import { SITE_URL } from '@/lib/seo-config'
+import { getSiteConfig } from '@/lib/site-config-server'
 
 // ============ 基础组件 ============
 
@@ -17,16 +18,17 @@ function JsonLd({ data }: JsonLdProps) {
 
 // ============ 网站结构化数据 ============
 
-export function WebsiteJsonLd() {
+export async function WebsiteJsonLd() {
+  const { seo } = await getSiteConfig()
   const data = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
-    name: SITE_CONFIG.name,
+    name: seo.name,
     url: SITE_URL,
-    description: SITE_CONFIG.description,
+    description: seo.description,
     author: {
       '@type': 'Person',
-      name: SITE_CONFIG.author.name,
+      name: seo.author.name,
       url: `${SITE_URL}/personal`,
     },
     potentialAction: {
@@ -43,20 +45,18 @@ export function WebsiteJsonLd() {
 
 // ============ 个人信息结构化数据 ============
 
-export function PersonJsonLd() {
+export async function PersonJsonLd() {
+  const { seo, profile } = await getSiteConfig()
   const data = {
     '@context': 'https://schema.org',
     '@type': 'Person',
-    name: SITE_CONFIG.author.name,
-    alternateName: SITE_CONFIG.author.alternateName,
+    name: seo.author.name,
+    alternateName: seo.author.alternateName,
     url: SITE_URL,
-    image: `${SITE_URL}${SITE_CONFIG.images.avatar}`,
-    sameAs: [
-      SITE_CONFIG.social.github,
-      // 添加其他社交媒体链接
-    ],
-    jobTitle: '全栈开发者',
-    description: '热爱技术，专注于Web开发和机器学习领域',
+    image: `${SITE_URL}${seo.images.avatar}`,
+    sameAs: [seo.social.github, seo.social.bilibili, seo.social.twitter].filter(Boolean),
+    jobTitle: profile.techDirection || '全栈开发者',
+    description: profile.description || '热爱技术，专注于Web开发和机器学习领域',
   }
   return <JsonLd data={data} />
 }
@@ -73,15 +73,16 @@ interface BlogPostJsonLdProps {
   author?: string
 }
 
-export function BlogPostJsonLd({
+export async function BlogPostJsonLd({
   title,
   description,
   url,
   datePublished,
   dateModified,
   image,
-  author = SITE_CONFIG.author.name,
+  author,
 }: BlogPostJsonLdProps) {
+  const { seo } = await getSiteConfig()
   const data = {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
@@ -92,11 +93,11 @@ export function BlogPostJsonLd({
     dateModified: dateModified || datePublished,
     author: {
       '@type': 'Person',
-      name: author,
+      name: author || seo.author.name,
     },
     publisher: {
       '@type': 'Organization',
-      name: SITE_CONFIG.name,
+      name: seo.name,
       url: SITE_URL,
     },
     mainEntityOfPage: {
@@ -140,14 +141,15 @@ export function BreadcrumbJsonLd({ items }: BreadcrumbJsonLdProps) {
 
 // ============ 组织/网站发布者结构化数据 ============
 
-export function OrganizationJsonLd() {
+export async function OrganizationJsonLd() {
+  const { seo } = await getSiteConfig()
   const data = {
     '@context': 'https://schema.org',
     '@type': 'Organization',
-    name: SITE_CONFIG.name,
+    name: seo.name,
     url: SITE_URL,
-    logo: `${SITE_URL}${SITE_CONFIG.images.favicon}`,
-    sameAs: [SITE_CONFIG.social.github],
+    logo: `${SITE_URL}${seo.images.favicon}`,
+    sameAs: [seo.social.github, seo.social.bilibili, seo.social.twitter].filter(Boolean),
   }
   return <JsonLd data={data} />
 }

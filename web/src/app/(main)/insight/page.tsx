@@ -35,7 +35,8 @@ const HOT = {
   VENDORS: `${API}/hot/vendors`,
 }
 
-export const metadata = createMetadata(
+export async function generateMetadata() {
+  return createMetadata(
   '热点聚合',
   '聚合 GitHub 热门、Hugging Face 趋势、AI 要闻与主流模型榜单，一眼看清 AI / 计算机领域动向。',
   {
@@ -43,6 +44,7 @@ export const metadata = createMetadata(
     keywords: ['AI 热点', 'GitHub 热门', 'Hugging Face 趋势', 'AI 要闻', '模型榜单', '技术雷达'],
   }
 )
+}
 
 async function fetchOverview(): Promise<HotOverview | null> {
   try {

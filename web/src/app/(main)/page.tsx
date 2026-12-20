@@ -1,6 +1,7 @@
 import { ENDPOINTS } from '@/lib/api'
 import {  PAGINATION , API_CODE } from '@/lib/constants'
 import { createMetadata } from '@/lib/seo-config'
+import { getSiteConfig } from '@/lib/site-config-server'
 import HomeClient from './HomeClient'
 import type { Blog, Type, Tag } from './types'
 
@@ -38,11 +39,10 @@ interface SiteStats {
 export const revalidate = 300
 
 // 生成元数据
-export const metadata = createMetadata(
-  '首页',
-  '寒枫的个人博客 | Hanphone\'s Blog | 分享Agent开发、前端开发、全栈开发、机器学习等技术文章，记录项目经验、生活经历，探究AI应用，探索自我发展。',
-  { path: '/' }
-)
+export async function generateMetadata() {
+  const { seo } = await getSiteConfig()
+  return createMetadata('首页', seo.description, { path: '/' })
+}
 
 // 获取博客列表（服务端）
 async function fetchBlogs(): Promise<{ blogs: Blog[]; total: number }> {
