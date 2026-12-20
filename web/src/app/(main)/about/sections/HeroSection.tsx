@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import { motion } from 'framer-motion'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faGithub, faBilibili, faXTwitter, faYoutube } from '@fortawesome/free-brands-svg-icons'
+import { faGithub, faBilibili } from '@fortawesome/free-brands-svg-icons'
 import { Mail } from 'lucide-react'
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 
@@ -21,13 +21,10 @@ interface HeroSectionProps {
 const PLATFORM_ICONS: Record<string, IconDefinition> = {
   github: faGithub,
   bilibili: faBilibili,
-  x: faXTwitter,
-  youtube: faYoutube,
 }
 
 const PLATFORM_ICON_COLORS: Record<string, string> = {
   bilibili: '#FB7299',
-  youtube: '#ef4444',
 }
 
 const containerVariants = {

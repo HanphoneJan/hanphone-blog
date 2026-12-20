@@ -26,9 +26,7 @@ export const PROFILE = {
 export const SOCIAL_LINKS = [
   { platform: 'github', url: 'https://github.com/HanphoneJan/', label: 'GitHub' },
   { platform: 'bilibili', url: 'https://space.bilibili.com/649062555/', label: 'Bilibili' },
-  { platform: 'email', url: 'mailto:janhizian@qq.com', label: 'Email' },
-  { platform: 'x', url: 'https://x.com/hanphonejan', label: 'X' },
-  { platform: 'youtube', url: 'https://youtube.com/@Hanphone', label: 'YouTube' }
+  { platform: 'email', url: 'mailto:janhizian@qq.com', label: 'Email' }
 ] as const
 
 // ==================== 外部链接 ====================
