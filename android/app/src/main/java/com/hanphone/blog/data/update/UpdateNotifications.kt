@@ -132,8 +132,10 @@ object UpdateNotifications {
     fun failed(context: Context, st: AppUpdateManager.State.Failed): Notification =
         NotificationCompat.Builder(context, CHANNEL_DONE)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("更新下载失败")
-            .setContentText("${st.message}（点此回到设置重试）")
+            .setContentTitle(
+                if (st.stage == AppUpdateManager.FailureStage.VERIFY) "更新校验失败" else "更新下载失败"
+            )
+            .setContentText("${st.message}（点此回到 App 重试）")
             .setAutoCancel(true)
             .setContentIntent(openApp(context))
             .build()

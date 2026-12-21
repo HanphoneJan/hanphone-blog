@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hanphone.blog.BuildConfig
 import com.hanphone.blog.data.update.AppUpdateManager
+import com.hanphone.blog.data.update.installErrorMessage
 import com.hanphone.blog.ui.MarkdownContent
 
 /**
@@ -60,7 +61,10 @@ fun UpdateDialogs() {
         val ready = AppUpdateManager.state.value as? AppUpdateManager.State.Ready
         if (ready != null && AppUpdateManager.canInstall(context)) {
             runCatching { AppUpdateManager.install(context, ready.file) }
-                .onFailure { toast("无法启动安装器") }
+                .onSuccess { ok ->
+                    if (!ok) toast("安装包文件不存在，请重新下载")
+                }
+                .onFailure { toast(installErrorMessage(it)) }
             AppUpdateManager.reset()
         }
     }
@@ -72,7 +76,10 @@ fun UpdateDialogs() {
         val ready = state as? AppUpdateManager.State.Ready ?: return@LaunchedEffect
         if (AppUpdateManager.canInstall(context)) {
             runCatching { AppUpdateManager.install(context, ready.file) }
-                .onFailure { toast("无法启动安装器") }
+                .onSuccess { ok ->
+                    if (!ok) toast("安装包文件不存在，请重新下载")
+                }
+                .onFailure { toast(installErrorMessage(it)) }
             AppUpdateManager.reset()
         }
     }
@@ -219,9 +226,14 @@ fun UpdateDialogs() {
         }
 
         is AppUpdateManager.State.Failed -> {
+            val title = if (st.stage == AppUpdateManager.FailureStage.VERIFY) {
+                "更新校验失败"
+            } else {
+                "下载失败"
+            }
             AlertDialog(
                 onDismissRequest = { AppUpdateManager.reset() },
-                title = { Text("下载失败") },
+                title = { Text(title) },
                 text = { Text(st.message) },
                 confirmButton = {
                     TextButton(onClick = {
@@ -234,7 +246,12 @@ fun UpdateDialogs() {
                     }) { Text("重试") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { AppUpdateManager.reset() }) { Text("取消") }
+                    Row {
+                        if (!lastOffer?.htmlUrl.isNullOrBlank()) {
+                            TextButton(onClick = openReleasePage) { Text("下载页") }
+                        }
+                        TextButton(onClick = { AppUpdateManager.reset() }) { Text("取消") }
+                    }
                 }
             )
         }

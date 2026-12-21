@@ -232,25 +232,38 @@ class UpdateService {
   Future<AppRelease?> check(String currentVersion) async {
     final dio = Dio(
       BaseOptions(
-        connectTimeout: const Duration(seconds: 10),
-        receiveTimeout: const Duration(seconds: 15),
+        connectTimeout: const Duration(seconds: 20),
+        receiveTimeout: const Duration(seconds: 30),
         headers: const <String, Object>{
           'Accept': 'application/vnd.github+json',
         },
       ),
     );
     AppRelease? best;
+    Object? apiError;
     try {
       best = await _fromApi(dio, currentVersion);
     } catch (error) {
+      apiError = error;
       AppLog.w('update list api failed, falling back to atom', error);
     }
-    best ??= await _fromAtom(dio, currentVersion);
+    if (best == null) {
+      try {
+        best = await _fromAtom(dio, currentVersion);
+      } catch (error) {
+        AppLog.w('update atom failed', error);
+        final reason =
+            _networkReason(error) ?? _networkReason(apiError) ?? '网络异常';
+        throw UpdateException('检查更新失败：$reason');
+      }
+    }
     if (best != null) {
       final forced = await _forceRequired(dio, currentVersion);
       if (forced) best = best.copyWithForce(true);
     }
-    AppLog.d('update check: current=$currentVersion latest=${best?.version} force=${best?.force}');
+    AppLog.d(
+      'update check: current=$currentVersion latest=${best?.version} force=${best?.force}',
+    );
     return best;
   }
 
@@ -265,7 +278,8 @@ class UpdateService {
       final policy = asMap(response.data);
       final flutterPolicy = asMap(policy['flutter']);
       final minVersion = asString(flutterPolicy['minVersion']) ?? '';
-      return minVersion.isNotEmpty && isNewerVersion(minVersion, currentVersion);
+      return minVersion.isNotEmpty &&
+          isNewerVersion(minVersion, currentVersion);
     } catch (error) {
       AppLog.w('update policy fetch failed', error);
       return false;
@@ -378,6 +392,69 @@ String? currentAbiName() {
   };
 }
 
+/// 更新流程里的可读错误（消息已经面向用户，不要再包一层技术异常文本）。
+class UpdateException implements Exception {
+  const UpdateException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// 把 Dio/平台异常转成用户可读的错误原因；已是 [UpdateException] 时原样返回消息。
+String describeUpdateError(Object error) {
+  if (error is UpdateException) return error.message;
+  return _networkReason(error) ?? '$error';
+}
+
+String? _networkReason(Object? error) {
+  if (error == null) return null;
+  if (error is DioException) {
+    switch (error.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+      case DioExceptionType.transformTimeout:
+        return '网络连接超时，请重试';
+      case DioExceptionType.connectionError:
+        return '无法连接服务器，请检查网络';
+      case DioExceptionType.badCertificate:
+        return '安全连接失败，请检查网络或系统时间';
+      case DioExceptionType.badResponse:
+        final code = error.response?.statusCode;
+        return code == null ? '服务器响应异常' : 'HTTP $code';
+      case DioExceptionType.cancel:
+        return '请求已取消';
+      case DioExceptionType.unknown:
+        break;
+    }
+  }
+  final detail = error is DioException ? '${error.error ?? error}' : '$error';
+  final text = detail.toLowerCase();
+  if (text.contains('timeout') || text.contains('timed out')) {
+    return '网络连接超时，请重试';
+  }
+  if (text.contains('failed host lookup') ||
+      text.contains('nodename nor servname') ||
+      text.contains('no address associated')) {
+    return '无法解析服务器地址，请检查网络';
+  }
+  if (text.contains('connection refused') ||
+      text.contains('failed to connect')) {
+    return '无法连接服务器，请检查网络';
+  }
+  if (text.contains('handshake') || text.contains('certificate')) {
+    return '安全连接失败，请检查网络或系统时间';
+  }
+  if (text.contains('connection reset') ||
+      text.contains('connection closed') ||
+      text.contains('socket')) {
+    return '网络连接中断，请检查网络';
+  }
+  return null;
+}
+
 /// 解析 `SHA256SUMS-<版本>.txt`（与 `sha256sum` 输出兼容）里某个文件名的摘要。
 ///
 /// 支持两种行格式：`<hash>  <name>` 与 `<hash> *<name>`（二进制模式标记）。
@@ -388,24 +465,72 @@ String? parseSha256Sums(String text, String fileName) {
   for (final raw in text.split('\n')) {
     final line = raw.trim();
     if (line.isEmpty || line.startsWith('#')) continue;
-    final match = RegExp(r'^([0-9a-fA-F]{64})\s+\*?(.+)$').firstMatch(line);
+    final match = _sha256LinePattern.firstMatch(line);
     if (match == null) continue;
     if (match.group(2)!.trim() == wanted) return match.group(1)!.toLowerCase();
   }
   return null;
 }
 
-/// 从 GitHub Release 取校验和清单，返回指定安装包的 SHA-256（缺失返回 null）。
-Future<String?> fetchReleaseSha256(AppRelease release, String fileName) async {
-  final dio = Dio(
-    BaseOptions(
-      connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 15),
-    ),
-  );
-  final response = await dio.get<String>(
-    release.checksumUrl(),
-    options: Options(responseType: ResponseType.plain),
-  );
-  return parseSha256Sums(response.data ?? '', fileName);
+final RegExp _sha256LinePattern = RegExp(r'^([0-9a-fA-F]{64})\s+\*?(.+)$');
+
+/// 从 GitHub Release 取校验和清单，返回指定安装包的 SHA-256。
+///
+/// 网络失败会重试；最终仍失败时抛出带真实原因的 [UpdateException]（网络超时/HTTP 状态等），
+/// 只有清单本身为空、格式异常或缺少目标文件名时才提示对应的校验和问题。
+Future<String> fetchReleaseSha256(
+  AppRelease release,
+  String fileName, {
+  Dio? dio,
+  int maxAttempts = 3,
+  Duration retryDelay = const Duration(seconds: 1),
+}) async {
+  final client =
+      dio ??
+      Dio(
+        BaseOptions(
+          connectTimeout: const Duration(seconds: 20),
+          receiveTimeout: const Duration(seconds: 30),
+        ),
+      );
+  final url = release.checksumUrl();
+  for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      final response = await client.get<String>(
+        url,
+        options: Options(responseType: ResponseType.plain),
+      );
+      final text = response.data ?? '';
+      final digest = parseSha256Sums(text, fileName);
+      if (digest != null) return digest;
+      if (text.trim().isEmpty) {
+        throw const UpdateException('校验和清单为空，已拒绝安装');
+      }
+      final hasValidLine = text.split('\n').any((raw) {
+        final line = raw.trim();
+        return line.isNotEmpty &&
+            !line.startsWith('#') &&
+            _sha256LinePattern.hasMatch(line);
+      });
+      if (!hasValidLine) {
+        throw const UpdateException('校验和清单格式异常，已拒绝安装');
+      }
+      throw UpdateException('校验和清单中没有 $fileName 的摘要，已拒绝安装');
+    } on DioException catch (error) {
+      final status = error.response?.statusCode;
+      final retryable = status == null
+          ? error.type != DioExceptionType.cancel
+          : status == 429 || status >= 500;
+      if (!retryable || attempt >= maxAttempts) {
+        final reason = status != null
+            ? 'HTTP $status'
+            : (_networkReason(error) ?? '网络异常');
+        throw UpdateException('获取校验和失败：$reason');
+      }
+      if (retryDelay > Duration.zero) {
+        await Future<void>.delayed(retryDelay * attempt);
+      }
+    }
+  }
+  throw const UpdateException('获取校验和失败：网络异常');
 }

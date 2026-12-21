@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import '../utils/log.dart';
 import 'apk_installer.dart';
@@ -18,6 +19,9 @@ import 'update_service.dart';
 /// 进度与安装入口交给通知栏。
 enum ApkUpdatePhase { idle, downloading, ready, failed }
 
+/// 失败发生在哪个阶段：决定弹窗标题（下载 / 校验 / 准备）与提示文案。
+enum ApkUpdateFailureKind { checksum, setup, download }
+
 @immutable
 class ApkUpdateState {
   const ApkUpdateState({
@@ -27,6 +31,7 @@ class ApkUpdateState {
     this.total = 0,
     this.path,
     this.error,
+    this.failureKind,
   });
 
   final ApkUpdatePhase phase;
@@ -35,6 +40,7 @@ class ApkUpdateState {
   final int total;
   final String? path;
   final String? error;
+  final ApkUpdateFailureKind? failureKind;
 
   bool get isDownloading => phase == ApkUpdatePhase.downloading;
   bool get isReady => phase == ApkUpdatePhase.ready;
@@ -61,14 +67,23 @@ class ApkUpdater extends ChangeNotifier {
   /// App 启动时调一次，保证「上次没下完 / 正在后台下」的状态能立刻显示出来
   void ensureListening() {
     if (_sub != null) return;
-    _sub = installer
-        .watchProgress()
-        .listen(_onSnapshot, onError: (Object error) {
-      AppLog.w('update: progress stream error $error');
-    });
+    _sub = installer.watchProgress().listen(
+      _onSnapshot,
+      onError: (Object error) {
+        AppLog.w('update: progress stream error $error');
+      },
+    );
   }
 
   void _onSnapshot(ApkDownloadSnapshot snapshot) {
+    final isFailed = snapshot.phase == ApkDownloadPhase.failed;
+    final message = snapshot.message;
+    final failureKind = !isFailed
+        ? null
+        : (message != null &&
+              (message.contains('校验和') || message.contains('校验失败')))
+        ? ApkUpdateFailureKind.checksum
+        : ApkUpdateFailureKind.download;
     final next = ApkUpdateState(
       phase: switch (snapshot.phase) {
         ApkDownloadPhase.downloading => ApkUpdatePhase.downloading,
@@ -80,10 +95,12 @@ class ApkUpdater extends ChangeNotifier {
       received: snapshot.received,
       total: snapshot.total,
       path: snapshot.path,
-      error: snapshot.message,
+      error: message,
+      failureKind: failureKind,
     );
     // 后台态只服务于「不弹窗」这一件事，下载结束后自动回落，免得下次检查更新还憋着
-    if (next.phase == ApkUpdatePhase.idle || next.phase == ApkUpdatePhase.failed) {
+    if (next.phase == ApkUpdatePhase.idle ||
+        next.phase == ApkUpdatePhase.failed) {
       _backgrounded = false;
     }
     _state = next;
@@ -98,7 +115,10 @@ class ApkUpdater extends ChangeNotifier {
         phase: ApkUpdatePhase.failed,
         version: release.version,
         // 架构不匹配时 urlFor 返回 null，宁可报错也不装错架构的包
-        error: '找不到适用于本机架构的安装包（${target.arch ?? 'unknown'}）',
+        error: target.arch == null
+            ? '无法识别本机架构，找不到可用的安装包'
+            : '找不到适用于 ${target.os}-${target.arch} 的安装包',
+        failureKind: ApkUpdateFailureKind.setup,
       );
       notifyListeners();
       return false;
@@ -106,25 +126,29 @@ class ApkUpdater extends ChangeNotifier {
     final name = target.canonicalName(release.version);
 
     // 先取官方校验和：拿不到就拒绝安装（宁可让用户手动去 Release 页面，也不装一个没校验的包）
-    String? expected;
+    final String expected;
     try {
       expected = await fetchReleaseSha256(release, name);
     } catch (error) {
       AppLog.w('update: fetch checksum failed $error');
-      expected = null;
-    }
-    if (expected == null || expected.isEmpty) {
+      final message = error is UpdateException
+          ? error.message
+          : '获取校验和失败：${describeUpdateError(error)}';
       _state = ApkUpdateState(
         phase: ApkUpdatePhase.failed,
         version: release.version,
-        error: '取不到 SHA256SUMS-${release.version}.txt，已拒绝安装（可到 Release 页面手动下载）',
+        error: message,
+        failureKind: ApkUpdateFailureKind.checksum,
       );
       notifyListeners();
       return false;
     }
 
     _backgrounded = false;
-    _state = ApkUpdateState(phase: ApkUpdatePhase.downloading, version: release.version);
+    _state = ApkUpdateState(
+      phase: ApkUpdatePhase.downloading,
+      version: release.version,
+    );
     notifyListeners();
     try {
       await installer.startDownload(
@@ -139,7 +163,8 @@ class ApkUpdater extends ChangeNotifier {
       _state = ApkUpdateState(
         phase: ApkUpdatePhase.failed,
         version: release.version,
-        error: '$error',
+        error: '无法开始下载：${describePlatformError(error)}',
+        failureKind: ApkUpdateFailureKind.setup,
       );
       notifyListeners();
       return false;
@@ -191,6 +216,17 @@ class InstallPermissionDenied implements Exception {
   const InstallPermissionDenied();
   @override
   String toString() => '需要允许安装未知应用';
+}
+
+/// 平台通道异常 → 可读原因（不把 `PlatformException(...)` 内部结构直接给用户）。
+String describePlatformError(Object error) {
+  if (error is PlatformException) {
+    final message = error.message?.trim();
+    if (message != null && message.isNotEmpty) return message;
+    return error.code;
+  }
+  if (error is MissingPluginException) return '当前平台不支持应用内更新';
+  return '$error';
 }
 
 /// 全局单例：设置页与启动检查共用（同一份进度、同一次下载）

@@ -54,14 +54,20 @@ Future<void> showUpdateOffer(
             children: <Widget>[
               Text(
                 release.force
-                    ? L10n.tr('当前版本 v{current} 已停止支持，请更新到 v{version} 后继续使用', <String, String>{
-                        'current': AppConfig.version,
-                        'version': release.version,
-                      })
-                    : L10n.tr('当前版本 v{current}，可升级到 v{version}', <String, String>{
-                        'current': AppConfig.version,
-                        'version': release.version,
-                      }),
+                    ? L10n.tr(
+                        '当前版本 v{current} 已停止支持，请更新到 v{version} 后继续使用',
+                        <String, String>{
+                          'current': AppConfig.version,
+                          'version': release.version,
+                        },
+                      )
+                    : L10n.tr(
+                        '当前版本 v{current}，可升级到 v{version}',
+                        <String, String>{
+                          'current': AppConfig.version,
+                          'version': release.version,
+                        },
+                      ),
                 style: Theme.of(dialogContext).textTheme.bodySmall,
               ),
               if (release.force) ...<Widget>[
@@ -101,14 +107,13 @@ Future<void> showUpdateOffer(
         ),
         if (!release.force)
           TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(_OfferAction.later),
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(_OfferAction.later),
             child: Text(L10n.tr('稍后')),
           ),
         FilledButton(
           onPressed: () => Navigator.of(dialogContext).pop(_OfferAction.go),
-          child: Text(
-            L10n.tr(isAndroid ? '立即更新' : '前往下载'),
-          ),
+          child: Text(L10n.tr(isAndroid ? '立即更新' : '前往下载')),
         ),
       ],
     ),
@@ -147,17 +152,17 @@ Future<void> showUpdateDownloadingDialog(BuildContext context) {
 /// 所以「后台下载」只是把弹窗让位，任务本身不受影响。
 ///
 /// [release]/[target] 为空时只做「显示已有进度」（从设置页叫回来）。
-class _ApkDownloadDialog extends StatefulWidget {
+class _ApkDownloadDialog extends ConsumerStatefulWidget {
   const _ApkDownloadDialog({this.release, this.target});
 
   final AppRelease? release;
   final UpdateTarget? target;
 
   @override
-  State<_ApkDownloadDialog> createState() => _ApkDownloadDialogState();
+  ConsumerState<_ApkDownloadDialog> createState() => _ApkDownloadDialogState();
 }
 
-class _ApkDownloadDialogState extends State<_ApkDownloadDialog>
+class _ApkDownloadDialogState extends ConsumerState<_ApkDownloadDialog>
     with WidgetsBindingObserver {
   bool _needPermission = false;
   bool _started = false;
@@ -193,7 +198,9 @@ class _ApkDownloadDialogState extends State<_ApkDownloadDialog>
   void _onUpdater() {
     if (!mounted) return;
     final state = apkUpdater.state;
-    if (state.phase == ApkUpdatePhase.ready && !_installing && !_needPermission) {
+    if (state.phase == ApkUpdatePhase.ready &&
+        !_installing &&
+        !_needPermission) {
       final file = state.file;
       if (file != null) unawaited(_install(file));
     } else {
@@ -217,16 +224,32 @@ class _ApkDownloadDialogState extends State<_ApkDownloadDialog>
       _installing = true;
       apkUpdater.reset();
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(L10n.tr('无法启动系统安装器'))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(L10n.tr('无法启动系统安装器'))));
     } catch (error) {
       if (!mounted) return;
       _installing = true;
       apkUpdater.reset();
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(L10n.tr('无法启动系统安装器：{error}', {'error': '$error'}))),
+        SnackBar(
+          content: Text(
+            L10n.tr('无法启动系统安装器：{error}', {
+              'error': describePlatformError(error),
+            }),
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _openReleasePage() async {
+    final page = widget.release?.htmlUrl;
+    if (page == null || page.isEmpty) return;
+    final opened = await ref.read(linkOpenerProvider).open(Uri.parse(page));
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(L10n.tr('无法打开链接：{url}', {'url': page}))),
       );
     }
   }
@@ -255,9 +278,7 @@ class _ApkDownloadDialogState extends State<_ApkDownloadDialog>
     if (_needPermission) {
       return AlertDialog(
         title: Text(L10n.tr('需要安装权限')),
-        content: Text(
-          L10n.tr('首次应用内更新需要在系统设置里允许「云林有风」安装应用，授权返回后会自动继续安装。'),
-        ),
+        content: Text(L10n.tr('首次应用内更新需要在系统设置里允许「云林有风」安装应用，授权返回后会自动继续安装。')),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
@@ -272,10 +293,21 @@ class _ApkDownloadDialogState extends State<_ApkDownloadDialog>
     }
 
     if (st.phase == ApkUpdatePhase.failed) {
+      final title = switch (st.failureKind) {
+        ApkUpdateFailureKind.checksum => L10n.tr('更新校验失败'),
+        ApkUpdateFailureKind.setup => L10n.tr('无法开始更新'),
+        _ => L10n.tr('下载失败'),
+      };
+      final hasReleasePage = widget.release?.htmlUrl?.isNotEmpty == true;
       return AlertDialog(
-        title: Text(L10n.tr('下载失败')),
-        content: Text(st.error ?? L10n.tr('下载失败')),
+        title: Text(title),
+        content: Text(st.error ?? title),
         actions: <Widget>[
+          if (hasReleasePage)
+            TextButton(
+              onPressed: _openReleasePage,
+              child: Text(L10n.tr('下载页')),
+            ),
           TextButton(
             onPressed: () {
               apkUpdater.reset();
@@ -286,6 +318,7 @@ class _ApkDownloadDialogState extends State<_ApkDownloadDialog>
           FilledButton(
             onPressed: () {
               apkUpdater.reset();
+              _started = false;
               unawaited(_start());
             },
             child: Text(L10n.tr('重试')),

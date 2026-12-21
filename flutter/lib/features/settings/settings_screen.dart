@@ -107,9 +107,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await showUpdateOffer(context, ref, release);
     } catch (error) {
       if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text(context.tr('检查更新失败：{error}', {'error': error}))),
-      );
+      final message = error is UpdateException
+          ? error.message
+          : context.tr('检查更新失败：{error}', {'error': describeUpdateError(error)});
+      messenger.showSnackBar(SnackBar(content: Text(message)));
     } finally {
       if (mounted) setState(() => _checking = false);
     }
@@ -141,7 +142,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.tr('无法启动系统安装器：{error}', {'error': '$error'}))),
+        SnackBar(
+          content: Text(
+            context.tr('无法启动系统安装器：{error}', {
+              'error': describePlatformError(error),
+            }),
+          ),
+        ),
       );
     }
   }
@@ -217,12 +224,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               '已下载 v{version} · 点按安装',
                               <String, String>{'version': st.version},
                             ),
-                            ApkUpdatePhase.failed => context.tr('上次下载失败 · 点按重试'),
-                            ApkUpdatePhase.idle => _checking
-                                ? context.tr('检查中…')
-                                : context.tr('当前 v{version}', {
-                                    'version': AppConfig.version,
-                                  }),
+                            ApkUpdatePhase.failed => context.tr(
+                              '上次更新失败 · 点按重新检查',
+                            ),
+                            ApkUpdatePhase.idle =>
+                              _checking
+                                  ? context.tr('检查中…')
+                                  : context.tr('当前 v{version}', {
+                                      'version': AppConfig.version,
+                                    }),
                           };
                           return _SettingsRow(
                             title: context.tr('检查更新'),

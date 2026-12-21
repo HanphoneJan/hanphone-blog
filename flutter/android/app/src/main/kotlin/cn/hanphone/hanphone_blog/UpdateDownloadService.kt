@@ -16,10 +16,17 @@ import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
+import java.io.EOFException
 import java.io.File
+import java.io.InterruptedIOException
+import java.net.ConnectException
 import java.net.HttpURLConnection
+import java.net.SocketException
+import java.net.SocketTimeoutException
 import java.net.URL
+import java.net.UnknownHostException
 import java.util.concurrent.CopyOnWriteArrayList
+import javax.net.ssl.SSLException
 
 /**
  * 应用内更新的下载状态。Dart 侧通过 EventChannel `hanphone/updater/progress` 消费。
@@ -235,13 +242,33 @@ class UpdateDownloadService : Service() {
         } catch (t: Throwable) {
             if (part.exists()) part.delete()
             val cancelledNow = cancelled
+            val message = if (cancelledNow) null else downloadFailureMessage(t)
             UpdateDownloadState.phase = if (cancelledNow) "idle" else "failed"
-            UpdateDownloadState.message = if (cancelledNow) null else (t.message ?: "下载失败")
+            UpdateDownloadState.message = message
             broadcast()
-            if (!cancelledNow) notifyFailed(t.message ?: "下载失败")
+            if (!cancelledNow) notifyFailed(message ?: "下载失败")
         } finally {
             connection = null
             main.post { stopSelf() }
+        }
+    }
+
+    /** 下载阶段异常 → 与实际原因一致的提示，不把英文系统异常直接透给用户 */
+    private fun downloadFailureMessage(t: Throwable): String {
+        val msg = t.message?.trim().orEmpty()
+        return when {
+            t is SocketTimeoutException ||
+                t is InterruptedIOException ||
+                msg.contains("timeout", ignoreCase = true) ->
+                "下载失败：网络连接超时，请重试"
+            t is UnknownHostException -> "下载失败：无法解析服务器地址，请检查网络"
+            t is ConnectException -> "下载失败：无法连接服务器，请检查网络"
+            t is SSLException -> "下载失败：安全连接失败，请检查网络或系统时间"
+            t is SocketException -> "下载失败：网络连接中断，请检查网络"
+            t is EOFException -> "下载失败：连接被中断，请重试"
+            t is IllegalStateException && msg.isNotEmpty() -> msg
+            msg.isNotEmpty() -> "下载失败：$msg"
+            else -> "下载失败"
         }
     }
 

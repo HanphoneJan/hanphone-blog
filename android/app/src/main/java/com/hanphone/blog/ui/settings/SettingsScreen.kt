@@ -57,6 +57,7 @@ import com.hanphone.blog.core.autoCheckUpdate
 import com.hanphone.blog.core.setAutoCheckUpdate
 import com.hanphone.blog.data.auth.TokenStore
 import com.hanphone.blog.data.update.AppUpdateManager
+import com.hanphone.blog.data.update.installErrorMessage
 import com.hanphone.blog.ui.components.rememberToast
 import com.hanphone.blog.ui.components.AppBackBar
 import com.hanphone.blog.ui.components.SectionTitle
@@ -117,8 +118,8 @@ fun SettingsScreen(
             checking = false
             result.onSuccess { info ->
                 if (info != null) AppUpdateManager.offerUpdate(info) else toast("已是最新版本")
-            }.onFailure {
-                toast("检查更新失败")
+            }.onFailure { error ->
+                toast(error.message?.trim()?.takeIf { it.isNotEmpty() } ?: "检查更新失败")
             }
         }
     }
@@ -150,7 +151,7 @@ fun SettingsScreen(
                         when (val st = updateState) {
                             is AppUpdateManager.State.Downloading -> "下载中 ${st.percent}% · 点按查看"
                             is AppUpdateManager.State.Ready -> "已下载 ${st.version} · 点按安装"
-                            is AppUpdateManager.State.Failed -> "上次下载失败 · 点按重试"
+                            is AppUpdateManager.State.Failed -> "上次更新失败 · 点按重新检查"
                             else -> if (checking) "检查中…" else "当前 v${BuildConfig.VERSION_NAME}"
                         },
                         onClick = {
@@ -159,7 +160,11 @@ fun SettingsScreen(
                                 is AppUpdateManager.State.Downloading ->
                                     AppUpdateManager.bringToForeground()
                                 is AppUpdateManager.State.Ready -> {
-                                    AppUpdateManager.install(context, st.file)
+                                    runCatching { AppUpdateManager.install(context, st.file) }
+                                        .onSuccess { ok ->
+                                            if (!ok) toast("安装包文件不存在，请重新下载")
+                                        }
+                                        .onFailure { toast(installErrorMessage(it)) }
                                     AppUpdateManager.reset()
                                 }
                                 else -> checkUpdate()
