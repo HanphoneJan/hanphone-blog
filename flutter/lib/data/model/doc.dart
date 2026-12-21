@@ -127,6 +127,33 @@ class Doc {
   }
 }
 
+/// 服务端统一渲染的文库内容（docx/md/html 为清洗后的 HTML；pdf 时 html 为空）。
+class DocRender {
+  const DocRender({
+    this.docId = '',
+    this.title = '',
+    this.type = '',
+    this.html = '',
+    this.version = '',
+  });
+
+  final String docId;
+  final String title;
+  final String type;
+  final String html;
+  final String version;
+
+  factory DocRender.fromJson(Map<String, dynamic> json) {
+    return DocRender(
+      docId: asString(json['docId']) ?? '',
+      title: asString(json['title']) ?? '',
+      type: asString(json['type']) ?? '',
+      html: asString(json['html']) ?? '',
+      version: asString(json['version']) ?? '',
+    );
+  }
+}
+
 /// 与 web / Android 的 `buildDocFileUrl` 一致：只取 filename 的最后一段。
 String buildDocFileUrl(String docNamespace, String filename) {
   final namespace = docNamespace.trim().isEmpty ? 'blog/docs' : docNamespace;

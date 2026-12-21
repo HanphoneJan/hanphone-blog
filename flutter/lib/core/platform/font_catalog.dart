@@ -28,10 +28,35 @@ abstract final class FontCatalog {
     'serif',
   ];
 
+  // Android 没有稳定的字体枚举 API，Flutter 能直接解析的是系统通用 family；
+  // 不要把桌面字体（PingFang/SimSun/Consolas…）列给手机用户，选了也只会静默回退。
+  static const List<String> _androidFallback = <String>[
+    'sans-serif',
+    'sans-serif-condensed',
+    'sans-serif-light',
+    'sans-serif-medium',
+    'serif',
+    'serif-monospace',
+    'monospace',
+    'casual',
+    'cursive',
+  ];
+
+  static const List<String> _iosFallback = <String>[
+    'sans-serif',
+    'serif',
+    'monospace',
+  ];
+
   static Future<List<String>> load() async {
     final cached = _cache;
     if (cached != null) return cached;
-    final names = <String>{..._fallback};
+    final seed = Platform.isAndroid
+        ? _androidFallback
+        : Platform.isIOS
+        ? _iosFallback
+        : _fallback;
+    final names = <String>{...seed};
     try {
       if (Platform.isLinux) {
         names.addAll(await _linuxFonts());

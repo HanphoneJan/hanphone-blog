@@ -104,6 +104,15 @@ const Map<String, String> enReadingTranslations = <String, String>{
   '{count} 篇': '{count} files',
   '取消收藏': 'Remove bookmark',
   '暂无内容': 'No content',
+  '下载原文件': 'Download original file',
+  '用其他应用打开': 'Open with another app',
+  '下载到本机': 'Download',
+  '已取消保存': 'Save canceled',
+  '已保存到 {path}': 'Saved to {path}',
+  '下载失败': 'Download failed',
+  '打开失败': 'Failed to open',
+  '正在加载 PDF…': 'Loading PDF…',
+  '加载 PDF 失败': 'Failed to load PDF',
 
   // 项目
   '完整项目': 'Full projects',

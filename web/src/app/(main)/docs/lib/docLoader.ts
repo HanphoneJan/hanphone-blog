@@ -34,6 +34,8 @@ export interface DocData {
   meta: DocMeta
   content: string
   html?: string
+  version?: string
+  renderType?: string
 }
 
 interface BackendDoc {
@@ -164,7 +166,7 @@ function mapBackendDoc(d: BackendDoc): DocMeta {
 async function fetchDocsFromBackend(): Promise<DocMeta[]> {
   try {
     const res = await fetch(`${API_BASE_URL}/docs`, {
-      next: { revalidate: 0 },
+      next: { revalidate: 300 },
     })
     if (!res.ok) return []
     const result = await res.json()
@@ -181,7 +183,7 @@ async function fetchDocsFromBackend(): Promise<DocMeta[]> {
 async function fetchDocFromBackend(docId: string): Promise<BackendDoc | null> {
   try {
     const res = await fetch(`${API_BASE_URL}/docs/${encodeURIComponent(docId)}`, {
-      next: { revalidate: 0 },
+      next: { revalidate: 300 },
     })
     if (!res.ok) return null
     const result = await res.json()
@@ -203,6 +205,60 @@ export function buildDocFileUrl(docNamespace: string | undefined, filename: stri
   return `${FILE_BASE_URL}/${ns}/${actualFilename}`
 }
 
+/**
+ * 文库可读 URL 路径段（不含 /docs 前缀）：
+ * 文件夹来自 docNamespace（blog/docs/xxx），末段是去掉扩展名的文件名。
+ * 例：blog/docs/寒枫的作品集 + 《风》.pdf → ["寒枫的作品集", "《风》"]
+ */
+export function docPrettySegments(doc: { docNamespace?: string; filename: string }): string[] {
+  const ns = (doc.docNamespace || 'blog/docs').replace(/^\/+|\/+$/g, '')
+  const folder =
+    ns === 'blog/docs'
+      ? ''
+      : ns.startsWith('blog/docs/')
+        ? ns.slice('blog/docs/'.length)
+        : ns.replace(/^blog\/docs\/?/, '')
+  const base = (doc.filename.split('/').pop() || doc.filename).replace(/\.[^.]+$/, '')
+  return [...folder.split('/').filter(Boolean), base].filter(Boolean)
+}
+
+/** 站内可读路径：/docs/寒枫的作品集/《风》/（逐段编码，保留可读结构） */
+export function buildDocPrettyPath(doc: { docNamespace?: string; filename: string }): string {
+  const segments = docPrettySegments(doc)
+  return `/docs/${segments.map(encodeURIComponent).join('/')}/`
+}
+
+/** 根据新路由 [...slug] 解析文档（兼容旧 docId 链接与旧的编码文件名链接） */
+export async function getDocBySlug(slug: string[]): Promise<DocData | null> {
+  const joined = slug.join('/')
+  let decoded = joined
+  try {
+    decoded = decodeURIComponent(joined)
+  } catch {
+    // 保留原值
+  }
+
+  if (slug.length === 1) {
+    const direct = await getDocById(slug[0])
+    if (direct) return direct
+  }
+
+  const candidates = new Set<string>([joined, decoded])
+  if (decoded.includes('/')) candidates.add(decoded)
+  const list = (await getDocMeta()).docs
+  const found = list.find((d) => {
+    if (d.docId && candidates.has(d.docId)) return true
+    if (d.id && candidates.has(d.id)) return true
+    if (candidates.has(docPrettySegments(d).join('/'))) return true
+    const fullWithoutExt = d.filename.replace(/\.[^.]+$/, '')
+    if (candidates.has(fullWithoutExt)) return true
+    const base = (d.filename.split('/').pop() || '').replace(/\.[^.]+$/, '')
+    return candidates.has(base)
+  })
+  if (!found) return null
+  return getDocById(found.docId || found.id)
+}
+
 // ============ 核心函数 ============
 
 export async function getDocMeta(): Promise<{ title: string; description: string; docs: DocMeta[] }> {
@@ -211,6 +267,28 @@ export async function getDocMeta(): Promise<{ title: string; description: string
     title: '文库',
     description: '技术文件、教程和参考资料',
     docs,
+  }
+}
+
+interface RenderedDocResponse {
+  flag?: boolean
+  data?: {
+    type?: string
+    html?: string
+    version?: string
+  }
+}
+
+async function fetchRenderedDoc(docId: string): Promise<RenderedDocResponse | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/docs/${encodeURIComponent(docId)}/render`, {
+      next: { revalidate: 300 },
+    })
+    if (!res.ok) return null
+    const result = await res.json()
+    return result?.flag ? result : null
+  } catch {
+    return null
   }
 }
 
@@ -234,6 +312,38 @@ export async function getDocById(id: string): Promise<DocData | null> {
 
   if (!finalMeta) return null
 
+  // HTML 单页在 Web 端用 sandboxed iframe 直接加载原始页面（保留完整样式/交互），
+  // 不需要把几百 KB 的渲染结果塞进本页 RSC 数据里，否则页面本身会很重、首屏变慢。
+  const metaType = finalMeta.type.replace(/^\./, '').toLowerCase()
+  if (metaType === 'html' || metaType === 'htm') {
+    return { meta: finalMeta, content: '', html: '', renderType: 'html' }
+  }
+
+  // 统一服务端渲染接口：docx/md 由后端转换并清洗，pdf 只返回类型/版本；
+  // 三端共用同一份结果（页面本身仍是 ISR 5 分钟）。
+  const renderId = finalMeta.docId || finalMeta.id
+  const rendered = await fetchRenderedDoc(renderId)
+  if (rendered?.data) {
+    const renderType = rendered.data.type || ''
+    if (renderType === 'pdf') {
+      return {
+        meta: finalMeta,
+        content: '',
+        html: '',
+        version: rendered.data.version,
+        renderType,
+      }
+    }
+    return {
+      meta: finalMeta,
+      content: '',
+      html: rendered.data.html || '',
+      version: rendered.data.version,
+      renderType,
+    }
+  }
+
+  // 旧版兜底：渲染接口不可用时继续从文件服务拉取并本地转换
   // 从文件服务下载文件内容
   const ns = backendDoc?.docNamespace || finalMeta.docNamespace || 'blog/docs'
   const actualFilename = backendDoc?.filename || finalMeta.filename.split('/').pop() || finalMeta.filename

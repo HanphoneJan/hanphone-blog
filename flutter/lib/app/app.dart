@@ -76,6 +76,17 @@ class HanphoneBlogApp extends ConsumerWidget {
           GlobalWidgetsLocalizations.delegate,
         ],
         builder: (context, child) {
+          return ListenableBuilder(
+            listenable: Listenable.merge(<Listenable>[
+              draftTextScaleNotifier,
+              draftBackgroundBlurNotifier,
+            ]),
+            builder: (context, _) {
+          final effectiveTextScale =
+              draftTextScaleNotifier.value ?? themePrefs.textScale;
+          final effectiveBlur =
+              draftBackgroundBlurNotifier.value ??
+              settings.backgroundBlur.toDouble();
           final effectiveLocale =
               settings.locale ??
               Localizations.maybeLocaleOf(context)?.languageCode;
@@ -91,7 +102,7 @@ class HanphoneBlogApp extends ConsumerWidget {
           var media = MediaQuery.of(context);
           if (themePrefs.textScaleEnabled) {
             media = media.copyWith(
-              textScaler: TextScaler.linear(themePrefs.textScale),
+              textScaler: TextScaler.linear(effectiveTextScale),
             );
           }
           if (themePrefs.reduceMotion) {
@@ -129,7 +140,7 @@ class HanphoneBlogApp extends ConsumerWidget {
           if (backgroundFile == null || !backgroundFile.existsSync()) {
             return content;
           }
-          final blur = settings.backgroundBlur.toDouble();
+          final blur = effectiveBlur;
           // 有背景时把 Scaffold / AppBar 底色让出来，背景层才可见（原生同样是透明容器 +
           // 卡片保持 surface 色）。图片加载失败时底下仍是主题底色，不会变黑屏。
           final layered = Theme(
@@ -167,6 +178,8 @@ class HanphoneBlogApp extends ConsumerWidget {
               ColoredBox(color: Colors.black.withValues(alpha: 0.22)),
               layered,
             ],
+          );
+            },
           );
         },
         routerConfig: router,

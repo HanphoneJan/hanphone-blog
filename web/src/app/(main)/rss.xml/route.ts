@@ -2,7 +2,7 @@ import { ENDPOINTS } from '@/lib/api'
 import { SITE_URL } from '@/lib/seo-config'
 import { getSiteConfig } from '@/lib/site-config-server'
 import { DEFAULT_SITE_CONFIG, type SiteSeoConfig } from '@/lib/site-config'
-import { cachedGetDocMeta } from '@/app/(main)/docs/lib/docLoader'
+import { buildDocPrettyPath, cachedGetDocMeta } from '@/app/(main)/docs/lib/docLoader'
 import { cache } from 'react'
 
 import { API_CODE } from '@/lib/constants'
@@ -212,15 +212,15 @@ function projectToRssItem(project: Project, author: string): RssItem {
 
 // 文档转RSS item
 function docToRssItem(
-  doc: { id: string; title: string; description: string; filename: string; createTime: string },
+  doc: { id: string; title: string; description: string; filename: string; createTime: string; docNamespace?: string },
   author: string
 ): RssItem {
-  const filenameWithoutExt = doc.filename.replace(/\.[^.]+$/, '')
-  
+  const prettyUrl = `${SITE_URL}${buildDocPrettyPath(doc)}`
+
   return {
     title: doc.title,
-    link: `${SITE_URL}/docs/${encodeURIComponent(filenameWithoutExt)}`,
-    guid: `${SITE_URL}/docs/${encodeURIComponent(filenameWithoutExt)}`,
+    link: prettyUrl,
+    guid: prettyUrl,
     pubDate: new Date(doc.createTime).toUTCString(),
     description: doc.description || `文档: ${doc.title}`,
     category: '文档',

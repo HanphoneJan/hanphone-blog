@@ -2,4 +2,6 @@
 <paths>
     <!-- 应用内更新下载的 APK 存放位置：cacheDir/updates/ -->
     <cache-path name="updates" path="updates/" />
+    <!-- 文库「用其他应用打开」缓存：cacheDir/docs/ -->
+    <cache-path name="docs" path="docs/" />
 </paths>

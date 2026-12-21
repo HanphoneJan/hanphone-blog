@@ -3,13 +3,19 @@
 // 同一组件骨架模式：沿用真实侧边栏/文章容器，头部与正文叶子通过 SkeletonSlot 切换占位块。
 
 import '../doc-detail.css'
-import { useState, useEffect, useRef, useMemo } from 'react'
+import { useState, useEffect, useRef, useMemo, type CSSProperties } from 'react'
 import { motion, AnimatePresence, type Variants } from 'framer-motion'
 import Link from 'next/link'
-import { ChevronLeft, ChevronRight, List, X, FileText, FileCode, FileJson, File, BookOpen, Folder, FolderOpen } from 'lucide-react'
+import { ChevronLeft, ChevronRight, List, X, FileText, FileCode, FileJson, File, BookOpen, Folder, FolderOpen, Download, Minus, Plus, Maximize2, ExternalLink } from 'lucide-react'
 import DOMPurify from 'dompurify'
-import type { DocMeta, DocData } from '../../lib/docLoader'
-import { buildDocFileUrl } from '../../lib/docLoader'
+import { buildDocPrettyPath, type DocMeta, type DocData } from '../../lib/docLoader'
+import PdfReader, { PDF_MAX_ZOOM, PDF_MIN_ZOOM, PDF_ZOOM_STEP } from './PdfReader'
+import ReaderSettings, {
+  DEFAULT_READER_PREFS,
+  loadReaderPrefs,
+  saveReaderPrefs,
+  type ReaderPrefs,
+} from './ReaderSettings'
 import ModalOverlay from '@/components/shared/ModalOverlay'
 import BgOverlay from '@/app/(main)/components/BgOverlay'
 import BookmarkButton from '@/components/BookmarkButton'
@@ -288,24 +294,13 @@ function SidebarTree({
         const isActive = doc.id === currentMeta?.id || doc.docId === currentMeta?.docId
         const DIcon = typeIcons[doc.type] || FileText
         const nameWithoutExt = doc.filename.split('/').pop()?.replace(/\.[^.]+$/, '') || doc.title
-        const isHtml = doc.type === 'html' || doc.type === '.html'
-        const fileUrl = buildDocFileUrl(doc.docNamespace, doc.filename)
-
-        const fileLinkProps = isHtml
-          ? {
-              href: fileUrl,
-              target: '_blank' as const,
-              rel: 'noopener noreferrer',
-            }
-          : {
-              href: `/docs/${encodeURIComponent(doc.filename.replace(/\.[^.]+$/, ''))}`,
-            }
+        const docLink = buildDocPrettyPath(doc)
 
         return (
           <motion.div key={doc.id} variants={treeItemVariants}>
             <a
-              {...fileLinkProps}
-              className={`doc-sidebar-item ${isActive && !isHtml ? 'active' : ''}`}
+              href={docLink}
+              className={`doc-sidebar-item ${isActive ? 'active' : ''}`}
               style={{ paddingLeft: `${depth * 12 + 12}px` }}
               onClick={closeSidebar}
             >
@@ -336,8 +331,28 @@ export default function DocDetailClient({ docId, docList, initialDoc }: DocDetai
   const contentRef = useRef<HTMLDivElement>(null)
   const scrollDirRef = useRef<'up' | 'down'>('up')
   const [fabVisible, setFabVisible] = useState(true)
+  const [pdfZoom, setPdfZoom] = useState(1)
+  const [pdfPageCount, setPdfPageCount] = useState<number | null>(null)
+  const [pdfCurrentPage, setPdfCurrentPage] = useState(1)
+  const [pdfPageInput, setPdfPageInput] = useState('1')
+  const [readerPrefs, setReaderPrefs] = useState<ReaderPrefs>(DEFAULT_READER_PREFS)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [readProgress, setReadProgress] = useState(0)
+  const restoredForRef = useRef<string>('')
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const fileDocIdRef = useRef<string>('')
+  const isPdfRef = useRef(false)
+  const lastPdfPageRef = useRef(1)
   const forceSkeleton = useSkeletonPreview()
   const showSkeleton = forceSkeleton || loading
+
+  // 阅读偏好只在客户端读取，避免 SSR 水合不一致
+  useEffect(() => {
+    setReaderPrefs(loadReaderPrefs())
+  }, [])
+  useEffect(() => {
+    saveReaderPrefs(readerPrefs)
+  }, [readerPrefs])
 
   // 切换文档时重置阅读区滚动
   // Next.js 路由只重置 window 滚动，不会重置内部 overflow-y-auto 容器
@@ -355,6 +370,18 @@ export default function DocDetailClient({ docId, docList, initialDoc }: DocDetai
     const decodedId = decodeURIComponent(docId)
     return nameWithoutExt === docId || nameWithoutExt === decodedId
   }), [docList, docId])
+
+  const currentType = (doc?.meta.type || currentMeta?.type || '').replace(/^\./, '')
+  const isPdf = currentType === 'pdf'
+  const isHtmlDoc = currentType === 'html' || currentType === 'htm'
+  const fileDocId = currentMeta?.docId || doc?.meta.docId || currentMeta?.id || doc?.meta.id || docId
+  const apiFileUrl = `/api/docs/${encodeURIComponent(fileDocId)}/file`
+  const apiHtmlUrl = `/api/docs/${encodeURIComponent(fileDocId)}/html`
+
+  useEffect(() => {
+    fileDocIdRef.current = fileDocId
+    isPdfRef.current = isPdf
+  }, [fileDocId, isPdf])
 
   // 客户端清洗 HTML 内容（服务端 SSR 跳过了 jsdom 清洗，由这里补齐）
   const sanitizedHtml = useMemo(() => {
@@ -405,7 +432,7 @@ export default function DocDetailClient({ docId, docList, initialDoc }: DocDetai
     })
   }
 
-  // 基于滚动方向自动显示/隐藏移动端 FAB
+  // 基于滚动方向自动显示/隐藏移动端 FAB，同时记录阅读进度与 PDF 当前页
   useEffect(() => {
     let lastY = 0
     let ticking = false
@@ -421,12 +448,119 @@ export default function DocDetailClient({ docId, docList, initialDoc }: DocDetai
         scrollDirRef.current = dir
         setFabVisible(dir === 'up')
         lastY = y
+
+        const max = el.scrollHeight - el.clientHeight
+        const percent = max > 0 ? Math.min(100, Math.max(0, (y / max) * 100)) : 0
+        setReadProgress(percent)
+
+        let currentPage = 1
+        if (isPdfRef.current) {
+          const rect = el.getBoundingClientRect()
+          const pages = el.querySelectorAll<HTMLElement>('[data-pdf-page]')
+          for (const pageEl of pages) {
+            if (pageEl.getBoundingClientRect().top <= rect.top + 140) {
+              currentPage = Number(pageEl.dataset.pdfPage) || currentPage
+            } else {
+              break
+            }
+          }
+          if (lastPdfPageRef.current !== currentPage) {
+            lastPdfPageRef.current = currentPage
+            setPdfCurrentPage(currentPage)
+            setPdfPageInput(String(currentPage))
+          }
+        }
+
+        const key = fileDocIdRef.current
+        if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
+        saveTimerRef.current = setTimeout(() => {
+          try {
+            window.localStorage.setItem(
+              `doc-reader-progress.v1:${key}`,
+              JSON.stringify({ scrollTop: y, percent: percent / 100, page: currentPage })
+            )
+          } catch {
+            // 忽略存储异常
+          }
+        }, 200)
         ticking = false
       })
     }
     el.addEventListener('scroll', onScroll, { passive: true })
-    return () => el.removeEventListener('scroll', onScroll)
+    return () => {
+      el.removeEventListener('scroll', onScroll)
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
+    }
   }, [])
+
+  // 切换文档时重置阅读器状态
+  useEffect(() => {
+    setPdfZoom(1)
+    setPdfPageCount(null)
+    setPdfCurrentPage(1)
+    setPdfPageInput('1')
+    setReadProgress(0)
+    setSettingsOpen(false)
+    restoredForRef.current = ''
+    lastPdfPageRef.current = 1
+  }, [fileDocId])
+
+  // 内容就绪后恢复上次阅读位置
+  useEffect(() => {
+    if (isHtmlDoc) return
+    const el = contentRef.current
+    if (!el) return
+    if (!isPdf && !doc?.html) return
+    if (isPdf && pdfPageCount == null) return
+    if (restoredForRef.current === fileDocId) return
+    let saved: { scrollTop?: number; percent?: number; page?: number } | null = null
+    try {
+      const raw = window.localStorage.getItem(`doc-reader-progress.v1:${fileDocId}`)
+      saved = raw ? JSON.parse(raw) : null
+    } catch {
+      saved = null
+    }
+    restoredForRef.current = fileDocId
+    if (!saved) return
+    requestAnimationFrame(() => {
+      const c = contentRef.current
+      if (!c) return
+      if (isPdf && typeof saved?.page === 'number' && saved.page > 1) {
+        const pageEl = c.querySelector<HTMLElement>(`[data-pdf-page="${saved.page}"]`)
+        if (pageEl) {
+          const top =
+            pageEl.getBoundingClientRect().top -
+            c.getBoundingClientRect().top +
+            c.scrollTop -
+            16
+          c.scrollTop = Math.max(0, top)
+          return
+        }
+      }
+      if (typeof saved?.scrollTop === 'number' && saved.scrollTop > 0) {
+        c.scrollTop = saved.scrollTop
+      } else if (typeof saved?.percent === 'number' && saved.percent > 0) {
+        c.scrollTop = Math.round((c.scrollHeight - c.clientHeight) * saved.percent)
+      }
+    })
+  }, [fileDocId, doc?.html, pdfPageCount, isPdf, isHtmlDoc])
+
+  const jumpToPdfPage = (page: number) => {
+    if (!isPdf || !pdfPageCount) return
+    const targetPage = Math.min(pdfPageCount, Math.max(1, page))
+    const el = contentRef.current
+    const pageEl = el?.querySelector<HTMLElement>(`[data-pdf-page="${targetPage}"]`)
+    if (el && pageEl) {
+      const top =
+        pageEl.getBoundingClientRect().top -
+        el.getBoundingClientRect().top +
+        el.scrollTop -
+        16
+      el.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
+    }
+    setPdfCurrentPage(targetPage)
+    setPdfPageInput(String(targetPage))
+  }
 
   if (!doc && !showSkeleton) {
     return (
@@ -435,8 +569,6 @@ export default function DocDetailClient({ docId, docList, initialDoc }: DocDetai
       </div>
     )
   }
-
-  const isPdf = (doc?.meta.type || currentMeta?.type || '').replace(/^\./, '') === 'pdf'
 
   const sidebarContent = (
     <nav className="p-3 space-y-0.5">
@@ -605,7 +737,13 @@ export default function DocDetailClient({ docId, docList, initialDoc }: DocDetai
               initial={showSkeleton ? 'visible' : 'hidden'}
               animate="visible"
             >
-              <article className="max-w-3xl mx-auto">
+              <article
+                className={`${
+                  isPdf || isHtmlDoc || readerPrefs.width === 'wide'
+                    ? 'max-w-5xl'
+                    : 'max-w-3xl'
+                } mx-auto`}
+              >
                 <motion.header
                   className="mb-1 pb-2 border-b border-[rgb(var(--border))]"
                   variants={headerVariants}
@@ -615,7 +753,40 @@ export default function DocDetailClient({ docId, docList, initialDoc }: DocDetai
                       {() => doc?.meta.filename.replace(/\.[^.]+$/, '')}
                     </SkeletonSlot>
                   </h1>
-                  <div className="mb-3 flex items-center gap-3 min-h-5 text-sm">
+                  <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 min-h-5 text-sm">
+                    {isPdf && doc && (
+                      <>
+                        <span className="inline-flex items-center rounded-full bg-[rgb(var(--primary)/0.08)] px-2 py-0.5 text-xs font-semibold text-[rgb(var(--primary))]">
+                          PDF
+                        </span>
+                        {pdfPageCount != null ? (
+                          <label className="inline-flex items-center gap-1 text-xs text-[rgb(var(--text-muted))] tabular-nums">
+                            第
+                            <input
+                              type="number"
+                              min={1}
+                              max={pdfPageCount}
+                              value={pdfPageInput}
+                              onChange={(e) => setPdfPageInput(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  jumpToPdfPage(Number(pdfPageInput))
+                                  ;(e.target as HTMLInputElement).blur()
+                                }
+                              }}
+                              onBlur={() => {
+                                jumpToPdfPage(Number(pdfPageInput) || pdfCurrentPage)
+                              }}
+                              className="w-11 rounded-md border border-[rgb(var(--border))] bg-transparent px-1.5 py-0.5 text-center text-xs tabular-nums text-[rgb(var(--text))] outline-none focus:border-[rgb(var(--primary))]"
+                              aria-label="跳转到页"
+                            />
+                            / {pdfPageCount} 页
+                          </label>
+                        ) : (
+                          <span className="text-xs text-[rgb(var(--text-muted))]">加载中…</span>
+                        )}
+                      </>
+                    )}
                     <SkeletonSlot
                       fallback={
                         <>
@@ -634,6 +805,108 @@ export default function DocDetailClient({ docId, docList, initialDoc }: DocDetai
                         />
                       ) : null}
                     </SkeletonSlot>
+                    {isHtmlDoc && doc && (
+                      <a
+                        href={apiHtmlUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-sm font-medium text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--primary))] transition-colors"
+                        title="在新标签页直接打开该 HTML"
+                      >
+                        <ExternalLink className="h-4 w-4" />
+                        新标签页打开
+                      </a>
+                    )}
+                    <a
+                      href={`${apiFileUrl}?download=1`}
+                      className="inline-flex items-center gap-1.5 text-sm font-medium text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--primary))] transition-colors"
+                      title="下载原文件"
+                    >
+                      <Download className="h-4 w-4" />
+                      下载
+                    </a>
+                    {!isPdf && !isHtmlDoc && doc && (
+                      <div className="ml-auto flex items-center gap-2">
+                        <span className="text-xs tabular-nums text-[rgb(var(--text-muted))]">
+                          已读 {Math.round(readProgress)}%
+                        </span>
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={() => setSettingsOpen((v) => !v)}
+                            className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-sm font-semibold text-[rgb(var(--text-secondary))] transition-colors hover:bg-[rgb(var(--hover))]"
+                            title="阅读设置"
+                            aria-label="阅读设置"
+                            aria-expanded={settingsOpen}
+                          >
+                            Aa
+                          </button>
+                          {settingsOpen && (
+                            <ReaderSettings
+                              prefs={readerPrefs}
+                              onChange={setReaderPrefs}
+                              onClose={() => setSettingsOpen(false)}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    {isPdf && doc && (
+                      <div
+                        className="ml-auto inline-flex items-center gap-0.5 text-[rgb(var(--text-secondary))]"
+                        role="toolbar"
+                        aria-label="PDF 阅读工具栏"
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPdfZoom((z) =>
+                              Math.max(PDF_MIN_ZOOM, Math.round((z - PDF_ZOOM_STEP) * 10) / 10)
+                            )
+                          }
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[rgb(var(--text-secondary))] transition-colors hover:bg-[rgb(var(--hover))] disabled:opacity-35 disabled:hover:bg-transparent"
+                          disabled={pdfZoom <= PDF_MIN_ZOOM}
+                          title="缩小（Ctrl -）"
+                          aria-label="缩小"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPdfZoom(1)}
+                          className="min-w-11 rounded-md px-1.5 py-1 text-center text-xs tabular-nums text-[rgb(var(--text-secondary))] transition-colors hover:bg-[rgb(var(--hover))]"
+                          title="恢复 100%（Ctrl 0）"
+                          aria-label="重置缩放"
+                        >
+                          {Math.round(pdfZoom * 100)}%
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPdfZoom((z) =>
+                              Math.min(PDF_MAX_ZOOM, Math.round((z + PDF_ZOOM_STEP) * 10) / 10)
+                            )
+                          }
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[rgb(var(--text-secondary))] transition-colors hover:bg-[rgb(var(--hover))] disabled:opacity-35 disabled:hover:bg-transparent"
+                          disabled={pdfZoom >= PDF_MAX_ZOOM}
+                          title="放大（Ctrl +）"
+                          aria-label="放大"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="mx-1 h-3.5 w-px bg-[rgb(var(--border))]" aria-hidden="true" />
+                        <button
+                          type="button"
+                          onClick={() => setPdfZoom(1)}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[rgb(var(--text-secondary))] transition-colors hover:bg-[rgb(var(--hover))] disabled:opacity-35 disabled:hover:bg-transparent"
+                          disabled={pdfZoom === 1}
+                          title="适应宽度（Ctrl 0）"
+                          aria-label="适应宽度"
+                        >
+                          <Maximize2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </motion.header>
 
@@ -675,26 +948,57 @@ export default function DocDetailClient({ docId, docList, initialDoc }: DocDetai
                     const docType = doc.meta.type.startsWith('.') ? doc.meta.type.slice(1) : doc.meta.type
                     if (docType === 'pdf') {
                       return (
+                        <motion.div
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          transition={{ delay: 0.2 }}
+                        >
+                          <PdfReader
+                            docId={fileDocId}
+                            title={doc.meta.title}
+                            zoom={pdfZoom}
+                            onZoomChange={setPdfZoom}
+                            onPageCountChange={setPdfPageCount}
+                          />
+                        </motion.div>
+                      )
+                    }
+                    if (docType === 'html' || docType === 'htm') {
+                      return (
                         <motion.iframe
-                          src={buildDocFileUrl(doc.meta.docNamespace, doc.meta.filename)}
-                          className="w-full border border-[rgb(var(--border))] rounded-lg"
+                          src={apiHtmlUrl}
+                          sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
+                          className="w-full border border-[rgb(var(--border))] rounded-lg bg-white"
                           style={{ height: 'calc(100dvh - 220px)' }}
                           title={doc.meta.title}
                           initial={{ opacity: 0 }}
                           animate={{ opacity: 1 }}
-                          transition={{ delay: 0.3 }}
+                          transition={{ delay: 0.15 }}
                         />
                       )
                     }
                     if (sanitizedHtml) {
                       return (
                         <motion.div
-                          className="doc-read-prose"
-                          dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
+                          className="doc-reader-surface"
+                          data-reader-theme={
+                            readerPrefs.theme === 'auto' ? undefined : readerPrefs.theme
+                          }
                           initial={{ opacity: 0 }}
                           animate={{ opacity: 1 }}
                           transition={{ delay: 0.2, duration: 0.5 }}
-                        />
+                        >
+                          <div
+                            className="doc-read-prose doc-reader-prose"
+                            style={
+                              {
+                                '--reader-font-size': `${readerPrefs.fontSize}px`,
+                                '--reader-line-height': String(readerPrefs.lineHeight),
+                              } as CSSProperties
+                            }
+                            dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
+                          />
+                        </motion.div>
                       )
                     }
                     return (

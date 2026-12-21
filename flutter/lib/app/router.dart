@@ -30,6 +30,7 @@ import '../features/auth/login_screen.dart';
 import '../features/auth/register_screen.dart';
 import '../features/bookmark/bookmarks_screen.dart';
 import '../features/docs/doc_preview_screen.dart';
+import '../features/docs/doc_reader_screen.dart';
 import '../features/docs/docs_screen.dart';
 import '../features/friendlink/apply_friend_link_screen.dart';
 import '../features/friendlink/friend_links_screen.dart';
@@ -305,6 +306,17 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
             url: query['url'] ?? '',
             title: query['title'] ?? context.tr('文库'),
             docId: query['docId'],
+          );
+        },
+      ),
+      GoRoute(
+        path: '/docs/reader',
+        builder: (context, state) {
+          final query = state.uri.queryParameters;
+          return DocReaderScreen(
+            docId: query['docId'] ?? '',
+            title: query['title'] ?? context.tr('文库'),
+            type: query['type'] ?? '',
           );
         },
       ),

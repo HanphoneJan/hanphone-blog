@@ -78,30 +78,34 @@ class AppShell extends ConsumerWidget {
             body: Row(
               children: <Widget>[
                 SafeArea(
-                  child: NavigationRail(
-                    selectedIndex: shell.currentIndex,
-                    onDestinationSelected: _goBranch,
-                    labelType: NavigationRailLabelType.all,
-                    destinations: <NavigationRailDestination>[
-                      for (
-                        var index = 0;
-                        index < _items(context).length;
-                        index++
-                      )
-                        NavigationRailDestination(
-                          icon: _RailIcon(
-                            item: _items(context)[index],
-                            selected: false,
-                            hasUnread: index == 2 && chatUnread > 0,
+                  child: LiquidGlassSurface(
+                    fallbackColor: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.zero,
+                    child: NavigationRail(
+                      selectedIndex: shell.currentIndex,
+                      onDestinationSelected: _goBranch,
+                      labelType: NavigationRailLabelType.all,
+                      destinations: <NavigationRailDestination>[
+                        for (
+                          var index = 0;
+                          index < _items(context).length;
+                          index++
+                        )
+                          NavigationRailDestination(
+                            icon: _RailIcon(
+                              item: _items(context)[index],
+                              selected: false,
+                              hasUnread: index == 2 && chatUnread > 0,
+                            ),
+                            selectedIcon: _RailIcon(
+                              item: _items(context)[index],
+                              selected: true,
+                              hasUnread: index == 2 && chatUnread > 0,
+                            ),
+                            label: Text(_items(context)[index].label),
                           ),
-                          selectedIcon: _RailIcon(
-                            item: _items(context)[index],
-                            selected: true,
-                            hasUnread: index == 2 && chatUnread > 0,
-                          ),
-                          label: Text(_items(context)[index].label),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 const VerticalDivider(width: 1),

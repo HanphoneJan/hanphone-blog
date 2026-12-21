@@ -38,6 +38,9 @@ yarn-error.log*
 public/sw*
 public/swe-worker*
 
+# generated from node_modules by scripts/copy-pdf-worker.mjs
+public/pdf.worker.min.mjs
+
 # Build artifacts
 public/games/gomoku/
 public/atlas/

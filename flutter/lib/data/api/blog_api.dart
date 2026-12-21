@@ -1,3 +1,7 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+
 import '../../core/config.dart';
 import '../../core/net/api_client.dart';
 import '../../core/net/api_result.dart';
@@ -301,6 +305,34 @@ class BlogApi {
       response,
       (data) => asList(data, Doc.fromJson),
     );
+  }
+
+  Future<DocRender> docRender(String docId) async {
+    final response = await _client.blog.get<dynamic>(
+      'docs/${Uri.encodeComponent(docId)}/render',
+    );
+    return unwrapResult<DocRender>(
+      response,
+      (data) => DocRender.fromJson(asMap(data)),
+    );
+  }
+
+  Future<Uint8List> docFileBytes(String docId) async {
+    final response = await _client.blog.get<List<int>>(
+      'docs/${Uri.encodeComponent(docId)}/file',
+      options: Options(responseType: ResponseType.bytes),
+    );
+    final data = response.data;
+    return data == null ? Uint8List(0) : Uint8List.fromList(data);
+  }
+
+  /// 原始 HTML 文档（供移动端 WebView 保留完整样式/交互），走服务端 sandbox 响应
+  Future<String> docRawHtml(String docId) async {
+    final response = await _client.blog.get<String>(
+      'docs/${Uri.encodeComponent(docId)}/html',
+      options: Options(responseType: ResponseType.plain),
+    );
+    return response.data ?? '';
   }
 
   Future<void> incrementDocView(String docId) async {

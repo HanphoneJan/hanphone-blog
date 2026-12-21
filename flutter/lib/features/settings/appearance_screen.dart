@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,6 +30,28 @@ class _AppearanceScreenState extends ConsumerState<AppearanceScreen> {
 
   ThemePreferences get _prefs => ref.read(appSettingsProvider).theme;
 
+  @override
+  void dispose() {
+    draftTextScaleNotifier.value = null;
+    draftBackgroundBlurNotifier.value = null;
+    super.dispose();
+  }
+
+  Future<void> _validateImageBytes(List<int> bytes) async {
+    final data = bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
+    try {
+      final codec = await ui.instantiateImageCodec(data);
+      try {
+        final frame = await codec.getNextFrame();
+        frame.image.dispose();
+      } finally {
+        codec.dispose();
+      }
+    } catch (_) {
+      throw const FormatException('invalid image');
+    }
+  }
+
   Future<void> _update(ThemePreferences Function(ThemePreferences) update) {
     return ref.read(appSettingsProvider.notifier).updateTheme(update);
   }
@@ -36,29 +60,68 @@ class _AppearanceScreenState extends ConsumerState<AppearanceScreen> {
     try {
       final picked = await pickImageFile();
       if (picked == null || !mounted) return;
-      final bytes = await picked.readAsBytes();
+      final length = await picked.length();
       if (!mounted) return;
-      if (bytes.length > _maxBackgroundBytes) {
+      if (length > _maxBackgroundBytes) {
         _toast(context.tr('图片超过 10MB，请换一张'));
         return;
       }
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      await _validateImageBytes(bytes);
       await _saveBackgroundBytes(bytes);
       if (mounted) _toast(context.tr('背景已更新'));
+    } on FormatException {
+      if (mounted) _toast(context.tr('不是有效的图片文件'));
     } catch (error) {
       if (mounted) _toast(context.tr('图片读取失败：{error}', {'error': error}));
     }
   }
 
+  Future<void> _deleteBackgroundFiles({String? keepPath}) async {
+    try {
+      final dir = await appBackgroundDir();
+      await for (final entity in dir.list()) {
+        if (entity is File && entity.path != keepPath) {
+          try {
+            await entity.delete();
+          } catch (_) {
+            // 忽略单个删除失败
+          }
+        }
+      }
+    } catch (_) {
+      // 忽略目录清理失败
+    }
+  }
+
   Future<void> _saveBackgroundBytes(List<int> bytes) async {
-    final target = await appBackgroundFile();
+    final oldPath = ref.read(appSettingsProvider).backgroundPath;
+    final target = await newAppBackgroundFile();
     final tmp = File('${target.path}.tmp');
     await tmp.writeAsBytes(bytes, flush: true);
-    if (await target.exists()) await target.delete();
     await tmp.rename(target.path);
+    await _deleteBackgroundFiles(keepPath: target.path);
+    if (oldPath != null && oldPath.isNotEmpty) {
+      try {
+        await FileImage(File(oldPath)).evict();
+      } catch (_) {
+        // 忽略
+      }
+    }
     await ref.read(appSettingsProvider.notifier).setBackgroundPath(target.path);
   }
 
   Future<void> _clearBackground() async {
+    final oldPath = ref.read(appSettingsProvider).backgroundPath;
+    await _deleteBackgroundFiles();
+    if (oldPath != null && oldPath.isNotEmpty) {
+      try {
+        await FileImage(File(oldPath)).evict();
+      } catch (_) {
+        // 忽略
+      }
+    }
     await ref.read(appSettingsProvider.notifier).setBackgroundPath(null);
     if (mounted) _toast(context.tr('已清除自定义背景'));
   }
@@ -78,19 +141,36 @@ class _AppearanceScreenState extends ConsumerState<AppearanceScreen> {
       ),
     );
     try {
-      final response = await dio.get<List<int>>(
+      final response = await dio.get<ResponseBody>(
         uri.toString(),
         options: Options(
-          responseType: ResponseType.bytes,
+          responseType: ResponseType.stream,
           followRedirects: true,
           validateStatus: (status) =>
               status != null && status >= 200 && status < 300,
         ),
       );
-      final bytes = response.data ?? const <int>[];
-      if (bytes.isEmpty) return L10n.tr('下载失败：响应为空');
-      if (bytes.length > _maxBackgroundBytes) {
+      final body = response.data;
+      if (body == null) return L10n.tr('下载失败：响应为空');
+      final contentLength = int.tryParse(
+        response.headers.value(Headers.contentLengthHeader) ?? '',
+      );
+      if (contentLength != null && contentLength > _maxBackgroundBytes) {
         return L10n.tr('图片超过 10MB，请换一张');
+      }
+      final builder = BytesBuilder(copy: false);
+      await for (final chunk in body.stream) {
+        builder.add(chunk);
+        if (builder.length > _maxBackgroundBytes) {
+          return L10n.tr('图片超过 10MB，请换一张');
+        }
+      }
+      final bytes = builder.takeBytes();
+      if (bytes.isEmpty) return L10n.tr('下载失败：响应为空');
+      try {
+        await _validateImageBytes(bytes);
+      } catch (_) {
+        return L10n.tr('不是有效的图片文件');
       }
       await _saveBackgroundBytes(bytes);
       return null;
@@ -111,83 +191,12 @@ class _AppearanceScreenState extends ConsumerState<AppearanceScreen> {
   }
 
   Future<void> _openUrlDialog() async {
-    final controller = TextEditingController();
-    var downloading = false;
-    String? urlError;
     final added = await showDialog<bool>(
       context: context,
-      barrierDismissible: !downloading,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) {
-          return AlertDialog(
-            title: Text(L10n.tr('从 URL 添加背景')),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 8,
-              children: <Widget>[
-                TextField(
-                  controller: controller,
-                  keyboardType: TextInputType.url,
-                  autocorrect: false,
-                  decoration: InputDecoration(
-                    labelText: L10n.tr('图片地址'),
-                    hintText: 'https://example.com/background.jpg',
-                    errorText: urlError,
-                    border: const OutlineInputBorder(),
-                    isDense: true,
-                  ),
-                ),
-                Text(
-                  L10n.tr('仅支持 http/https，图片不超过 10MB；下载成功后替换当前背景。'),
-                  style: Theme.of(dialogContext).textTheme.labelSmall?.copyWith(
-                    color: Theme.of(dialogContext).colorScheme.outline,
-                  ),
-                ),
-              ],
-            ),
-            actions: <Widget>[
-              TextButton(
-                onPressed: downloading
-                    ? null
-                    : () => Navigator.of(dialogContext).pop(false),
-                child: Text(L10n.tr('取消')),
-              ),
-              TextButton(
-                onPressed: downloading
-                    ? null
-                    : () async {
-                        setDialogState(() {
-                          downloading = true;
-                          urlError = null;
-                        });
-                        final error = await _downloadBackground(
-                          controller.text,
-                        );
-                        if (!dialogContext.mounted) return;
-                        if (error == null) {
-                          Navigator.of(dialogContext).pop(true);
-                        } else {
-                          setDialogState(() {
-                            downloading = false;
-                            urlError = error;
-                          });
-                        }
-                      },
-                child: downloading
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(L10n.tr('确定')),
-              ),
-            ],
-          );
-        },
-      ),
+      barrierDismissible: false,
+      builder: (dialogContext) =>
+          _BackgroundUrlDialog(onDownload: _downloadBackground),
     );
-    controller.dispose();
     if (added == true && mounted) _toast(context.tr('背景已更新'));
   }
 
@@ -198,7 +207,12 @@ class _AppearanceScreenState extends ConsumerState<AppearanceScreen> {
       builder: (context) => _ColorPickerDialog(initial: initial),
     );
     if (color == null) return;
-    await _update((theme) => theme.copyWith(accent: color.toARGB32()));
+    final value = color.toARGB32();
+    await _update(
+      (theme) => value == ThemePreferences.defaultAccent
+          ? theme.copyWith(clearAccent: true)
+          : theme.copyWith(accent: value),
+    );
   }
 
   @override
@@ -256,14 +270,32 @@ class _AppearanceScreenState extends ConsumerState<AppearanceScreen> {
                 ),
                 _SectionCard(
                   title: context.tr('主题色'),
-                  trailing: prefs.accent == null
-                      ? null
-                      : TextButton(
-                          onPressed: () => _update(
-                            (theme) => theme.copyWith(clearAccent: true),
+                  // 固定占位，避免「恢复默认」出现/消失时标题行高度变化导致整页抖动
+                  trailing: SizedBox(
+                    width: 84,
+                    height: 32,
+                    child: IgnorePointer(
+                      ignoring: prefs.accent == null,
+                      child: AnimatedOpacity(
+                        opacity: prefs.accent == null ? 0 : 1,
+                        duration: const Duration(milliseconds: 150),
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: () => _update(
+                              (theme) => theme.copyWith(clearAccent: true),
+                            ),
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(0, 32),
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: Text(context.tr('恢复默认')),
                           ),
-                          child: Text(context.tr('恢复默认')),
                         ),
+                      ),
+                    ),
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: 12,
@@ -429,9 +461,17 @@ class _AppearanceScreenState extends ConsumerState<AppearanceScreen> {
                               : context.tr('跟随系统'),
                         ),
                         value: prefs.textScaleEnabled,
-                        onChanged: (value) => _update(
-                          (theme) => theme.copyWith(textScaleEnabled: value),
-                        ),
+                        onChanged: (value) {
+                          if (!value) {
+                            draftTextScaleNotifier.value = null;
+                            if (mounted) {
+                              setState(() => _draftTextScale = null);
+                            }
+                          }
+                          _update(
+                            (theme) => theme.copyWith(textScaleEnabled: value),
+                          );
+                        },
                       ),
                       Slider(
                         min: ThemePreferences.minTextScale,
@@ -440,13 +480,17 @@ class _AppearanceScreenState extends ConsumerState<AppearanceScreen> {
                         value: textScale,
                         label: '${(textScale * 100).round()}%',
                         onChanged: prefs.textScaleEnabled
-                            ? (value) => setState(() => _draftTextScale = value)
+                            ? (value) {
+                                draftTextScaleNotifier.value = value;
+                                setState(() => _draftTextScale = value);
+                              }
                             : null,
                         onChangeEnd: prefs.textScaleEnabled
                             ? (value) async {
                                 await _update(
                                   (theme) => theme.copyWith(textScale: value),
                                 );
+                                draftTextScaleNotifier.value = null;
                                 if (mounted) {
                                   setState(() => _draftTextScale = null);
                                 }
@@ -514,12 +558,14 @@ class _AppearanceScreenState extends ConsumerState<AppearanceScreen> {
                               value: blur,
                               max: AppSettings.maxBackgroundBlur.toDouble(),
                               onChanged: (value) {
+                                draftBackgroundBlurNotifier.value = value;
                                 setState(() => _draggingBlur = value);
                               },
                               onChangeEnd: (value) async {
                                 await ref
                                     .read(appSettingsProvider.notifier)
                                     .setBackgroundBlur(value.round());
+                                draftBackgroundBlurNotifier.value = null;
                                 if (mounted) {
                                   setState(() => _draggingBlur = null);
                                 }
@@ -545,7 +591,6 @@ class _AppearanceScreenState extends ConsumerState<AppearanceScreen> {
 }
 
 const List<int> _presetColors = <int>[
-  0xFF2563EB,
   0xFF7C3AED,
   0xFF0D9488,
   0xFF16A34A,
@@ -554,6 +599,100 @@ const List<int> _presetColors = <int>[
   0xFF475569,
   0xFFDB2777,
 ];
+
+class _BackgroundUrlDialog extends StatefulWidget {
+  const _BackgroundUrlDialog({required this.onDownload});
+
+  final Future<String?> Function(String url) onDownload;
+
+  @override
+  State<_BackgroundUrlDialog> createState() => _BackgroundUrlDialogState();
+}
+
+class _BackgroundUrlDialogState extends State<_BackgroundUrlDialog> {
+  final TextEditingController _controller = TextEditingController();
+  bool _downloading = false;
+  String? _urlError;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_downloading) return;
+    setState(() {
+      _downloading = true;
+      _urlError = null;
+    });
+    final error = await widget.onDownload(_controller.text);
+    if (!mounted) return;
+    if (error == null) {
+      Navigator.of(context).pop(true);
+    } else {
+      setState(() {
+        _downloading = false;
+        _urlError = error;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !_downloading,
+      child: AlertDialog(
+        title: Text(context.tr('从 URL 添加背景')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 8,
+          children: <Widget>[
+            TextField(
+              controller: _controller,
+              enabled: !_downloading,
+              keyboardType: TextInputType.url,
+              autocorrect: false,
+              onSubmitted: (_) => _submit(),
+              decoration: InputDecoration(
+                labelText: context.tr('图片地址'),
+                hintText: 'https://example.com/background.jpg',
+                errorText: _urlError,
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+            ),
+            Text(
+              context.tr('仅支持 http/https，图片不超过 10MB；下载成功后替换当前背景。'),
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: Theme.of(context).colorScheme.outline,
+              ),
+            ),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: _downloading
+                ? null
+                : () => Navigator.of(context).pop(false),
+            child: Text(context.tr('取消')),
+          ),
+          TextButton(
+            onPressed: _downloading ? null : _submit,
+            child: _downloading
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(context.tr('确定')),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _ThemePreview extends StatelessWidget {
   const _ThemePreview({required this.prefs});
@@ -602,7 +741,7 @@ class _ThemePreview extends StatelessWidget {
           ),
           const SizedBox(width: 16),
           LiquidGlassSurface(
-            fallbackColor: scheme.surface,
+            fallbackColor: scheme.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(18),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Icon(

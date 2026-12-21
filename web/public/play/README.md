@@ -14,7 +14,6 @@
 | :--: | ------------------------------- | ------------ | :------: |
 |  🎉  | [Hanphone&#39;s Congratulation](./congratulation/) | `congratulation` |  `节日`  |
 |  💌  | [来自寒枫的信](./letter/web/envelope.html)         | `letter`           |  `爱情`  |
-|  📖  | [博客阅读器](./read/replicant/)                     | `read`             |  `工具`  |
 |  📄  | [寒枫 - 个人简历](./resume/)                       | `resume`           |  `工具`  |
 |  🎹  | [简易钢琴键盘](./simple-piano/)                     | `simple-piano`     |  `创意`  |
 |  🎵  | [音频可视化播放器](./visual-player/)                | `visual-player`    |  `创意`  |

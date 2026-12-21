@@ -41,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,7 +64,11 @@ import com.hanphone.blog.data.cache.ContentStore
 import com.hanphone.blog.ui.components.AppBackBar
 import com.hanphone.blog.ui.components.EmptyBox
 import com.hanphone.blog.ui.docs.DOC_TEXT_TTL_MS
+import com.hanphone.blog.ui.docs.DocFileActionButtons
 import com.hanphone.blog.ui.docs.docCacheKey
+import com.hanphone.blog.ui.docs.docMimeType
+import com.hanphone.blog.ui.docs.loadDocProgress
+import com.hanphone.blog.ui.docs.saveDocProgress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.URL
@@ -88,7 +93,10 @@ fun WebViewScreen(
     url: String,
     title: String,
     onBack: () -> Unit,
-    loadAsHtml: Boolean = false
+    loadAsHtml: Boolean = false,
+    injectAuth: Boolean = true,
+    docId: String = "",
+    docType: String = ""
 ) {
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
@@ -96,6 +104,12 @@ fun WebViewScreen(
     var webView by remember { mutableStateOf<WebView?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     var loadFailed by remember { mutableStateOf(false) }
+    val docProgressRef = remember(docId) {
+        mutableFloatStateOf(if (docId.isNotBlank()) loadDocProgress(context, docId) else 0f)
+    }
+    var lastSavedDocProgress by remember(docId) {
+        mutableFloatStateOf(docProgressRef.floatValue)
+    }
 
     // 网页里的 <input type="file">（后台头像/文件上传）需要宿主接住 onShowFileChooser，
     // 否则点击「上传」毫无反应。用系统文件选择器，结果解析成 Uri 数组回给网页。
@@ -140,7 +154,7 @@ fun WebViewScreen(
     // 两个 LaunchedEffect 按声明顺序启动，且 install() 是同步调用，
     // 所以「先注入后加载」的顺序成立。
     LaunchedEffect(wv, authResolved, currentAuth.token, currentAuth.userId) {
-        if (wv != null && authResolved) AuthBridge.install(wv, currentAuth)
+        if (injectAuth && wv != null && authResolved) AuthBridge.install(wv, currentAuth)
     }
 
     // 视口高度修正（WebView 的 100vh 会算成 0，后台页 h-screen 容器整页不可见）
@@ -185,6 +199,14 @@ fun WebViewScreen(
             title = title.ifBlank { "网页" },
             onBack = { handleBack() },
             actions = {
+                if (docId.isNotBlank()) {
+                    val ext = docType.removePrefix(".").ifBlank { "html" }
+                    DocFileActionButtons(
+                        docId = docId,
+                        fileName = "${title.ifBlank { docId }}.$ext",
+                        mimeType = docMimeType(ext)
+                    )
+                }
                 IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, "更多") }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
@@ -213,7 +235,12 @@ fun WebViewScreen(
                     WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
                     WebView(ctx).apply {
                         settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
+                        settings.domStorageEnabled = !loadAsHtml
+                        if (loadAsHtml) {
+                            // 文库 HTML 文档不注入登录态，也禁止访问本地文件
+                            settings.allowFileAccess = false
+                            settings.allowContentAccess = false
+                        }
                         settings.loadWithOverviewMode = true
                         settings.useWideViewPort = true
                         settings.builtInZoomControls = true
@@ -221,7 +248,32 @@ fun WebViewScreen(
                         // 注意：这里不要注入登录态。factory 执行时 DataStore 大概率还没读到
                         // 登录态（首帧只有 initial 兜底值），此时注入等于按未登录处理。
                         // 注入统一放到下面的 LaunchedEffect，等 authResolved 再做。
+                        if (loadAsHtml && docId.isNotBlank()) {
+                            setOnScrollChangeListener { v, _, _, _, _ ->
+                                if (v is WebView) {
+                                    val max = (v.contentHeight * v.scale) - v.height
+                                    if (max > 0) {
+                                        val p = (v.scrollY.toFloat() / max).coerceIn(0f, 1f)
+                                        if (kotlin.math.abs(p - lastSavedDocProgress) >= 0.01f) {
+                                            lastSavedDocProgress = p
+                                            saveDocProgress(context, docId, p)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         webViewClient = object : WebViewClient() {
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                super.onPageFinished(view, url)
+                                if (!loadAsHtml || docId.isBlank() || view == null) return
+                                val target = docProgressRef.floatValue
+                                if (target <= 0f) return
+                                view.postDelayed({
+                                    val max = (view.contentHeight * view.scale) - view.height
+                                    if (max > 0) view.scrollTo(0, (max * target).toInt())
+                                }, 150)
+                            }
+
                             // 仅主框架失败才进入错误态（子资源错误忽略，避免误报）
                             override fun onReceivedError(
                                 view: WebView?,

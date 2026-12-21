@@ -70,7 +70,8 @@ class ThemePreferences {
     this.textScale = 1.0,
   });
 
-  static const int defaultAccent = 0xFF2563EB;
+  /// 品牌默认主色，与浅色固定色板的 primary (#0066FF) 保持一致。
+  static const int defaultAccent = 0xFF0066FF;
   static const double minTextScale = 0.8;
   static const double maxTextScale = 1.4;
 
@@ -100,7 +101,8 @@ class ThemePreferences {
       !reduceMotion &&
       liquidGlass == AppLiquidGlass.none &&
       fontFamily == null &&
-      !textScaleEnabled;
+      !textScaleEnabled &&
+      textScale == 1.0;
 
   ThemePreferences copyWith({
     ThemeMode? themeMode,
@@ -145,7 +147,9 @@ class ThemePreferences {
         'dark' => ThemeMode.dark,
         _ => ThemeMode.system,
       },
-      accent: accent is num ? accent.toInt() : null,
+      accent: accent is num && accent.toInt() != defaultAccent
+          ? accent.toInt()
+          : null,
       colorStyle: AppColorStyleValue.from(json['colorStyle']),
       pureBlack: json['pureBlack'] == true,
       tabTransition: AppTabTransitionValue.from(json['tabTransition']),

@@ -8,9 +8,67 @@
 /* 文档阅读区通用 prose 样式 */
 .doc-read-prose {
   font-family: var(--font-body);
-  font-size: var(--text-base);
+  font-size: var(--reader-font-size, var(--text-base));
   color: rgb(var(--text));
-  line-height: 1.75;
+  line-height: var(--reader-line-height, 1.75);
+}
+
+/* 阅读设置：字号缩放标题（正文用 --reader-font-size / --reader-line-height） */
+.doc-reader-surface .doc-reader-prose h1 { font-size: calc(var(--reader-font-size, 16px) * 1.875); }
+.doc-reader-surface .doc-reader-prose h2 { font-size: calc(var(--reader-font-size, 16px) * 1.5); }
+.doc-reader-surface .doc-reader-prose h3 { font-size: calc(var(--reader-font-size, 16px) * 1.25); }
+.doc-reader-surface .doc-reader-prose h4 { font-size: calc(var(--reader-font-size, 16px) * 1.125); }
+.doc-reader-surface .doc-reader-prose h5,
+.doc-reader-surface .doc-reader-prose h6 { font-size: calc(var(--reader-font-size, 16px) * 1); }
+
+/* 阅读背景主题：通过局部覆盖站点 token 实现，正文/引用/代码块一起跟随 */
+.doc-reader-surface {
+  border-radius: 12px;
+  padding: 1.25rem 1.5rem;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.doc-reader-surface[data-reader-theme='sepia'] {
+  --bg: 247 241 227;
+  --card: 247 241 227;
+  --text: 61 51 36;
+  --text-secondary: 98 82 61;
+  --text-muted: 130 112 84;
+  --border: 212 199 171;
+  --hover: 235 225 203;
+  --code-bg: 235 225 203;
+  --code-text: 61 51 36;
+  --primary: 150 102 40;
+  --primary-hover: 120 80 30;
+  background: rgb(var(--bg));
+  color: rgb(var(--text));
+}
+.doc-reader-surface[data-reader-theme='light'] {
+  --bg: 255 255 255;
+  --text: 15 23 42;
+  --text-secondary: 71 85 105;
+  --text-muted: 100 116 139;
+  --border: 226 232 240;
+  --code-bg: 248 250 252;
+  --code-text: 15 23 42;
+  --primary: 37 99 235;
+  --primary-hover: 29 78 216;
+  background: rgb(var(--bg));
+  color: rgb(var(--text));
+}
+.doc-reader-surface[data-reader-theme='dark'] {
+  --bg: 17 19 24;
+  --card: 17 19 24;
+  --text: 217 221 229;
+  --text-secondary: 190 197 208;
+  --text-muted: 145 153 166;
+  --border: 58 64 76;
+  --hover: 34 38 46;
+  --code-bg: 28 31 38;
+  --code-text: 217 221 229;
+  --primary: 125 170 255;
+  --primary-hover: 160 195 255;
+  background: rgb(var(--bg));
+  color: rgb(var(--text));
 }
 
 /* 低分辨率设备使用 vp-font */

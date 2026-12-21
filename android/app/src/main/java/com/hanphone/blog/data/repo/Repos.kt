@@ -18,6 +18,7 @@ import com.hanphone.blog.data.model.BookmarkItem
 import com.hanphone.blog.data.model.BookmarkStatus
 import com.hanphone.blog.data.model.Comment
 import com.hanphone.blog.data.model.Doc
+import com.hanphone.blog.data.model.DocRender
 import com.hanphone.blog.data.model.Essay
 import com.hanphone.blog.data.model.EssayComment
 import com.hanphone.blog.data.model.FriendLink
@@ -49,6 +50,8 @@ import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.ResponseBody
+import retrofit2.Response
 import java.io.File
 import com.hanphone.blog.util.md5Hex
 
@@ -169,6 +172,14 @@ class BlogRepository(private val api: BlogApi = ApiClient.api) {
     /** 文库全部公开文件（前端按 docNamespace 构建文件夹树） */
     suspend fun docs(): ApiResult<List<Doc>> =
         withContext(Dispatchers.IO) { api.docs() }
+
+    /** 文库服务端统一渲染 */
+    suspend fun docRender(docId: String): ApiResult<DocRender> =
+        withContext(Dispatchers.IO) { api.docRender(docId) }
+
+    /** 文库原文件流（PDF 下载缓存用） */
+    suspend fun docFile(docId: String): Response<ResponseBody> =
+        withContext(Dispatchers.IO) { api.docFile(docId) }
 
     /** 打开文件时上报浏览量（失败不影响主流程） */
     suspend fun incrementDocView(docId: String) {

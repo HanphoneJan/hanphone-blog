@@ -21,8 +21,8 @@ import {
   Search,
   Star,
 } from 'lucide-react'
-import type { DocMeta } from '../lib/docLoader'
-import { buildDocFileUrl } from '../lib/docLoader'
+import { buildDocPrettyPath, type DocMeta } from '../lib/docLoader'
+
 import DocsFilter from './DocsFilter'
 import ModalOverlay from '@/components/shared/ModalOverlay'
 import BookmarkButton from '@/components/BookmarkButton'
@@ -1058,7 +1058,7 @@ function FileRow({ node, skeletonWidth = 'w-1/2' }: { node?: TreeNode; skeletonW
 
   return (
     <motion.a
-      href={`/docs/${encodeURIComponent(doc.filename.replace(/\.[^.]+$/, ''))}`}
+      href={buildDocPrettyPath(doc)}
       className="group flex items-center gap-3 px-4 h-10 border-b border-[rgb(var(--border))] transition-colors"
       whileHover={{ x: 2 }}
       transition={{ duration: 0.15 }}
@@ -1117,7 +1117,7 @@ function FolderRow({
 // ============ 操作按钮 ============
 
 function DocAction({ doc }: { doc: DocMeta }) {
-  const fileUrl = buildDocFileUrl(doc.docNamespace, doc.filename)
+  const docKey = encodeURIComponent(doc.docId || doc.id)
   const isHtml = doc.type === 'html' || doc.type === '.html'
 
   return (
@@ -1126,16 +1126,15 @@ function DocAction({ doc }: { doc: DocMeta }) {
         e.preventDefault()
         e.stopPropagation()
         if (isHtml) {
-          window.open(fileUrl, '_blank')
+          window.open(`/api/docs/${docKey}/html`, '_blank', 'noopener,noreferrer')
         } else {
           const a = document.createElement('a')
-          a.href = fileUrl
-          a.download = doc.filename.split('/').pop() || ''
+          a.href = `/api/docs/${docKey}/file?download=1`
           a.click()
         }
       }}
       className="p-1 rounded text-[rgb(var(--text-muted))] hover:text-[rgb(var(--text))] hover:bg-[rgb(var(--border)/0.4)] transition-all"
-      title={isHtml ? '在新窗口打开' : '下载文件'}
+      title={isHtml ? '在新标签页打开' : '下载文件'}
       whileHover={{ scale: 1.15 }}
       whileTap={{ scale: 0.9 }}
       transition={{ duration: 0.15 }}

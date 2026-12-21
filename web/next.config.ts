@@ -40,6 +40,21 @@ const nextConfig: NextConfig = {
   experimental: {
     scrollRestoration: false
   },
+  async redirects() {
+    return [
+      // 旧独立小说页已下线，引导到文库里的《复制人》
+      {
+        source: '/play/read/replicant',
+        destination: `/docs/${encodeURIComponent('寒枫的作品集')}/${encodeURIComponent('《复制人》')}/`,
+        permanent: true,
+      },
+      {
+        source: '/play/read/replicant/:path*',
+        destination: `/docs/${encodeURIComponent('寒枫的作品集')}/${encodeURIComponent('《复制人》')}/`,
+        permanent: true,
+      },
+    ]
+  },
   async rewrites() {
     return [
       // 处理 /games 子路径（静态游戏文件）

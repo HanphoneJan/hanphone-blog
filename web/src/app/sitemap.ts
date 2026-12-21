@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { SITE_URL } from '@/lib/seo-config'
 import { ENDPOINTS } from '@/lib/api'
-import { cachedGetDocMeta } from '@/app/(main)/docs/lib/docLoader'
+import { buildDocPrettyPath, cachedGetDocMeta } from '@/app/(main)/docs/lib/docLoader'
 
 // 静态页面配置
 // priority 区分度：首页 1.0 > 核心内容 0.8 > 次要聚合页 0.6 > 低频页面 0.4 > 法律/工具页 0.2-0.3
@@ -40,7 +40,6 @@ const STATIC_PAGES: MetadataRoute.Sitemap = [
   { url: `${SITE_URL}/play`, priority: 0.6, changeFrequency: 'yearly' },
   { url: `${SITE_URL}/play/congratulation`, priority: 0.5, changeFrequency: 'yearly' },
   { url: `${SITE_URL}/play/letter/web/envelope.html`, priority: 0.5, changeFrequency: 'yearly' },
-  { url: `${SITE_URL}/play/read/replicant`, priority: 0.5, changeFrequency: 'yearly' },
   { url: `${SITE_URL}/play/resume`, priority: 0.5, changeFrequency: 'yearly' },
   { url: `${SITE_URL}/play/simple-piano`, priority: 0.5, changeFrequency: 'yearly' },
   { url: `${SITE_URL}/play/visual-player`, priority: 0.5, changeFrequency: 'yearly' },
@@ -117,7 +116,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const meta = await cachedGetDocMeta()
     docPages = meta.docs.map((doc) => ({
-      url: `${SITE_URL}/docs/${encodeURIComponent(doc.filename.replace(/\.[^.]+$/, ''))}`,
+      url: `${SITE_URL}${buildDocPrettyPath(doc)}`,
       changeFrequency: 'monthly' as const,
       priority: 0.7,
     }))

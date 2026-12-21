@@ -1,5 +1,10 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../core/cache/disk_cache.dart';
 import '../../core/cache/memory_cache.dart';
@@ -103,6 +108,29 @@ class DocRepository {
       if (text is String && text.isNotEmpty) return text;
       rethrow;
     }
+  }
+
+  Future<DocRender> render(String docId) => api.docRender(docId);
+
+  Future<Uint8List> fileBytes(String docId) => api.docFileBytes(docId);
+
+  Future<String> rawHtml(String docId) => api.docRawHtml(docId);
+
+  /// 下载 PDF 到临时目录并缓存；文件损坏（大小为 0）时重新下载。
+  Future<File> pdfFile(String docId, {bool force = false}) async {
+    final dir = await getTemporaryDirectory();
+    final hash = sha1.convert(docId.codeUnits).toString();
+    final file = File('${dir.path}/doc_pdf_$hash.pdf');
+    if (!force && await file.exists() && await file.length() > 0) {
+      return file;
+    }
+    final Uint8List bytes = await api.docFileBytes(docId);
+    if (bytes.isEmpty) {
+      throw Exception('empty pdf');
+    }
+    await file.parent.create(recursive: true);
+    await file.writeAsBytes(bytes, flush: true);
+    return file;
   }
 
   Future<void> reportView(String docId) async {

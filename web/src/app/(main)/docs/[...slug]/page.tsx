@@ -1,6 +1,6 @@
-import { notFound } from 'next/navigation'
+import { notFound, permanentRedirect } from 'next/navigation'
 import { createMetadata } from '@/lib/seo-config'
-import { getDocById } from '../lib/docLoader'
+import { buildDocPrettyPath, docPrettySegments, getDocBySlug } from '../lib/docLoader'
 import type { DocMeta } from '../lib/docLoader'
 import DocDetailClient from './components/DocDetailClient'
 
@@ -53,7 +53,7 @@ async function getDocsFromBackend(): Promise<DocMeta[]> {
 }
 
 interface DocPageProps {
-  params: Promise<{ id: string }>
+  params: Promise<{ slug: string[] }>
 }
 
 /**
@@ -66,24 +66,17 @@ interface DocPageProps {
 // （实测报 `Invalid segment configuration export detected`）。
 export const revalidate = 300
 
-// 构建期预生成文档页参数（新增文档由 ISR 按需生成）
+// 构建期预生成可读路径（/docs/寒枫的作品集/《风》/）；新增文档由 ISR 按需生成
 export async function generateStaticParams() {
   const docs = await getDocsFromBackend()
-  return docs.map((d) => ({ id: d.id }))
+  return docs.map((d) => ({ slug: docPrettySegments(d) }))
 }
 
 export async function generateMetadata({ params }: DocPageProps) {
-  const { id } = await params
-  const docs = await getDocsFromBackend()
+  const { slug } = await params
+  const docData = await getDocBySlug(slug)
 
-  const docMeta = docs.find(d => {
-    if (d.id === id || d.docId === id) return true
-    const nameWithoutExt = d.filename.replace(/\.[^.]+$/, '')
-    const decodedId = decodeURIComponent(id)
-    return nameWithoutExt === id || nameWithoutExt === decodedId
-  })
-
-  if (!docMeta) {
+  if (!docData) {
     return createMetadata(
       '文件未找到',
       '抱歉，您访问的文件不存在或已被删除。',
@@ -91,11 +84,12 @@ export async function generateMetadata({ params }: DocPageProps) {
     )
   }
 
+  const docMeta = docData.meta
   return createMetadata(
     docMeta.title,
     docMeta.description,
     {
-      path: `/docs/${id}`,
+      path: buildDocPrettyPath(docMeta),
       type: 'article',
       publishedTime: docMeta.createTime
     }
@@ -103,16 +97,36 @@ export async function generateMetadata({ params }: DocPageProps) {
 }
 
 export default async function DocPage({ params }: DocPageProps) {
-  const { id } = await params
-
+  const { slug } = await params
   const docList = await getDocsFromBackend()
-  const docData = await getDocById(id)
+  const docData = await getDocBySlug(slug)
 
   if (!docData) {
     notFound()
   }
 
+  // 旧链接（docId / 旧的编码文件名 / 单段文件名）统一 308 到可读路径
+  const canonicalSegments = docPrettySegments(docData.meta)
+  let incoming = slug.map((segment) => {
+    try {
+      return decodeURIComponent(segment)
+    } catch {
+      return segment
+    }
+  })
+  if (incoming.length === 1 && incoming[0].includes('/')) {
+    incoming = incoming[0].split('/').filter(Boolean)
+  }
+  const canonicalPath = buildDocPrettyPath(docData.meta)
+  if (`/docs/${incoming.map(encodeURIComponent).join('/')}/` !== canonicalPath) {
+    permanentRedirect(canonicalPath)
+  }
+
   return (
-    <DocDetailClient docId={id} docList={docList} initialDoc={docData} />
+    <DocDetailClient
+      docId={docData.meta.docId || String(docData.meta.id)}
+      docList={docList}
+      initialDoc={docData}
+    />
   )
 }

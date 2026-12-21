@@ -98,6 +98,7 @@ import com.hanphone.blog.ui.chat.ChatScreen
 import com.hanphone.blog.ui.bookmark.BookmarksScreen
 import com.hanphone.blog.ui.docs.DocsScreen
 import com.hanphone.blog.ui.docs.DocMarkdownScreen
+import com.hanphone.blog.ui.docs.DocReaderScreen
 import com.hanphone.blog.ui.friendlinks.ApplyFriendLinkScreen
 import com.hanphone.blog.ui.friendlinks.FriendLinksScreen
 import com.hanphone.blog.ui.hot.HotScreen
@@ -322,14 +323,14 @@ internal fun MainScaffold() {
                 DocsScreen(
                     onBack = { navController.popBackStack() },
                     onLogin = { navController.navigate("login") },
-                    onOpenWebView = { url, title ->
+                    onOpenHtml = { url, title, docId ->
                         navController.navigate(
-                            "webview?url=${Uri.encode(url)}&title=${Uri.encode(title)}&html=1"
+                            "webview?url=${Uri.encode(url)}&title=${Uri.encode(title)}&html=1&auth=0&docId=${Uri.encode(docId)}&docType=html"
                         )
                     },
-                    onOpenMarkdown = { url, title ->
+                    onOpenReader = { docId, title, type ->
                         navController.navigate(
-                            "doc-md?url=${Uri.encode(url)}&title=${Uri.encode(title)}"
+                            "doc-reader?docId=${Uri.encode(docId)}&title=${Uri.encode(title)}&type=${Uri.encode(type)}"
                         )
                     }
                 )
@@ -375,17 +376,38 @@ internal fun MainScaffold() {
                 )
             }
             composable(
-                route = "webview?url={url}&title={title}&html={html}",
+                route = "doc-reader?docId={docId}&title={title}&type={type}",
+                arguments = listOf(
+                    navArgument("docId") { type = NavType.StringType },
+                    navArgument("title") { type = NavType.StringType; defaultValue = "" },
+                    navArgument("type") { type = NavType.StringType; defaultValue = "" }
+                )
+            ) { entry ->
+                DocReaderScreen(
+                    docId = entry.arguments?.getString("docId").orEmpty(),
+                    title = entry.arguments?.getString("title").orEmpty(),
+                    docType = entry.arguments?.getString("type").orEmpty(),
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(
+                route = "webview?url={url}&title={title}&html={html}&auth={auth}&docId={docId}&docType={docType}",
                 arguments = listOf(
                     navArgument("url") { type = NavType.StringType },
                     navArgument("title") { type = NavType.StringType; defaultValue = "" },
-                    navArgument("html") { type = NavType.StringType; defaultValue = "0" }
+                    navArgument("html") { type = NavType.StringType; defaultValue = "0" },
+                    navArgument("auth") { type = NavType.StringType; defaultValue = "1" },
+                    navArgument("docId") { type = NavType.StringType; defaultValue = "" },
+                    navArgument("docType") { type = NavType.StringType; defaultValue = "" }
                 )
             ) { entry ->
                 WebViewScreen(
                     url = entry.arguments?.getString("url").orEmpty(),
                     title = entry.arguments?.getString("title").orEmpty(),
                     loadAsHtml = entry.arguments?.getString("html") == "1",
+                    injectAuth = entry.arguments?.getString("auth") != "0",
+                    docId = entry.arguments?.getString("docId").orEmpty(),
+                    docType = entry.arguments?.getString("docType").orEmpty(),
                     onBack = { navController.popBackStack() }
                 )
             }

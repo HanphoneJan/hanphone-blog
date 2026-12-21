@@ -56,10 +56,11 @@ class AppSettings {
     bool clearBackground = false,
     int? backgroundBlur,
   }) {
+    final baseTheme = theme ?? this.theme;
     return AppSettings(
       theme: themeMode == null
-          ? (theme ?? this.theme)
-          : this.theme.copyWith(themeMode: themeMode),
+          ? baseTheme
+          : baseTheme.copyWith(themeMode: themeMode),
       locale: clearLocale ? null : (locale ?? this.locale),
       autoCheckUpdate: autoCheckUpdate ?? this.autoCheckUpdate,
       backgroundPath: clearBackground
@@ -74,15 +75,21 @@ class AppSettings {
     final blur = json['backgroundBlur'];
     final path = json['backgroundPath'];
     final themeJson = json['theme'];
+    final legacyMode = switch (mode) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
+    };
     final theme = themeJson is Map
-        ? ThemePreferences.fromJson(Map<String, Object?>.from(themeJson))
-        : ThemePreferences(
-            themeMode: switch (mode) {
-              'light' => ThemeMode.light,
-              'dark' => ThemeMode.dark,
-              _ => ThemeMode.system,
-            },
-          );
+        ? (() {
+            final map = Map<String, Object?>.from(themeJson);
+            var parsed = ThemePreferences.fromJson(map);
+            if (!map.containsKey('themeMode')) {
+              parsed = parsed.copyWith(themeMode: legacyMode);
+            }
+            return parsed;
+          })()
+        : ThemePreferences(themeMode: legacyMode);
     return AppSettings(
       theme: theme,
       locale: switch (json['locale']) {
@@ -119,6 +126,13 @@ class AppSettingsController extends Notifier<AppSettings> {
   static const String _fileName = 'settings.json';
 
   File? _file;
+  bool _loaded = false;
+  bool _dirtyBeforeLoad = false;
+  Future<void> _writeChain = Future<void>.value();
+
+  void _markDirty() {
+    if (!_loaded) _dirtyBeforeLoad = true;
+  }
 
   @override
   AppSettings build() {
@@ -145,37 +159,49 @@ class AppSettingsController extends Notifier<AppSettings> {
       final raw = await file.readAsString();
       if (raw.trim().isEmpty) return;
       final decoded = jsonDecode(raw);
-      if (decoded is Map) {
+      if (decoded is Map && !_dirtyBeforeLoad) {
         state = AppSettings.fromJson(Map<String, Object?>.from(decoded));
       }
     } catch (error, stackTrace) {
       AppLog.w('settings load failed', error, stackTrace);
+    } finally {
+      _loaded = true;
     }
   }
 
   Future<void> _persist() async {
-    try {
-      final file = await _settingsFile();
-      await file.writeAsString(jsonEncode(state.toJson()), flush: true);
-    } catch (error, stackTrace) {
-      AppLog.w('settings save failed', error, stackTrace);
-    }
+    final snapshot = jsonEncode(state.toJson());
+    _writeChain = _writeChain.then((_) async {
+      try {
+        final file = await _settingsFile();
+        final tmp = File('${file.path}.tmp');
+        await tmp.writeAsString(snapshot, flush: true);
+        if (await file.exists()) await file.delete();
+        await tmp.rename(file.path);
+      } catch (error, stackTrace) {
+        AppLog.w('settings save failed', error, stackTrace);
+      }
+    });
+    await _writeChain;
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {
     if (state.themeMode == mode) return;
+    _markDirty();
     state = state.copyWith(themeMode: mode);
     await _persist();
   }
 
   Future<void> setLocale(String? locale) async {
     if (state.locale == locale) return;
+    _markDirty();
     state = state.copyWith(locale: locale, clearLocale: locale == null);
     await _persist();
   }
 
   Future<void> setTheme(ThemePreferences theme) async {
     if (state.theme == theme) return;
+    _markDirty();
     state = state.copyWith(theme: theme);
     await _persist();
   }
@@ -186,6 +212,7 @@ class AppSettingsController extends Notifier<AppSettings> {
 
   Future<void> setAutoCheckUpdate(bool value) async {
     if (state.autoCheckUpdate == value) return;
+    _markDirty();
     state = state.copyWith(autoCheckUpdate: value);
     await _persist();
   }
@@ -193,6 +220,7 @@ class AppSettingsController extends Notifier<AppSettings> {
   Future<void> setBackgroundBlur(int blur) async {
     final value = blur.clamp(0, AppSettings.maxBackgroundBlur);
     if (state.backgroundBlur == value) return;
+    _markDirty();
     state = state.copyWith(backgroundBlur: value);
     await _persist();
   }
@@ -200,17 +228,36 @@ class AppSettingsController extends Notifier<AppSettings> {
   /// 写入背景文件路径；传 null 表示清除（不删除文件，下次设置会覆盖）。
   Future<void> setBackgroundPath(String? path) async {
     if (state.backgroundPath == path) return;
+    _markDirty();
     state = state.copyWith(backgroundPath: path, clearBackground: path == null);
     await _persist();
   }
 }
 
-/// 自定义背景在 App 私有目录里的固定落点（始终覆盖同一文件）。
+/// 自定义背景在 App 私有目录里的固定落点（兼容旧版单文件路径）。
 Future<File> appBackgroundFile() async {
+  final dir = await appBackgroundDir();
+  return File('${dir.path}/background.jpg');
+}
+
+Future<Directory> appBackgroundDir() async {
   final base = await getApplicationSupportDirectory();
   final dir = Directory('${base.path}/background');
   if (!await dir.exists()) {
     await dir.create(recursive: true);
   }
-  return File('${dir.path}/background.jpg');
+  return dir;
 }
+
+/// 每次更换背景使用唯一文件名，避免 FileImage 按路径缓存导致换图不刷新。
+Future<File> newAppBackgroundFile() async {
+  final dir = await appBackgroundDir();
+  final stamp = DateTime.now().microsecondsSinceEpoch;
+  return File('${dir.path}/background-$stamp.jpg');
+}
+
+/// 阅读页/外观页拖动中的临时预览值（不改 Provider，也不落盘）。
+final ValueNotifier<double?> draftTextScaleNotifier = ValueNotifier<double?>(null);
+final ValueNotifier<double?> draftBackgroundBlurNotifier = ValueNotifier<double?>(
+  null,
+);

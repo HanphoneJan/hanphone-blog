@@ -44,7 +44,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -90,11 +89,10 @@ private fun normalizeDocType(type: String): String = type.removePrefix(".").lowe
 fun DocsScreen(
     onBack: () -> Unit,
     onLogin: () -> Unit,
-    onOpenWebView: (url: String, title: String) -> Unit,
-    onOpenMarkdown: (url: String, title: String) -> Unit
+    onOpenHtml: (url: String, title: String, docId: String) -> Unit,
+    onOpenReader: (docId: String, title: String, type: String) -> Unit
 ) {
     val vm: DocsViewModel = hiltViewModel()
-    val uriHandler = LocalUriHandler.current
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val toast = rememberToast()
@@ -119,11 +117,13 @@ fun DocsScreen(
     fun isBookmarked(doc: Doc): Boolean = BookmarkStore.id(BookmarkStore.DOC, doc.docId) in bookmarkKeys
 
     fun openDoc(doc: Doc) {
-        val url = buildDocFileUrl(doc.docNamespace, doc.filename)
-        when (normalizeDocType(doc.fileType)) {
-            "html", "htm" -> onOpenWebView(url, doc.title.ifBlank { doc.filename.substringBeforeLast('.') })
-            "md" -> onOpenMarkdown(url, doc.title.ifBlank { doc.filename.substringBeforeLast('.') })
-            else -> uriHandler.openUri(url) // pdf/docx 等交给系统打开/下载
+        val title = doc.title.ifBlank { doc.filename.substringBeforeLast('.') }
+        val type = normalizeDocType(doc.fileType)
+        when (type) {
+            // HTML 文档保留完整样式/交互：拉文本后用关闭登录态注入的 WebView 渲染
+            "html", "htm" -> onOpenHtml(buildDocFileUrl(doc.docNamespace, doc.filename), title, doc.docId)
+            // md / docx / pdf 全部走统一阅读页（服务端渲染 HTML / 内置 PdfRenderer）
+            else -> onOpenReader(doc.docId, title, type)
         }
         vm.reportView(doc.docId)
     }

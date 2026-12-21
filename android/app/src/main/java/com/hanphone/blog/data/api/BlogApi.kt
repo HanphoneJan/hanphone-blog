@@ -15,6 +15,7 @@ import com.hanphone.blog.data.model.NotificationPage
 import com.hanphone.blog.data.model.UnreadCount
 import com.hanphone.blog.data.model.Comment
 import com.hanphone.blog.data.model.Doc
+import com.hanphone.blog.data.model.DocRender
 import com.hanphone.blog.data.model.Essay
 import com.hanphone.blog.data.model.EssayComment
 import com.hanphone.blog.data.model.FriendLink
@@ -41,6 +42,8 @@ import com.hanphone.blog.data.model.TokenRefresh
 import com.hanphone.blog.data.model.Type
 import com.hanphone.blog.data.model.Vendor
 import kotlin.jvm.JvmSuppressWildcards
+import okhttp3.ResponseBody
+import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -48,6 +51,7 @@ import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Streaming
 
 interface BlogApi {
 
@@ -139,6 +143,15 @@ interface BlogApi {
     // ===== 文库 =====
     @GET("docs")
     suspend fun docs(): ApiResult<List<Doc>>
+
+    /** 文库统一渲染接口：docx/md/html → 清洗后的 HTML，pdf 仅返回 type/version */
+    @GET("docs/{docId}/render")
+    suspend fun docRender(@Path("docId") docId: String): ApiResult<DocRender>
+
+    /** 文库原文件流（PDF 内嵌阅读/下载，走同源后端） */
+    @Streaming
+    @GET("docs/{docId}/file")
+    suspend fun docFile(@Path("docId") docId: String): Response<ResponseBody>
 
     /** 打开文件时上报浏览量（后端自增，无需 body） */
     @POST("docs/{docId}/view")

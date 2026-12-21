@@ -69,23 +69,47 @@ abstract final class AppTheme {
       AppColorStyle.soft => DynamicSchemeVariant.neutral,
       AppColorStyle.monochrome => DynamicSchemeVariant.monochrome,
     };
-    return ColorScheme.fromSeed(
+    final base = brightness == Brightness.dark ? _darkScheme : _lightScheme;
+    final seeded = ColorScheme.fromSeed(
       seedColor: prefs.seedColor,
       brightness: brightness,
       dynamicSchemeVariant: variant,
+    );
+    // Material 3 seeded scheme 会把种子色染到 surface/surfaceContainer/outline 上，
+    // 导致换主题色后卡片底色不再是中性灰白。这里保留 seed 生成的强调色，
+    // 中性背景/描边统一沿用品牌固定色板（与默认蓝色时的夜晚/白昼观感一致）。
+    return seeded.copyWith(
+      surface: base.surface,
+      surfaceDim: base.surfaceDim,
+      surfaceBright: base.surfaceBright,
+      surfaceContainerLowest: base.surfaceContainerLowest,
+      surfaceContainerLow: base.surfaceContainerLow,
+      surfaceContainer: base.surfaceContainer,
+      surfaceContainerHigh: base.surfaceContainerHigh,
+      surfaceContainerHighest: base.surfaceContainerHighest,
+      onSurface: base.onSurface,
+      onSurfaceVariant: base.onSurfaceVariant,
+      outline: base.outline,
+      outlineVariant: base.outlineVariant,
+      inverseSurface: base.inverseSurface,
+      onInverseSurface: base.onInverseSurface,
+      shadow: base.shadow,
+      scrim: base.scrim,
+      surfaceTint: Colors.transparent,
     );
   }
 
   static ColorScheme _pureBlack(ColorScheme scheme) {
     if (scheme.brightness != Brightness.dark) return scheme;
     return scheme.copyWith(
-      surface: Colors.black,
+      // 页面底色压到纯黑，但卡片 surface 略抬一档，避免无边卡片和背景糊成一片
+      surface: const Color(0xFF0E0E0E),
       surfaceDim: Colors.black,
       surfaceContainerLowest: Colors.black,
-      surfaceContainerLow: const Color(0xFF050505),
-      surfaceContainer: const Color(0xFF0A0A0A),
-      surfaceContainerHigh: const Color(0xFF141414),
-      surfaceContainerHighest: const Color(0xFF1E1E1E),
+      surfaceContainerLow: const Color(0xFF070707),
+      surfaceContainer: const Color(0xFF0B0B0B),
+      surfaceContainerHigh: const Color(0xFF151515),
+      surfaceContainerHighest: const Color(0xFF202020),
     );
   }
 
@@ -227,10 +251,13 @@ abstract final class AppTheme {
         leadingWidth: 40,
         iconTheme: IconThemeData(size: 24, color: scheme.onSurface),
         actionsIconTheme: IconThemeData(size: 24, color: scheme.onSurface),
-        titleTextStyle: TextStyle(
+        titleTextStyle: textTheme.titleMedium?.copyWith(
           fontSize: 16,
+          height: 24 / 16,
           fontWeight: FontWeight.w600,
           color: scheme.onSurface,
+          fontFamily: fontFamily,
+          fontFamilyFallback: AppTones.fontFallback,
         ),
       ),
       dividerTheme: DividerThemeData(
@@ -264,7 +291,11 @@ abstract final class AppTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: scheme.inverseSurface,
-        contentTextStyle: TextStyle(color: scheme.onInverseSurface),
+        contentTextStyle: textTheme.bodyMedium?.copyWith(
+          color: scheme.onInverseSurface,
+          fontFamily: fontFamily,
+          fontFamilyFallback: AppTones.fontFallback,
+        ),
       ),
       // 自定义页面转场只影响 MaterialPageRoute；GoRouter 默认使用 MaterialPage。
       pageTransitionsTheme: _pageTransitions(

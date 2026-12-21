@@ -189,6 +189,15 @@ data class Doc(
     val updateTime: String? = null
 )
 
+/** 服务端统一渲染的文库内容（docx/md/html 为清洗后的 HTML；pdf 时 html 为空） */
+data class DocRender(
+    @Json(name = "docId") val docId: String = "",
+    val title: String = "",
+    val type: String = "",
+    val html: String = "",
+    val version: String = ""
+)
+
 /** 全局搜索结果项（contentType: BLOG/ESSAY/DOC/PROJECT） */
 data class SearchResultItem(
     val id: Long = 0,

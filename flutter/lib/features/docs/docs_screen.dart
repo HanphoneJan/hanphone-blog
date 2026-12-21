@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_guard.dart';
 import '../../core/i18n/l10n.dart';
-import '../../core/platform/link_opener.dart';
 import '../../data/model/doc.dart';
 import '../../data/repo/explore_repository.dart';
 import '../../ui/components/app_skeleton.dart';
@@ -139,31 +138,14 @@ class _DocsScreenState extends ConsumerState<DocsScreen> {
   Future<void> _open(Doc doc) async {
     // 列表只上报一次浏览量（预览页不再重复上报）。
     ref.read(docRepositoryProvider).reportView(doc.docId);
-    if (doc.isMarkdown) {
-      context.push(
-        '/docs/preview'
-        '?url=${Uri.encodeComponent(doc.fileUrl)}'
-        '&title=${Uri.encodeComponent(doc.displayName)}'
-        '&docId=${Uri.encodeComponent(doc.docId)}',
-      );
-      return;
-    }
-    // HTML / PDF / DOCX 一律交给系统浏览器（不使用 WebView）。
-    final uri = Uri.tryParse(doc.fileUrl);
-    if (uri == null) {
-      _toast(context.tr('文件链接无效'));
-      return;
-    }
-    final openFailed = context.tr('无法打开文件');
-    final opened = await ref.read(linkOpenerProvider).open(uri);
-    if (!opened && mounted) _toast(openFailed);
-  }
-
-  void _toast(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    final type = doc.ext.replaceFirst('.', '');
+    // 全部类型进站内阅读页：文本类走服务端统一渲染，PDF 走 pdfrx 内嵌阅读。
+    context.push(
+      '/docs/reader'
+      '?docId=${Uri.encodeComponent(doc.docId)}'
+      '&title=${Uri.encodeComponent(doc.displayName)}'
+      '&type=${Uri.encodeComponent(type)}',
+    );
   }
 
   void _enterFolder(String name) {

@@ -17,6 +17,26 @@ void main() {
     expect(light.colorScheme.surface, const Color(0xFFFFFFFF));
   });
 
+  test('自定义主题色不改变中性卡片底色与描边', () {
+    const custom = ThemePreferences(accent: 0xFF16A34A);
+    const soft = ThemePreferences(
+      accent: 0xFF16A34A,
+      colorStyle: AppColorStyle.soft,
+    );
+    for (final prefs in <ThemePreferences>[custom, soft]) {
+      final light = AppTheme.resolve(prefs, Brightness.light);
+      final dark = AppTheme.resolve(prefs, Brightness.dark);
+      expect(light.colorScheme.primary, isNot(const Color(0xFF0066FF)));
+      expect(light.colorScheme.surface, const Color(0xFFFFFFFF));
+      expect(light.colorScheme.surfaceContainer, const Color(0xFFFAFAFA));
+      expect(light.colorScheme.surfaceContainerHighest, const Color(0xFFEBEBEB));
+      expect(light.colorScheme.outlineVariant, const Color(0xFFEBEBEB));
+      expect(dark.colorScheme.surface, const Color(0xFF0F172A));
+      expect(dark.colorScheme.surfaceContainer, const Color(0xFF0F172A));
+      expect(dark.colorScheme.surfaceTint, Colors.transparent);
+    }
+  });
+
   test('自定义主色与配色风格生效，纯黑压暗背景', () {
     const prefs = ThemePreferences(
       accent: 0xFF16A34A,
@@ -26,8 +46,10 @@ void main() {
     final light = AppTheme.resolve(prefs, Brightness.light);
     final dark = AppTheme.resolve(prefs, Brightness.dark);
     expect(light.colorScheme.primary, isNot(const Color(0xFF0066FF)));
-    expect(dark.colorScheme.surface, Colors.black);
     expect(dark.scaffoldBackgroundColor, Colors.black);
+    // 纯黑背景压到纯黑，但卡片 surface 保留一档抬升，避免卡片与背景糊在一起
+    expect(dark.colorScheme.surface, const Color(0xFF0E0E0E));
+    expect(dark.colorScheme.surface, isNot(dark.scaffoldBackgroundColor));
   });
 
   test('纯黑模式只影响深色主题', () {

@@ -68,6 +68,7 @@ const Map<String, String> enCoreTranslations = <String, String>{
   '清除': 'Clear',
   '模糊': 'Blur',
   '图片超过 10MB，请换一张': 'Image is over 10MB. Choose another one.',
+  '不是有效的图片文件': 'Not a valid image file',
   '背景已更新': 'Background updated',
   '图片读取失败：{error}': 'Failed to read image: {error}',
   '已清除自定义背景': 'Custom background cleared',

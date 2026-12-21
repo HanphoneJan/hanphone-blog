@@ -18,7 +18,8 @@ const {
   thumbFileName,
   sourceVersion,
 } = require('./lib/thumbnail');
-const { encodeUrlPath, toPosixRelative } = require('./lib/paths');
+const { encodeUrlPath, toPosixRelative, resolveInside } = require('./lib/paths');
+const { renderDocument } = require('./lib/doc-render');
 const {
   initVideo,
   enqueueVideoJob,
@@ -1907,6 +1908,40 @@ const previewableExtensions = new Set([
   ".wmv",
   ".ogv",
 ]);
+
+/**
+ * 内部文库渲染接口（只允许 x-internal-key 调用，供博客后端 /docs/{docId}/render 转发）。
+ *
+ * GET /internal/docs/render?path=blog/docs/xxx.docx
+ * 返回 { ok, type, html, version }；只允许读取 blog/docs/ 下的可渲染文档。
+ */
+app.get("/internal/docs/render", async (req, res) => {
+  const internalKey = req.headers["x-internal-key"];
+  if (
+    !internalKey ||
+    !process.env.INTERNAL_API_KEY ||
+    internalKey !== process.env.INTERNAL_API_KEY
+  ) {
+    return res.status(401).json({ error: "缺少或无效的内部密钥" });
+  }
+
+  try {
+    const relPath = String(req.query.path || "").replace(/\\/g, "/").replace(/^\/+/, "");
+    if (!relPath.startsWith("blog/docs/") || relPath.includes("..")) {
+      return res.status(400).json({ error: "只允许渲染 blog/docs/ 下的文档" });
+    }
+    const absPath = resolveInside(baseUploadDir, relPath);
+    const stats = await fs.stat(absPath).catch(() => null);
+    if (!stats || !stats.isFile()) {
+      return res.status(404).json({ error: "文件不存在" });
+    }
+    const result = await renderDocument({ relPath, absPath });
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    logger.error("文库渲染失败:", { error: err.message, path: req.query.path });
+    return res.status(err.statusCode || 500).json({ error: err.statusCode ? err.message : "文库渲染失败" });
+  }
+});
 
 // 提供文件静态访问
 app.use(
