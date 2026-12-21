@@ -113,9 +113,11 @@ jobs:
         run: |
           APK="${{ steps.apk.outputs.path }}"
           VERSION="${{ steps.apk.outputs.version }}"
-          SUMS="$(dirname "$APK")/SHA256SUMS-${VERSION}.txt"
-          LEGACY_SUMS="$(dirname "$APK")/SHA256SUMS-v${VERSION}.txt"
-          (cd "$(dirname "$APK")" && sha256sum "$(basename "$APK")" > "$SUMS")
+          DIR="$(dirname "$APK")"
+          BASENAME="$(basename "$APK")"
+          SUMS="${DIR}/SHA256SUMS-${VERSION}.txt"
+          LEGACY_SUMS="${DIR}/SHA256SUMS-v${VERSION}.txt"
+          (cd "$DIR" && sha256sum "$BASENAME") > "$SUMS"
           cp "$SUMS" "$LEGACY_SUMS"
           echo "path=$SUMS" >> "$GITHUB_OUTPUT"
           echo "legacy_path=$LEGACY_SUMS" >> "$GITHUB_OUTPUT"
