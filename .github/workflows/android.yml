@@ -105,16 +105,20 @@ jobs:
           echo "path=$OUT" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      # 客户端更新下载完成后会强制校验 SHA256SUMS-<版本>.txt；
-      # 缺少该资产时 Android 端会报「缺少安装包校验和，已拒绝安装」（M-08）。
+      # 客户端更新下载完成后会强制校验 SHA256SUMS-<版本>.txt；缺少会报
+      # 「缺少安装包校验和，已拒绝安装」（M-08）。同时生成 SHA256SUMS-v<版本>.txt：
+      # ≤1.5.1 的原生客户端把 tag 的 v 前缀带进了清单名，老版本升级时仍需要这个别名。
       - name: Generate checksum manifest
         id: sums
         run: |
           APK="${{ steps.apk.outputs.path }}"
           VERSION="${{ steps.apk.outputs.version }}"
           SUMS="$(dirname "$APK")/SHA256SUMS-${VERSION}.txt"
+          LEGACY_SUMS="$(dirname "$APK")/SHA256SUMS-v${VERSION}.txt"
           (cd "$(dirname "$APK")" && sha256sum "$(basename "$APK")" > "$SUMS")
+          cp "$SUMS" "$LEGACY_SUMS"
           echo "path=$SUMS" >> "$GITHUB_OUTPUT"
+          echo "legacy_path=$LEGACY_SUMS" >> "$GITHUB_OUTPUT"
           cat "$SUMS"
 
       - name: Upload APK
@@ -124,9 +128,10 @@ jobs:
           path: |
             ${{ steps.apk.outputs.path }}
             ${{ steps.sums.outputs.path }}
+            ${{ steps.sums.outputs.legacy_path }}
           if-no-files-found: error
 
-      # tag 构建时创建或更新对应 Release（附带 APK + SHA256SUMS，并设为 Latest）
+      # tag 构建时创建或更新对应 Release（附带 APK + 两份校验和，并设为 Latest）
       - name: Publish to release (tag builds)
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -134,16 +139,17 @@ jobs:
         run: |
           APK="${{ steps.apk.outputs.path }}"
           SUMS="${{ steps.sums.outputs.path }}"
+          LEGACY_SUMS="${{ steps.sums.outputs.legacy_path }}"
           VERSION="${{ steps.apk.outputs.version }}"
           NOTES="docs/releases/${GITHUB_REF_NAME}.md"
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "$APK" "$SUMS" --clobber
+            gh release upload "$GITHUB_REF_NAME" "$APK" "$SUMS" "$LEGACY_SUMS" --clobber
           else
             if [[ ! -f "$NOTES" ]]; then
               echo "::error::缺少发布说明 $NOTES" >&2
               exit 1
             fi
-            gh release create "$GITHUB_REF_NAME" "$APK" "$SUMS" \
+            gh release create "$GITHUB_REF_NAME" "$APK" "$SUMS" "$LEGACY_SUMS" \
               --title "$VERSION" \
               --notes-file "$NOTES" \
               --latest

@@ -1,5 +1,6 @@
 package com.hanphone.blog
 
+import com.hanphone.blog.data.update.checksumFileName
 import com.hanphone.blog.data.update.isNewerVersion
 import com.hanphone.blog.data.update.nativeApkName
 import com.hanphone.blog.util.emailError
@@ -30,6 +31,12 @@ class BasicsTest {
     fun nativeApkNameFollowsReleaseNaming() {
         assertEquals("hanphone-1.4.5-android.apk", nativeApkName("v1.4.5"))
         assertEquals("hanphone-1.4.5-android.apk", nativeApkName("1.4.5"))
+    }
+
+    @Test
+    fun checksumFileNameDropsLeadingV() {
+        assertEquals("SHA256SUMS-1.5.1.txt", checksumFileName("v1.5.1"))
+        assertEquals("SHA256SUMS-1.5.1.txt", checksumFileName("1.5.1"))
     }
 
     @Test

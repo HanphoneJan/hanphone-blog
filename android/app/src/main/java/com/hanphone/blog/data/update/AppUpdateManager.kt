@@ -421,7 +421,7 @@ object AppUpdateManager {
 
     /** 从 `SHA256SUMS-<版本>.txt` 里取指定 APK 的摘要；拿不到返回 null */
     private fun fetchExpectedSha256(apkUrl: String, version: String, fileName: String): String? {
-        val sumsUrl = apkUrl.substringBeforeLast('/') + "/SHA256SUMS-$version.txt"
+        val sumsUrl = apkUrl.substringBeforeLast('/') + "/" + checksumFileName(version)
         val request = Request.Builder()
             .url(sumsUrl)
             .header("User-Agent", "hanphone-blog-android/$version")
@@ -476,6 +476,15 @@ private const val UPDATE_POLICY = "https://hanphone.cn/update-policy.json"
 /** 原生 APK 的固定命名：hanphone-<版本>-android.apk */
 internal fun nativeApkName(tag: String): String =
     "hanphone-${tag.trim().removePrefix("v")}-android.apk"
+
+/**
+ * 校验和清单名：`SHA256SUMS-<版本>.txt`，版本不带 `v` 前缀。
+ *
+ * Release API 的 `tag_name` 是 `v1.5.1` 这种带前缀形式，`UpdateInfo.version` 会保留它用于展示；
+ * 直接拼进清单名会请求 `SHA256SUMS-v1.5.1.txt`（GitHub 上不存在），表现为「缺少安装包校验和」。
+ */
+internal fun checksumFileName(version: String): String =
+    "SHA256SUMS-${version.trim().removePrefix("v")}.txt"
 
 private fun apkUrlForTag(tag: String): String =
     "https://github.com/$REPO/releases/download/$tag/${nativeApkName(tag)}"
