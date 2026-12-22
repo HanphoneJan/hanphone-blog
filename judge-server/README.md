@@ -97,8 +97,8 @@ pnpm judge:gen-docs -- --out <this dir>/data/problems   # 牛客/CodeFun 可见�
 pnpm judge:inventory -- --data <this dir>/data/problems
 ```
 
-当前本地已生成 338/351 篇题解包（LeetCode 132、牛客 103、CodeFun 88、其他平台全覆盖）；
-剩下 13 篇是 SQL/ML/非代码，不是 Python 代码题。
+当前本地已生成 363/383 篇题解包（LeetCode 157/157、牛客 103/103、CodeFun 88/91、其他平台按现有 harness 覆盖）；
+剩下未覆盖的主要是 SQL/ML/非代码题和少量没有 Python 完整实现的题。
 docs-samples 包已补 1200+ 个 fuzz 隐藏测试；链表/类 API 另有专用 harness 与随机用例。
 
 ## 部署
@@ -107,4 +107,4 @@ docs-samples 包已补 1200+ 个 fuzz 隐藏测试；链表/类 API 另有专用
 
 - `https://hanphone.cn/judge-api/v1/health`
 - go-judge / judge-server 由 systemd 托管（`127.0.0.1:5050` / `5051`），nginx 反代 `/judge-api/`
-- 服务器 `111.230.155.155`，数据在 `/home/hanphone/server_judge/data/problems`（338 包）
+- 服务器 `111.230.155.155`，数据在 `/home/hanphone/server_judge/data/problems`（363 包）
