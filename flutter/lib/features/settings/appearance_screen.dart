@@ -226,7 +226,6 @@ class _AppearanceScreenState extends ConsumerState<AppearanceScreen> {
     final hasBackground = settings.hasBackground;
     final backgroundExists =
         hasBackground && File(settings.backgroundPath!).existsSync();
-    final seed = prefs.seedColor;
 
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('外观'))),
@@ -324,21 +323,6 @@ class _AppearanceScreenState extends ConsumerState<AppearanceScreen> {
                           _AddColorDot(onTap: _pickColor),
                         ],
                       ),
-                      Text(
-                        seed.toARGB32() == ThemePreferences.defaultAccent
-                            ? context.tr('当前使用品牌默认蓝色')
-                            : context.tr('当前主色 #{hex}', {
-                                'hex': seed
-                                    .toARGB32()
-                                    .toRadixString(16)
-                                    .padLeft(8, '0')
-                                    .substring(2)
-                                    .toUpperCase(),
-                              }),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
                     ],
                   ),
                 ),
@@ -359,14 +343,13 @@ class _AppearanceScreenState extends ConsumerState<AppearanceScreen> {
                 ),
                 _SectionCard(
                   title: context.tr('纯黑模式'),
-                  subtitle: context.tr('仅在深色模式下生效'),
-                  child: SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(context.tr('深色背景压到纯黑')),
+                  trailing: Switch(
                     value: prefs.pureBlack,
-                    onChanged: (value) =>
-                        _update((theme) => theme.copyWith(pureBlack: value)),
+                    onChanged: (value) => _update(
+                      (theme) => theme.copyWith(pureBlack: value),
+                    ),
                   ),
+                  child: const SizedBox.shrink(),
                 ),
                 _SectionCard(
                   title: context.tr('动画'),
@@ -420,7 +403,7 @@ class _AppearanceScreenState extends ConsumerState<AppearanceScreen> {
                 ),
                 _SectionCard(
                   title: context.tr('液态玻璃'),
-                  subtitle: context.tr('毛玻璃 + 高光 + 玻璃边缘，作用在导航栏和侧栏'),
+                  subtitle: context.tr('导航栏与侧栏毛玻璃'),
                   child: _ChoiceWrap<AppLiquidGlass>(
                     values: AppLiquidGlass.values,
                     selected: prefs.liquidGlass,
@@ -510,9 +493,7 @@ class _AppearanceScreenState extends ConsumerState<AppearanceScreen> {
                         hasBackground && !backgroundExists
                             ? context.tr('背景文件不存在（可能已被清理），请重新选择')
                             : hasBackground
-                            ? context.tr('已启用（模糊 {blur}）', {
-                                'blur': settings.backgroundBlur,
-                              })
+                            ? context.tr('已启用')
                             : context.tr('从相册选择，或从 URL 添加一张图片'),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: hasBackground && !backgroundExists
@@ -721,12 +702,6 @@ class _ThemePreview extends StatelessWidget {
                 Text(
                   context.tr('主题预览'),
                   style: Theme.of(context).textTheme.titleMedium,
-                ),
-                Text(
-                  context.tr('这是正文文字的示例，主题色、字体与缩放会实时应用。'),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall,
                 ),
                 Row(
                   spacing: 6,

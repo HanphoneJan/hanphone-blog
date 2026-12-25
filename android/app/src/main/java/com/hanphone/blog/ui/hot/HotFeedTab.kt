@@ -137,14 +137,14 @@ internal fun FeedTab(vm: HotViewModel, onOpenUrl: (String, String) -> Unit) {
             FilterChip(
                 selected = vm.activeCategory == "all",
                 onClick = { vm.selectCategory("all") },
-                label = { Text("全部($totalItems)") },
+                label = { Text("全部（$totalItems）") },
                 leadingIcon = { Icon(Icons.Filled.Layers, null, Modifier.size(16.dp)) }
             )
             HotViewModel.FEED_CATEGORIES.forEach { c ->
                 FilterChip(
                     selected = vm.activeCategory == c,
                     onClick = { vm.selectCategory(c) },
-                    label = { Text("${labels[c] ?: c}(${vm.feeds[c]?.size ?: 0})") },
+                    label = { Text("${labels[c] ?: c}（${vm.feeds[c]?.size ?: 0}）") },
                     leadingIcon = { Icon(categoryIcon(c), null, Modifier.size(16.dp)) }
                 )
             }
@@ -172,7 +172,7 @@ PullRefresh(vm, Modifier.fillMaxSize()) {
                                 ) {
                                     Icon(categoryIcon(category), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                                     Text(labels[category] ?: category, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                    Text("(${categoryItems.size})", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("（${categoryItems.size}）", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                             items(categoryItems, key = { "${category}_${it.itemKey}" }) { item ->

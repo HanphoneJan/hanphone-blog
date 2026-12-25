@@ -188,14 +188,14 @@ class _HotFeedTabState extends ConsumerState<_HotFeedTab> {
             child: Row(
               children: <Widget>[
                 _FeedChip(
-                  label: context.tr('全部({count})', {'count': totalItems}),
+                  label: context.tr('全部（{count}）', {'count': totalItems}),
                   icon: Icons.layers_outlined,
                   selected: _category.isEmpty,
                   onTap: () => setState(() => _category = ''),
                 ),
                 for (final category in hotFeedCategories)
                   _FeedChip(
-                    label: context.tr('{label}({count})', {
+                    label: context.tr('{label}（{count}）', {
                       'label': _feedLabel(category, overview.value),
                       'count': data[category]?.length ?? 0,
                     }),
@@ -389,7 +389,7 @@ class _FeedGroupHeader extends StatelessWidget {
         ),
         const SizedBox(width: 6),
         Text(
-          context.tr('({count})', {'count': count}),
+          context.tr('（{count}）', {'count': count}),
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -2217,7 +2217,7 @@ String _modalityLabel(String modality, ModelLeaderboard? board) {
   final label = L10n.tr(hotModalityLabels[modality] ?? modality);
   final count = board?.rows.length ?? 0;
   return count > 0
-      ? L10n.tr('{label}({count})', {'label': label, 'count': count})
+      ? L10n.tr('{label}（{count}）', {'label': label, 'count': count})
       : label;
 }
 

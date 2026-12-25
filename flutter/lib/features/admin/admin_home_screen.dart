@@ -18,7 +18,7 @@ class AdminHomeScreen extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
-              context.tr('内容发布后网页详情页与列表通过 ISR 自动更新（通常 5 分钟内）；无需重新构建部署。'),
+              context.tr('保存内容后，网页通常 5 分钟内更新生效。'),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -96,7 +96,7 @@ class AdminHomeScreen extends StatelessWidget {
           _Entry(
             icon: Icons.folder_open_outlined,
             title: context.tr('文件管理'),
-            subtitle: context.tr('浏览 · 上传 · 删除（admin-file）'),
+            subtitle: context.tr('浏览 · 上传 · 删除'),
             onTap: () => context.push('/admin/files'),
           ),
           _Entry(

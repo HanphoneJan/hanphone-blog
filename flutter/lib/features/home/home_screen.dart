@@ -193,25 +193,57 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ],
             ),
           ),
-          if (_showFilter) ...<Widget>[
-            Positioned(
-              top: 60,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => setState(() => _showFilter = false),
-                child: ColoredBox(color: Colors.black.withValues(alpha: 0.35)),
+          // 遮罩淡入淡出；收起时 IgnorePointer 掉，不挡内容
+          Positioned(
+            top: 60,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: IgnorePointer(
+              ignoring: !_showFilter,
+              child: AnimatedOpacity(
+                opacity: _showFilter ? 1 : 0,
+                duration: const Duration(milliseconds: 150),
+                curve: Curves.easeOut,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _showFilter = false),
+                  child: ColoredBox(
+                    color: Colors.black.withValues(alpha: 0.35),
+                  ),
+                ),
               ),
             ),
-            Positioned(
-              top: 60,
-              left: 0,
-              right: 0,
-              child: _FilterPanel(filter: filter, data: data),
+          ),
+          // 筛选面板：高度展开/收起 + 淡入淡出，对齐原生 AnimatedVisibility(expandVertically)
+          Positioned(
+            top: 60,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              ignoring: !_showFilter,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                reverseDuration: const Duration(milliseconds: 150),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) => SizeTransition(
+                  sizeFactor: animation,
+                  alignment: Alignment.topCenter,
+                  child: FadeTransition(opacity: animation, child: child),
+                ),
+                child: _showFilter
+                    ? _FilterPanel(
+                        key: const ValueKey<String>('filter-open'),
+                        filter: filter,
+                        data: data,
+                      )
+                    : const SizedBox.shrink(
+                        key: ValueKey<String>('filter-closed'),
+                      ),
+              ),
             ),
-          ],
+          ),
         ],
       ),
     );
@@ -500,7 +532,7 @@ class _SeeAllLink extends StatelessWidget {
 }
 
 class _FilterPanel extends ConsumerWidget {
-  const _FilterPanel({required this.filter, required this.data});
+  const _FilterPanel({super.key, required this.filter, required this.data});
 
   final HomeFilter filter;
   final HomeData? data;
@@ -775,12 +807,12 @@ class _ActiveFilters extends ConsumerWidget {
         children: <Widget>[
           if (filter.typeId != null)
             _FilterChip(
-              label: context.tr('分类: {name}', {'name': _typeName()}),
+              label: context.tr('分类：{name}', {'name': _typeName()}),
               onDeleted: controller.clearType,
             ),
           if (filter.tagId != null)
             _FilterChip(
-              label: context.tr('标签: {name}', {'name': _tagName()}),
+              label: context.tr('标签：{name}', {'name': _tagName()}),
               onDeleted: controller.clearTag,
             ),
           if (filter.year != null && filter.isArchive)

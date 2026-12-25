@@ -274,12 +274,7 @@ class _FriendLinkRow extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              context.tr('前往'),
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: scheme.primary,
-              ),
-            ),
+            Icon(Icons.chevron_right_outlined, size: 20, color: scheme.outline),
           ],
         ),
       ),

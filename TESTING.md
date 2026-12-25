@@ -25,13 +25,18 @@ hanphone-blog/
 │   │   └── **/__tests__/              # 组件 / 工具 / 页面测试（Vitest）
 │   └── e2e/                           # E2E 测试（暂未配置）
 │
-├── android/                         # Kotlin 客户端（JVM 单测）
+├── android/                         # Kotlin 客户端（JVM 单测，43 例）
 │   └── app/src/test/java/com/hanphone/blog/
 │       ├── BasicsTest.kt              # 版本比较 / 表单校验
 │       ├── DeepLinkTest.kt            # 深链解析
 │       ├── ParseApplyTextTest.kt       # 友链申请文本解析
 │       ├── AdminFilesJsonTest.kt       # 文件列表 JSON 解析
-│       └── LrcTest.kt                  # 歌词解析与当前行定位
+│       ├── LrcTest.kt                  # 歌词解析与当前行定位
+│       ├── MusicQueueTest.kt           # 音乐播放队列
+│       └── MusicSongUrlJsonTest.kt     # 音乐地址 JSON 解析
+│
+├── flutter/                         # Flutter 多端客户端
+│   └── test/                          # Dart 单测 + widget 测试（148 通过；manual/ 手动冒烟默认跳过）
 │
 └── admin-file/                       # 文件服务 (Express.js)
     └── server.js                     # 主服务（目前未配置独立测试套件）
@@ -116,8 +121,8 @@ pnpm --filter web test:coverage
 
 ### Android 测试
 
-纯逻辑（版本比较、表单校验、深链、友链文本解析、歌词解析等）用 JUnit 4 单元测试，
-位于 `android/app/src/test/`，目前 5 个类共 30 个用例：
+纯逻辑（版本比较、表单校验、深链、友链文本解析、歌词/队列解析等）用 JUnit 4 单元测试，
+位于 `android/app/src/test/`，目前 7 个类共 43 个用例：
 
 ```bash
 cd android
@@ -127,6 +132,18 @@ cd android
 
 # 只跑某个类
 ./gradlew :app:testDebugUnitTest --tests "com.hanphone.blog.BasicsTest"
+```
+
+### Flutter 多端客户端测试
+
+```bash
+cd flutter
+
+flutter analyze
+flutter test                     # 当前 148 个通过，manual/ 下 1 个播放冒烟默认跳过
+
+# 手动音乐播放冒烟（需系统 libmpv）
+MUSIC_SMOKE=1 flutter test test/manual/music_smoke_test.dart
 ```
 
 ### 照片墙 (photo-wall-server) 测试
@@ -173,6 +190,7 @@ curl -X POST http://localhost:4000/upload/avatar \
 2. **Web Unit Tests**: Vitest 单元测试
 3. **Android Build & Unit Tests**: `:app:testDebugUnitTest` + `:app:assembleDebug`
 4. **Build Verification**: 服务端打包 + Gomoku 构建 + Web 构建
+5. **Flutter**（`.github/workflows/flutter.yml`，修改 `flutter/` 时触发）: `flutter analyze` + `flutter test`
 
 ### 测试结果
 

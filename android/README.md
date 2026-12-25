@@ -33,7 +33,7 @@ app/src/main/java/com/hanphone/blog/
 ## 功能概览
 
 - **4 Tab**：首页 / 随笔 / 消息 / 我的；子页：文章与随笔详情、搜索（类型筛选）、留言板、友链（含申请）、通知、收藏、文库、项目、热点、音乐库、照片墙。
-- **账号**：用户名密码（md5）、注册、GitHub / Google 登录、忘记密码、长期登录（refresh 轮换）、登录设备管理与下线。
+- **账号**：用户名密码（明文 + `passwordMd5` 标记，后端 Argon2id，兼容老密码）、注册、GitHub / Google 登录、忘记密码、长期登录（refresh 轮换）、登录设备管理与下线。
 - **内容互动**：文章评论（登录后，点内容即回复）、随笔朋友圈 + 评论、点赞、收藏、站内通知、相关推荐。
 - **消息**：原生 Socket.IO（聊天室 + 私信 + AI 流式），FCM 推送兜底。
 - **音乐库**：原生播放器（歌单/歌词/进度气泡/缓冲段/倍速 0.5×–2.0×/循环模式），**支持后台播放**：离开页面/息屏/锁屏/划掉任务继续播，通知栏与锁屏可控制（封面/上一首/播放暂停/下一首/进度），蓝牙与线控按键、音频焦点、拔耳机暂停。
@@ -47,9 +47,11 @@ cd android
 ./gradlew :app:assembleDebug            # debug APK
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 
-./gradlew :app:testDebugUnitTest        # JVM 单测
-./gradlew :app:assembleRelease          # release（当前用 debug 密钥签名）
+./gradlew :app:testDebugUnitTest        # JVM 单测（43 例）
+./gradlew :app:assembleRelease          # release（自管 release keystore 签名；缺 ~/.hanphone-keys/ 直接失败，绝不用 debug key）
 ```
+
+> debug APK 用 debug key 签名，不能覆盖手机上已安装的正式签名版本；本地要保留数据覆盖安装请用 `assembleRelease`（本机 `~/.hanphone-keys/hanphone-release.jks` 或环境变量 `HANPHONE_KEYSTORE`，CI 用 Secret `ANDROID_RELEASE_KEYSTORE_B64`）。
 
 > 本机依赖仓库与 Gradle 发行版一般可直连；若发行版下载 307 到 `github.com` 失败，再给本次构建注入
 > `127.0.0.1:10808` 代理（`GRADLE_OPTS` 里配 http/https proxy，代理没启动时反而会让解析失败）。
@@ -63,5 +65,5 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ## 版本
 
-当前 `versionName 1.5.1` / `versionCode 46`（2026-12-21 发布，文库统一阅读器/下载与外部打开/阅读设置与进度）：https://github.com/HanphoneJan/hanphone-blog/releases/tag/v1.5.1
+当前 `versionName 1.5.3` / `versionCode 48`（2026-12-25 发布，私信语音/视频通话、统一会话列表、文案与徽章统一）：https://github.com/HanphoneJan/hanphone-blog/releases/tag/v1.5.3
 版本号与新 Release 等用户明确指定后再升，不要自行递增。

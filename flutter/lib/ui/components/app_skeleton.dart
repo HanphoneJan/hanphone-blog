@@ -1,8 +1,79 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'content_width.dart';
 
-class SkeletonBox extends StatelessWidget {
+/// 全局骨架屏呼吸动画宿主：所有 SkeletonBox 共用一个 1200ms 控制器，
+/// 页面离开/骨架消失后自动停表（不在每块骨架上各开一个 Ticker）。
+class SkeletonPulseScope extends StatefulWidget {
+  const SkeletonPulseScope({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<SkeletonPulseScope> createState() => _SkeletonPulseScopeState();
+}
+
+class _SkeletonPulseScopeState extends State<SkeletonPulseScope>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  );
+  int _active = 0;
+
+  void _acquire() {
+    _active++;
+    if (!_controller.isAnimating) _controller.repeat();
+  }
+
+  void _release() {
+    if (_active > 0) _active--;
+    if (_active == 0) _controller.stop();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _SkeletonPulseInherited(
+      controller: _controller,
+      acquire: _acquire,
+      release: _release,
+      child: widget.child,
+    );
+  }
+}
+
+class _SkeletonPulseInherited extends InheritedWidget {
+  const _SkeletonPulseInherited({
+    required this.controller,
+    required this.acquire,
+    required this.release,
+    required super.child,
+  });
+
+  final AnimationController controller;
+  final VoidCallback acquire;
+  final VoidCallback release;
+
+  static _SkeletonPulseInherited? maybeOf(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<_SkeletonPulseInherited>();
+  }
+
+  @override
+  bool updateShouldNotify(_SkeletonPulseInherited oldWidget) =>
+      oldWidget.controller != controller ||
+      oldWidget.acquire != acquire ||
+      oldWidget.release != release;
+}
+
+class SkeletonBox extends StatefulWidget {
   const SkeletonBox({
     super.key,
     required this.height,
@@ -15,15 +86,47 @@ class SkeletonBox extends StatelessWidget {
   final double radius;
 
   @override
+  State<SkeletonBox> createState() => _SkeletonBoxState();
+}
+
+class _SkeletonBoxState extends State<SkeletonBox> {
+  _SkeletonPulseInherited? _pulse;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final pulse = _SkeletonPulseInherited.maybeOf(context);
+    if (identical(pulse, _pulse)) return;
+    _pulse?.release();
+    _pulse = pulse;
+    _pulse?.acquire();
+  }
+
+  @override
+  void dispose() {
+    _pulse?.release();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: height,
+    final scheme = Theme.of(context).colorScheme;
+    Widget box(double alpha) => Container(
+      width: widget.width,
+      height: widget.height,
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest
-            .withValues(alpha: 0.65),
-        borderRadius: BorderRadius.circular(radius),
+        color: scheme.surfaceContainerHighest.withValues(alpha: alpha),
+        borderRadius: BorderRadius.circular(widget.radius),
       ),
+    );
+    final controller = _pulse?.controller;
+    if (controller == null) return box(0.65);
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        final wave = 0.5 - 0.5 * math.cos(controller.value * 2 * math.pi);
+        return box(0.45 + 0.4 * wave);
+      },
     );
   }
 }

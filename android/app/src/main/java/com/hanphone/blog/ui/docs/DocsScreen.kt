@@ -152,7 +152,7 @@ fun DocsScreen(
                 FilterChip(
                     selected = vm.selectedType == type,
                     onClick = { vm.onTypeChange(type) },
-                    label = { Text("$label $count") }
+                    label = { Text("$label（$count）") }
                 )
             }
         }

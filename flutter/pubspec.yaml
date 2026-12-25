@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   material_ui: ^1.1.0
+  cupertino_ui: ^1.0.0
   flutter_localizations:
     sdk: flutter
   flutter_riverpod: ^3.5.0

@@ -96,7 +96,7 @@ ui/
 - 写接口（评论/留言/友链申请）为幂等：需带 `X-Request-Id` 头（`ApiClient.newRequestId()`）
 
 ### 3.2 认证 — 最大的坑
-- **登录/注册的密码必须先 `md5(明文)` 再发送**（与 `web/src/components/LoginForm.tsx`/`RegisterForm.tsx` 完全一致；后端 `checkUser` 校验的是 `bcrypt(md5(明文))`）。App 端工具：`util/Crypto.kt md5Hex()`。
+- **登录/注册/改密的密码协议（2026-12 起）**：同时发送明文 `password` 与 `passwordMd5 = md5(明文)` 标记（服务端新账号用 Argon2id，老账号 bcrypt(md5) 兼容并就地升级；只有缺 `passwordMd5` 且 `password` 为 32 位 hex 才按老客户端处理）。App 端工具：`util/Crypto.kt md5Hex()`，统一在 Repository 层附加。
 - 登录响应 `data = { user, token, expire, refreshToken, refreshExpire, sid }`；`expire` 为 Date（毫秒数字或字符串），模型里用 **String?** 兼容两种。
 - **长期登录（2026-11）**：access 只有 **30 分钟**，`refreshToken` 存 DataStore（`auth_refresh_token`），access 过期时由 `TokenRefresher` 单飞刷新（`/auth/refresh`，轮换）。启动时 `Jwt.isExpired(token, 120s)` 先刷新、失败才登出。退出登录调 `/auth/logout` 吊销会话。协议见 `docs/auth/README.md`。
 - `User.type`：`"1"`=管理员、`"0"`=普通用户 —— **登录后必须存入 TokenStore.userType 并 DataStore 持久化**，消息页私信按它分流。
@@ -272,16 +272,16 @@ ui/
   歌名、上一首/播放暂停/下一首与进度，蓝牙/线控按键可用（`MediaSession`），点通知/封面经
   `hanphone://music` 深链回到本页；来电等音频焦点丢失自动暂停、恢复即续播，拔耳机自动暂停。
   重新进页面只回填队列与进度，不打断正在播的歌。
-- 「设置」= 入口列表：**外观**（→子页：主题:跟随系统/白日（浅色）/黑夜（深色）；自定义背景:相册选图→私有目录→全局背景层 + 模糊 0-25 滑块 + 清除）+ **数据管理**（→子页：按功能/页面分项显示占用并一键清除：首页·统计/随笔/留言板·友链/项目/文库/**图片缓存（Coil 磁盘+内存）**/消息聊天；单项清除即时生效、`清除全部` 弹确认框并连图片缓存一起清，仅清本机缓存不影响服务器）+ **登录设备**（仅登录后显示，→子页：`GET /auth/sessions` 当前设备/活跃/已失效 + IP/时间 + 下线二次确认；下线的若是本机则本地立即退出）+ **检查更新**（行内点击检查，副标题显示当前版本号）+ **启动时检查更新开关**（默认开）+ **关于**（App 图标/名称/简介 + 访问博客网站/GitHub + **隐私政策 / 服务条款**（原生页面，内容随 App 版本）+ **关于本站**（App 内 WebView））。外观/数据管理是独立子页（路由 `settings/appearance`、`settings/data`），设置页只放入口避免过长。**账号区已删除**（「我的」页已含登录态/退出/资料编辑）；访客头像上传同步移除（匿名留言不再可配置本地头像）。
-- **资料编辑**（「我的」点头像，对齐网页 UserInfoForm）：昵称 + 头像 + **邮箱**（改邮箱需向新邮箱发通用验证码 `scene=general`，非管理员必填；管理员免验证码）+ **新密码**（可选，≥6 位含字母数字，`md5` 传输）。保存走 `POST /user/current/update`（body 根级带 `captcha`），后端 `UserServiceImpl.updateCurrentUser` 会对 `user.password` 做 bcrypt。
-- 「设置 → 关于」：**博客图标**（`R.drawable.ic_blog`，取自 web PWA icon-512）徽标 + App 名 + 单行简介 + 链接行（**访问博客网站 hanphone.cn / 作者 GitHub**），点击走系统浏览器。版本号只在「检查更新」区显示一次（不重复）。
+- 「设置」= 入口列表：**外观**（→子页：主题:跟随系统/浅色/深色；自定义背景:相册选图→私有目录→全局背景层 + 模糊 0-25 滑块 + 清除）+ **数据管理**（→子页：按功能/页面分项显示占用并一键清除：首页·统计/随笔/留言板·友链/项目/文库/**图片缓存（Coil 磁盘+内存）**/消息聊天；单项清除即时生效、`清除全部` 弹确认框并连图片缓存一起清，仅清本机缓存不影响服务器）+ **登录设备**（仅登录后显示，→子页：`GET /auth/sessions` 当前设备/活跃/已失效 + IP/时间 + 下线二次确认；下线的若是本机则本地立即退出）+ **检查更新**（行内点击检查，副标题显示当前版本号）+ **启动时检查更新开关**（默认开）+ **关于**（App 图标 + 名称 + 访问博客网站 / 作者 GitHub / 隐私政策 / 服务条款（原生页面）/ 关于我（WebView））。外观/数据管理是独立子页（路由 `settings/appearance`、`settings/data`），设置页只放入口避免过长。**账号区已删除**（「我的」页已含登录态/退出/资料编辑）；访客头像上传同步移除（匿名留言不再可配置本地头像）。
+- **资料编辑**（「我的」点头像，对齐网页 UserInfoForm）：昵称 + 头像 + **邮箱**（改邮箱需向新邮箱发通用验证码 `scene=general`，非管理员必填；管理员免验证码）+ **新密码**（可选，≥6 位含字母数字，按新口令协议发 `password` 明文 + `passwordMd5` 标记）。保存走 `POST /user/current/update`（body 根级带 `captcha`）。
+- 「设置 → 关于」：**博客图标**（`R.drawable.ic_blog`，取自 web PWA icon-512）徽标 + App 名 + 链接行（**访问博客网站 hanphone.cn / 作者 GitHub / 隐私政策 / 服务条款 / 关于我**），隐私/条款为原生页，其余走系统浏览器或 WebView。版本号只在「检查更新」区显示一次（不重复）。
 - **检查更新**（设置→检查更新）：读 `https://api.github.com/repos/HanphoneJan/hanphone-blog/releases/latest`（tag 语义化比较 `isNewerVersion(tag, BuildConfig.VERSION_NAME)`，取 .apk 资产 URL），有新版弹「发现新版本 vX + Release 说明 + 立即更新/稍后」，无新版 toast「已是最新版本」。**「立即更新」在 App 内下载**（`data/update/AppUpdateManager`：应用级协程 + OkHttp 流式下载，弹窗显示百分比与大小、可取消；离开设置页不中断），完成后用 `FileProvider` + `ACTION_VIEW` 调起**系统安装器**（仍会有系统安装确认，这是 Android 安全要求，不再跳浏览器）。首次需要「安装未知应用」授权：`REQUEST_INSTALL_PACKAGES` + 授权页返回后自动继续；部分厂商（realme/OPPO）还会多加风险提示与锁屏密码确认。API 与下载链在**直连网络可用**。⚠️ 因为是语义化比较，**同版本号重新发布 APK 不会让已装用户收到更新提示**——要让用户升级必须同时抬 `versionCode`。
 - **启动时检查更新**（默认开，设置页开关写入 `context.autoCheckUpdate`，DataStore key `auto_check_update`）：`BlogAppRoot` 的 `LaunchedEffect` 调 `AppUpdateManager.checkOnStartup(context)`，**每个进程只查一次**（旋转/返回不重复请求）、失败静默；开关关闭时连请求都不发。检查结果写进 `AppUpdateManager.offer`，更新弹窗统一挂在根界面 `ui/components/UpdateDialogs.kt`（发现新版/下载进度/安装/失败重试），**手动检查与启动检查共用一套 UI**，不会两处各弹一个框，离开设置页也不中断下载。点「稍后」只关掉本次提示，下次冷启动仍会再提示（不想要就在设置里关掉）。
-- **发布渠道**：GitHub Release `v{versionName}`（debug 密钥签名的 release APK，`assembleRelease` 已配 `signingConfig = debug`，可覆盖升级；正式签名留 S5）。
+- **发布渠道**：GitHub Release `v{versionName}`（自管 release keystore 签名的 release APK：本机 `~/.hanphone-keys/hanphone-release.jks`，CI Secret `ANDROID_RELEASE_KEYSTORE_B64`，缺 key 构建直接失败；**不再用 debug key 签正式包**）。
 - **占位图规范**：未登录头像/登录页/注册页/关于徽标一律用 `R.drawable.ic_blog`（CircleShape 裁剪），**不再用文字「云」**。
 
 ### 登录 / 注册
-- 登录：用户名+密码（**md5**），成功即保存 `AuthData(token,userId,nickname,avatar,userType)`。
+- 登录：用户名+密码（明文 + `passwordMd5` 标记），成功即保存 `AuthData(token,userId,nickname,avatar,userType)`。
 - 注册：用户名/昵称/邮箱/密码/邮箱验证码（`sendCaptcha scene=register`，60s 倒计时，密码≥6 且含字母数字），成功自动登录。
 - **第三方登录（GitHub / Google）**：登录页「GitHub 登录 / Google 登录」→ 系统浏览器打开
   `https://hanphone.cn/api/oauth/<provider>/authorize?state=app` → 服务端回调只把**一次性 code**
@@ -296,8 +296,7 @@ ui/
   - Google 走同一条链路，但服务端要能出站到 Google（`GOOGLE_OAUTH_PROXY_*`，留空回退 `HOT_PROXY`），
     否则回跳会是 `?error=server_error`；手机上访问 accounts.google.com 也需要网络可达。
   - **App Links（首选路径）**：Manifest 注册 `https://hanphone.cn/api/oauth/app/*` + `autoVerify`，
-    校验文件 `web/public/.well-known/assetlinks.json`（指纹=当前签名证书；release 也用 debug 密钥签名，
-    换正式签名必须同步改，否则静默退回浏览器中转页）。校验状态：
+    校验文件 `web/public/.well-known/assetlinks.json`（指纹=当前正式签名证书 `a8b9fec9…3c37`；过渡期同时保留旧 debug 证书 `0fa2ee10…`，换签名必须同步改，否则静默退回浏览器中转页）。校验状态：
     `adb shell pm get-app-links com.hanphone.blog`，改完执行 `adb shell pm verify-app-links --re-verify com.hanphone.blog`，
     `hanphone.cn: verified` 后点链接直接进 App。
 
@@ -337,7 +336,7 @@ adb logcat -d | grep -i "FATAL EXCEPTION"                                   # �
 
 ## 7. 踩坑记录（前车之鉴）
 
-1. **登录失败**：一直发明文密码 → 应为 `md5(明文)`。（最高频）
+1. **登录失败**：只发了 `passwordMd5` 或漏了 `passwordMd5` 标记 → 新协议要求同时发 `password` 明文 + `passwordMd5`（见「口令协议」）。（最高频）
 2. **“无法登录”**：旧 token 卡登录入口 → 401 自动登出修复。
 3. **私信崩溃**：`retrofit2.HttpException: HTTP 403` —— 管理员账号调普通用户接口；**网络请求必须 try/catch**。
 4. **聊天“连接失败”/收不到通知**：连接钩子在 `ui/App.kt` 的 `BlogAppRoot`（登录态建立即常连）——重构时易被删掉；**删了就会退回到「必须先打开消息页才连、后台收不到私信通知」**。
@@ -392,8 +391,7 @@ adb logcat -d | grep -i "FATAL EXCEPTION"                                   # �
 20. **随笔新建是两步**：`POST /admin/essay` 不读 `published`（默认 false），创建成功后要再调
     `/admin/essays/published`；修改随笔不会改变发布状态（正是要的行为）。
 
-21. **博客正文改了，网页详情页不会变**：`app/(main)/blog/[id]` 是构建期静态化（generateStaticParams），
-    App 保存成功后要在编辑器里明确提示「需重新构建部署 web 前端」；随笔列表是 ISR 300s，5 分钟内自动刷新。
+21. **博客正文改了，网页详情页不会立即变**：`app/(main)/blog/[id]` 已补 `revalidate = 300`（ISR），保存后通常 5 分钟内自动更新；客户端编辑器只提示「保存后网页通常 5 分钟内生效」，**不要再写「需重新构建部署 web 前端」**。
 
 22. **管理接口 401/400 的错误文案**：token 过期时 `/admin/**` 返回 400（不是 401），
     直接 `e.message` 会弹 "HTTP 400"。统一用 `util/Errors.kt` 的 `adminMessage()`。
@@ -589,7 +587,7 @@ adb logcat -d | grep -i "FATAL EXCEPTION"                                   # �
 
 ## 8. 路线图
 
-- ✅ **已发布（v1.0 – v1.4.0）**：4 Tab 信息架构、登录(md5)/注册/第三方登录/长期登录、点赞评论、
+- ✅ **已发布（v1.0 – v1.4.0）**：4 Tab 信息架构、登录/注册/第三方登录/长期登录、点赞评论、
   随笔朋友圈+回复、搜索、归档并入首页、消息 Hub、留言板、友链、设置、双主题+自定义背景、骨架屏、
   三层缓存、Paging 3、项目/文库/热点、站内通知/收藏/深链、应用内更新、启动检查更新、用户管理、
   头像刷新、退出登录收进设置页。
@@ -597,7 +595,7 @@ adb logcat -d | grep -i "FATAL EXCEPTION"                                   # �
   分类图、项目封面、友链头像/截图、关于页配图、各处头像、随笔外链附件、自定义背景 URL；
   以及申请友链、后台友链原文解析、忘记密码、登录设备、相关推荐、搜索类型筛选；隐私政策/服务条款、
   音乐库（原生播放器、进度气泡、倍速）改原生；后台文件管理与个人中心改原生；操作栏按钮去重。
-- ⏭ 待办：S5 release 签名 + R8（需补 Moshi 反射 proguard）；私信 AI（toAi）；首页分页改 Paging 3。
+- ⏭ 待办：R8（需补 Moshi 反射 proguard）；私信 AI（toAi）；首页分页改 Paging 3。
 
 ## 10. 关键技术决策（本次重构后）
 
@@ -639,7 +637,7 @@ adb logcat -d | grep -i "FATAL EXCEPTION"                                   # �
 
 18. **提示与后台写操作统一（2026-11）**：页面轻提示用 `rememberToast()`（`ui/components/Toast.kt`），VM 一次性消息用 `ToastMessage(vm.message, vm::consumeMessage)`，不再每页写 `fun toast(...)` / `LaunchedMessage`。后台写操作统一 `adminOp(fallback) { repo.xxx() }`（`ui/admin/AdminCall.kt`）：成功返回 null、失败返回可直接提示的文案，页面只判 `err == null`，接口 message / HTTP 异常映射都收在一处。
 
-19. **表单校验与密码哈希的位置（2026-11）**：邮箱/昵称/密码规则统一在 `util/Validation.kt`（`emailError/nicknameError/passwordError`，返回 null 表示通过），页面不再自带正则；md5(明文) 统一在 Repository 层做（`BlogRepository.login/register`、`AdminRepository.resetUserPassword`），UI 不出现 `md5Hex`。
+19. **表单校验与口令协议的位置（2026-11 / 2026-12）**：邮箱/昵称/密码规则统一在 `util/Validation.kt`（`emailError/nicknameError/passwordError`，返回 null 表示通过），页面不再自带正则；口令统一由 Repository 层附带 `password` 明文 + `passwordMd5` 标记（`BlogRepository`、`AdminRepository.resetUserPassword`），UI 不手工拼 md5。
 20. **列表三级缓存用 `CachedList`（2026-11）**：`data/cache/CachedList.kt` 收口「冷启动 seed（内存→磁盘→回填）」与「网络结果 store（内存+落盘）」，首页/项目/文库/友链/留言板已接入；网络请求与筛选仍留在各自 VM。
 
 21. **登录态单一入口 `TokenStore`（2026-11）**：内存与 DataStore 只通过 `SessionSnapshot` 同步——`apply()`（登录/资料更新，自动落盘）、`restore()`（启动恢复）、`updateTokens()`（静默续期）；`persistSnapshot` 由 `BlogApplication` 注入。`SessionSnapshot` 含 `username`，改资料不再手工拼 `AuthData`（之前那里漏了 `refreshToken`，保存资料会把长期登录清掉）。新增登录入口/资料写入一律走 TokenStore，不要直接 `saveAuth`。

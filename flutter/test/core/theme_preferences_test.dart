@@ -82,7 +82,18 @@ void main() {
       'backgroundBlur': 8,
     });
     expect(legacy.theme.themeMode, ThemeMode.light);
+    expect(legacy.theme.tabTransition, AppTabTransition.fade);
     expect(legacy.backgroundBlur, 8);
+
+    final oldNone = AppSettings.fromJson(<String, Object?>{
+      'theme': <String, Object?>{'tabTransition': 'none'},
+    });
+    expect(oldNone.theme.tabTransition, AppTabTransition.fade);
+    final chosenNone = AppSettings.fromJson(<String, Object?>{
+      'tabTransitionMigrated': true,
+      'theme': <String, Object?>{'tabTransition': 'none'},
+    });
+    expect(chosenNone.theme.tabTransition, AppTabTransition.none);
 
     final roundTrip = AppSettings.fromJson(
       const AppSettings(theme: prefs, locale: 'en').toJson(),

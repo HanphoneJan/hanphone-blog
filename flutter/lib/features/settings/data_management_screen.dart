@@ -378,6 +378,7 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
                             ],
                           ),
                         ),
+                        // 重复的免责声明只保留页底一条 info；这里只留标题
                         Card(
                           color: scheme.errorContainer.withValues(alpha: 0.35),
                           child: Padding(
@@ -385,28 +386,12 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
                             child: Row(
                               children: <Widget>[
                                 Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    spacing: 2,
-                                    children: <Widget>[
-                                      Text(
-                                        context.tr('清除全部缓存'),
-                                        style: theme.textTheme.bodyMedium
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                      ),
-                                      Text(
-                                        context.tr(
-                                          '清空磁盘、内存与图片缓存；登录状态与服务器数据不受影响。',
+                                  child: Text(
+                                    context.tr('清除全部缓存'),
+                                    style: theme.textTheme.bodyMedium
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w600,
                                         ),
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                              color: scheme.onSurfaceVariant,
-                                            ),
-                                      ),
-                                    ],
                                   ),
                                 ),
                                 TextButton(
@@ -431,7 +416,9 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
                             ),
                             Expanded(
                               child: Text(
-                                context.tr('清除缓存不会退出登录，也不会删除收藏、评论等服务器数据。'),
+                                context.tr(
+                                  '仅影响本机，不会删除收藏、评论等服务器数据，也不会退出登录。',
+                                ),
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: scheme.outline,
                                 ),

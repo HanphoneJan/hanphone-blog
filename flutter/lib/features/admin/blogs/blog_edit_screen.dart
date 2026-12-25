@@ -410,7 +410,7 @@ class _AdminBlogEditScreenState extends ConsumerState<AdminBlogEditScreen> {
                     ),
                   const SizedBox(height: 6),
                   Text(
-                    context.tr('网页详情页与列表通过 ISR 自动更新，保存后通常 5 分钟内生效。'),
+                    context.tr('保存后网页通常 5 分钟内生效。'),
                     style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(color: scheme.onSurfaceVariant),
                   ),

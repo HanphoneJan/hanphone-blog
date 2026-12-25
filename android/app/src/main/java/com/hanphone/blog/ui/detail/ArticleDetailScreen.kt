@@ -73,6 +73,7 @@ import com.hanphone.blog.ui.extractTocHeadings
 import com.hanphone.blog.ui.splitMarkdownBlocks
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hanphone.blog.ui.components.rememberToast
+import com.hanphone.blog.ui.components.AdminBadge
 import com.hanphone.blog.ui.components.Avatar
 import com.hanphone.blog.ui.components.CommentInputBar
 import com.hanphone.blog.ui.components.ArticleDetailSkeleton
@@ -420,7 +421,7 @@ private fun RelatedArticleRow(blog: Blog, onClick: () -> Unit) {
             val meta = listOfNotNull(
                 blog.type?.name?.takeIf { it.isNotBlank() },
                 formatDate(blog.createTime).takeIf { it.isNotBlank() },
-                if (blog.views > 0) "${blog.views} 阅读" else null
+                if (blog.views > 0) "${blog.views} 次阅读" else null
             ).joinToString(" · ")
             if (meta.isNotEmpty()) {
                 Text(
@@ -478,7 +479,9 @@ private fun DetailHeader(blog: Blog) {
                 Avatar(url = blog.user?.avatar, name = authorName, size = 18.dp, feature = ImageCaches.Feature.BLOG)
                 Text(authorName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text("·", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+            if (blog.type != null || authorName != null) {
+                Text("·", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+            }
             Text(formatDate(blog.createTime), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.weight(1f))
             Text("${blog.views} 次阅读", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -513,13 +516,7 @@ private fun CommentRow(
                     Text("回复 @$replyHint", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 }
                 if (comment.adminComment) {
-                    Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    ) {
-                        Text("博主", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp))
-                    }
+                    AdminBadge()
                 }
                 Spacer(Modifier.weight(1f))
                 Text(formatDateTime(comment.createTime), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)

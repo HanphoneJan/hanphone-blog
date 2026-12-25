@@ -49,14 +49,7 @@ class AppShell extends ConsumerWidget {
     final chatSocket = ref.watch(chatSocketProvider);
     chatSocket.setMessageTabVisible(shell.currentIndex == 2);
     final imeVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final motion = ref.watch(
-      appSettingsProvider.select((settings) => settings.theme.tabTransition),
-    );
-    final body = _BranchTransition(
-      index: shell.currentIndex,
-      transition: motion,
-      child: shell,
-    );
+    final body = shell;
 
     return ValueListenableBuilder<int>(
       valueListenable: chatSocket.unreadTotal,
@@ -265,40 +258,61 @@ class _RailIcon extends StatelessWidget {
   }
 }
 
-class _BranchTransition extends StatefulWidget {
-  const _BranchTransition({
-    required this.index,
-    required this.transition,
-    required this.child,
+/// 底部 Tab 分支容器：保留所有分支的 Navigator 状态（Offstage + TickerMode，
+/// 对齐 StatefulShellRoute.indexedStack），切 Tab 时做真正的旧页淡出 + 新页淡入，
+/// 时长按原生 NavHost：进入 200ms、旧页 150ms 淡完。
+class BranchTransitionContainer extends ConsumerStatefulWidget {
+  const BranchTransitionContainer({
+    super.key,
+    required this.currentIndex,
+    required this.children,
   });
 
-  final int index;
-  final AppTabTransition transition;
-  final Widget child;
+  final int currentIndex;
+  final List<Widget> children;
 
   @override
-  State<_BranchTransition> createState() => _BranchTransitionState();
+  ConsumerState<BranchTransitionContainer> createState() =>
+      _BranchTransitionContainerState();
 }
 
-class _BranchTransitionState extends State<_BranchTransition>
+class _BranchTransitionContainerState
+    extends ConsumerState<BranchTransitionContainer>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 220),
+    duration: const Duration(milliseconds: 200),
     value: 1,
   );
-  late final Animation<double> _curve = CurvedAnimation(
-    parent: _controller,
-    curve: Curves.easeOutCubic,
-  );
+
+  int? _fromIndex;
+  AppTabTransition _activeTransition = AppTabTransition.fade;
 
   @override
-  void didUpdateWidget(covariant _BranchTransition oldWidget) {
+  void initState() {
+    super.initState();
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted && _fromIndex != null) {
+        setState(() => _fromIndex = null);
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant BranchTransitionContainer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.index != widget.index &&
-        widget.transition != AppTabTransition.none) {
-      _controller.forward(from: 0);
+    if (oldWidget.currentIndex == widget.currentIndex) return;
+    final transition = ref.read(appSettingsProvider).theme.tabTransition;
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (transition == AppTabTransition.none || reduce) {
+      _controller.stop();
+      _controller.value = 1;
+      _fromIndex = null;
+      return;
     }
+    _activeTransition = transition;
+    _fromIndex = oldWidget.currentIndex;
+    _controller.forward(from: 0);
   }
 
   @override
@@ -309,19 +323,72 @@ class _BranchTransitionState extends State<_BranchTransition>
 
   @override
   Widget build(BuildContext context) {
+    final transition = ref.watch(
+      appSettingsProvider.select((settings) => settings.theme.tabTransition),
+    );
     final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    if (widget.transition == AppTabTransition.none || reduce) {
-      return widget.child;
-    }
-    if (widget.transition == AppTabTransition.fade) {
-      return FadeTransition(opacity: _curve, child: widget.child);
-    }
-    return SlideTransition(
-      position: Tween<Offset>(
-        begin: const Offset(0.035, 0),
-        end: Offset.zero,
-      ).animate(_curve),
-      child: FadeTransition(opacity: _curve, child: widget.child),
+    final animating =
+        _fromIndex != null &&
+        _fromIndex != widget.currentIndex &&
+        transition != AppTabTransition.none &&
+        !reduce;
+
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        for (var index = 0; index < widget.children.length; index++)
+          _buildBranch(index, animating, _activeTransition),
+      ],
+    );
+  }
+
+  Widget _buildBranch(
+    int index,
+    bool animating,
+    AppTabTransition transition,
+  ) {
+    final active = index == widget.currentIndex;
+    final outgoing = animating && index == _fromIndex;
+    final hidden = !active && !outgoing;
+    // 固定层结构（AnimatedBuilder → Opacity → Transform → child）：切换时只变参数、
+    // 不改变树形，分支 Navigator 不会被重建。
+    return Offstage(
+      offstage: hidden,
+      child: TickerMode(
+        enabled: !hidden,
+        child: ExcludeSemantics(
+          excluding: hidden || outgoing,
+          child: IgnorePointer(
+            ignoring: hidden || outgoing,
+            child: AnimatedBuilder(
+              animation: _controller,
+              child: widget.children[index],
+              builder: (context, child) {
+                var opacity = 1.0;
+                var dx = 0.0;
+                if (animating) {
+                  if (active) {
+                    opacity = Curves.easeOutCubic.transform(_controller.value);
+                    if (transition == AppTabTransition.slide) {
+                      dx = (1 - opacity) * 14;
+                    }
+                  } else if (outgoing) {
+                    final out = (_controller.value / 0.75).clamp(0.0, 1.0);
+                    opacity = 1 - Curves.easeOut.transform(out);
+                  }
+                }
+                return Opacity(
+                  opacity: opacity,
+                  child: Transform.translate(
+                    offset: Offset(dx, 0),
+                    child: child,
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

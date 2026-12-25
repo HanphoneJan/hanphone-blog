@@ -11,7 +11,7 @@
 
 [工具](https://hanphone.cn/tools) · [有趣网页](https://hanphone.cn/play) · [小游戏](https://hanphone.cn/games) · [照片墙](https://hanphone.cn/atlas/) · [热点聚合](https://hanphone.cn/insight/)
 
-采用 **pnpm workspace** 管理多包（Monorepo）：web 前端 + apps（gomoku / photo-wall / chat-client）+ admin-file 文件服务 + photo-wall-server + chat-server 聊天服务 + judge-server 代码评测 + mcp-server；Android 原生客户端为独立 Gradle 工程（`android/`）。
+采用 **pnpm workspace** 管理多包（Monorepo）：web 前端 + apps（gomoku / photo-wall / chat-client）+ admin-file 文件服务 + photo-wall-server + chat-server 聊天服务 + judge-server 代码评测 + mcp-server；Android 原生客户端为独立 Gradle 工程（`android/`），Flutter 多端客户端与原生并存（`flutter/`，覆盖 Linux / Windows / macOS / Android / iOS）。
 
 [在线演示](https://hanphone.cn) · [快速开始](#快速开始) · [文档索引](#文档) · [测试指南](#测试)
 
@@ -51,6 +51,7 @@
 - **照片墙**: Vue 3 + Vite + Element Plus + Pinia
 - **聊天前端**: React 18 + Vite + shadcn/ui（`apps/chat-client`，`/chat/` 托管）
 - **Android 客户端**: Kotlin 2.4 + Jetpack Compose (M3)（`android/`）
+- **Flutter 多端客户端**: Flutter 3.50 + Riverpod 3 + go_router（`flutter/`，Linux / Windows / macOS / Android / iOS）
 - **后端**: Spring Boot 3.2.12 + Java 17 + JPA + MyBatis Plus 3.5.9 + PostgreSQL + Redis（统一认证）
 - **文件服务**: Express.js 5 + Multer + JWT（独立文件存储服务）
 - **照片墙后端**: Express.js 5 + PostgreSQL（照片墙专属业务）
@@ -183,6 +184,12 @@ pnpm build:chat
 | [代码评测](judge-server/README.md)           | Python 评测 API、go-judge 沙箱、题目包 |
 | [聊天协议/部署](docs/chat/)                  | android-protocol（App 对接"唯一事实来源"）、DEPLOYMENT、设计文档 |
 | [Android 交接文档](android/HANDOVER.md)      | Android 客户端架构/坑/规矩，接手必读 |
+| [Flutter 多端客户端](flutter/README.md)       | Flutter 客户端架构、对齐口径、构建发布 |
+| [系统架构](docs/architecture.md)              | 整体组成、数据流、客户端分层与部署拓扑 |
+| [关键决策](docs/decisions.md)                 | 跨模块架构/安全/发布决策与原因 |
+| [运维与发布](docs/operations.md)              | 发布流程、密钥、排障与周期维护 |
+| [项目总览](project.md)                        | 产品定位、仓库结构、技术栈、边界与文档索引 |
+| [模块地图](module.md)                         | 各服务/客户端/子应用的职责、接口、端口与依赖关系 |
 
 ---
 
@@ -198,6 +205,7 @@ hanphone-blog/
 │   ├── photo-wall/         # 照片墙前端 (Vue 3 + Vite)
 │   └── chat-client/        # 聊天前端 (React 18 + Vite + shadcn/ui，/chat/)
 ├── android/                # Android 原生客户端（Kotlin + Compose M3，独立 Gradle 工程）
+├── flutter/                # Flutter 多端客户端（Linux / Windows / macOS / Android / iOS，与原生并存）
 ├── chat-server/            # 聊天服务（Express 4 + Socket.IO，/chat-api）
 ├── docs/chat/              # 聊天协议/部署/设计文档（App 对接的"唯一事实来源"）
 ├── server/                 # 主后端 (Spring Boot 3，认证 + 博客业务)

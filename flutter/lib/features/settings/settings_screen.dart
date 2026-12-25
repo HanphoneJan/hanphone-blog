@@ -256,7 +256,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       _CardDivider(),
                       _SettingsSwitchRow(
                         title: context.tr('启动时检查更新'),
-                        description: context.tr('打开 App 时自动检查并提示新版本'),
                         value: autoCheck,
                         onChanged: (value) => ref
                             .read(appSettingsProvider.notifier)
@@ -427,40 +426,26 @@ class _SettingsRow extends StatelessWidget {
 class _SettingsSwitchRow extends StatelessWidget {
   const _SettingsSwitchRow({
     required this.title,
-    required this.description,
     required this.value,
     required this.onChanged,
   });
 
   final String title;
-  final String description;
   final bool value;
   final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     return InkWell(
       onTap: () => onChanged(!value),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           spacing: 12,
           children: <Widget>[
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(title, style: theme.textTheme.bodyLarge),
-                  Text(
-                    description,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
+              child: Text(title, style: theme.textTheme.bodyLarge),
             ),
             Switch(value: value, onChanged: onChanged),
           ],

@@ -18,6 +18,7 @@ import '../core/auth/oauth_service.dart';
 import '../core/platform/tray_service.dart';
 import '../data/chat/chat_socket.dart';
 import '../features/call/call_overlay.dart';
+import '../ui/components/app_skeleton.dart';
 import '../ui/components/liquid_glass.dart';
 import 'router.dart';
 import 'startup_update_checker.dart';
@@ -68,8 +69,9 @@ class HanphoneBlogApp extends ConsumerWidget {
         theme: AppTheme.resolve(themePrefs, Brightness.light),
         darkTheme: AppTheme.resolve(themePrefs, Brightness.dark),
         themeMode: themePrefs.themeMode,
-        themeAnimationDuration: const Duration(milliseconds: 250),
-        themeAnimationCurve: Curves.easeOutCubic,
+        // 与原生一致：切浅色/深色直接生效，不做全树 250ms 换色（大页面会掉帧）
+        themeAnimationDuration: const Duration(milliseconds: 120),
+        themeAnimationCurve: Curves.easeOut,
         locale: settings.locale == null ? null : Locale(settings.locale!),
         supportedLocales: const <Locale>[Locale('zh'), Locale('en')],
         localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
@@ -113,7 +115,7 @@ class HanphoneBlogApp extends ConsumerWidget {
             data: media,
             child: LiquidGlassScope(
               mode: themePrefs.liquidGlass,
-              child: content,
+              child: SkeletonPulseScope(child: content),
             ),
           );
           final theme = Theme.of(context);

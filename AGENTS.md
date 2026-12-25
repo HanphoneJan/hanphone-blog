@@ -26,14 +26,14 @@ cd server && mvn clean package -DskipTests  # Build JAR
 
 # === Android (android/) ===
 cd android && ./gradlew :app:assembleDebug       # debug APK
-cd android && ./gradlew :app:testDebugUnitTest   # JVM 单测（30 例）
+cd android && ./gradlew :app:testDebugUnitTest   # JVM 单测（43 例）
 cd android && ./gradlew :app:assembleRelease     # release APK（正式 keystore，缺 key 直接失败）
 
 # === Flutter 多端客户端 (flutter/) ===
 cd flutter && flutter run -d linux               # 桌面调试（Flutter 3.50.1）
 cd flutter && flutter analyze && flutter test
 cd flutter && flutter build linux --release
-cd flutter && flutter build apk --release        # Android 发布包（debug 签名）
+cd flutter && flutter build apk --release        # Android 发布包（正式 keystore 签名，缺 key 失败）
 cd flutter && flutter build apk --debug          # CI/快速验证
 
 # === Sub-apps ===
@@ -78,7 +78,7 @@ node web/scripts/music-archive.mjs --max-tracks 250     # 手动跑一轮（cron
 | `chat-server`       | `chat-server/`       | Express 4 + socket.io + PostgreSQL（聊天/私信实时服务，`/chat-api`，独立 pm2/DB） |
 | `judge-server`      | `judge-server/`      | Express 5 + PostgreSQL + go-judge（Python 代码评测，`/judge-api`，沙箱见 README/DEPLOYMENT） |
 | `android`           | `android/`           | Kotlin 2.4 + Jetpack Compose (M3) + Retrofit            |
-| `hanphone_blog`     | `flutter/`           | Flutter 3.50 + Riverpod 3 + go_router（M0–M6，Android/Windows/Linux 已出包） |
+| `hanphone_blog`     | `flutter/`           | Flutter 3.50 + Riverpod 3 + go_router（M0–M6/M8/M9，Android/Windows/Linux 已出包） |
 
 ### Data Flow
 
@@ -123,6 +123,9 @@ node web/scripts/music-archive.mjs --max-tracks 250     # 手动跑一轮（cron
 - **行式表单**（登录 / 注册 / 忘记密码 / 友链申请 / 后台新增编辑 / 编辑资料）：白卡圆角 24 + 52dp 行 + label 左列 84dp（16sp 纯黑）+ 值 16sp + 空值 `#B0B6C3` + 0.5dp 发丝线（左端对齐 label，右端由卡片内边距内缩 20dp），聚焦只有光标、没有描边框。窄容器与多行文本用 `stacked`（label 在上）。组件：`ui/components/FormField.kt`（`FormCard` / `FormField` / `FormDivider`）与 `ui/components/form_field.dart`（`FormCard` / `FormRow` / `FormDivider`；Flutter 的 `FormField` 已被表单校验占用，所以叫 `FormRow`）。
 - **弹窗只留给破坏性确认与极短提示**：新增/编辑/重置密码/改资料一律整页（Android `AdminFormPage`，Flutter `AdminFormPage` / `showAdminFormDialog` 内部是整页路由），选择器用半屏 sheet。理由：254dp 宽的弹窗里 84dp 的 label 列会把「新密码（可选）」折成两行、值被截断。
 - **阅读页 / 会话页铺白**：文章详情、随笔详情、私信、文档预览、隐私条款、WebView 用 `surface`。Flutter 的 `appBarTheme` 背景是透明的，顶栏跟随页面底色，不用为两类页面各配一套 AppBar 主题。白画布之后两类页面都是白，区别只剩列表页要不要卡片。
+- **动效口径（2026-12-25）**：页面 push/pop 统一 **200ms 淡入 / 150ms 淡出**（`flutter/lib/core/theme/app_theme.dart`；Android / 桌面「跟随系统」用自定义 fade，iOS/macOS 保留 Cupertino 转场，iOS 依赖 `cupertino_ui`）；禁止回退到 Flutter 默认 450ms 的 FadeForwards 横向滑动。底部 Tab 默认 `AppTabTransition.fade`：自定义 `StatefulShellRoute` 容器（`BranchTransitionContainer`）保留各分支 Navigator 状态并做旧页 150ms 淡出 + 新页 200ms 淡入；旧设置保存过 `none` 的由 `AppSettings` 一次性迁移（`tabTransitionMigrated`），用户之后仍可手动选「无」。首页筛选面板展开/收起 200/150ms + 淡入；主题切换 120ms。
+- **骨架屏 / 图片（2026-12-25）**：Flutter 骨架块全部走 `SkeletonBox`，由根部 `SkeletonPulseScope` 单一控制器驱动 1200ms 呼吸（不要每块各开 Ticker，`SkeletonBox` 自动登记/停表）；网络图片统一 `CachedNetworkImage`（`RemoteImage` / `Avatar`），按显示宽度 × DPR 设 `memCacheWidth` / `maxWidthDiskCache`，180ms 淡入、占位静态块（不要逐图转圈）。Android 对应 Coil `ImageCaches`（内存 + 分功能磁盘缓存）+ `crossfade(180)`、`Skeleton.kt` 扫光。
+- **副文字 / 徽章口径（2026-12-25）**：入口行（友链 / 技术文档 / 设置 / 管理中心 / 我的收藏）不加描述副标题；「我的 → 通知」仅在有未读时显示「N 条未读」。管理员徽章统一「博主」胶囊（Flutter `AuthorBadge`、Android `AdminBadge`），不要再写「站长」或纯文本「【博主】」。用户可见文案禁止出现 ISR / admin-file / 重新构建部署等内部术语。
 - **图标以线性为主**：`Icons.Outlined.X` / `Icons.x_outlined`。三类保留实心：≤16dp 的小图标、点赞/收藏与 `*Border` 配对的「已选中」态、播放控制（`PlayArrow`/`Pause`/`Skip*`/`Shuffle`/`Repeat`）。底部导航未选中线性、选中实心（Android `MainTab.iconSelected`、Flutter `_NavItem.selectedIcon`）。注意 Material 的 outlined 并不都是线稿：`Bookmark` / `MenuBook` 仍是实心，收藏用 `BookmarkBorder`、文档用 `AutoStories`。
 - **下拉刷新只跟随手势**：`ui/components/PullRefresh.kt` 里有手势闸门，VM 把 `refreshing` 别名成 `loading` 也不会进页面就转圈；首次加载走 `refresh(fromPull = false)` 或 `load()`，别再在 `init` 里调 `refresh()`（那是 `PullRefreshHost` 的下拉接口）。
 
@@ -136,9 +139,9 @@ node web/scripts/music-archive.mjs --max-tracks 250     # 手动跑一轮（cron
 ### Flutter 多端客户端 (flutter/)
 
 - 一套 Dart 代码覆盖 Linux / Windows / macOS / Android / iOS，与 `android/` 原生**并存**（不替代它）；应用 id `cn.hanphone.blog.app`，**不声明 App Links**，避免与原生 `com.hanphone.blog` 争抢深链。
-- 计划与里程碑：[docs/flutter/PLAN.md](docs/flutter/PLAN.md)；开发说明：[flutter/README.md](flutter/README.md)。
+- 开发说明：[flutter/README.md](flutter/README.md)；架构、决策与运维见 [docs/architecture.md](docs/architecture.md)、[docs/decisions.md](docs/decisions.md)、[docs/operations.md](docs/operations.md)。
 - 分层：`app/`（路由与断点外壳）→ `features/`（页面 + Riverpod ViewModel）→ `data/repo` → `data/api`；平台差异只在 `core/platform/`，feature 之间不互相 import。
-- **Flutter 3.50 起 Material 移出 framework**：一律 `import 'package:material_ui/material_ui.dart';`，`package:flutter/material.dart` 已弃用。只依赖旧 Material 的第三方包（gpt_markdown 除外，它已用 material_ui）由根部的 `MaterialUiCompatibilityBridge` 兜底，别再手写一套 Theme 桥。
+- **Flutter 3.50 起 Material / Cupertino 移出 framework**：Material 一律 `import 'package:material_ui/material_ui.dart';`，Cupertino 组件（如 `CupertinoPageTransitionsBuilder`）用 `package:cupertino_ui/cupertino_ui.dart`（已在 `pubspec.yaml` 直接依赖）；`package:flutter/material.dart` 已弃用。只依赖旧 Material 的第三方包（gpt_markdown 除外，它已用 material_ui）由根部的 `MaterialUiCompatibilityBridge` 兜底，别再手写一套 Theme 桥。
 - Markdown 用 `gpt_markdown`（依赖 material_ui）；**不要**换回 `flutter_markdown` / `flutter_markdown_plus`，它们的 `ThemeData` 与 `material_ui` 不是同一类型。
 - 接口约定照搬原生：口令按「明文 + `passwordMd5` 标记」发（见「口令哈希」）；博客 `Token` 头、聊天 `Bearer`；`Result<T>` 解包；分页 0/1 基准走 `ApiPaging`；refresh 单飞且 `/login`、`/auth/*`、`/oauth/*` 不触发；日期走 `parseApiDate`。
 - 缓存三层（内存 → 磁盘 → 网络），首页冷启动先读磁盘再静默刷新；模型手写 `fromJson`，不引 freezed / build_runner。
@@ -164,7 +167,7 @@ node web/scripts/music-archive.mjs --max-tracks 250     # 手动跑一轮（cron
 - **Release 索引（2026-12）**：`app-v*` 的 tag 不要和原生 `v*` 的 Latest Release 共用 commit，否则 GitHub 可能把 Flutter Release 从 `/releases` 列表和 API 里漏掉（直接 tag URL 仍可访问）。修复：在 GitHub 网页逐个打开缺失 Release → Edit release → 原样 Update release（API PATCH 不触发索引刷新）；仍为空再找 Support reindex。发布后必须用 `gh api repos/.../releases` 确认两个版本都在。索引异常时 `/releases.atom` 仍然正常，客户端已用它兜底。Flutter Release 不要标 pre-release：客户端检查更新会跳过 draft/prerelease。
 - **桌面打包/图标（2026-12）**：Windows / Linux / macOS 桌面端统一使用自绘标题栏（`TitleBarStyle.hidden` + `WindowCaption`），**原生标题栏不显示图标**；Linux runner 已默认 `GDK_BACKEND=x11`（Wayland 原生会话可能不出窗口）。Windows 任务栏用 material 仓库的 1024 头像原图（`flutter/tool/icon/zhuxun-1024.png`），不裁切，只去最外层白底，`dart run tool/make_avatar_icon.dart` 生成单个 256px ICO（Windows shell 上限）。不要再生成 16/20px 简化标记。Linux 打包 `tool/package_linux.sh` 产出 `linux-<arch>.deb` / `.rpm` / `.AppImage`（rpm 需 fpm+rpm；本机无 fpm 时可用 Debian Docker 临时安装后执行）；Windows CI 产出 `windows-amd64-portable.zip` + `windows-amd64-setup.exe`，`msi=true` 手动跑 WiX `.msi`；安装包中文语言文件 `flutter/tool/ChineseSimplified.isl` 随仓库提供（Inno Setup 6.7 起不再自带），`.iss` 不要改回 `compiler:Languages\ChineseSimplified.isl`。
 - **桌面 arm64（2026-12）**：Flutter 3.50.1 的 **stable 渠道不发布 Linux/Windows arm64 SDK 归档**，`arm_linux` / `arm_windows` 手动任务必须用 `channel: master`（版本号仍固定 3.50.1），action 会按 tag clone SDK 源码并抓宿主 Dart SDK（FlClash 同款）。Linux arm64 的 AppImage 由 `linuxdeploy-aarch64.AppImage` 生成（`APPIMAGE_EXTRACT_AND_RUN=1`，runner 无 FUSE）。不要改回 stable，否则报 `Unable to determine Flutter version ... architecture: arm64`。master 渠道有兼容风险，需真机验证；Windows arm64 还要确认 `media_kit` / `window_manager` 的 arm64 DLL。
-- **Android 启动图 / 体积（2026-12）**：Android 12+ 启动画面用 `res/values-v31/styles.xml` 的 `windowSplashScreenAnimatedIcon` 指向 `drawable-nodpi/splash_icon.png`（1152 原图），不要回退到 108dp adaptive icon（系统会放大发糊）。**图形必须只占画布中间 2/3（768/1152）**：系统会把图标缩放到 288dp 画布并裁成居中 192dp 圆，满幅图形会被裁掉外圈（1024 满幅那版实测被裁切）。通用 release APK 含 3 个 ABI（约 110MB），仅本地调试；正式分发用 `tool/package_android.sh` 生成 `android-armv8` / `android-armv7` / `android-amd64` 三个 APK（参考 FlClash）。Android 64 位 ABI 是 arm64-v8a，资产名统一叫 **armv8**；客户端 `Abi.androidArm64` 映射到 armv8，同时兼容旧版 arm64 文件名的资产。桌面端同样按架构命名/分发：Linux `amd64`/`arm64`，Windows `amd64`/`arm64`。体积主要来自 Flutter 引擎 `libflutter.so`、Dart AOT `libapp.so` 和 media_kit 的 `libmpv.so`。
+- **Android 启动图 / 体积（2026-12）**：Android 12+ 启动画面用 `res/values-v31/styles.xml` 的 `windowSplashScreenAnimatedIcon` 指向 `drawable-nodpi/splash_icon.png`（1152 原图），不要回退到 108dp adaptive icon（系统会放大发糊）。**图形必须只占画布中间 2/3（768/1152）**：系统会把图标缩放到 288dp 画布并裁成居中 192dp 圆，满幅图形会被裁掉外圈（1024 满幅那版实测被裁切）。通用 release APK 含 3 个 ABI（约 170MB，2026-12 实测），仅本地调试；正式分发用 `tool/package_android.sh` 生成 `android-armv8` / `android-armv7` / `android-amd64` 三个 APK（参考 FlClash）。Android 64 位 ABI 是 arm64-v8a，资产名统一叫 **armv8**；客户端 `Abi.androidArm64` 映射到 armv8，同时兼容旧版 arm64 文件名的资产。桌面端同样按架构命名/分发：Linux `amd64`/`arm64`，Windows `amd64`/`arm64`。体积主要来自 Flutter 引擎 `libflutter.so`、Dart AOT `libapp.so` 和 media_kit 的 `libmpv.so`。
 - **管理中心（M8，2026-12）**：`flutter/lib/features/admin/` + `data/api/admin_api.dart`、`admin_file_api.dart`、`data/repo/admin_repository.dart`、`admin_payloads.dart`。入口仅在「我的」页 `User.isAdmin`；`AdminGate` 先判权限，非管理员不创建 provider、不发请求。14 个模块与原生 `ui/admin/` 对齐，接口坑见 `flutter/README.md`「接口约定」。
   - 博客更新必须回传全部 boolean 与完整 tags；新建不带 id；清空封面/简介传空字符串（`null` 会被忽略）。
   - 随笔保存不读 `published/recommend`：新建后单独调发布接口，修改不改发布状态；空附件列表会清空并回收物理文件。
@@ -243,6 +246,7 @@ Three jobs on push/PR to main: server tests (Maven), web unit tests (Vitest) + `
 
 ## Key Documentation
 
+- [项目总览](project.md) / [模块地图](module.md)（产品定位、仓库结构、各模块职责与依赖）
 - [前端开发指南](web/README.md) / [前端技术文档](web/TECHNICAL_DOCUMENT.md)
 - [后端开发指南](server/README.md) / [后端技术文档](server/TECHNICAL_DOCUMENT.md)
 - [测试指南](TESTING.md)
@@ -250,5 +254,6 @@ Three jobs on push/PR to main: server tests (Maven), web unit tests (Vitest) + `
 - [部署指南](server/DEPLOYMENT.md)（Systemd / Docker）
 - [Swagger 使用说明](server/SWAGGER_USAGE.md)
 - [Android 客户端 AI 交接文档](android/HANDOVER.md)（架构/接口坑/设计规范/踩坑记录/开发规矩 —— 接手 Android 开发必读）
-- [Flutter 多端客户端计划](docs/flutter/PLAN.md)（Linux/Windows/macOS/iOS/Android 一套代码；**规划中**，代码目录 `flutter/` 尚未创建）
+- [Flutter 多端客户端](flutter/README.md)（Linux/Windows/macOS/iOS/Android 一套代码；代码目录 `flutter/`，M0–M6/M8/M9 已落地并出包）
+- [系统架构](docs/architecture.md) / [关键决策](docs/decisions.md) / [运维与发布](docs/operations.md)
 - [聊天协议/部署文档](docs/chat/)（`android-protocol.md` ← App 对接 hanphone-chat 的协议"唯一事实来源"；`DEPLOYMENT.md` 生产部署；`technical/` 设计文档）

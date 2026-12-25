@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/i18n/l10n.dart';
@@ -52,13 +53,16 @@ class Avatar extends StatelessWidget {
     }
     return ClipRRect(
       borderRadius: radiusValue,
-      child: Image.network(
-        picture,
+      child: CachedNetworkImage(
+        imageUrl: picture,
         width: size,
         height: size,
         fit: BoxFit.cover,
-        cacheWidth: cacheWidth,
-        errorBuilder: (context, error, stackTrace) => placeholder(),
+        memCacheWidth: cacheWidth,
+        maxWidthDiskCache: cacheWidth,
+        fadeInDuration: const Duration(milliseconds: 150),
+        placeholder: (context, url) => placeholder(),
+        errorWidget: (context, url, error) => placeholder(),
       ),
     );
   }
@@ -138,6 +142,29 @@ class TypeBadge extends StatelessWidget {
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(color: tone),
+      ),
+    );
+  }
+}
+
+/// 博主徽章：统一「博主」胶囊（文章评论、随笔评论、留言板共用）。
+class AuthorBadge extends StatelessWidget {
+  const AuthorBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        context.tr('博主'),
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: scheme.onPrimaryContainer,
+        ),
       ),
     );
   }

@@ -175,7 +175,7 @@ fun HomeScreen(
                             InputChip(
                                 selected = true,
                                 onClick = { vm.selectType(null) },
-                                label = { Text("分类: $typeName") },
+                                label = { Text("分类：$typeName") },
                                 trailingIcon = {
                                     Icon(Icons.Filled.Close, "移除分类", Modifier.size(16.dp))
                                 }
@@ -187,7 +187,7 @@ fun HomeScreen(
                             InputChip(
                                 selected = true,
                                 onClick = { vm.selectTag(null) },
-                                label = { Text("标签: $tagName") },
+                                label = { Text("标签：$tagName") },
                                 trailingIcon = {
                                     Icon(Icons.Filled.Close, "移除标签", Modifier.size(16.dp))
                                 }

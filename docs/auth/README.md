@@ -76,9 +76,9 @@ App 流程：
 > 浏览器根本不参与；未通过校验时退回上面的中转页，不报错。
 >
 > - 校验文件：`web/public/.well-known/assetlinks.json`，`package_name=com.hanphone.blog`，
->   `sha256_cert_fingerprints` 必须与**实际签名证书**一致。当前 App 的 release 也用 debug 密钥签名
->   （`android/app/build.gradle.kts` 的 `signingConfig = debug`，自分发阶段），所以指纹取自
->   `~/.android/debug.keystore`；**S5 换成正式签名后必须同步改这里**，否则 App Links 静默失效（只退回浏览器中转页）。
+>   `sha256_cert_fingerprints` 必须与实际签名证书一致。当前正式签名证书为自管 release keystore
+>   （SHA-256 `a8b9fec9…3c37`，见 `AGENTS.md`「Android 正式签名」）；过渡期为兼容旧版仍同时保留旧 debug 证书
+>   `0fa2ee10…`，旧客户端淘汰后再删。换签名必须同步更新此文件，否则 App Links 静默失效（只退回浏览器中转页）。
 > - **nginx 的落点不是 `public/`**：`/etc/nginx/conf.d/hanphone.cn.conf` 里
 >   `location /.well-known/ { root /home/hanphone/client_blog; }`，所以文件必须在
 >   `~/client_blog/.well-known/assetlinks.json`。每次 web 部署后补一条：

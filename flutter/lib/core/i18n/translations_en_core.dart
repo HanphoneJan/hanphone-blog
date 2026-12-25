@@ -46,6 +46,7 @@ const Map<String, String> enCoreTranslations = <String, String>{
   '减少动画': 'Reduce motion',
   '同时遵循系统“移除动画”设置': 'Also follows the system "remove animations" setting',
   '液态玻璃': 'Liquid glass',
+  '导航栏与侧栏毛玻璃': 'Frosted glass on the navigation bar and sidebar',
   '毛玻璃 + 高光 + 玻璃边缘，作用在导航栏和侧栏':
       'Frosted blur, highlight and glass edge on navigation bars',
   '关闭': 'Off',
@@ -350,6 +351,7 @@ const Map<String, String> enCoreTranslations = <String, String>{
   '将清除磁盘、内存与图片缓存；登录状态、收藏、评论等服务器数据不受影响。': 'This clears disk, memory and image caches. Sign-in state, bookmarks, comments and other server data are not affected.',
   '清空磁盘、内存与图片缓存；登录状态与服务器数据不受影响。': 'Clears disk, memory and image caches. Sign-in state and server data are not affected.',
   '清除缓存不会退出登录，也不会删除收藏、评论等服务器数据。': 'Clearing cache does not sign you out or delete bookmarks, comments or other server data.',
+  '仅影响本机，不会删除收藏、评论等服务器数据，也不会退出登录。': 'Only affects this device; bookmarks, comments and other server data are kept, and you stay signed in.',
   '仅影响本机，不会删除服务器上的数据。':
       'Only local data is affected; nothing on the server is deleted.',
   '背景图会从本机删除，服务器数据不受影响。': 'The background image is deleted from this device. Server data is not affected.',

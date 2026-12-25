@@ -66,32 +66,28 @@ class ProfileScreen extends ConsumerWidget {
                       label: context.tr('通知'),
                       description: unread > 0
                           ? context.tr('{count} 条未读', {'count': unread})
-                          : context.tr('评论与回复提醒'),
+                          : null,
                       descriptionHighlighted: unread > 0,
                       onTap: () => context.push('/notifications'),
                     ),
                     _EntryTile(
                       icon: Icons.bookmark_border,
                       label: context.tr('我的收藏'),
-                      description: context.tr('博客 · 随笔 · 文档'),
                       onTap: () => context.push('/bookmarks'),
                     ),
                     _EntryTile(
                       icon: Icons.share_outlined,
                       label: context.tr('友链'),
-                      description: context.tr('小伙伴的博客'),
                       onTap: () => context.push('/friendlinks'),
                     ),
                     _EntryTile(
                       icon: Icons.auto_stories_outlined,
                       label: context.tr('技术文档'),
-                      description: context.tr('笔记 · 算法训练'),
                       onTap: () => _openDocs(context, ref),
                     ),
                     _EntryTile(
                       icon: Icons.settings_outlined,
                       label: context.tr('设置'),
-                      description: context.tr('账号与偏好'),
                       onTap: () => context.push('/settings'),
                     ),
                   ],
@@ -105,7 +101,6 @@ class ProfileScreen extends ConsumerWidget {
                       _EntryTile(
                         icon: Icons.admin_panel_settings_outlined,
                         label: context.tr('管理中心'),
-                        description: context.tr('内容 · 站点 · 文件'),
                         onTap: () => context.push('/admin'),
                       ),
                     ],
@@ -141,7 +136,6 @@ class _GuestIdentity extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     return Column(
       children: <Widget>[
         ClipOval(
@@ -154,21 +148,6 @@ class _GuestIdentity extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Text(context.tr('云林有风'), style: theme.textTheme.titleLarge),
-        const SizedBox(height: 2),
-        Text(
-          context.tr('Hanphone 的个人博客 · 记录与分享'),
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: scheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          context.tr('登录后可聊天、点赞、评论'),
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: scheme.onSurfaceVariant,
-          ),
-        ),
         const SizedBox(height: 14),
         FilledButton(onPressed: onLogin, child: Text(context.tr('登录'))),
       ],
@@ -344,14 +323,14 @@ class _EntryTile extends StatelessWidget {
   const _EntryTile({
     required this.icon,
     required this.label,
-    required this.description,
     required this.onTap,
+    this.description,
     this.descriptionHighlighted = false,
   });
 
   final IconData icon;
   final String label;
-  final String description;
+  final String? description;
   final VoidCallback onTap;
   final bool descriptionHighlighted;
 
@@ -359,6 +338,7 @@ class _EntryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final desc = description ?? '';
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -368,12 +348,15 @@ class _EntryTile extends StatelessWidget {
             Icon(icon, size: 24, color: scheme.onSurfaceVariant),
             const SizedBox(width: 12),
             Expanded(child: Text(label, style: theme.textTheme.bodyLarge)),
-            Text(
-              description,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: descriptionHighlighted ? scheme.primary : scheme.outline,
+            if (desc.isNotEmpty)
+              Text(
+                desc,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: descriptionHighlighted
+                      ? scheme.primary
+                      : scheme.outline,
+                ),
               ),
-            ),
             const SizedBox(width: 4),
             Icon(Icons.chevron_right_outlined, size: 20, color: scheme.outline),
           ],

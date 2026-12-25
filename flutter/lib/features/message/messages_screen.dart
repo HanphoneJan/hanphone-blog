@@ -227,7 +227,7 @@ class _MessageTile extends StatelessWidget {
                     ],
                     if (message.adminMessage) ...<Widget>[
                       const SizedBox(width: 8),
-                      const _AdminBadge(),
+                      const AuthorBadge(),
                     ],
                     const Spacer(),
                     const SizedBox(width: 8),
@@ -251,29 +251,6 @@ class _MessageTile extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// 站长徽章：对齐原生 primaryContainer + onPrimaryContainer。
-class _AdminBadge extends StatelessWidget {
-  const _AdminBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.primaryContainer,
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        context.tr('站长'),
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: theme.colorScheme.onPrimaryContainer,
-        ),
       ),
     );
   }

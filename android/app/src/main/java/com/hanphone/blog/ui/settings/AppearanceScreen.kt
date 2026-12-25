@@ -120,8 +120,8 @@ fun AppearanceScreen(onBack: () -> Unit) {
                 Column(Modifier.padding(vertical = 6.dp)) {
                     SettingLabel("主题")
                     ThemeRow("跟随系统", themeMode == "system") { scope.launch { context.setThemeMode("system") } }
-                    ThemeRow("白日（浅色）", themeMode == "light") { scope.launch { context.setThemeMode("light") } }
-                    ThemeRow("黑夜（深色）", themeMode == "dark") { scope.launch { context.setThemeMode("dark") } }
+                    ThemeRow("浅色", themeMode == "light") { scope.launch { context.setThemeMode("light") } }
+                    ThemeRow("深色", themeMode == "dark") { scope.launch { context.setThemeMode("dark") } }
 
                     HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
 
@@ -133,7 +133,7 @@ fun AppearanceScreen(onBack: () -> Unit) {
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                if (bgPath != null) "已启用（模糊 $bgBlur）" else "从相册选择，或从 URL 添加一张图片",
+                                if (bgPath != null) "已启用" else "从相册选择，或从 URL 添加一张图片",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

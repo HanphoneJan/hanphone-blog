@@ -79,6 +79,7 @@ import com.hanphone.blog.data.cache.ImageCaches
 import com.hanphone.blog.data.model.Essay
 import com.hanphone.blog.data.model.EssayComment
 import com.hanphone.blog.ui.MarkdownContent
+import com.hanphone.blog.ui.components.AdminBadge
 import com.hanphone.blog.ui.components.Avatar
 import com.hanphone.blog.ui.components.BottomActionItem
 import com.hanphone.blog.ui.components.CommentInputBar
@@ -570,7 +571,7 @@ fun EssayDetailScreen(essayId: Long, onBack: () -> Unit, onLogin: () -> Unit) {
                                         Text(c.user?.nickname ?: "友", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                                         if (c.adminComment == true) {
                                             Spacer(Modifier.size(6.dp))
-                                            Text("【博主】", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                            AdminBadge()
                                         }
                                     }
                                     Text(c.content, style = MaterialTheme.typography.bodyMedium)

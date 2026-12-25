@@ -412,12 +412,7 @@ class _EssayCommentTile extends StatelessWidget {
                       ),
                       if (comment.adminComment) ...<Widget>[
                         const SizedBox(width: 6),
-                        Text(
-                          context.tr('【博主】'),
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: scheme.primary,
-                          ),
-                        ),
+                        const AuthorBadge(),
                       ],
                     ],
                   ),

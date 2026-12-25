@@ -1,6 +1,6 @@
 # 云林有风 · Flutter 多端客户端
 
-一套 Dart 代码覆盖 Linux / Windows / macOS / Android / iOS，与 [`android/`](../android) 原生客户端**并存**（不替代它）。计划、决策与里程碑见 [`docs/flutter/PLAN.md`](../docs/flutter/PLAN.md)。
+一套 Dart 代码覆盖 Linux / Windows / macOS / Android / iOS，与 [`android/`](../android) 原生客户端**并存**（不替代它）。通用架构、关键决策与发布运维见 [`docs/architecture.md`](../docs/architecture.md)、[`docs/decisions.md`](../docs/decisions.md)、[`docs/operations.md`](../docs/operations.md)。
 
 > 当前进度：**M0–M6 + M8 管理中心 + M9 多语言与主题自定义完成**，所有已实现页面已按原生 Android 逐页对齐；Linux / Android / Windows 已出包，Android 已装真机验证。macOS/iOS 因没有 Apple 开发者账号按用户要求跳过。
 
@@ -10,7 +10,7 @@
 
 - Light / Dark 两套品牌主题（色板逐项照搬原生 `Color.kt`：主色 `#2563EB`），三档响应式外壳（底部 Tab / 图标轨 / 侧栏）；主题可在设置中扩展为自定义主色 / 风格 / 纯黑
 - `dio` 网络层：`Result<T>` 解码、服务端文案映射、`X-Request-Id`、debug 日志
-- 鉴权：`md5(明文)`、`Token` / `Bearer` 两套头、access 过期单飞刷新 + 401 重放一次、JWT `exp` 检查
+- 鉴权：口令按「明文 `password` + `passwordMd5` 标记」发送（后端 Argon2id，兼容老账号）、`Token` / `Bearer` 两套头、access 过期单飞刷新 + 401 重放一次、JWT `exp` 检查
 - 三层缓存：内存 LRU → 磁盘 JSON → 网络，首页冷启动秒显后静默刷新
 - 安全存储：移动 Keystore/Keychain；Linux 用纯 Dart Secret Service 实现，keyring 不可用降级「仅本次登录」
 
@@ -25,7 +25,7 @@
 
 **M2 · 账号与社交**
 
-- 登录 / 注册 / 找回密码（邮箱验证码 60s、密码规则、md5、注册后自动登录）
+- 登录 / 注册 / 找回密码（邮箱验证码 60s、密码规则、明文 + `passwordMd5` 口令协议、注册后自动登录）
 - GitHub / Google 第三方登录（系统浏览器 + 一次性 code 去重兑换）；桌面「使用网页登录状态」SSO
 - 资料编辑：昵称、头像（上传或填 URL）、邮箱验证码、改密
 - 通知：列表 / 分页 / 未读角标（60s 轮询）/ 单条已读 / 全部已读
@@ -51,6 +51,7 @@
 - socket.io 常连（登录即连、25s 心跳、重连重认证并拉历史）
 - 公共聊天室：历史、发送、在线人数、消息删除
 - 私信：普通用户与博主、管理员用户收件箱（在线 / 最后在线 / 未读）
+- 私信语音 / 视频通话：WebRTC 全局覆盖层（Android/iOS；桌面不提供入口，仅接听/来电层可显示）
 - 已读回执、未读角标（底部「消息」Tab）、聊天室 / 私信 / 用户列表本地缓存秒显
 
 **M6 · 音乐库**
@@ -65,7 +66,7 @@
 **M9 · 多语言与主题自定义**
 
 - 主题模式（跟随系统 / 浅色 / 深色）、主题色（预设 + 自定义 HSV）、配色风格（鲜明 / 带色 / 柔和 / 单色）、纯黑模式
-- 动画：Tab 切换（无 / 淡入 / 滑动）、页面转场（跟随系统 / 淡入 / 滑动）、减少动画
+- 动画：Tab 切换（无 / 淡入 / 滑动，默认淡入：旧页 150ms 淡出 + 新页 200ms 淡入）、页面转场（跟随系统 / 淡入 / 滑动；Android/桌面跟随系统为 200ms/150ms 淡入淡出，iOS/macOS 保留 Cupertino）、减少动画
 - 液态玻璃（关闭 / 标准 / 强化）：底部栏、侧栏、预览等玻璃表面；近似实现（BackdropFilter + 高光/边框），不铺列表行
 - 字体：系统字体目录（Linux/Windows/macOS 枚举）+ 手填字体名；文本缩放 0.8–1.4
 - 多语言：运行时中文 key 映射，当前支持简体中文 / English；新增页面用 `context.tr('中文')`，英文缺失自动回退中文。`L10nScope` 让语言切换即时刷新已缓存的 Tab 页面，无需重启。法律正文与服务端返回的错误文案仍为中文
@@ -88,13 +89,14 @@
 - **四个 Tab 去掉页标题**：首页、随笔、消息、我的顶部不再重复页面名，直接进入内容（首页顶部只保留搜索框 + 筛选）。
 - **首页**：搜索胶囊内嵌筛选按钮、3 列功能宫格（圆形 `primaryContainer` 图标）、最近随笔 220×208 卡片（封面 92 + 三行正文 + 日期/点赞）、文章卡改封面 16:9 顶置。
 - **随笔**：朋友圈式扁平列表（头像 44 圆角方、蓝色昵称、正文 6 行 + 全文、九宫格、底部时间 + 点赞/评论图标）。
-- **我的**：居中头像 76（编辑角标）、昵称/@用户名、站点统计卡（含累计访问量）、原生样式入口行（标题 + 右侧说明）。
-- **消息**：紧凑 34dp Tab（聊天室/私信），连接状态只在异常时提示；私信列表头像 44 + 在线点、未读数字角标。
+- **我的**：居中头像 76（编辑角标）、昵称/@用户名、站点统计卡（含累计访问量）、原生样式入口行（图标 + 标题 + 箭头；仅「通知」有未读时显示「N 条未读」，其余入口不加副标题）。
+- **消息**：统一会话列表（公共聊天室置顶 + 私信，无「聊天室 / 私信」双 Tab 与顶部公告栏）；点会话进入独立页面（不显示底部 Tab），私信头部只保留通话按钮。
 - **头像**：默认圆形（随笔列表保留 8dp 圆角方形），尺寸与原生一致（评论 36、通知/留言 40、私信列表 44）。
-- **骨架**：文章骨架改为 16:9 封面 + 文本行；随笔骨架改为头像 + 文本 + 九宫格。
+- **骨架**：文章骨架改为 16:9 封面 + 文本行；随笔骨架改为头像 + 文本 + 九宫格；所有 `SkeletonBox` 由根部 `SkeletonPulseScope` 共享一个 1200ms 呼吸动画（不逐块开 Ticker）。
 - **启动图标**：Android 自适应图标与原生共用同一张 1024 前景（`assets/icon_foreground.png`），并把 `flutter_launcher_icons` 的 foreground inset 设为 0；不再出现 Flutter 版图标被额外缩小的现象。
-- **头像清晰度**：`Avatar` / `RemoteImage` 的 `cacheWidth` 按设备像素比计算（之前固定 2× 逻辑尺寸，2.75 dpr 真机上会被放大发糊）。
-- **消息页**：顶部状态按原生头部布局（左侧公告入口，右侧 labelSmall：未登录 / 聊天室在线 N / 连接中… / 网络异常，点击重连），不重复显示页面标题；发送按钮为原生 40dp 线性图标，空输入灰色禁用，有内容主色。
+- **图片解码**：`Avatar` / `RemoteImage` 统一走 `CachedNetworkImage`（内存 + 磁盘缓存），按显示宽度 × 设备像素比设置 `memCacheWidth` / `maxWidthDiskCache`，180ms 淡入，占位为静态块（不逐图转圈）。
+- **动效**：页面转场统一 200ms 淡入 / 150ms 淡出；Tab 默认交叉淡化；首页筛选面板 200/150ms 展开收起 + 淡入；主题切换 120ms。
+- **消息页**：统一会话列表（公共聊天室固定置顶 + 私信）；私信状态显示在线点 + 文案，点会话进入独立页面，底部无 Tab 栏；发送按钮为原生 40dp 线性图标，空输入灰色禁用，有内容主色。
 - **隐私政策 / 服务条款**：改为 App 原生页面（`/legal/privacy`、`/legal/terms`），内容只描述客户端实际行为，不打开 WebView 或浏览器。
 - **子页顶栏/基础组件**：44dp AppBar（16sp/w600）、Empty/Error、头像首字占位、Type 字号行高全部对齐原生；列表空态纯文字、错误态 Warning 36 + 重试。
 - **文章详情**：标题→元信息（分类/作者/日期/阅读）→封面、2dp 阅读进度、底部点赞+评论输入+收藏+分享、评论行/相关推荐、目录 FAB + 目录弹层。
@@ -102,10 +104,10 @@
 - **搜索 / 项目 / 文库**：40dp 搜索胶囊、FilterChip 筛选、项目按类型分组与大/小卡片、文库文件夹/类型徽标/面包屑、文档预览 24h 缓存与去重计数。
 - **热点**：热点/榜单/对比 FilterChip + 名称归一、按来源分组卡片、趋势区块、对比三入口选择器与固定列宽表格、口径/来源脚注。
 - **音乐**：220 封面整页播放器、歌词当前行/自动滚动、缓冲与松手 seek、原生控制区、播放列表底部弹层。
-- **聊天**：状态条 + 公告、按发送者/5 分钟分组气泡、日期/时间分隔、AI 配色、本人/对端头像、已读仅组末、私信原位切换。
+- **聊天**：按发送者/5 分钟分组气泡、日期/时间分隔、AI 配色、本人/对端头像、已读仅组末、无顶部公告/状态条。
 - **聊天连接**：`socket_io_client 3.1.x` native 默认 transports 的 `polling` 实际走 WebSocket 却带 `transport=polling`，会一直超时；客户端显式 `setTransports(['websocket'])` 后恢复。access 30 分钟，首次连接/重连前过期会先 `/auth/refresh` 再 `authenticate`。
-- **通知 / 收藏 / 留言 / 友链**：行结构、类型徽标、筛选分组、申请友链表单/文本双模式与上传。
-- **设置**：外观（主题/背景/模糊）、数据管理（按功能统计/清理磁盘、内存、图片缓存，自定义背景与其他本机数据）、启动检查更新、关于卡片、中性退出登录；登录设备徽标/三段时间/下线规则。
+- **通知 / 收藏 / 留言 / 友链**：行结构、类型徽标、筛选分组、申请友链表单/文本双模式与上传；管理员评论/留言统一「博主」胶囊（`AuthorBadge`）。
+- **设置**：外观（主题/主题色/配色风格/纯黑/动画/液态玻璃/字体/文本缩放/背景与模糊）、语言、数据管理（按功能统计/清理磁盘、内存、图片缓存，自定义背景与其他本机数据）、启动检查更新、关于卡片、中性退出登录；登录设备徽标/三段时间/下线规则。
 - **登录/注册/找回/编辑资料**：独立注册页、原生字段顺序、手机端编辑资料弹窗。
 
 ## 构建与产物
@@ -137,9 +139,9 @@ bash tool/package_android.sh
 ```
 
 - 真机绝大多数用 `android-armv8.apk`（约 37.5MB，ABI 是 arm64-v8a）；老设备用 `armv7`；模拟器/少数 x86 设备用 `amd64`
-- 通用 APK（约 110MB）只用于本地调试，不放进 Release
+- 通用 APK（约 170MB，2026-12 实测）只用于本地调试，不放进 Release
 - Android 12+ 启动画面用 `values-v31/styles.xml` 的 `windowSplashScreenAnimatedIcon`，图标是 `drawable-nodpi/splash_icon.png`（1024 原图），不要用 108dp adaptive icon 放大，否则会糊
-- 包名 `cn.hanphone.blog.app`，与原生 `com.hanphone.blog` 独立，可共存；**debug 签名**，可直接安装/覆盖升级
+- 包名 `cn.hanphone.blog.app`，与原生 `com.hanphone.blog` 独立，可共存；**正式 release 用自管 release keystore 签名**（`~/.hanphone-keys/hanphone-release.jks` 或 CI Secret `ANDROID_RELEASE_KEYSTORE_B64`，缺 key 直接构建失败），debug 构建仍用 debug key、不能覆盖已装的正式包
 - CI 产物：`hanphone-blog-android-release`（三个架构 APK）+ `hanphone-blog-android-debug`
 
 ### Windows
@@ -210,7 +212,7 @@ tool/finalize_release.sh app-v1.1.4 --verify-only
 ```
 
 - tag 推送会跑全部平台（Linux/Windows amd64、Linux/Windows arm64、Android 三 ABI），`manifest` job 用 `--require-release` 校验 **12 个安装包齐全**，缺一个就失败；随后 `release` job 建 **draft** Release（不设 Latest）。
-- **Android APK 用固定签名**：`linux` job 构建前会把仓库 Secret `ANDROID_DEBUG_KEYSTORE_B64` 还原成 `~/.android/debug.keystore`。不还原的话每个 runner 都会新生成一份 debug key，**每发一版就换一次证书**，已经装过旧版的手机/平板升级时报「已安装了签名冲突的应用」。密钥就是本机 `~/.android/debug.keystore`（与原生 Android 端同一个），换机器后要重新把它写进 Secret，否则发布构建会直接失败（tag 构建里缺 Secret 是 error）。
+- **Android APK 用固定正式签名**：`linux` job 构建前从仓库 Secret `ANDROID_RELEASE_KEYSTORE_B64` 还原到 `$RUNNER_TEMP`，并注入 `HANPHONE_KEYSTORE` / `HANPHONE_KEYSTORE_PASSWORD` / `HANPHONE_KEY_ALIAS` / `HANPHONE_KEY_PASSWORD`（与原生 Android 端共用同一把 release keystore，证书 SHA-256 `a8b9fec9…3c37`）。缺 Secret 时 release 构建直接失败，不会退化成 debug key；旧 debug 证书（`0fa2ee10…`）仅作为旧版兼容保留在过渡期的 `assetlinks.json`。
 
 - 普通分支推送只做 CI，不发布；`workflow_dispatch` 不传 `tag` 也只做 CI。
 - 发布前会校验 tag 与 `pubspec.yaml` 版本一致、HEAD 就在 tag 上、远端 tag 存在。
@@ -279,7 +281,7 @@ Windows 用 `tool/register_scheme_windows.ps1` 写入 HKCU（zip 不含安装器
 经 `hanphone://oauth/callback` 回到 App 兑换（不读取浏览器 Cookie）。Linux 依赖 GApplication 单实例转发回跳命令行：
 runner 必须用 `G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_HANDLES_OPEN`，**不要**加 `G_APPLICATION_NON_UNIQUE`。
 
-> **Flutter 3.50 起 Material 组件移出 framework**：统一 `import 'package:material_ui/material_ui.dart';`，`package:flutter/material.dart` 已弃用。
+> **Flutter 3.50 起 Material / Cupertino 组件移出 framework**：Material 统一 `import 'package:material_ui/material_ui.dart';`，Cupertino 组件（如 `CupertinoPageTransitionsBuilder`）用 `package:cupertino_ui/cupertino_ui.dart`（pubspec 直接依赖）；`package:flutter/material.dart` 已弃用。
 >
 > 只依赖旧 Material 的第三方包由 `MaterialApp.router` 根部的 `MaterialUiCompatibilityBridge` 桥接（官方过渡工具，已标记 deprecated）。Markdown 用依赖 `material_ui` 的 **gpt_markdown**；不要换回 `flutter_markdown` / `flutter_markdown_plus`，两者的 `ThemeData` 不是同一类型。
 
@@ -294,7 +296,7 @@ lib/
                 auth / profile / notification / bookmark / message / friendlink / settings
                 admin（概览/访客/内容/分类/文件/个人/用户/聚合）
   ui/           共享组件（Markdown、骨架、空态、错误、图片、头像、液态玻璃）
-test/           纯 Dart 单测 + widget 测试（108 个，另有 1 个手动播放冒烟）
+test/           纯 Dart 单测 + widget 测试（148 个通过，另有 1 个手动播放冒烟默认跳过）
 linux/ windows/ macos/ android/ ios/
 ```
 
@@ -302,7 +304,7 @@ linux/ windows/ macos/ android/ ios/
 
 ## 接口约定（从 Android 端继承，改动前必读）
 
-- 登录/注册/改密的密码先 `md5(明文)`；后端校验 `bcrypt(md5)`。验证码 / 重置密码失败时后端可能仍返回 `flag=true`，必须同时校验 `code`。
+- 口令协议（2026-12 起）：登录/注册/改密同时发明文 `password` 与 `passwordMd5 = md5(明文)` 标记（后端新账号用 Argon2id，老账号 bcrypt(md5) 兼容并就地升级；详见 AGENTS.md「口令哈希」）。验证码 / 重置密码失败时后端可能仍返回 `flag=true`，必须同时校验 `code`。
 - 博客 REST 用 `Token` 头，聊天 REST 用 `Authorization: Bearer`。
 - 所有响应是 `{ flag, code, message, data }`；`flag=false` 直接展示 `message`。
 - 分页基准不统一：`/blogs` 用 `pagenum`（1 起始），`/types`、`/tags` 用 Spring `page`（0 起始），`/essays`、`/messages` 用 `page` + `pageSize`（1 起始）——统一走 `ApiPaging`。
@@ -314,7 +316,7 @@ linux/ windows/ macos/ android/ ios/
 - 多语言用 `lib/core/i18n/l10n.dart` 的 `context.tr('中文')` / `L10n.tr('中文')`；英文词表按模块放在 `translations_en_*.dart`，缺失自动回退中文。新增 UI 不要再直接写裸中文。
 - 主题默认值必须保持 `AppTheme` 原品牌色板；只有非默认主题色/风格/纯黑才走 `ColorScheme.fromSeed`。字体选择不打包 CJK 字体，未安装时回退 `AppTones.fontFallback`。
 - 管理中心：`AppConfig.fileBase` 没有结尾斜杠，`ApiClient` 统一补 `/`；否则 Dio 拼出 `https://hanphone.topfiles`，真机文件管理/上传报「无法连接服务器」。
-- 管理中心：博客更新必须回传全部 boolean 与完整 tags；新建不带 id；清空封面/简介传空字符串。随笔保存不读 `published/recommend`，新建后要单独调发布接口；修改不改发布状态。友链同时回传 `url` / `linkUrl`，更新省略 `applyText`。PersonInfo 可选字段传空串。重置密码先 md5。admin-file 过期 Token 返回 403，上传 Dio 必须同时处理 401/403。
+- 管理中心：博客更新必须回传全部 boolean 与完整 tags；新建不带 id；清空封面/简介传空字符串。随笔保存不读 `published/recommend`，新建后要单独调发布接口；修改不改发布状态。友链同时回传 `url` / `linkUrl`，更新省略 `applyText`。PersonInfo 可选字段传空串。重置密码按新口令协议发（明文 + `passwordMd5`）。admin-file 过期 Token 返回 403，上传 Dio 必须同时处理 401/403。
 
 ## 平台差异
 
@@ -346,7 +348,7 @@ MUSIC_SMOKE=1 flutter test test/manual/music_smoke_test.dart
 
 ## 相关文档
 
-- [多端计划与里程碑](../docs/flutter/PLAN.md)
+- [系统架构](../docs/architecture.md) / [关键决策](../docs/decisions.md) / [运维与发布](../docs/operations.md)
 - [Android 交接文档（接口与踩坑蓝本）](../android/HANDOVER.md)
 - [长期登录 / OAuth](../docs/auth/README.md)
 - [聊天协议](../docs/chat/android-protocol.md)

@@ -87,6 +87,12 @@ class AppSettings {
             if (!map.containsKey('themeMode')) {
               parsed = parsed.copyWith(themeMode: legacyMode);
             }
+            // 旧版默认 tabTransition=none 会随任意设置保存落盘；一次性迁移成新默认淡入，
+            // 之后用户再主动选「无」会连同标记一起落盘，不再改回。
+            if (json['tabTransitionMigrated'] != true &&
+                parsed.tabTransition == AppTabTransition.none) {
+              parsed = parsed.copyWith(tabTransition: AppTabTransition.fade);
+            }
             return parsed;
           })()
         : ThemePreferences(themeMode: legacyMode);
@@ -114,6 +120,7 @@ class AppSettings {
     'autoCheckUpdate': autoCheckUpdate,
     'backgroundPath': backgroundPath,
     'backgroundBlur': backgroundBlur,
+    'tabTransitionMigrated': true,
   };
 }
 

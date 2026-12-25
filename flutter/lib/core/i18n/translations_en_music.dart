@@ -27,8 +27,8 @@ const Map<String, String> enMusicTranslations = <String, String>{
   '榜单': 'Leaderboard',
   '对比': 'Compare',
   '名称归一': 'Normalize names',
-  '全部({count})': 'All ({count})',
-  '{label}({count})': '{label} ({count})',
+  '全部（{count}）': 'All ({count})',
+  '{label}（{count}）': '{label} ({count})',
   '暂时没有采集到数据': 'No data collected yet',
   '最后更新：{time} · 收录 {count} · 信源 {healthy}/{total} · 部分信源暂不可用':
       'Updated {time} · {count} items · {healthy}/{total} sources · '

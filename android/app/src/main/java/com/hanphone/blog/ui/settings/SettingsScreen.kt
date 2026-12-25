@@ -174,7 +174,6 @@ fun SettingsScreen(
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
                     SettingsSwitchRow(
                         title = "启动时检查更新",
-                        desc = "打开 App 时自动检查并提示新版本",
                         checked = autoCheck,
                         onCheckedChange = { scope.launch { context.setAutoCheckUpdate(it) } }
                     )
@@ -286,21 +285,17 @@ private fun SettingsRow(title: String, desc: String = "", onClick: () -> Unit) {
 @Composable
 private fun SettingsSwitchRow(
     title: String,
-    desc: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
     Row(
         Modifier.fillMaxWidth()
             .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(desc, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

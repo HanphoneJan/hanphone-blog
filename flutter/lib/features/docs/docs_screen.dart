@@ -229,7 +229,9 @@ class _DocsScreenState extends ConsumerState<DocsScreen> {
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: FilterChip(
-                      label: Text('${context.tr(option.$2)} ${option.$3}'),
+                      label: Text(
+                        '${context.tr(option.$2)}（${option.$3}）',
+                      ),
                       selected: _ext == option.$1,
                       onSelected: (_) => setState(() => _ext = option.$1),
                     ),

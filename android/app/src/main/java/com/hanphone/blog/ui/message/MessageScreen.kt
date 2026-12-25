@@ -42,6 +42,7 @@ import com.hanphone.blog.data.model.Message
 import com.hanphone.blog.ui.components.rememberToast
 import com.hanphone.blog.ui.components.PullRefresh
 import com.hanphone.blog.ui.components.AppBackBar
+import com.hanphone.blog.ui.components.AdminBadge
 import com.hanphone.blog.ui.components.Avatar
 import com.hanphone.blog.ui.components.CommentInputBar
 import com.hanphone.blog.ui.components.EmptyBox
@@ -157,13 +158,7 @@ private fun MessageRow(message: Message, onReply: () -> Unit) {
                     )
                 }
                 if (message.adminMessage) {
-                    Surface(
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    ) {
-                        Text("站长", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp))
-                    }
+                    AdminBadge()
                 }
                 Spacer(Modifier.weight(1f))
                 Text(formatDateTime(message.createTime), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)

@@ -197,13 +197,6 @@ fun ProfileScreen(
                     contentScale = ContentScale.Crop
                 )
                 Text("云林有风", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp))
-                Text("Hanphone 的个人博客 · 记录与分享", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    "登录后可聊天、点赞、评论",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp)
-                )
                 Button(onClick = onLogin, modifier = Modifier.padding(top = 14.dp)) { Text("登录") }
             }
         }
@@ -242,19 +235,19 @@ fun ProfileScreen(
                 MoreRow(
                     Icons.Outlined.Notifications,
                     "通知",
-                    if (unreadNotifications > 0) "$unreadNotifications 条未读" else "评论与回复提醒",
+                    if (unreadNotifications > 0) "$unreadNotifications 条未读" else null,
                     onOpenNotifications
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
-                MoreRow(Icons.Outlined.BookmarkBorder, "我的收藏", "博客 · 随笔 · 文档", onOpenBookmarks)
+                MoreRow(Icons.Outlined.BookmarkBorder, "我的收藏", null, onOpenBookmarks)
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
-                MoreRow(Icons.Outlined.Share, "友链", "小伙伴的博客", onOpenFriendLinks)
+                MoreRow(Icons.Outlined.Share, "友链", null, onOpenFriendLinks)
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
-                MoreRow(Icons.Outlined.AutoStories, "技术文档", "笔记 · 算法训练") {
+                MoreRow(Icons.Outlined.AutoStories, "技术文档", null) {
                     uriHandler.openUri(DOCS_SITE_URL)
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
-                MoreRow(Icons.Outlined.Settings, "设置", "账号与偏好", onOpenSettings)
+                MoreRow(Icons.Outlined.Settings, "设置", null, onOpenSettings)
             }
         }
 
@@ -266,7 +259,7 @@ fun ProfileScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
-                MoreRow(Icons.Outlined.AdminPanelSettings, "管理中心", "内容 · 站点 · 文件", onOpenAdmin)
+                MoreRow(Icons.Outlined.AdminPanelSettings, "管理中心", null, onOpenAdmin)
             }
         }
         } // Column
@@ -290,14 +283,16 @@ fun ProfileScreen(
 }
 
 @Composable
-private fun MoreRow(icon: ImageVector, title: String, desc: String, onClick: () -> Unit) {
+private fun MoreRow(icon: ImageVector, title: String, desc: String?, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp).weight(1f))
-        Text(desc, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+        if (!desc.isNullOrBlank()) {
+            Text(desc, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+        }
         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(start = 4.dp))
     }
 }

@@ -662,11 +662,13 @@ class _ArticleMetaRow extends StatelessWidget {
           ),
           const SizedBox(width: 8),
         ],
-        Text(
-          '·',
-          style: theme.textTheme.labelSmall?.copyWith(color: scheme.outline),
-        ),
-        const SizedBox(width: 8),
+        if ((blog.type != null) || (author != null && author.isNotEmpty)) ...<Widget>[
+          Text(
+            '·',
+            style: theme.textTheme.labelSmall?.copyWith(color: scheme.outline),
+          ),
+          const SizedBox(width: 8),
+        ],
         Text(
           formatDate(blog.createTime),
           style: theme.textTheme.labelSmall?.copyWith(
@@ -721,22 +723,7 @@ class _CommentTile extends StatelessWidget {
                     ),
                     if (comment.adminComment) ...<Widget>[
                       const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: scheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          context.tr('博主'),
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: scheme.onPrimaryContainer,
-                          ),
-                        ),
-                      ),
+                      const AuthorBadge(),
                     ],
                     const Spacer(),
                     Text(
@@ -779,7 +766,7 @@ class _RelatedTile extends StatelessWidget {
     final meta = <String>[
       if (blog.type != null && blog.type!.name.isNotEmpty) blog.type!.name,
       if (formatDate(blog.createTime).isNotEmpty) formatDate(blog.createTime),
-      if (blog.views > 0) context.tr('{count} 阅读', {'count': blog.views}),
+      if (blog.views > 0) context.tr('{count} 次阅读', {'count': blog.views}),
     ].join(' · ');
     final cover = blog.firstPicture?.trim();
 

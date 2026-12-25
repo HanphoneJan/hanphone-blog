@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 /// 主题色生成风格。默认 [vivid] 且不改色时仍使用品牌固定色板。
 enum AppColorStyle { vivid, tinted, soft, monochrome }
 
-/// 底部 Tab 切换动画。
+/// 底部 Tab 切换动画。默认淡入，与原生 NavHost 的 200ms/150ms 交叉淡化一致。
 enum AppTabTransition { none, fade, slide }
 
 /// 页面 push 转场。
@@ -27,9 +27,10 @@ extension AppTabTransitionValue on AppTabTransition {
   String get value => name;
 
   static AppTabTransition from(Object? value) => switch (value) {
-    'fade' => AppTabTransition.fade,
+    'none' => AppTabTransition.none,
     'slide' => AppTabTransition.slide,
-    _ => AppTabTransition.none,
+    // 旧配置没有该字段时跟随新默认（淡入）
+    _ => AppTabTransition.fade,
   };
 }
 
@@ -61,7 +62,7 @@ class ThemePreferences {
     this.accent,
     this.colorStyle = AppColorStyle.vivid,
     this.pureBlack = false,
-    this.tabTransition = AppTabTransition.none,
+    this.tabTransition = AppTabTransition.fade,
     this.pageTransition = AppPageTransition.system,
     this.reduceMotion = false,
     this.liquidGlass = AppLiquidGlass.none,
@@ -96,7 +97,7 @@ class ThemePreferences {
       accent == null &&
       colorStyle == AppColorStyle.vivid &&
       !pureBlack &&
-      tabTransition == AppTabTransition.none &&
+      tabTransition == AppTabTransition.fade &&
       pageTransition == AppPageTransition.system &&
       !reduceMotion &&
       liquidGlass == AppLiquidGlass.none &&

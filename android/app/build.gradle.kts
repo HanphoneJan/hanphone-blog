@@ -44,8 +44,8 @@ android {
         applicationId = "com.hanphone.blog"
         minSdk = 26
         targetSdk = 37
-        versionCode = 47
-        versionName = "1.5.2"
+        versionCode = 48
+        versionName = "1.5.3"
         // 是否放置了 Firebase 配置（android/app/google-services.json）；缺失时 FCM 自动禁用
         buildConfigField("boolean", "FCM_CONFIGURED", file("google-services.json").exists().toString())
     }

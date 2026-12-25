@@ -154,6 +154,23 @@ private fun AvatarPlaceholder(
     }
 }
 
+/** 博主徽章：文章评论、随笔评论、留言板共用（统一「博主」胶囊） */
+@Composable
+fun AdminBadge(modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(4.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+    ) {
+        Text(
+            "博主",
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+        )
+    }
+}
+
 /** 区块标题 */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {

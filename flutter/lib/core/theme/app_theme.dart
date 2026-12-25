@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
@@ -320,7 +321,18 @@ abstract final class AppTheme {
 
   static PageTransitionsTheme _pageTransitions(AppPageTransition transition) {
     if (transition == AppPageTransition.system) {
-      return const PageTransitionsTheme();
+      // 跟随系统：Android / 桌面用与原生 NavHost 一致的 200ms/150ms 纯淡入淡出；
+      // iOS / macOS 保留 Cupertino 侧滑返回。
+      return const PageTransitionsTheme(
+        builders: <TargetPlatform, PageTransitionsBuilder>{
+          TargetPlatform.android: _FadePageTransitionsBuilder(),
+          TargetPlatform.fuchsia: _FadePageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.windows: _FadePageTransitionsBuilder(),
+          TargetPlatform.linux: _FadePageTransitionsBuilder(),
+        },
+      );
     }
     final builder = transition == AppPageTransition.fade
         ? const _FadePageTransitionsBuilder()
@@ -333,8 +345,26 @@ abstract final class AppTheme {
   }
 }
 
+/// 旧页面随新页面入场淡出：secondaryAnimation 0→1 时透明度 1→0，
+/// 在前 75% 时长内完成（与原生 fadeOut 150ms / fadeIn 200ms 对齐）。
+Animation<double> _outgoingOpacity(Animation<double> secondaryAnimation) {
+  return ReverseAnimation(
+    CurvedAnimation(
+      parent: secondaryAnimation,
+      curve: const Interval(0, 0.75, curve: Curves.easeOut),
+    ),
+  );
+}
+
+/// 与原生 `AppNav.kt` 对齐：入场 200ms、退场 150ms，只做淡入淡出。
 class _FadePageTransitionsBuilder extends PageTransitionsBuilder {
   const _FadePageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 200);
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 150);
 
   @override
   Widget buildTransitions<T>(
@@ -348,13 +378,22 @@ class _FadePageTransitionsBuilder extends PageTransitionsBuilder {
     if (reduce) return child;
     return FadeTransition(
       opacity: CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
-      child: child,
+      child: FadeTransition(
+        opacity: _outgoingOpacity(secondaryAnimation),
+        child: child,
+      ),
     );
   }
 }
 
 class _SlidePageTransitionsBuilder extends PageTransitionsBuilder {
   const _SlidePageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 200);
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 150);
 
   @override
   Widget buildTransitions<T>(
@@ -375,7 +414,13 @@ class _SlidePageTransitionsBuilder extends PageTransitionsBuilder {
         begin: const Offset(0.06, 0),
         end: Offset.zero,
       ).animate(curved),
-      child: FadeTransition(opacity: curved, child: child),
+      child: FadeTransition(
+        opacity: curved,
+        child: FadeTransition(
+          opacity: _outgoingOpacity(secondaryAnimation),
+          child: child,
+        ),
+      ),
     );
   }
 }
