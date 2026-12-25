@@ -65,5 +65,5 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ## 版本
 
-当前 `versionName 1.5.3` / `versionCode 48`（2026-12-25 发布，私信语音/视频通话、统一会话列表、文案与徽章统一）：https://github.com/HanphoneJan/hanphone-blog/releases/tag/v1.5.3
+当前 `versionName 1.5.4` / `versionCode 49`（2026-12-26 发布，公共聊天室改为会话列表首项随列表滚动、修复吸顶问题；调试包使用 `.debug` 包名与正式包并存）：https://github.com/HanphoneJan/hanphone-blog/releases/tag/v1.5.4
 版本号与新 Release 等用户明确指定后再升，不要自行递增。

@@ -44,8 +44,8 @@ android {
         applicationId = "com.hanphone.blog"
         minSdk = 26
         targetSdk = 37
-        versionCode = 48
-        versionName = "1.5.3"
+        versionCode = 49
+        versionName = "1.5.4"
     }
 
     buildFeatures {
