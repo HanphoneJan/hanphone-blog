@@ -46,8 +46,6 @@ android {
         targetSdk = 37
         versionCode = 48
         versionName = "1.5.3"
-        // 是否放置了 Firebase 配置（android/app/google-services.json）；缺失时 FCM 自动禁用
-        buildConfigField("boolean", "FCM_CONFIGURED", file("google-services.json").exists().toString())
     }
 
     buildFeatures {
@@ -68,12 +66,19 @@ android {
 
     buildTypes {
         debug {
+            // 调试包独立包名：与正式包 com.hanphone.blog 并存，互不覆盖
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            // debug 变体不写入 google-services.json 所属的正式包名，FCM 自动禁用
+            buildConfigField("boolean", "FCM_CONFIGURED", "false")
             buildConfigField("String", "API_BASE_URL", "\"https://hanphone.cn/api/\"")
             // 局域网真机联调可改成： http://<电脑IP>:8090/api/ （需在 debug manifest 开明文流量）
         }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // 是否放置了 Firebase 配置（android/app/google-services.json）；缺失时 FCM 自动禁用
+            buildConfigField("boolean", "FCM_CONFIGURED", file("google-services.json").exists().toString())
             buildConfigField("String", "API_BASE_URL", "\"https://hanphone.cn/api/\"")
             signingConfig = releaseKeystore?.let { signingConfigs.getByName("release") }
         }
@@ -83,6 +88,12 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+// debug 变体用 .debug 包名，google-services.json 只登记了正式包名 com.hanphone.blog：
+// 跳过 debug 的 google-services 资源生成（FCM 在 debug 自动禁用，release 不受影响）。
+tasks.matching { it.name == "processDebugGoogleServices" }.configureEach {
+    enabled = false
 }
 
 // KGP 2.2+ 起 kotlinOptions 已废弃，改用 compilerOptions（AGP 的 kotlinOptions 块会告警）

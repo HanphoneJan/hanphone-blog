@@ -59,6 +59,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // 调试包独立包名：与正式包 cn.hanphone.blog.app 并存，互不覆盖
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
             signingConfig = releaseKeystore?.let { signingConfigs.getByName("release") }
         }

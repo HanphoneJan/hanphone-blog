@@ -44,14 +44,14 @@ app/src/main/java/com/hanphone/blog/
 
 ```bash
 cd android
-./gradlew :app:assembleDebug            # debug APK
+./gradlew :app:assembleDebug            # debug APK（com.hanphone.blog.debug，与正式包并存）
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ./gradlew :app:testDebugUnitTest        # JVM 单测（43 例）
 ./gradlew :app:assembleRelease          # release（自管 release keystore 签名；缺 ~/.hanphone-keys/ 直接失败，绝不用 debug key）
 ```
 
-> debug APK 用 debug key 签名，不能覆盖手机上已安装的正式签名版本；本地要保留数据覆盖安装请用 `assembleRelease`（本机 `~/.hanphone-keys/hanphone-release.jks` 或环境变量 `HANPHONE_KEYSTORE`，CI 用 Secret `ANDROID_RELEASE_KEYSTORE_B64`）。
+> debug 包使用 `.debug` 后缀与 debug key，可与手机上已装的正式签名版本并存，不需要卸载正式包；要验证正式包覆盖升级/应用内更新再用 `assembleRelease`（本机 `~/.hanphone-keys/hanphone-release.jks` 或环境变量 `HANPHONE_KEYSTORE`，CI 用 Secret `ANDROID_RELEASE_KEYSTORE_B64`）。debug 包不配置 FCM、不参与 App Links 校验（OAuth 走浏览器中转页回 `hanphone://`）。
 
 > 本机依赖仓库与 Gradle 发行版一般可直连；若发行版下载 307 到 `github.com` 失败，再给本次构建注入
 > `127.0.0.1:10808` 代理（`GRADLE_OPTS` 里配 http/https proxy，代理没启动时反而会让解析失败）。

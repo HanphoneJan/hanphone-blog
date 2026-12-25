@@ -43,15 +43,15 @@
 cd android && ./gradlew :app:assembleRelease
 adb install -r app/build/outputs/apk/release/app-release.apk
 
-# Flutter（正式签名；--build-number 需高于手机已装版本）
-cd flutter && flutter build apk --release
-adb install -r build/app/outputs/flutter-apk/app-release.apk
+# Flutter 验证正式覆盖升级：用同 ABI split 包（versionCode = ABI 编码×1000 + buildNumber，armv8 为 2000+23）
+cd flutter && bash tool/package_android.sh
+adb install -r build/package/hanphone-blog_<版本>_android-armv8.apk
 
-# 只做调试且手机未装正式签名包时
+# 只做调试（.debug 包名，与正式包并存，不用卸载正式包）
 ./gradlew :app:assembleDebug
 flutter build apk --debug
 ```
-> 正式签名包与 debug 签名包签名不同，不能互相覆盖；覆盖正式包要么用同签名 release，要么卸载重装（会清本地数据）。
+> 调试包已使用 `.debug` 后缀（`com.hanphone.blog.debug` / `cn.hanphone.blog.app.debug`），应用名「云林有风 Debug」，使用 debug key 签名；不要用抬高 build number 的调试包去覆盖正式包。原生 debug 跳过 google-services（无 FCM 推送），debug 不参与 App Links 校验（OAuth 走浏览器中转页）。
 
 ## 3. 密钥与安全操作
 
@@ -73,7 +73,7 @@ flutter build apk --debug
 | App 更新提示异常 | 检查 Release 资产命名/校验和清单、`releases/latest` 是否被 Flutter Release 抢占、版本号与 `AppConfig.version` 是否同步 |
 | 图片加载慢/发糊/列表卡 | 列表是否只加载缩略图；Flutter 图片是否走 `CachedNetworkImage` 且按显示宽度×DPR 解码；Android 是否走 Coil `ImageCaches` |
 | 首页动画/转场卡顿 | Flutter 页面转场应为 200/150ms、Tab 默认交叉淡化；不要启用每图转圈/全尺寸解码；液态玻璃仅用于导航栏/侧栏 |
-| 手机端只能装回旧版/签名冲突 | 检查手机已装包的签名；release 包必须用当前 release keystore，debug 包不能覆盖 |
+| 手机端只能装回旧版/签名冲突 | 检查手机已装包的签名；正式包必须用当前 release keystore；日常调试请装 `.debug` 包（与正式包并存），不要用抬高 versionCode 的包覆盖正式包 |
 
 ## 5. 周期性维护
 

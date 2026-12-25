@@ -25,7 +25,7 @@ cd server && mvn test              # Java unit tests
 cd server && mvn clean package -DskipTests  # Build JAR
 
 # === Android (android/) ===
-cd android && ./gradlew :app:assembleDebug       # debug APK
+cd android && ./gradlew :app:assembleDebug       # debug APK（.debug 包名，与正式包并存）
 cd android && ./gradlew :app:testDebugUnitTest   # JVM 单测（43 例）
 cd android && ./gradlew :app:assembleRelease     # release APK（正式 keystore，缺 key 直接失败）
 
@@ -34,7 +34,7 @@ cd flutter && flutter run -d linux               # 桌面调试（Flutter 3.50.1
 cd flutter && flutter analyze && flutter test
 cd flutter && flutter build linux --release
 cd flutter && flutter build apk --release        # Android 发布包（正式 keystore 签名，缺 key 失败）
-cd flutter && flutter build apk --debug          # CI/快速验证
+cd flutter && flutter build apk --debug          # debug APK（.debug 包名，与正式包并存）
 
 # === Sub-apps ===
 pnpm build:gomoku                  # Build gomoku game (Uni-app → web/public/games/gomoku/)
@@ -126,6 +126,7 @@ node web/scripts/music-archive.mjs --max-tracks 250     # 手动跑一轮（cron
 - **动效口径（2026-12-25）**：页面 push/pop 统一 **200ms 淡入 / 150ms 淡出**（`flutter/lib/core/theme/app_theme.dart`；Android / 桌面「跟随系统」用自定义 fade，iOS/macOS 保留 Cupertino 转场，iOS 依赖 `cupertino_ui`）；禁止回退到 Flutter 默认 450ms 的 FadeForwards 横向滑动。底部 Tab 默认 `AppTabTransition.fade`：自定义 `StatefulShellRoute` 容器（`BranchTransitionContainer`）保留各分支 Navigator 状态并做旧页 150ms 淡出 + 新页 200ms 淡入；旧设置保存过 `none` 的由 `AppSettings` 一次性迁移（`tabTransitionMigrated`），用户之后仍可手动选「无」。首页筛选面板展开/收起 200/150ms + 淡入；主题切换 120ms。
 - **骨架屏 / 图片（2026-12-25）**：Flutter 骨架块全部走 `SkeletonBox`，由根部 `SkeletonPulseScope` 单一控制器驱动 1200ms 呼吸（不要每块各开 Ticker，`SkeletonBox` 自动登记/停表）；网络图片统一 `CachedNetworkImage`（`RemoteImage` / `Avatar`），按显示宽度 × DPR 设 `memCacheWidth` / `maxWidthDiskCache`，180ms 淡入、占位静态块（不要逐图转圈）。Android 对应 Coil `ImageCaches`（内存 + 分功能磁盘缓存）+ `crossfade(180)`、`Skeleton.kt` 扫光。
 - **副文字 / 徽章口径（2026-12-25）**：入口行（友链 / 技术文档 / 设置 / 管理中心 / 我的收藏）不加描述副标题；「我的 → 通知」仅在有未读时显示「N 条未读」。管理员徽章统一「博主」胶囊（Flutter `AuthorBadge`、Android `AdminBadge`），不要再写「站长」或纯文本「【博主】」。用户可见文案禁止出现 ISR / admin-file / 重新构建部署等内部术语。
+- **调试包与正式包并存（2026-12）**：Android 原生与 Flutter 的 debug buildType 都设 `applicationIdSuffix = ".debug"` + `versionNameSuffix = "-debug"`，应用名「云林有风 Debug」；包名分别为 `com.hanphone.blog.debug` / `cn.hanphone.blog.app.debug`，debug key 签名，与正式包同机共存、互不覆盖。**禁止再用 `--build-number=9999/10000` 这类手法抬高调试包 `versionCode` 去覆盖正式包**（会导致后续官方更新被判降级）。原生 debug 跳过 google-services（`FCM_CONFIGURED=false`，无推送），release 仍用 `google-services.json`；debug 不参与 App Links 校验（OAuth 走 https 中转页回 `hanphone://`，与正式包同注册 scheme，同机可能弹选择）。
 - **图标以线性为主**：`Icons.Outlined.X` / `Icons.x_outlined`。三类保留实心：≤16dp 的小图标、点赞/收藏与 `*Border` 配对的「已选中」态、播放控制（`PlayArrow`/`Pause`/`Skip*`/`Shuffle`/`Repeat`）。底部导航未选中线性、选中实心（Android `MainTab.iconSelected`、Flutter `_NavItem.selectedIcon`）。注意 Material 的 outlined 并不都是线稿：`Bookmark` / `MenuBook` 仍是实心，收藏用 `BookmarkBorder`、文档用 `AutoStories`。
 - **下拉刷新只跟随手势**：`ui/components/PullRefresh.kt` 里有手势闸门，VM 把 `refreshing` 别名成 `loading` 也不会进页面就转圈；首次加载走 `refresh(fromPull = false)` 或 `load()`，别再在 `init` 里调 `refresh()`（那是 `PullRefreshHost` 的下拉接口）。
 
@@ -154,7 +155,7 @@ node web/scripts/music-archive.mjs --max-tracks 250     # 手动跑一轮（cron
 - 聊天 token：access 只有 30 分钟。原生 `ChatSocket` / Flutter `ChatSocket` 都必须在首次连接和每次重连前检查过期并先 `/auth/refresh` 再 `authenticate`；否则服务端会回 `jwt expired` / `认证失败，无效的令牌`，用户看到的就像「消息页令牌过期」。
 - **消息页统一会话列表（2026-12）**：Android `ChatScreen.kt` 与 Flutter `chat_screen.dart` 去掉「聊天室 / 私信」双 Tab 以及顶部公告、连接状态栏；消息页展示统一会话列表：**公共聊天室固定置顶**（普通用户下方是寒枫（博主），管理员下方是用户会话列表）。点会话按微信/QQ 做法 push 到 Shell/主 Tab 之外的独立会话页（Flutter `/chat/public`、`/chat/:userId`，Android `chat/public`、`chat/user/{userId}`），天然不显示应用 Tab 栏，返回 pop 回列表；私信头部只有一个通话按钮，点击从底部弹层选择语音/视频通话；未登录显示登录门禁。公共聊天室未读按账号在本地记录最后阅读消息 id（Android `chat_public_read_<uid>.json`、Flutter `chat.public.read.v1.<uid>`），服务端没有公共房间已读接口；底部消息红点同时计入公共群未读。
 - **Flutter 字体对齐原生（2026-12）**：未自定义字体时 Android 上 Flutter 必须用系统 `sans-serif`（真机上是 MiSans 等系统字体），不要沿用 Material 默认 `Roboto` + `AppTones.fontFallback` 的 Noto CJK 回退，否则中文 Glyph 与原生不一致，且 Noto CJK 缺 w500/w600 会合成粗体导致部分文字莫名加粗；用户自选字体时仍保留 fallback。
-- **Flutter 1:1 通话（2026-12）**：`flutter_webrtc` 必须声明 `ACCESS_NETWORK_STATE`（`flutter/android/app/src/main/AndroidManifest.xml`）；缺失时原生 WebRTC 的 `NetworkMonitor` 在接听/建连时抛 `SecurityException`，JNI 侧触发 `vng.cc / jvm.cc Check failed`，表现为两端同时 SIGABRT（`libjingle_peerconnection_so.so`, network_thread）。Melos/Flutter 桌面端无通话入口（`CallController.supported` 仅 Android/iOS）；WebRender 调试包若需覆盖已装正式版，可用发布证书重签 debug APK（仅本地调试，不能分发）。`flutter/lib/features/call/call_overlay.dart` 挂在 `MaterialApp.builder` 根节点，**必须**用 `DefaultTextStyle`（白色、`TextDecoration.none`）包裹，否则文字落入 Flutter fallback 样式出现黄色下划线；覆盖层底色用不透明 `0xFF0B0B0C`，半透明会透出底下聊天记录像「莫名其妙的小字」。
+- **Flutter 1:1 通话（2026-12）**：`flutter_webrtc` 必须声明 `ACCESS_NETWORK_STATE`（`flutter/android/app/src/main/AndroidManifest.xml`）；缺失时原生 WebRTC 的 `NetworkMonitor` 在接听/建连时抛 `SecurityException`，JNI 侧触发 `vng.cc / jvm.cc Check failed`，表现为两端同时 SIGABRT（`libjingle_peerconnection_so.so`, network_thread）。Melos/Flutter 桌面端无通话入口（`CallController.supported` 仅 Android/iOS）；调试用 `.debug` 包名已可与正式版并存，不需要用发布证书重签 debug APK（也不要在调试机装抬高 versionCode 的包）。`flutter/lib/features/call/call_overlay.dart` 挂在 `MaterialApp.builder` 根节点，**必须**用 `DefaultTextStyle`（白色、`TextDecoration.none`）包裹，否则文字落入 Flutter fallback 样式出现黄色下划线；覆盖层底色用不透明 `0xFF0B0B0C`，半透明会透出底下聊天记录像「莫名其妙的小字」。
 - **chat-server 鉴权稳定性（2026-12）**：`blogApiClient.ts` 调 blog 必须带 5s 超时，`getUserById` 并发请求单飞（同一 userId 共用一次 fetch），失败结果只缓存 3s；`ecosystem.config.cjs` 的 `max_memory_restart` 调为 `512M`。此前 blog API 抖动时鉴权热路径并发打爆（实测 `/rtc/ice` 触发 1900+ 次 `/api/user/1000` 请求，内存冲过 300M 被 PM2 杀，正在进行的通话直接中断）。
 - **多语言 / 主题（M9，2026-12）**：`flutter/lib/core/i18n/l10n.dart` 用中文原文作 key（`context.tr('中文')`，非 widget 层 `L10n.tr`），英文词表 `translations_en_*.dart`；缺失自动回退中文，新增 UI 不要裸写中文。中文 key 是全局唯一的，同一个词在不同语义下要用不同原文（如设备「下线」与后台「取消发布」），否则英文会被其中一处覆盖。`app.dart` 的 `L10nScope` 让 `context.tr` 建立依赖，切换语言时整棵页面树（含后台缓存的 Tab）即时重建；只改静态 `L10n.configure` 会让已构建页面停留在旧语言。主题设置收在 `AppSettings.theme`（`ThemePreferences`）：默认值必须保持原 light/dark 品牌色板，只有非默认 accent 或 style 才走 `ColorScheme.fromSeed`；`pureBlack` 只覆盖深色 surface，不影响浅色。字体不打包 CJK，`FontCatalog` 桌面枚举 + 手填 family；液态玻璃是 `BackdropFilter` 近似，只用在导航栏/侧栏，不铺列表。
 - **缓存分组（2026-12）**：`DiskCache` 文件名带 `CacheGroups` 前缀（`home-<sha1>.json`），数据管理页按 `CacheGroup` 统计/清理；新增缓存 key 必须能被 `flutter/lib/core/cache/cache_group.dart` 的 `CacheGroups.of` 归类，否则会落到「其他缓存」。旧版纯 sha1 文件名仍可读取，写入后自动迁移。

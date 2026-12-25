@@ -141,7 +141,7 @@ bash tool/package_android.sh
 - 真机绝大多数用 `android-armv8.apk`（约 37.5MB，ABI 是 arm64-v8a）；老设备用 `armv7`；模拟器/少数 x86 设备用 `amd64`
 - 通用 APK（约 170MB，2026-12 实测）只用于本地调试，不放进 Release
 - Android 12+ 启动画面用 `values-v31/styles.xml` 的 `windowSplashScreenAnimatedIcon`，图标是 `drawable-nodpi/splash_icon.png`（1024 原图），不要用 108dp adaptive icon 放大，否则会糊
-- 包名 `cn.hanphone.blog.app`，与原生 `com.hanphone.blog` 独立，可共存；**正式 release 用自管 release keystore 签名**（`~/.hanphone-keys/hanphone-release.jks` 或 CI Secret `ANDROID_RELEASE_KEYSTORE_B64`，缺 key 直接构建失败），debug 构建仍用 debug key、不能覆盖已装的正式包
+- 包名 `cn.hanphone.blog.app`，与原生 `com.hanphone.blog` 独立，可共存；**正式 release 用自管 release keystore 签名**（`~/.hanphone-keys/hanphone-release.jks` 或 CI Secret `ANDROID_RELEASE_KEYSTORE_B64`，缺 key 直接构建失败）。debug 构建使用 `.debug` 后缀（`cn.hanphone.blog.app.debug`，应用名「云林有风 Debug」），debug key 签名，可与正式包同机并存；不要再用抬高 build number 去覆盖正式包
 - CI 产物：`hanphone-blog-android-release`（三个架构 APK）+ `hanphone-blog-android-debug`
 
 ### Windows
