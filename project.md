@@ -17,7 +17,7 @@
 | --- | --- | --- | --- |
 | Web 主站 + 后台 | `web/` | Next.js 15 + React 18 + TypeScript + Tailwind CSS 4 | 线上运行 |
 | Android 原生 | `android/` | Kotlin 2.4 + Jetpack Compose (M3) + Hilt + Retrofit/Moshi | 主力移动端，v1.5.4 / 49 |
-| Flutter 多端 | `flutter/` | Flutter 3.50 + Riverpod 3 + go_router + material_ui | v1.3.0+23，Linux / Android / Windows 已出包 |
+| Flutter 多端 | `flutter/` | Flutter 3.50 + Riverpod 3 + go_router + material_ui | v1.3.1+24，Linux / Android / Windows 已出包 |
 | 聊天 Web | `apps/chat-client/` | React 18 + Vite + shadcn/ui + socket.io-client | `/chat/` 托管 |
 | 照片墙 | `apps/photo-wall/`、`photo-wall-server/` | Vue 3 + Element Plus + Pinia；Express + PostgreSQL | nginx `/atlas/` 托管 |
 | 五子棋 | `apps/gomoku/` | Uni-app 3 + Vue 3 | 构建到 `web/public/games/gomoku/` |
@@ -77,7 +77,7 @@ Flutter 端代码覆盖 Linux / Windows / macOS / Android / iOS；macOS / iOS �
 ## 版本与状态
 
 - Android 原生：`v1.5.4`（versionCode 49，见 `android/app/build.gradle.kts`）。
-- Flutter：`1.3.0+23`（`flutter/pubspec.yaml`），运行期版本常量 `flutter/lib/core/config.dart`。
+- Flutter：`1.3.1+24`（`flutter/pubspec.yaml`），运行期版本常量 `flutter/lib/core/config.dart`。
 - Web / 服务端无独立版本号，以 `main` 分支与 CI 为准。
 - 最近一轮同步（2026-12-25）：两端动效对齐（页面 200/150ms、Tab 默认交叉淡化）、Flutter 骨架共享呼吸与 `CachedNetworkImage`、冗余文案/徽章统一，详见 `docs/decisions.md` 与 `docs/releases/`。
 
