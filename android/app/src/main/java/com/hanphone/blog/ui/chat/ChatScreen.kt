@@ -87,7 +87,7 @@ import kotlinx.coroutines.flow.drop
 import com.hanphone.blog.ui.components.rememberToast
 
 /**
- * 消息页（Hub）：统一会话列表（公共聊天室置顶 + 私信）。
+ * 消息页（Hub）：统一会话列表（公共聊天室排第一项 + 私信）。
  * 点击会话进入独立导航页面（与微信/QQ 一致，聊天页不显示应用底部 Tab）。
  */
 @Composable
@@ -617,7 +617,7 @@ private fun AdminThreadContent(
     }
 }
 
-/** 统一会话列表：公共聊天室固定置顶，下面是私信会话 */
+/** 统一会话列表：公共聊天室排在列表第一项（随列表滚动，不吸顶），下面是私信会话 */
 @Composable
 private fun ConversationList(
     adminProfile: ChatUser?,
@@ -639,34 +639,41 @@ private fun ConversationList(
     // ===== 普通用户：公共聊天室 + 博主私信 =====
     if (userType != "1") {
         val adminIsOnline = adminOnline ?: (adminProfile?.isOnline == true)
-        Column(Modifier.fillMaxSize()) {
-            ConversationRow(
-                title = "公共聊天室",
-                subtitle = "在线 $onlineCount 人",
-                unread = publicUnread,
-                leading = { PublicGroupAvatar() },
-                onClick = onOpenPublic
-            )
-            ConversationDivider()
-            ConversationRow(
-                title = "寒枫（博主）",
-                subtitle = if (adminIsOnline) "在线" else "离线",
-                subtitleHighlighted = adminIsOnline,
-                unread = adminUnread[1000L] ?: 0,
-                leading = {
-                    UserAvatar(
-                        avatar = adminProfile?.avatar,
-                        name = "寒枫（博主）",
-                        online = adminIsOnline
-                    )
-                },
-                onClick = onOpenAdmin
-            )
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 6.dp)
+        ) {
+            item(key = "public_room") {
+                ConversationRow(
+                    title = "公共聊天室",
+                    subtitle = "在线 $onlineCount 人",
+                    unread = publicUnread,
+                    leading = { PublicGroupAvatar() },
+                    onClick = onOpenPublic
+                )
+                ConversationDivider()
+            }
+            item(key = "admin_conversation") {
+                ConversationRow(
+                    title = "寒枫（博主）",
+                    subtitle = if (adminIsOnline) "在线" else "离线",
+                    subtitleHighlighted = adminIsOnline,
+                    unread = adminUnread[1000L] ?: 0,
+                    leading = {
+                        UserAvatar(
+                            avatar = adminProfile?.avatar,
+                            name = "寒枫（博主）",
+                            online = adminIsOnline
+                        )
+                    },
+                    onClick = onOpenAdmin
+                )
+            }
         }
         return
     }
 
-    // ===== 管理员：公共聊天室置顶 + 全部用户列表 =====
+    // ===== 管理员：公共聊天室排第一项 + 全部用户列表 =====
     // 冷启动秒显：单例为空时读磁盘（不污染 REST 节流时间）
     LaunchedEffect(Unit) {
         if (ChatSocket.adminUsers.value.isEmpty()) {
@@ -703,47 +710,51 @@ private fun ConversationList(
         map.values.toList().sortedByDescending { it.isOnline }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        ConversationRow(
-            title = "公共聊天室",
-            subtitle = "在线 $onlineCount 人",
-            unread = publicUnread,
-            leading = { PublicGroupAvatar() },
-            onClick = onOpenPublic
-        )
-        ConversationDivider()
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 6.dp)
+    ) {
+        item(key = "public_room") {
+            ConversationRow(
+                title = "公共聊天室",
+                subtitle = "在线 $onlineCount 人",
+                unread = publicUnread,
+                leading = { PublicGroupAvatar() },
+                onClick = onOpenPublic
+            )
+            ConversationDivider()
+        }
         when {
             adminUsers.isEmpty() && loading ->
-                RowListSkeleton(Modifier.padding(top = 8.dp), count = 8)
+                item(key = "skeleton") {
+                    RowListSkeleton(Modifier.padding(top = 8.dp), count = 8)
+                }
             merged.isEmpty() ->
-                Box(
-                    Modifier.fillMaxWidth().weight(1f),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        "还没有用户发来私信",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.outline
-                    )
+                item(key = "empty") {
+                    Box(
+                        Modifier.fillMaxWidth().padding(vertical = 64.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "还没有用户发来私信",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                    }
                 }
-            else -> LazyColumn(
-                Modifier.fillMaxWidth().weight(1f),
-                contentPadding = PaddingValues(bottom = 6.dp)
-            ) {
-                itemsIndexed(merged, key = { _, u -> u.id }) { index, u ->
-                    val name = u.nickname.ifBlank { u.username }
-                    ConversationRow(
-                        title = name,
-                        subtitle = presenceLabel(u),
-                        subtitleHighlighted = u.isOnline,
-                        unread = adminUnread[u.id] ?: 0,
-                        leading = {
-                            UserAvatar(avatar = u.avatar, name = name, online = u.isOnline)
-                        },
-                        onClick = { onOpenUser(u) }
-                    )
-                    if (index < merged.lastIndex) ConversationDivider()
-                }
+            else -> itemsIndexed(merged, key = { _, u -> u.id }) { index, u ->
+                val name = u.nickname.ifBlank { u.username }
+                ConversationRow(
+                    title = name,
+                    subtitle = presenceLabel(u),
+                    subtitleHighlighted = u.isOnline,
+                    unread = adminUnread[u.id] ?: 0,
+                    leading = {
+                        UserAvatar(avatar = u.avatar, name = name, online = u.isOnline)
+                    },
+                    onClick = { onOpenUser(u) }
+                )
+                if (index < merged.lastIndex) ConversationDivider()
             }
         }
     }

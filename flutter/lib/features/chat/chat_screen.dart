@@ -719,47 +719,55 @@ class _ConversationListView extends ConsumerWidget {
                 ],
               );
             }
-            return Column(
-              children: <Widget>[
-                publicTile,
-                const _ConversationDivider(),
-                Expanded(
-                  child: ValueListenableBuilder<List<ChatUser>>(
-                    valueListenable: socket.users,
-                    builder: (context, users, child) {
-                      return ValueListenableBuilder<bool>(
-                        valueListenable: socket.usersLoading,
-                        builder: (context, loading, child) {
-                          if (users.isEmpty) {
-                            return loading
-                                ? const _InboxSkeleton()
-                                : const _ChatEmpty(message: '还没有用户发来私信');
-                          }
-                          return ListView.separated(
-                            padding: const EdgeInsets.only(bottom: 6),
-                            itemCount: users.length,
-                            separatorBuilder: (context, index) =>
-                                const _ConversationDivider(),
-                            itemBuilder: (context, index) {
-                              final item = users[index];
-                              return _ConversationTile(
-                                title: item.displayName,
-                                subtitle: _presenceLabel(context, item),
-                                subtitleHighlighted: item.isOnline,
-                                avatarUrl: item.avatar,
-                                avatarName: item.displayName,
-                                online: item.isOnline,
-                                unread: unread[item.id] ?? 0,
-                                onTap: () => onOpen(_UserTarget(item)),
-                              );
-                            },
+            return ValueListenableBuilder<List<ChatUser>>(
+              valueListenable: socket.users,
+              builder: (context, users, child) {
+                return ValueListenableBuilder<bool>(
+                  valueListenable: socket.usersLoading,
+                  builder: (context, loading, child) {
+                    final empty = users.isEmpty;
+                    return ListView.builder(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      itemCount: 1 + (empty ? 1 : users.length),
+                      itemBuilder: (context, index) {
+                        if (index == 0) {
+                          return Column(
+                            children: <Widget>[
+                              publicTile,
+                              const _ConversationDivider(),
+                            ],
                           );
-                        },
-                      );
-                    },
-                  ),
-                ),
-              ],
+                        }
+                        if (empty) {
+                          if (loading) return const _InboxSkeleton();
+                          return const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 48),
+                            child: _ChatEmpty(message: '还没有用户发来私信'),
+                          );
+                        }
+                        final i = index - 1;
+                        final item = users[i];
+                        return Column(
+                          children: <Widget>[
+                            _ConversationTile(
+                              title: item.displayName,
+                              subtitle: _presenceLabel(context, item),
+                              subtitleHighlighted: item.isOnline,
+                              avatarUrl: item.avatar,
+                              avatarName: item.displayName,
+                              online: item.isOnline,
+                              unread: unread[item.id] ?? 0,
+                              onTap: () => onOpen(_UserTarget(item)),
+                            ),
+                            if (i < users.length - 1)
+                              const _ConversationDivider(),
+                          ],
+                        );
+                      },
+                    );
+                  },
+                );
+              },
             );
           },
         );
@@ -952,37 +960,37 @@ class _InboxSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView.builder(
-      physics: const NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.zero,
-      itemCount: 8,
-      itemBuilder: (context, index) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          children: <Widget>[
-            const SkeletonBox(width: 44, height: 44, radius: 22),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  FractionallySizedBox(
-                    widthFactor: 0.45,
-                    alignment: Alignment.centerLeft,
-                    child: const SkeletonBox(height: 14, radius: 4),
+    return Column(
+      children: <Widget>[
+        for (var index = 0; index < 8; index++)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: <Widget>[
+                const SkeletonBox(width: 44, height: 44, radius: 22),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      FractionallySizedBox(
+                        widthFactor: 0.45,
+                        alignment: Alignment.centerLeft,
+                        child: const SkeletonBox(height: 14, radius: 4),
+                      ),
+                      const SizedBox(height: 7),
+                      FractionallySizedBox(
+                        widthFactor: 0.78,
+                        alignment: Alignment.centerLeft,
+                        child: const SkeletonBox(height: 12, radius: 4),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 7),
-                  FractionallySizedBox(
-                    widthFactor: 0.78,
-                    alignment: Alignment.centerLeft,
-                    child: const SkeletonBox(height: 12, radius: 4),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+      ],
     );
   }
 }
