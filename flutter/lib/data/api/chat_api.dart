@@ -5,6 +5,7 @@ import '../../core/net/api_client_provider.dart';
 import '../../core/net/api_exception.dart';
 import '../../core/utils/json.dart';
 import '../model/chat.dart';
+import '../model/call.dart';
 
 final Provider<ChatApi> chatApiProvider = Provider<ChatApi>(
   (ref) => ChatApi(ref.watch(apiClientProvider)),
@@ -60,5 +61,41 @@ class ChatApi {
   Future<Map<int, int>> unread() async {
     final response = await _client.chat.get<dynamic>('api/users/unread');
     return ChatUnreadResponse.fromJson(asMap(response.data)).unread;
+  }
+
+  /// 1:1 通话 ICE / TURN 临时凭证。
+  Future<CallIceConfig> iceConfig() async {
+    final response = await _client.chat.get<dynamic>('api/rtc/ice');
+    final json = asMap(response.data);
+    final servers = <CallIceServer>[];
+    final rawServers = json['iceServers'];
+    if (rawServers is List) {
+      for (final raw in rawServers) {
+        if (raw is! Map) continue;
+        final map = asMap(raw);
+        final rawUrls = map['urls'];
+        final urls = <String>[];
+        if (rawUrls is String && rawUrls.isNotEmpty) {
+          urls.add(rawUrls);
+        } else if (rawUrls is List) {
+          for (final url in rawUrls) {
+            if (url is String && url.isNotEmpty) urls.add(url);
+          }
+        }
+        if (urls.isEmpty) continue;
+        servers.add(
+          CallIceServer(
+            urls: urls,
+            username: asString(map['username']),
+            credential: asString(map['credential']),
+          ),
+        );
+      }
+    }
+    final rawTtl = json['ttl'];
+    return CallIceConfig(
+      iceServers: servers,
+      ttl: rawTtl is num ? rawTtl.toInt() : 3600,
+    );
   }
 }

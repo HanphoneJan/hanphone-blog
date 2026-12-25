@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import {
   Send, LogOut, User, Bot, Users,
-  Home, Sparkles, ChevronLeft, Mic, MicOff, Sun, Moon
+  Home, Sparkles, ChevronLeft, Mic, MicOff, Sun, Moon,
+  Phone, Video
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useChat } from '../contexts/ChatContext';
+import { useCall } from '../contexts/CallContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useToast } from '@/components/ui/toast';
 import MessageBubble from '../components/MessageBubble';
@@ -35,6 +37,7 @@ const ChatPage: React.FC = () => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const { startCall } = useCall();
   const { user, logout, sendMessage, messages, loadHistoryMessages, token, socket, markConversationRead, setChatPageActive } = useChat();
   const { theme, toggleTheme } = useTheme();
   const recognitionRef = useRef<any>(null);
@@ -241,6 +244,24 @@ const ChatPage: React.FC = () => {
 
         {/* Right: actions */}
         <div className="flex items-center gap-0.5 shrink-0">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => void startCall({ id: 1000, nickname: adminInfo.nickname || '博主', avatar: adminInfo.avatar }, 'audio')}
+            className="rounded-full text-text-s hover:text-text-p"
+            title="语音通话"
+          >
+            <Phone className="h-[18px] w-[18px]" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => void startCall({ id: 1000, nickname: adminInfo.nickname || '博主', avatar: adminInfo.avatar }, 'video')}
+            className="rounded-full text-text-s hover:text-text-p"
+            title="视频通话"
+          >
+            <Video className="h-[18px] w-[18px]" />
+          </Button>
           <Button
             variant="ghost"
             size="icon"

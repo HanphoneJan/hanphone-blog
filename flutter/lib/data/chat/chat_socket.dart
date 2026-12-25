@@ -21,6 +21,14 @@ final Provider<ChatSocketService> chatSocketProvider =
       return service;
     });
 
+/// 1:1 通话信令事件（由 ChatSocketService 转发给 CallController）。
+class ChatSignal {
+  const ChatSignal(this.event, this.data);
+
+  final String event;
+  final Map<String, dynamic> data;
+}
+
 /// socket.io 常连（聊天室 + 私信 + 已读回执 + 未读）。
 ///
 /// 协议见 docs/chat/android-protocol.md：连接后 emit `authenticate`（裸 token），
@@ -42,13 +50,21 @@ class ChatSocketService {
   final ValueNotifier<Map<int, int>> unreadByUser =
       ValueNotifier<Map<int, int>>(const <int, int>{});
   final ValueNotifier<int> unreadTotal = ValueNotifier<int>(0);
+
+  /// 公共聊天室未读数：按账号在本地记录最后阅读的消息 id，统计之后到达的他人消息。
+  final ValueNotifier<int> publicUnread = ValueNotifier<int>(0);
   final ValueNotifier<int> onlineCount = ValueNotifier<int>(0);
+
   final ValueNotifier<String?> notice = ValueNotifier<String?>(null);
   final ValueNotifier<ChatUser?> adminProfile = ValueNotifier<ChatUser?>(null);
   final ValueNotifier<int> currentPeer = ValueNotifier<int>(0);
 
   /// 私信历史加载失败原因（空态页展示 + 重试）。
   final ValueNotifier<String?> privateError = ValueNotifier<String?>(null);
+
+  /// 1:1 通话信令广播（call:* + 连接断开）。
+  final StreamController<ChatSignal> callSignals =
+      StreamController<ChatSignal>.broadcast();
 
   /// 管理员收件箱是否正在拉取全量用户（首屏骨架）。
   final ValueNotifier<bool> usersLoading = ValueNotifier<bool>(false);
@@ -58,6 +74,14 @@ class ChatSocketService {
   Timer? _publicPersistTimer;
   Timer? _privatePersistTimer;
   final Map<int, DateTime> _privateFetchedAt = <int, DateTime>{};
+
+  // 公共聊天室未读（本地按账号保存已读位置）
+  int? _publicReadId;
+  int? _publicReadUserId;
+  bool _publicReadLoaded = false;
+  bool _publicRoomOpen = false;
+  bool _messageTabVisible = false;
+  bool _appResumed = true;
 
   /// [privateMessages] 当前归属的会话对端（0/null 表示无）。
   int? _privateListPeer;
@@ -93,6 +117,7 @@ class ChatSocketService {
     state.value = ChatConnectionState.connecting;
     notice.value = null;
     unawaited(_seedCaches());
+    unawaited(_loadPublicReadMarker());
 
     final options = io.OptionBuilder()
         .setPath('/chat-api/socket.io')
@@ -117,6 +142,11 @@ class ChatSocketService {
       _heartbeat?.cancel();
       _persistPublic(force: true);
       _persistPrivate(force: true);
+      if (!callSignals.isClosed) {
+        callSignals.add(
+          const ChatSignal('socket:disconnected', <String, dynamic>{}),
+        );
+      }
       state.value = _manuallyClosed
           ? ChatConnectionState.disconnected
           : ChatConnectionState.connecting;
@@ -136,6 +166,7 @@ class ChatSocketService {
       );
       publicMessages.value = items;
       _persistPublic(force: true);
+      _schedulePublicUnreadSync(initMarkerIfEmpty: items.isEmpty);
     });
     socket.on('publicMessageBroadcast', (data) {
       final message = PublicChatMessage.fromJson(asMap(data));
@@ -150,6 +181,7 @@ class ChatSocketService {
       withoutTemp.add(message);
       publicMessages.value = withoutTemp;
       _persistPublic();
+      _schedulePublicUnreadSync();
     });
     socket.on('publicAiStreamStart', (data) {
       final json = asMap(data);
@@ -216,10 +248,40 @@ class ChatSocketService {
           .where((item) => item.id != id)
           .toList(growable: false);
       _persistPublic(force: true);
+      _schedulePublicUnreadSync();
     });
     socket.on('message', _handlePrivateMessage);
     socket.on('conversationRead', _handleConversationRead);
     socket.on('userListUpdated', _handleUserListUpdated);
+    socket.on('adminOnlineStatus', (data) {
+      final isOnline = asBool(asMap(data)['isOnline']);
+      final current = adminProfile.value;
+      if (current != null) {
+        adminProfile.value = current.copyWith(isOnline: isOnline);
+      }
+    });
+    // 1:1 语音/视频通话信令（复用同一 Socket.IO，经 call_signals 转给 CallController）
+    for (final event in const <String>[
+      'call:ringing',
+      'call:incoming',
+      'call:accepted',
+      'call:offer',
+      'call:answer',
+      'call:ice',
+      'call:rejected',
+      'call:cancelled',
+      'call:ended',
+      'call:timeout',
+      'call:unavailable',
+      'call:busy',
+      'call:error',
+    ]) {
+      socket.on(event, (data) {
+        if (!callSignals.isClosed) {
+          callSignals.add(ChatSignal(event, asMap(data)));
+        }
+      });
+    }
 
     socket.connect();
     if (_isAdmin) {
@@ -233,12 +295,18 @@ class ChatSocketService {
     _manuallyClosed = true;
     _heartbeat?.cancel();
     _heartbeat = null;
+    if (!callSignals.isClosed) {
+      callSignals.add(
+        const ChatSignal('socket:disconnected', <String, dynamic>{}),
+      );
+    }
     _socket?.dispose();
     _socket = null;
     state.value = ChatConnectionState.disconnected;
     if (clear) {
       privateMessages.value = const <PrivateChatMessage>[];
       unreadByUser.value = const <int, int>{};
+      publicUnread.value = 0;
       unreadTotal.value = 0;
       users.value = const <ChatUser>[];
       adminProfile.value = null;
@@ -247,6 +315,10 @@ class ChatSocketService {
       usersLoading.value = false;
       _privateFetchedAt.clear();
       _privateListPeer = null;
+      _publicReadLoaded = false;
+      _publicReadId = null;
+      _publicReadUserId = null;
+      _publicRoomOpen = false;
     }
   }
 
@@ -262,6 +334,12 @@ class ChatSocketService {
     _socket?.emit('authenticate', token);
     _socket?.emit('requestPublicHistory', <String, Object?>{'limit': 100});
     _startHeartbeat();
+    // 首次 connect 时可能带着过期 access 发起 REST 预取而 401；续期完成后补拉一次
+    if (_isAdmin) {
+      if (users.value.isEmpty) unawaited(_loadAdminData());
+    } else if (adminProfile.value == null) {
+      unawaited(_loadRegularUnread());
+    }
   }
 
   void _startHeartbeat() {
@@ -291,6 +369,17 @@ class ChatSocketService {
       _socket?.emit('userMessage', text);
     } else {
       _socket?.emit('adminMessage', <Object>[peer, text]);
+    }
+  }
+
+  /// 发送 1:1 通话信令（call:* 事件，复用当前 Socket.IO 连接）。
+  void emitCall(String event, Map<String, Object?> payload) {
+    final socket = _socket;
+    if (socket == null || !socket.connected) return;
+    try {
+      socket.emit(event, payload);
+    } catch (_) {
+      // 断线时由重连/超时兜底
     }
   }
 
@@ -498,7 +587,103 @@ class ChatSocketService {
 
   void _setUnreadMap(Map<int, int> map) {
     unreadByUser.value = Map<int, int>.unmodifiable(map);
-    unreadTotal.value = map.values.fold<int>(0, (sum, count) => sum + count);
+    _refreshUnreadTotal();
+  }
+
+  void _refreshUnreadTotal() {
+    final privateTotal = unreadByUser.value.values.fold<int>(
+      0,
+      (sum, count) => sum + count,
+    );
+    unreadTotal.value = privateTotal + publicUnread.value;
+  }
+
+  // ===== 公共聊天室未读（本地已读位置）=====
+  String _publicReadKey(int userId) => 'chat.public.read.v1.$userId';
+
+  Future<void> _loadPublicReadMarker() async {
+    final userId = _myUserId;
+    if (userId == null) return;
+    if (_publicReadLoaded && _publicReadUserId == userId) return;
+    final raw = await _cache.read(_publicReadKey(userId));
+    if (_myUserId != userId) return;
+    _publicReadId = raw is num ? raw.toInt() : null;
+    _publicReadUserId = userId;
+    _publicReadLoaded = true;
+    _syncPublicUnread();
+  }
+
+  bool get _publicRoomActive =>
+      _publicRoomOpen && _messageTabVisible && _appResumed;
+
+  void setPublicRoomViewing(bool open) {
+    _publicRoomOpen = open;
+    _schedulePublicUnreadSync();
+  }
+
+  void setMessageTabVisible(bool visible) {
+    if (_messageTabVisible == visible) return;
+    _messageTabVisible = visible;
+    _schedulePublicUnreadSync();
+  }
+
+  void setAppResumed(bool resumed) {
+    if (_appResumed == resumed) return;
+    _appResumed = resumed;
+    _schedulePublicUnreadSync();
+  }
+
+  void _schedulePublicUnreadSync({bool initMarkerIfEmpty = false}) {
+    unawaited(() async {
+      await _loadPublicReadMarker();
+      _syncPublicUnread(initMarkerIfEmpty: initMarkerIfEmpty);
+    }());
+  }
+
+  void _syncPublicUnread({bool initMarkerIfEmpty = false}) {
+    final userId = _myUserId;
+    if (!_publicReadLoaded || userId == null) return;
+    final messages = publicMessages.value
+        .where((message) => message.id > 0 && message.tempId == null)
+        .toList(growable: false);
+    final maxId = messages.fold<int>(
+      0,
+      (max, message) => message.id > max ? message.id : max,
+    );
+    if (_publicRoomActive) {
+      if (maxId > 0 && (_publicReadId == null || maxId > _publicReadId!)) {
+        _publicReadId = maxId;
+        _persistPublicReadMarker(userId, maxId);
+      } else if (_publicReadId == null && initMarkerIfEmpty) {
+        _publicReadId = 0;
+        _persistPublicReadMarker(userId, 0);
+      }
+      _setPublicUnread(0);
+      return;
+    }
+    final marker = _publicReadId;
+    if (marker == null) {
+      // 首次使用/升级：把当前历史当作已读起点，避免第一次打开就满屏未读
+      if (messages.isNotEmpty || initMarkerIfEmpty) {
+        _publicReadId = maxId;
+        _persistPublicReadMarker(userId, maxId);
+      }
+      _setPublicUnread(0);
+      return;
+    }
+    final unread = messages
+        .where((message) => message.id > marker && !message.isMine(userId))
+        .length;
+    _setPublicUnread(unread);
+  }
+
+  void _setPublicUnread(int value) {
+    if (publicUnread.value != value) publicUnread.value = value;
+    _refreshUnreadTotal();
+  }
+
+  void _persistPublicReadMarker(int userId, int messageId) {
+    unawaited(_cache.write(_publicReadKey(userId), messageId));
   }
 
   // ===== 缓存 =====
@@ -514,6 +699,7 @@ class ChatSocketService {
               .map((item) => PublicChatMessage.fromJson(asMap(item)))
               .toList(growable: false),
         );
+        _schedulePublicUnreadSync();
       }
       final usersRaw = await _cache.read('chat.users.v1');
       if (usersRaw is List && users.value.isEmpty) {
@@ -648,11 +834,13 @@ class ChatSocketService {
     users.dispose();
     unreadByUser.dispose();
     unreadTotal.dispose();
+    publicUnread.dispose();
     onlineCount.dispose();
     notice.dispose();
     adminProfile.dispose();
     currentPeer.dispose();
     privateError.dispose();
     usersLoading.dispose();
+    if (!callSignals.isClosed) callSignals.close();
   }
 }

@@ -4,6 +4,7 @@ import io.socket.client.IO
 import io.socket.client.Socket
 import com.hanphone.blog.data.auth.TokenRefresher
 import com.hanphone.blog.data.auth.TokenStore
+import com.hanphone.blog.data.call.CallManager
 import com.hanphone.blog.data.cache.ContentStore
 import com.hanphone.blog.util.Jwt
 import kotlinx.coroutines.CoroutineScope
@@ -15,6 +16,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
@@ -40,6 +43,20 @@ object ChatSocket {
 
     private val _onlineCount = MutableStateFlow(0)
     val onlineCount: StateFlow<Int> = _onlineCount
+
+    /**
+     * 公共聊天室未读数：按账号在本地记录最后阅读到的消息 id，
+     * 统计之后到达的他人消息（含 AI）。公共房间服务端无已读接口。
+     */
+    private val _publicUnread = MutableStateFlow(0)
+    val publicUnread: StateFlow<Int> = _publicUnread
+    private val publicUnreadScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val publicReadMutex = Mutex()
+    private var publicReadId: Long? = null
+    private var publicReadUserId: Long = 0L
+    private var publicReadLoaded = false
+    @Volatile
+    private var publicRoomViewing = false
 
     /** 最近的提示/错误（弹窗 toast 用） */
     private val _notice = MutableStateFlow<String?>(null)
@@ -72,6 +89,10 @@ object ChatSocket {
      */
     private val _privateCacheRevision = MutableStateFlow(0L)
     val privateCacheRevision: StateFlow<Long> = _privateCacheRevision
+
+    /** 管理员是否在线（adminOnlineStatus 实时广播；null 表示未知，用 profile.isOnline 兜底） */
+    private val _adminOnline = MutableStateFlow<Boolean?>(null)
+    val adminOnline: StateFlow<Boolean?> = _adminOnline
 
     /** 管理员收件箱未读数（userId → 未读条数），REST /users/unread + socket 实时增量维护 */
     private val _adminUnread = MutableStateFlow<Map<Long, Int>>(emptyMap())
@@ -148,10 +169,18 @@ object ChatSocket {
     /** 消息页是否处于可见状态（可见时不发系统通知）。由 ChatScreen 挂载/卸载时设置 */
     @Volatile
     var chatUiVisible: Boolean = false
+        set(value) {
+            field = value
+            schedulePublicUnreadSync()
+        }
 
     /** App 是否处于前台。由 MainActivity onResume/onPause 维护 */
     @Volatile
     var appInForeground: Boolean = true
+        set(value) {
+            field = value
+            schedulePublicUnreadSync()
+        }
 
     // 心跳：服务端 60s 无 'heartbeat' 事件会强制断开（与 Web 端一致，25s 一次）
     private val heartbeatScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -164,7 +193,66 @@ object ChatSocket {
     fun restoreMessages(list: List<PublicChatMessage>) {
         if (!list.isNullOrEmpty() && _messages.value.isEmpty()) {
             _messages.value = list
+            schedulePublicUnreadSync()
         }
+    }
+
+    /** 进入/离开公共聊天室时由页面调用：进入即视为已读，离开后新消息重新累计未读 */
+    fun setPublicRoomViewing(viewing: Boolean) {
+        publicRoomViewing = viewing
+        schedulePublicUnreadSync()
+    }
+
+    /** 公共房间是否正被用户实际查看（用于决定新消息算已读还是未读） */
+    private fun isPublicRoomActive(): Boolean =
+        publicRoomViewing && appInForeground && chatUiVisible
+
+    private fun maxPublicMessageId(): Long =
+        _messages.value.maxOfOrNull { if (it.id > 0 && it.tempId == null) it.id else 0L } ?: 0L
+
+    private fun schedulePublicUnreadSync(initMarkerIfEmpty: Boolean = false) {
+        val userId = TokenStore.userId.value ?: return
+        publicUnreadScope.launch {
+            publicReadMutex.withLock {
+                if (TokenStore.userId.value != userId) return@withLock
+                if (!publicReadLoaded || publicReadUserId != userId) {
+                    publicReadId = ContentStore.readPublicReadId(userId)
+                    publicReadUserId = userId
+                    publicReadLoaded = true
+                }
+                syncPublicUnreadLocked(userId, initMarkerIfEmpty)
+            }
+        }
+    }
+
+    private suspend fun syncPublicUnreadLocked(userId: Long, initMarkerIfEmpty: Boolean) {
+        val messages = _messages.value.filter { it.id > 0 && it.tempId == null }
+        val maxId = messages.maxOfOrNull { it.id } ?: 0L
+        val active = isPublicRoomActive()
+        if (active) {
+            if (maxId > 0 && (publicReadId == null || maxId > publicReadId!!)) {
+                publicReadId = maxId
+                ContentStore.writePublicReadId(userId, maxId)
+            } else if (publicReadId == null && initMarkerIfEmpty) {
+                publicReadId = 0L
+                ContentStore.writePublicReadId(userId, 0L)
+            }
+            _publicUnread.value = 0
+            return
+        }
+        val marker = publicReadId
+        if (marker == null) {
+            // 首次使用/升级：把当前历史当作已读起点，避免第一次打开就出现满屏未读
+            if (messages.isNotEmpty() || initMarkerIfEmpty) {
+                publicReadId = maxId
+                ContentStore.writePublicReadId(userId, maxId)
+            }
+            _publicUnread.value = 0
+            return
+        }
+        val myId = TokenStore.userId.value
+        val unread = messages.count { it.id > marker && (myId == null || it.userId != myId) }
+        _publicUnread.value = unread
     }
 
     /** 持久化公共聊天室（节流 5s；force 用于断线/退出时立即落盘） */
@@ -236,6 +324,7 @@ object ChatSocket {
             // 非手动断开时 socket.io 会自动重连，此间视为"重连中"而非失败
             stopHeartbeat()
             persistPublic(force = true) // 断线前把最新消息落盘
+            CallManager.onSocketDisconnected()
             _state.value = if (manuallyClosed) ChatConnectionState.DISCONNECTED else ChatConnectionState.CONNECTING
         }
         s.on("reconnect_attempt") {
@@ -257,6 +346,7 @@ object ChatSocket {
             val arr = args.firstOrNull() as? JSONArray ?: return@on
             _messages.value = (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.let(::parse) }
             persistPublic()
+            schedulePublicUnreadSync(initMarkerIfEmpty = _messages.value.isEmpty())
         }
         s.on("publicMessageBroadcast") { args ->
             val obj = args.firstOrNull() as? JSONObject ?: return@on
@@ -264,6 +354,7 @@ object ChatSocket {
             if (_messages.value.none { it.id == msg.id }) {
                 _messages.value = _messages.value + msg
                 persistPublic()
+                schedulePublicUnreadSync()
             }
         }
         s.on("publicOnlineCount") { args ->
@@ -274,6 +365,7 @@ object ChatSocket {
             val id = obj.optLong("messageId")
             _messages.value = _messages.value.filterNot { it.id == id }
             persistPublic(force = true)
+            schedulePublicUnreadSync()
         }
         // AI 流式
         s.on("publicAiStreamStart") { args ->
@@ -350,6 +442,24 @@ object ChatSocket {
             markOwnSentRead(peerUserId, readUpTo = readUpTo)
         }
         s.on("aiStreamEnd") { _ -> /* 私信 AI 流式结束：由 message 事件补全，无需处理 */ }
+        // ===== 1:1 语音/视频通话信令 =====
+        s.on("call:ringing") { args -> (args.firstOrNull() as? JSONObject)?.let { CallManager.onRinging(it) } }
+        s.on("call:incoming") { args -> (args.firstOrNull() as? JSONObject)?.let { CallManager.onIncoming(it) } }
+        s.on("call:accepted") { args -> (args.firstOrNull() as? JSONObject)?.let { CallManager.onAccepted(it) } }
+        s.on("call:offer") { args -> (args.firstOrNull() as? JSONObject)?.let { CallManager.onOffer(it) } }
+        s.on("call:answer") { args -> (args.firstOrNull() as? JSONObject)?.let { CallManager.onAnswer(it) } }
+        s.on("call:ice") { args -> (args.firstOrNull() as? JSONObject)?.let { CallManager.onIce(it) } }
+        s.on("call:rejected") { args -> (args.firstOrNull() as? JSONObject)?.let { CallManager.onRejected(it) } }
+        s.on("call:cancelled") { args -> (args.firstOrNull() as? JSONObject)?.let { CallManager.onCancelled(it) } }
+        s.on("call:ended") { args -> (args.firstOrNull() as? JSONObject)?.let { CallManager.onEnded(it) } }
+        s.on("call:timeout") { args -> (args.firstOrNull() as? JSONObject)?.let { CallManager.onTimeout(it) } }
+        s.on("call:unavailable") { args -> (args.firstOrNull() as? JSONObject)?.let { CallManager.onUnavailable(it) } }
+        s.on("call:busy") { args -> (args.firstOrNull() as? JSONObject)?.let { CallManager.onBusy(it) } }
+        s.on("call:error") { args -> (args.firstOrNull() as? JSONObject)?.let { CallManager.onError(it) } }
+        s.on("adminOnlineStatus") { args ->
+            val obj = args.firstOrNull() as? JSONObject ?: return@on
+            _adminOnline.value = obj.optBoolean("isOnline", false)
+        }
         // ===== 管理员：在线用户列表 =====
         s.on("userListUpdated") { args ->
             val arr = args.firstOrNull() as? JSONArray ?: return@on
@@ -371,7 +481,13 @@ object ChatSocket {
         _userList.value = emptyList()
         _adminUsers.value = emptyList()
         _adminUnread.value = emptyMap()
+        _adminOnline.value = null
         _onlineCount.value = 0
+        _publicUnread.value = 0
+        publicRoomViewing = false
+        publicReadLoaded = false
+        publicReadId = null
+        publicReadUserId = 0L
         _notice.value = null
         privateHistoryCache.clear()
         privateFetchedAt.clear()
@@ -392,6 +508,15 @@ object ChatSocket {
         val s = socket ?: return
         if (_state.value != ChatConnectionState.CONNECTED) return
         s.emit("userMessage", content.trim())
+    }
+
+    fun isConnected(): Boolean = _state.value == ChatConnectionState.CONNECTED
+
+    /** 发送 1:1 通话信令（call:* 事件，复用当前 Socket.IO 连接） */
+    fun emitCall(event: String, payload: JSONObject) {
+        val s = socket ?: return
+        if (_state.value != ChatConnectionState.CONNECTED) return
+        runCatching { s.emit(event, payload) }
     }
 
     /** 管理员：回复指定用户 */
@@ -468,7 +593,14 @@ object ChatSocket {
         _userList.value = emptyList()
         _adminUsers.value = emptyList()
         _adminUnread.value = emptyMap()
+        _adminOnline.value = null
         _onlineCount.value = 0
+        _publicUnread.value = 0
+        publicRoomViewing = false
+        publicReadLoaded = false
+        publicReadId = null
+        publicReadUserId = 0L
+        CallManager.onSocketDisconnected()
         _state.value = ChatConnectionState.DISCONNECTED
         privateHistoryCache.clear()
         privateFetchedAt.clear()
@@ -493,16 +625,28 @@ object ChatSocket {
         timestamp = obj.optString("timestamp", "")
     )
 
-    private fun parsePrivate(obj: JSONObject) = PrivateChatMessage(
-        id = obj.optLong("id"),
-        senderId = obj.optLong("senderId"),
-        receiverId = obj.optLong("receiverId"),
-        content = obj.optString("content"),
-        timestamp = obj.optString("timestamp", ""),
-        isRead = obj.optBoolean("isRead", false),
-        toAi = obj.optBoolean("toAi", false),
-        fromAi = obj.optBoolean("fromAi", false)
-    )
+    private fun parsePrivate(obj: JSONObject): PrivateChatMessage {
+        val metaObj = obj.optJSONObject("meta")
+        return PrivateChatMessage(
+            id = obj.optLong("id"),
+            senderId = obj.optLong("senderId"),
+            receiverId = obj.optLong("receiverId"),
+            content = obj.optString("content"),
+            timestamp = obj.optString("timestamp", ""),
+            isRead = obj.optBoolean("isRead", false),
+            toAi = obj.optBoolean("toAi", false),
+            fromAi = obj.optBoolean("fromAi", false),
+            kind = obj.optString("kind", "text").ifBlank { "text" },
+            meta = metaObj?.let { m ->
+                CallMessageMeta(
+                    callId = m.optString("callId").takeIf { it.isNotBlank() },
+                    media = m.optString("media").takeIf { it.isNotBlank() },
+                    status = m.optString("status").takeIf { it.isNotBlank() },
+                    durationSec = m.optInt("durationSec", 0)
+                )
+            }
+        )
+    }
 
     private fun parseChatUser(obj: JSONObject) = ChatUser(
         id = obj.optLong("id"),

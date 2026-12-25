@@ -9,6 +9,7 @@ import com.hanphone.blog.data.chat.ChatMessagesResponse
 import com.hanphone.blog.data.chat.ChatUnreadResponse
 import com.hanphone.blog.data.chat.ChatUsersResponse
 import com.hanphone.blog.data.chat.ChatAdminResponse
+import com.hanphone.blog.data.chat.CallIceConfigResponse
 import com.hanphone.blog.data.chat.DeviceAck
 import com.hanphone.blog.data.chat.DeviceTokenBody
 import com.hanphone.blog.data.model.ApiResult
@@ -331,6 +332,10 @@ class BlogRepository(private val api: BlogApi = ApiClient.api) {
     /** 管理员：与指定用户的历史记录 */
     suspend fun chatMessagesWithUser(token: String, userId: Long): ChatMessagesResponse =
         withContext(Dispatchers.IO) { api.chatMessagesWithUser(userId, "Bearer $token") }
+
+    /** 1:1 通话 ICE / TURN 临时凭证 */
+    suspend fun rtcIce(token: String): CallIceConfigResponse =
+        withContext(Dispatchers.IO) { api.rtcIce("Bearer $token") }
 
     /** 上报 FCM 设备令牌：已登录关联用户（收私信推送），未登录为匿名（仅收热点推送） */
     suspend fun registerDevice(deviceToken: String, platform: String = "android"): DeviceAck =

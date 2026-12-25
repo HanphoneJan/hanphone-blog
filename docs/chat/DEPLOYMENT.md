@@ -23,6 +23,7 @@
 - [八、PM2 运维命令](#八pm2-运维命令)
 - [九、升级与回滚](#九升级与回滚)
 - [十、故障排查](#十故障排查)
+- [十一、1:1 语音/视频通话（TURN / coturn）](#十一1-1-语音视频通话turn--coturn)
 
 ---
 
@@ -64,8 +65,9 @@
 | Qdrant        | 6333 | 仅内网       | 向量数据库（建议绑定 127.0.0.1） |
 | PostgreSQL    | 5432 | 仅内网       | 数据库                  |
 | Client/Nginx  | 80   | 公网         | 静态资源 + 反向代理      |
+| coturn (TURN) | 3478/udp,tcp、5349/tcp、49160-49300/udp | 公网（独立域名直连，不经 Nginx/Cloudflare） | 1:1 通话 NAT 穿透中继；见「十一」 |
 
-> **安全提示**：仅 Nginx（80 端口）暴露公网；Server、Agent、Qdrant、PostgreSQL 均不应直接暴露公网。
+> **安全提示**：仅 Nginx（80 端口）与 TURN 所需端口暴露公网；Server、Agent、Qdrant、PostgreSQL 均不应直接暴露公网。TURN 只开必需端口并配置 `denied-peer-ip` 防止中继到内网。
 
 ---
 
@@ -402,7 +404,7 @@ module.exports = {
       instances: 1,
       exec_mode: "fork",
       autorestart: true,
-      max_memory_restart: "300M",
+      max_memory_restart: "512M",
       env: { NODE_ENV: "production" },
       out_file: "./logs/pm2.out.log",
       error_file: "./logs/pm2.err.log",
@@ -626,6 +628,30 @@ docker run --rm -v qdrant_data:/data -v $PWD:/backup alpine tar czf /backup/qdra
 | 404 / 刷新白屏                     | Nginx `try_files $uri $uri/ /chat/index.html;` 是否正确          |
 | PM2 反复重启（loop）               | `pm2 logs` 查看报错；`max_memory_restart` 是否过低；检查 dist 是否构建成功 |
 | CORS 跨域报错                      | Server `ALLOWED_ORIGINS` 与前端实际域名一致；Agent `ALLOWED_ORIGINS` 同步配置 |
+
+---
+
+## 十一、1:1 语音/视频通话（TURN / coturn）
+
+1. **数据库**：执行一次幂等的 `psql -U chat_db -d chat_db -f init.sql`，补齐 `messages.kind/meta` 与 `call_sessions` 表。
+2. **chat-server `.env`**：设置
+   ```dotenv
+   TURN_HOST=turn.hanphone.cn
+   TURN_PORT=3478
+   TURN_TLS_PORT=5349
+   TURN_TLS_ENABLED=true
+   TURN_AUTH_SECRET=<与 coturn static-auth-secret 一致>
+   TURN_TTL_SECONDS=3600
+   ```
+   - 若暂时没有 `turn.hanphone.cn` 的 DNS/可信证书，可先用公网 IP 明文 TURN：
+     `TURN_HOST=<服务器公网IP>`、`TURN_TLS_ENABLED=false`，只开放 `3478/udp,tcp` 与 relay 端口段即可。
+   - 未配置 `TURN_AUTH_SECRET` 时接口只回退 STUN（仅本地调试可用）。
+3. **coturn**：见仓库 `deploy/coturn/README.md` 与 `deploy/coturn/turnserver.conf.example`。
+   - `turn.hanphone.cn` 用 A 记录直连，**关闭 Cloudflare 代理**；
+   - 放行 `3478/udp`、`3478/tcp`、`5349/tcp`、`49160-49300/udp`；
+   - TURN 不经 Nginx，也不要放进 Cloudflare 代理。
+4. **前端静态资源**：重新构建并上传 `apps/chat-client/dist/`；Nginx 无需为 TURN 增加配置。
+5. **验证**：`GET /chat-api/api/rtc/ice` 返回 `turn:`/`turns:` 临时凭证；不同网络两台设备通话正常；防火墙封住直连 UDP 时能落到 relay candidate。
 
 ---
 

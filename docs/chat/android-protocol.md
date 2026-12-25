@@ -47,6 +47,56 @@
 | `POST /chat-api/api/devices` | 可选 Bearer | 上报 FCM 设备令牌（body `{ token, platform? }`）。**带 Bearer** 时关联到该用户（可收私信推送）；**匿名**上报仅收广播推送（热点更新） |
 | `POST /chat-api/api/devices/remove` | 可选 Bearer | 删除 FCM 设备令牌（关闭通知 / 清除数据；body `{ token }`） |
 | `GET /chat-api/api/public/history?limit=` | 无 | 公共聊天室历史（1~500，默认 100；nginx 经 `/chat-api` 反代到 chat-server） |
+| `GET /chat-api/api/rtc/ice` | Bearer | 1:1 通话 ICE 配置：`{ iceServers: [{ urls, username?, credential? }], ttl }`；TURN 凭证按当前用户短时效签发（HMAC-SHA1），静态密钥不出服务端 |
+
+## 1:1 语音/视频通话（call:* 信令）
+
+媒体走 WebRTC P2P，NAT 穿透失败时经 coturn TURN 中继；信令复用现有 `/chat-api/socket.io`。
+所有 call 事件 payload 都是单个 JSON 对象；`call:offer` / `call:answer` / `call:ice` 只由服务端在参与方之间转发。
+
+### 客户端 → 服务端
+
+| 事件 | payload | 说明 |
+|------|---------|------|
+| `call:invite` | `{ toUserId, media: 'audio'\|'video' }` | 发起呼叫；普通用户只能 `toUserId=1000`，管理员只能呼叫普通用户。服务端生成 `callId` 并下发 `call:ringing` |
+| `call:accept` | `{ callId }` | 被叫接听；多设备第一个接听生效，其余设备收到 `call:ended`（`reason=answered_elsewhere`） |
+| `call:reject` | `{ callId }` | 被叫拒接 |
+| `call:cancel` | `{ callId }` | 主叫在振铃阶段取消 |
+| `call:offer` | `{ callId, sdp }` | 主叫在收到 `call:accepted` 后发送 |
+| `call:answer` | `{ callId, sdp }` | 被叫在收到 `call:offer` 后发送 |
+| `call:ice` | `{ callId, candidate: { candidate, sdpMid, sdpMLineIndex } }` | 双方逐条交换 ICE candidate（允许 candidate 先于 SDP 到达，客户端需缓存） |
+| `call:hangup` | `{ callId }` | 任意参与方结束已接听/连接中的通话 |
+
+### 服务端 → 客户端
+
+| 事件 | payload | 说明 |
+|------|---------|------|
+| `call:ringing` | `{ callId, toUserId, media, expiresAt }` | 发给主叫当前 socket，回传 `callId` |
+| `call:incoming` | `{ callId, fromUser: { id, username, nickname, avatar, type }, media, expiresAt }` | 发给被叫所有在线设备（普通用户呼叫管理员时发 `ADMIN_ROOM`；管理员呼叫用户时发该用户房间） |
+| `call:accepted` | `{ callId }` | 发给主叫设备，随即发送 `call:offer` |
+| `call:offer` / `call:answer` / `call:ice` | `{ callId, sdp? / candidate? }` | 只转发给对端已绑定该通话的 socket |
+| `call:rejected` | `{ callId }` | 被叫拒接，通知主叫 |
+| `call:cancelled` | `{ callId, reason? }` | 主叫取消，通知被叫所有在线设备 |
+| `call:ended` | `{ callId, reason, durationSec }` | `reason`：`completed` / `disconnected` / `answered_elsewhere` / `missed` / `rejected` / `cancelled` |
+| `call:timeout` | `{ callId }` | 振铃 45 秒无人接听（同时被叫设备收到 `call:ended` `reason=missed`） |
+| `call:unavailable` | `{ callId }` | 被叫当前无在线 socket |
+| `call:busy` | `{ callId? }` | 主叫或目标用户已在其他通话中 |
+| `call:error` | `{ callId?, message }` | 参数/权限/频率（每用户每分钟最多 5 次邀请）或信令错误 |
+
+### 通话记录
+
+- 通话结束（接听、未接、拒接、取消、离线、断线）后，服务端往 `messages` 写一条 `kind='call'` 的消息：
+  `content` 是可读摘要（如 `[语音通话] 已结束 02:13`），`meta` 为 `{ callId, media, status, durationSec }`。
+- 旧客户端忽略未知字段仍按 `content` 文本展示；新客户端按 `kind='call'` 渲染通话气泡。
+- `call_sessions` 表记录完整会话状态（`call_id`、主被叫、媒体、状态、结束原因、时间、时长），用于排障和后续统计。
+
+### App / Web 端注意
+
+- 收到 `call:ended`（`reason=answered_elsewhere`）只需关闭振铃/清理本地状态，不展示「未接通」提示。
+- `call:offer` 前必须先调 `createPeerConnection` 并添加本地音视频轨；被叫在 `call:accept` 前就应该把本地媒体准备好。
+- ICE candidate 可能在远端描述之前到达，客户端必须缓存到 `setRemoteDescription` 后再 `addIceCandidate`。
+- 客户端收到通话记录 `message` 事件时按普通私信消息处理（id 去重、写入本地缓存）。
+
 
 ## FCM 推送
 

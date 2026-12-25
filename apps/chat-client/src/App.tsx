@@ -1,8 +1,10 @@
 import React, { useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate} from 'react-router-dom';
 import { ChatProvider, useChat } from './contexts/ChatContext';
+import { CallProvider } from './contexts/CallContext';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { ToastProvider } from '@/components/ui/toast';
+import CallOverlay from './components/CallOverlay';
 import LoginPage from './pages/LoginPage';
 import ChatPage from './pages/ChatPage';
 import AdminPage from './pages/AdminPage';
@@ -83,7 +85,10 @@ function App() {
     <ThemeProvider>
       <ChatProvider>
         <ToastProvider>
-          <AppRoutes />
+          <CallProvider>
+            <AppRoutes />
+            <CallOverlay />
+          </CallProvider>
         </ToastProvider>
       </ChatProvider>
     </ThemeProvider>

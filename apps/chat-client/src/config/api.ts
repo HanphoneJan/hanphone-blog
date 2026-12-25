@@ -29,6 +29,7 @@ export const API_ENDPOINTS = {
   MESSAGES_USER_BASE: `${API_BASE}/api/messages`, // 用于拼接 ID 的基础路径
   PUBLIC_HISTORY: `${API_BASE}/api/public/history`,
   USERS_UNREAD: `${API_BASE}/api/users/unread`, // 管理员收件箱未读数
+  RTC_ICE: `${API_BASE}/api/rtc/ice`, // 通话 ICE / TURN 临时凭证
 };
 
 // 获取带有ID的端点

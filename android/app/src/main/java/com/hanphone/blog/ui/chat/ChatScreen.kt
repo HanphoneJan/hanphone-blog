@@ -13,11 +13,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,19 +27,22 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Send
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -67,6 +71,9 @@ import com.hanphone.blog.data.chat.ChatConnectionState
 import com.hanphone.blog.data.chat.ChatSocket
 import com.hanphone.blog.data.chat.ChatUser
 import com.hanphone.blog.data.chat.PrivateChatMessage
+import com.hanphone.blog.data.call.CallMedia
+import com.hanphone.blog.data.call.CallPeer
+import com.hanphone.blog.ui.call.rememberCallLauncher
 import com.hanphone.blog.data.chat.PublicChatMessage
 import com.hanphone.blog.data.repo.BlogRepository
 import com.hanphone.blog.util.Jwt
@@ -80,20 +87,21 @@ import kotlinx.coroutines.flow.drop
 import com.hanphone.blog.ui.components.rememberToast
 
 /**
- * 消息页（Hub）：公告 + 【聊天室 | 私信】双 Tab，对应 hanphone-chat 移动端。
- * 聊天室 = 公共房间；私信 = 与管理员（寒枫）的单聊（REST 历史 + socket 实时）。
+ * 消息页（Hub）：统一会话列表（公共聊天室置顶 + 私信）。
+ * 点击会话进入独立导航页面（与微信/QQ 一致，聊天页不显示应用底部 Tab）。
  */
 @Composable
-fun ChatScreen(onLogin: () -> Unit) {
-    val context = LocalContext.current
+fun ChatScreen(
+    onLogin: () -> Unit,
+    onOpenPublic: () -> Unit,
+    onOpenAdmin: () -> Unit,
+    onOpenUser: (ChatUser) -> Unit
+) {
     val toast = rememberToast()
     val token by TokenStore.token.collectAsState()
     val userType by TokenStore.userType.collectAsState()
-    val state by ChatSocket.state.collectAsState()
-    val onlineCount by ChatSocket.onlineCount.collectAsState()
-    var tab by remember { mutableIntStateOf(0) }
-    // 公告弹窗（公告横幅不再常驻占空间，改为标题旁按钮唤起）
-    var showNotice by remember { mutableStateOf(false) }
+    val repo = remember { BlogRepository() }
+    var adminProfile by remember { mutableStateOf<ChatUser?>(null) }
 
     // 连接/断连（token 变化即切换；单例已连接则忽略重复 connect）
     LaunchedEffect(token) {
@@ -105,6 +113,19 @@ fun ChatScreen(onLogin: () -> Unit) {
         if (t != null) ChatSocket.connect(t) else ChatSocket.disconnect()
     }
 
+    // 普通用户：拉取博主资料用于列表头像/在线状态
+    LaunchedEffect(token, userType) {
+        val t = token
+        if (t != null && userType == "0") {
+            runCatching { repo.chatAdmin(t) }.getOrNull()
+                ?.takeIf { it.success }
+                ?.user
+                ?.let { adminProfile = it }
+        } else {
+            adminProfile = null
+        }
+    }
+
     // socket 提示（服务端 notification 事件）；drop(1) 避免每次进入消息页重弹上次的通知
     LaunchedEffect(Unit) {
         ChatSocket.notice.drop(1).collect { n ->
@@ -112,89 +133,97 @@ fun ChatScreen(onLogin: () -> Unit) {
         }
     }
 
-    // 消息页可见性：可见时收到私信不弹系统通知
-    DisposableEffect(Unit) {
-        ChatSocket.chatUiVisible = true
-        onDispose { ChatSocket.chatUiVisible = false }
-    }
-
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-        // ===== 头部（紧凑） =====
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("消息", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            // 公告按钮：点击弹出公告弹窗
-            IconButton(onClick = { showNotice = true }, modifier = Modifier.size(30.dp)) {
-                Icon(
-                    Icons.Filled.Notifications,
-                    "公告",
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
-            Spacer(Modifier.weight(1f))
-            when {
-                token == null -> Text("未登录", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
-                state == ChatConnectionState.CONNECTED -> Text("聊天室在线 ${onlineCount}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                state == ChatConnectionState.CONNECTING -> Text("连接中…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
-                else -> Text(
-                    "网络异常，点击重连",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.clickable { ChatSocket.reconnect(token) }
-                )
-            }
-        }
-        if (showNotice) {
-            AlertDialog(
-                onDismissRequest = { showNotice = false },
-                title = { Text("公告", fontWeight = FontWeight.SemiBold) },
-                text = { Text("📢 欢迎来到云林有风聊天室：在聊天室 @寒枫 可召唤 AI 回复；私信可直接给博主留言。") },
-                confirmButton = {
-                    TextButton(onClick = { showNotice = false }) { Text("知道了") }
+        Text(
+            "消息",
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold
+        )
+        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            if (token == null) {
+                Column(
+                    Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text("登录后可查看消息", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button(onClick = onLogin, modifier = Modifier.padding(top = 16.dp)) { Text("去登录") }
                 }
-            )
+            } else {
+                ConversationList(
+                    adminProfile = adminProfile,
+                    onOpenPublic = onOpenPublic,
+                    onOpenAdmin = onOpenAdmin,
+                    onOpenUser = onOpenUser
+                )
+            }
         }
+    }
+}
 
-        // ===== Tab：聊天室 / 私信（紧凑：requiredHeight 强制压低 M3 默认 48dp 高度） =====
-        TabRow(
-            selectedTabIndex = tab,
-            containerColor = Color.Transparent,
-            divider = {}
-        ) {
-            Tab(
-                selected = tab == 0,
-                onClick = { tab = 0 },
-                text = { Text("聊天室") },
-                modifier = Modifier.requiredHeight(34.dp)
-            )
-            Tab(
-                selected = tab == 1,
-                onClick = { tab = 1 },
-                text = { Text("私信") },
-                modifier = Modifier.requiredHeight(34.dp)
-            )
-        }
+/** 独立会话页：公共聊天室（外层导航无底部 Tab） */
+@Composable
+fun ChatPublicScreen(onLogin: () -> Unit, onBack: () -> Unit) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        PublicRoomContent(onLogin = onLogin, onBack = onBack)
+    }
+}
 
-        when (tab) {
-            0 -> PublicRoomContent(onLogin)
-            1 -> if (userType == "1") AdminInboxContent(onLogin)
-            else AdminThreadContent(onLogin, peerName = "寒枫（博主）", targetUserId = null)
-        }
+/** 独立会话页：私信会话；targetUserId=null 表示普通用户与博主(1000)的会话 */
+@Composable
+fun ChatUserScreen(
+    targetUserId: Long?,
+    peerName: String? = null,
+    peerAvatar: String? = null,
+    onLogin: () -> Unit,
+    onBack: () -> Unit
+) {
+    val adminUsers by ChatSocket.adminUsers.collectAsState()
+    val userList by ChatSocket.userList.collectAsState()
+    val cached = remember(targetUserId, adminUsers, userList) {
+        val id = targetUserId ?: return@remember null
+        adminUsers.firstOrNull { it.id == id } ?: userList.firstOrNull { it.id == id }
+    }
+    val resolvedName = if (targetUserId == null) {
+        "寒枫（博主）"
+    } else {
+        peerName?.takeIf { it.isNotBlank() }
+            ?: cached?.let { it.nickname.ifBlank { it.username } }
+            ?: "用户$targetUserId"
+    }
+    val resolvedAvatar = peerAvatar?.takeIf { it.isNotBlank() } ?: cached?.avatar
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        AdminThreadContent(
+            onLogin = onLogin,
+            peerName = resolvedName,
+            targetUserId = targetUserId,
+            peerAvatar = resolvedAvatar,
+            onBack = onBack
+        )
     }
 }
 
 /** 公共聊天室 */
 @Composable
-private fun PublicRoomContent(onLogin: () -> Unit) {
+private fun PublicRoomContent(onLogin: () -> Unit, onBack: (() -> Unit)? = null) {
     val context = LocalContext.current
     val view = LocalView.current
     val token by TokenStore.token.collectAsState()
     val myUserId by TokenStore.userId.collectAsState()
     val myAvatar by TokenStore.avatar.collectAsState()
     val state by ChatSocket.state.collectAsState()
+    val onlineCount by ChatSocket.onlineCount.collectAsState()
     val messages by ChatSocket.messages.collectAsState()
     var input by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
+
+    // 进入公共聊天室即视为已读；离开后新消息重新计入未读角标
+    DisposableEffect(Unit) {
+        ChatSocket.setPublicRoomViewing(true)
+        onDispose { ChatSocket.setPublicRoomViewing(false) }
+    }
 
     // 冷启动秒显：连接建立前先展示本地缓存历史（socket 数据到达后自然覆盖，不重复）
     LaunchedEffect(Unit) {
@@ -212,6 +241,39 @@ private fun PublicRoomContent(onLogin: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().imeLiftAboveKeyboard()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (onBack != null) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回")
+                }
+            }
+            Box(
+                Modifier.size(34.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Outlined.People,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Text(
+                "公共聊天室",
+                modifier = Modifier.padding(start = 8.dp),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                "在线 $onlineCount 人",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.outline
+            )
+        }
         when {
             token == null -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -278,6 +340,7 @@ private fun PublicRoomContent(onLogin: () -> Unit) {
 }
 
 /** 私信会话：普通用户=与管理员单聊；管理员=与指定用户 */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AdminThreadContent(
     onLogin: () -> Unit,
@@ -288,6 +351,7 @@ private fun AdminThreadContent(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
+    val callLauncher = rememberCallLauncher()
     val token by TokenStore.token.collectAsState()
     val myUserId by TokenStore.userId.collectAsState()
     val myAvatar by TokenStore.avatar.collectAsState()
@@ -402,7 +466,9 @@ private fun AdminThreadContent(
                 avatar = if (m.fromAi || mine) null else resolvedPeerAvatar,
                 timestamp = m.timestamp,
                 mine = mine,
-                showRead = mine && m.isRead && m.id != 0L
+                showRead = mine && m.isRead && m.id != 0L && (m.kind ?: "text") != "call",
+                kind = m.kind ?: "text",
+                callMedia = m.meta?.media
             )
         })
     }
@@ -438,6 +504,14 @@ private fun AdminThreadContent(
         refreshTick++
     }
 
+    val callPeer = CallPeer(
+        id = targetUserId ?: 1000L,
+        nickname = peerName,
+        avatar = resolvedPeerAvatar
+    )
+    var showCallPicker by remember { mutableStateOf(false) }
+    val callSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().imeLiftAboveKeyboard()) {
         when {
             token == null -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -448,11 +522,15 @@ private fun AdminThreadContent(
             }
 
             else -> {
-                // 会话标题
+                // 会话标题（单个通话按钮 → 底部弹层选择语音/视频）
                 Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回") }
                     Avatar(url = resolvedPeerAvatar, name = peerName.firstOrNull()?.toString() ?: "友", size = 34.dp)
                     Text("  $peerName", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = { showCallPicker = true }) {
+                        Icon(Icons.Outlined.Call, contentDescription = "通话", tint = MaterialTheme.colorScheme.primary)
+                    }
                 }
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     if (all.isEmpty()) {
@@ -488,6 +566,8 @@ private fun AdminThreadContent(
                                         showRead = item.mine && item.groupEnd && item.showRead,
                                         groupStart = item.groupStart,
                                         groupEnd = item.groupEnd,
+                                        callRecord = item.callRecord,
+                                        callMedia = item.callMedia,
                                         modifier = Modifier.padding(top = 1.dp, bottom = if (item.groupEnd) 12.dp else 3.dp)
                                     )
                                 }
@@ -499,20 +579,94 @@ private fun AdminThreadContent(
             }
         }
     }
+    if (showCallPicker) {
+        ModalBottomSheet(
+            onDismissRequest = { showCallPicker = false },
+            sheetState = callSheetState
+        ) {
+            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().clickable {
+                        showCallPicker = false
+                        callLauncher.start(callPeer, CallMedia.AUDIO)
+                    }.padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Icon(Icons.Outlined.Call, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text("语音通话", style = MaterialTheme.typography.bodyLarge)
+                }
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant
+                )
+                Row(
+                    Modifier.fillMaxWidth().clickable {
+                        showCallPicker = false
+                        callLauncher.start(callPeer, CallMedia.VIDEO)
+                    }.padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Icon(Icons.Outlined.Videocam, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text("视频通话", style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        }
+    }
+    }
 }
 
-/** 管理员私信收件箱：全部用户列表，点入会话 */
+/** 统一会话列表：公共聊天室固定置顶，下面是私信会话 */
 @Composable
-private fun AdminInboxContent(onLogin: () -> Unit) {
+private fun ConversationList(
+    adminProfile: ChatUser?,
+    onOpenPublic: () -> Unit,
+    onOpenAdmin: () -> Unit,
+    onOpenUser: (ChatUser) -> Unit
+) {
     val token by TokenStore.token.collectAsState()
+    val userType by TokenStore.userType.collectAsState()
+    val onlineCount by ChatSocket.onlineCount.collectAsState()
+    val publicUnread by ChatSocket.publicUnread.collectAsState()
+    val adminUnread by ChatSocket.adminUnread.collectAsState()
+    val adminOnline by ChatSocket.adminOnline.collectAsState()
     val userList by ChatSocket.userList.collectAsState()
     val adminUsers by ChatSocket.adminUsers.collectAsState()
-    val adminUnread by ChatSocket.adminUnread.collectAsState()
     val repo = remember { BlogRepository() }
-    var open by remember { mutableStateOf<ChatUser?>(null) }
-    // 列表状态在 ChatSocket 单例：Tab 切换/进出不再重建即丢、不闪骨架
     var loading by remember { mutableStateOf(adminUsers.isEmpty()) }
 
+    // ===== 普通用户：公共聊天室 + 博主私信 =====
+    if (userType != "1") {
+        val adminIsOnline = adminOnline ?: (adminProfile?.isOnline == true)
+        Column(Modifier.fillMaxSize()) {
+            ConversationRow(
+                title = "公共聊天室",
+                subtitle = "在线 $onlineCount 人",
+                unread = publicUnread,
+                leading = { PublicGroupAvatar() },
+                onClick = onOpenPublic
+            )
+            ConversationDivider()
+            ConversationRow(
+                title = "寒枫（博主）",
+                subtitle = if (adminIsOnline) "在线" else "离线",
+                subtitleHighlighted = adminIsOnline,
+                unread = adminUnread[1000L] ?: 0,
+                leading = {
+                    UserAvatar(
+                        avatar = adminProfile?.avatar,
+                        name = "寒枫（博主）",
+                        online = adminIsOnline
+                    )
+                },
+                onClick = onOpenAdmin
+            )
+        }
+        return
+    }
+
+    // ===== 管理员：公共聊天室置顶 + 全部用户列表 =====
     // 冷启动秒显：单例为空时读磁盘（不污染 REST 节流时间）
     LaunchedEffect(Unit) {
         if (ChatSocket.adminUsers.value.isEmpty()) {
@@ -521,11 +675,11 @@ private fun AdminInboxContent(onLogin: () -> Unit) {
         }
     }
 
-    // REST 全量用户：60s 节流，重建/切 Tab 不重复拉
+    // REST 全量用户：60s 节流，重建/切会话不重复拉
     LaunchedEffect(token) {
         val t = token
         if (t != null && ChatSocket.needsUsersRefresh()) {
-            kotlin.runCatching { repo.chatUsers(t) }.onSuccess {
+            runCatching { repo.chatUsers(t) }.onSuccess {
                 if (it.success) ChatSocket.cacheAdminUsers(it.users, fromRemote = true)
             }
         }
@@ -536,11 +690,12 @@ private fun AdminInboxContent(onLogin: () -> Unit) {
     LaunchedEffect(token) {
         val t = token
         if (t != null && ChatSocket.needsUnreadRefresh()) {
-            kotlin.runCatching { repo.chatUnread(t) }.onSuccess {
+            runCatching { repo.chatUnread(t) }.onSuccess {
                 if (it.success) ChatSocket.cacheAdminUnread(it.unread, fromRemote = true)
             }
         }
     }
+
     val merged = remember(adminUsers, userList) {
         val map = LinkedHashMap<Long, ChatUser>()
         adminUsers.forEach { map[it.id] = it }
@@ -548,77 +703,142 @@ private fun AdminInboxContent(onLogin: () -> Unit) {
         map.values.toList().sortedByDescending { it.isOnline }
     }
 
-    when {
-        token == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                Text("登录后可管理私信", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onClick = onLogin, modifier = Modifier.padding(top = 16.dp)) { Text("去登录") }
-            }
-        }
-        open != null -> AdminThreadContent(
-            onLogin = onLogin,
-            peerName = open!!.nickname.ifBlank { open!!.username },
-            targetUserId = open!!.id,
-            peerAvatar = open!!.avatar,
-            onBack = { open = null }
+    Column(Modifier.fillMaxSize()) {
+        ConversationRow(
+            title = "公共聊天室",
+            subtitle = "在线 $onlineCount 人",
+            unread = publicUnread,
+            leading = { PublicGroupAvatar() },
+            onClick = onOpenPublic
         )
-        adminUsers.isEmpty() && loading -> RowListSkeleton(Modifier.padding(top = 8.dp), count = 8)
-        else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 6.dp)) {
-            items(merged, key = { it.id }) { u ->
-                val unread = adminUnread[u.id] ?: 0
-                Row(
-                    Modifier.fillMaxWidth().clickable { open = u }.padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ConversationDivider()
+        when {
+            adminUsers.isEmpty() && loading ->
+                RowListSkeleton(Modifier.padding(top = 8.dp), count = 8)
+            merged.isEmpty() ->
+                Box(
+                    Modifier.fillMaxWidth().weight(1f),
+                    contentAlignment = Alignment.Center
                 ) {
-                    // 头像（44dp）+ 在线状态点（白描边贴合头像边缘）
-                    Box(Modifier.size(44.dp)) {
-                        Avatar(url = u.avatar, name = u.nickname.ifBlank { u.username }, size = 44.dp)
-                        Box(
-                            Modifier.align(Alignment.BottomEnd).size(12.dp)
-                                .clip(CircleShape)
-                                .background(if (u.isOnline) Color(0xFF27AE60) else Color(0xFFB0B7C3))
-                                .border(2.dp, MaterialTheme.colorScheme.background, CircleShape)
-                        )
-                    }
-                    // 两行文字：昵称 + 在线/最后在线（行高压缩，与头像垂直居中对齐）
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            u.nickname.ifBlank { u.username },
-                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 21.sp),
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            when {
-                                u.isOnline -> "在线"
-                                u.lastSeenAt != null && u.lastSeenAt!! > 0 -> "最后在线 ${formatLastSeen(u.lastSeenAt!!)}"
-                                else -> "离线"
-                            },
-                            style = MaterialTheme.typography.labelSmall.copy(lineHeight = 17.sp),
-                            color = if (u.isOnline) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                        )
-                    }
-                    // 未读数：数字角标（状态行不再重复展示）
-                    if (unread > 0) {
-                        Box(
-                            Modifier.size(width = 20.dp, height = 20.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                if (unread > 99) "99+" else "$unread",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                fontSize = 10.sp
-                            )
-                        }
-                    }
+                    Text(
+                        "还没有用户发来私信",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
+            else -> LazyColumn(
+                Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(bottom = 6.dp)
+            ) {
+                itemsIndexed(merged, key = { _, u -> u.id }) { index, u ->
+                    val name = u.nickname.ifBlank { u.username }
+                    ConversationRow(
+                        title = name,
+                        subtitle = presenceLabel(u),
+                        subtitleHighlighted = u.isOnline,
+                        unread = adminUnread[u.id] ?: 0,
+                        leading = {
+                            UserAvatar(avatar = u.avatar, name = name, online = u.isOnline)
+                        },
+                        onClick = { onOpenUser(u) }
+                    )
+                    if (index < merged.lastIndex) ConversationDivider()
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ConversationDivider() {
+    HorizontalDivider(
+        thickness = 1.dp,
+        color = MaterialTheme.colorScheme.outlineVariant
+    )
+}
+
+@Composable
+private fun ConversationRow(
+    title: String,
+    subtitle: String,
+    unread: Int,
+    leading: @Composable () -> Unit,
+    onClick: () -> Unit,
+    subtitleHighlighted: Boolean = false
+) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(Modifier.size(44.dp)) { leading() }
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 21.sp),
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.labelSmall.copy(lineHeight = 17.sp),
+                color = if (subtitleHighlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+            )
+        }
+        if (unread > 0) {
+            Box(
+                Modifier.size(width = 20.dp, height = 20.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    if (unread > 99) "99+" else "$unread",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    fontSize = 10.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PublicGroupAvatar() {
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            Icons.Outlined.People,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.size(24.dp)
+        )
+    }
+}
+
+@Composable
+private fun UserAvatar(avatar: String?, name: String, online: Boolean) {
+    Box(Modifier.size(44.dp)) {
+        Avatar(url = avatar, name = name, size = 44.dp)
+        Box(
+            Modifier.align(Alignment.BottomEnd).size(12.dp)
+                .clip(CircleShape)
+                .background(if (online) Color(0xFF27AE60) else Color(0xFFB0B7C3))
+                .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape)
+        )
+    }
+}
+
+private fun presenceLabel(user: ChatUser): String {
+    val lastSeen = user.lastSeenAt
+    return when {
+        user.isOnline -> "在线"
+        lastSeen != null && lastSeen > 0 -> "最后在线 ${formatLastSeen(lastSeen)}"
+        else -> "离线"
     }
 }
 
@@ -630,7 +850,10 @@ private fun ChatInput(
     hint: String,
     onSend: () -> Unit
 ) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Row(
             Modifier.weight(1f)
                 .clip(RoundedCornerShape(22.dp))

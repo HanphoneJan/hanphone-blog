@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { User, Bot } from 'lucide-react';
+import { User, Bot, Phone, Video } from 'lucide-react';
 import { Avatar, AvatarImage,AvatarFallback } from '@/components/ui/avatar';
 import { Message } from '../types';
 
@@ -28,8 +28,17 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
   showReadReceipt = false,
 }) => {
   const isAiMessage = message.fromAi || false;
+  const isCallRecord = message.kind === 'call';
 
   const bubbleRadius = 'rounded-[12px]';
+
+  const bubbleColorClass = isCallRecord
+    ? 'bg-surface text-text-s border border-border'
+    : isOwn
+      ? 'bg-sent text-sent-text'
+      : isAiMessage
+        ? 'bg-recv text-recv-text border border-border/40'
+        : 'bg-recv text-recv-text';
 
   // 组内间距：非组末条消息缩小间距
   const marginClass = isGroupEnd ? 'mb-4' : 'mb-3';
@@ -56,12 +65,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
           <div
             className={`
               im-bubble relative flex items-center
-              ${isOwn
-                ? 'bg-sent text-sent-text'
-                : isAiMessage
-                  ? 'bg-recv text-recv-text border border-border/40'
-                  : 'bg-recv text-recv-text'
-              }
+              ${bubbleColorClass}
               ${bubbleRadius}
             `}
           >
@@ -71,6 +75,11 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
                 <span className="h-1.5 w-1.5 animate-typing-dot rounded-full bg-current opacity-40" style={{ animationDelay: '200ms' }} />
                 <span className="h-1.5 w-1.5 animate-typing-dot rounded-full bg-current opacity-40" style={{ animationDelay: '400ms' }} />
               </div>
+            ) : isCallRecord ? (
+              <span className="flex items-center gap-1.5 px-1 py-0.5 text-xs">
+                {message.meta?.media === 'video' ? <Video className="h-3.5 w-3.5 shrink-0" /> : <Phone className="h-3.5 w-3.5 shrink-0" />}
+                <span>{message.content}</span>
+              </span>
             ) : (
               <p className="whitespace-pre-wrap break-words">{message.content}</p>
             )}

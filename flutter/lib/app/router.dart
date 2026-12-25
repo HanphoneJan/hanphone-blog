@@ -24,6 +24,7 @@ import '../features/admin/taxonomy/types_screen.dart';
 import '../features/admin/users/users_screen.dart';
 import '../features/admin/visitors/visitors_screen.dart';
 import '../data/model/blog.dart';
+import '../data/model/chat.dart';
 import '../data/model/essay.dart';
 import '../features/chat/chat_screen.dart';
 import '../features/auth/login_screen.dart';
@@ -230,13 +231,21 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const ProfileEditScreen(),
       ),
       GoRoute(
+        path: '/chat/public',
+        builder: (context, state) => const ChatPublicConversationScreen(),
+      ),
+      GoRoute(
         path: '/chat/:userId',
         builder: (context, state) {
           final id = int.tryParse(state.pathParameters['userId'] ?? '');
           if (id == null) {
             return PlaceholderScreen(title: context.tr('会话不存在'));
           }
-          return ChatConversationScreen(userId: id);
+          final extra = state.extra;
+          return ChatConversationScreen(
+            userId: id,
+            initialUser: extra is ChatUser ? extra : null,
+          );
         },
       ),
       GoRoute(

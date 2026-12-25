@@ -18,6 +18,14 @@ export interface User {
   lastSeenAt?: number | null; // 最后活跃时间（epoch ms），管理员收件箱展示「最后在线」
 }
 
+// 私信通话记录消息的附加信息（meta jsonb）
+export interface CallMessageMeta {
+  callId: string;
+  media: 'audio' | 'video';
+  status: string;
+  durationSec: number;
+}
+
 // 私信消息类型定义
 export interface PrivateMessage {
   id: number;
@@ -28,6 +36,18 @@ export interface PrivateMessage {
   isRead: boolean;
   toAi?: boolean; // 是否发送给AI
   fromAi?: boolean; // 是否来自AI
+  kind?: 'text' | 'call';
+  meta?: CallMessageMeta | Record<string, unknown> | null;
+}
+
+export type CallMedia = 'audio' | 'video';
+
+export interface CallUserSummary {
+  id: number;
+  username: string;
+  nickname: string;
+  avatar: string;
+  type: string;
 }
 
 // 公共聊天室消息类型
@@ -77,6 +97,25 @@ export interface ServerToClientEvents {
   adminOnlineStatus: (data: { isOnline: boolean }) => void;
   // 已读回执：对方已读你发出的、id <= readUpToMessageId 的消息
   conversationRead: (data: { peerUserId: number; readUpToMessageId: number }) => void;
+  // 1:1 通话信令
+  'call:ringing': (data: { callId: string; toUserId: number; media: CallMedia; expiresAt: number }) => void;
+  'call:incoming': (data: {
+    callId: string;
+    fromUser: CallUserSummary;
+    media: CallMedia;
+    expiresAt: number;
+  }) => void;
+  'call:accepted': (data: { callId: string }) => void;
+  'call:offer': (data: { callId: string; sdp: string }) => void;
+  'call:answer': (data: { callId: string; sdp: string }) => void;
+  'call:ice': (data: { callId: string; candidate: any }) => void;
+  'call:rejected': (data: { callId: string }) => void;
+  'call:cancelled': (data: { callId: string; reason?: string }) => void;
+  'call:ended': (data: { callId: string; reason: string; durationSec: number }) => void;
+  'call:busy': (data: { callId?: string }) => void;
+  'call:unavailable': (data: { callId: string }) => void;
+  'call:timeout': (data: { callId: string }) => void;
+  'call:error': (data: { callId?: string; message: string }) => void;
 }
 
 export interface ClientToServerEvents {
@@ -88,6 +127,15 @@ export interface ClientToServerEvents {
   heartbeat: () => void; // 客户端心跳
   requestUserMessages: (userId: number) => void; // 管理员请求用户历史消息
   markConversationRead: (peerUserId: number) => void; // 进入会话标记已读
+  // 1:1 通话信令
+  'call:invite': (data: { toUserId: number; media: CallMedia }) => void;
+  'call:accept': (data: { callId: string }) => void;
+  'call:reject': (data: { callId: string }) => void;
+  'call:cancel': (data: { callId: string }) => void;
+  'call:offer': (data: { callId: string; sdp: string }) => void;
+  'call:answer': (data: { callId: string; sdp: string }) => void;
+  'call:ice': (data: { callId: string; candidate: any }) => void;
+  'call:hangup': (data: { callId: string }) => void;
   // 公共聊天室事件
   publicMessage: (content: string, tempId?: string) => void;
   requestPublicHistory: (data?: { limit?: number }) => void;

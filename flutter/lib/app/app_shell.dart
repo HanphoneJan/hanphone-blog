@@ -47,6 +47,7 @@ class AppShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final breakpoint = breakpointOf(MediaQuery.sizeOf(context).width);
     final chatSocket = ref.watch(chatSocketProvider);
+    chatSocket.setMessageTabVisible(shell.currentIndex == 2);
     final imeVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
     final motion = ref.watch(
       appSettingsProvider.select((settings) => settings.theme.tabTransition),

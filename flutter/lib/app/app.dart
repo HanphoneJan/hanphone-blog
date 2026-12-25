@@ -17,6 +17,7 @@ import '../core/i18n/l10n.dart';
 import '../core/auth/oauth_service.dart';
 import '../core/platform/tray_service.dart';
 import '../data/chat/chat_socket.dart';
+import '../features/call/call_overlay.dart';
 import '../ui/components/liquid_glass.dart';
 import 'router.dart';
 import 'startup_update_checker.dart';
@@ -136,9 +137,17 @@ class HanphoneBlogApp extends ConsumerWidget {
             );
           }
           final backgroundFile = background;
+          Widget attachCallOverlay(Widget app) => Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              app,
+              // 全局来电/通话层，带 L10nScope 让文案跟随当前语言
+              L10nScope(locale: effectiveLocale, child: const CallOverlay()),
+            ],
+          );
           // 没有背景（或文件已被清理）时保持原样，不动任何页面的底色。
           if (backgroundFile == null || !backgroundFile.existsSync()) {
-            return content;
+            return attachCallOverlay(content);
           }
           final blur = effectiveBlur;
           // 有背景时把 Scaffold / AppBar 底色让出来，背景层才可见（原生同样是透明容器 +
@@ -162,22 +171,27 @@ class HanphoneBlogApp extends ConsumerWidget {
                   const SizedBox.shrink(),
             ),
           );
-          return Stack(
-            fit: StackFit.expand,
-            alignment: Alignment.topLeft,
-            children: <Widget>[
-              ColoredBox(color: theme.scaffoldBackgroundColor),
-              if (blur > 0)
-                ImageFiltered(
-                  imageFilter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-                  child: image,
-                )
-              else
-                image,
-              // 遮罩：让前景文字/卡片保持可读（与原生一致的 0.22 黑）。
-              ColoredBox(color: Colors.black.withValues(alpha: 0.22)),
-              layered,
-            ],
+          return attachCallOverlay(
+            Stack(
+              fit: StackFit.expand,
+              alignment: Alignment.topLeft,
+              children: <Widget>[
+                ColoredBox(color: theme.scaffoldBackgroundColor),
+                if (blur > 0)
+                  ImageFiltered(
+                    imageFilter: ui.ImageFilter.blur(
+                      sigmaX: blur,
+                      sigmaY: blur,
+                    ),
+                    child: image,
+                  )
+                else
+                  image,
+                // 遮罩：让前景文字/卡片保持可读（与原生一致的 0.22 黑）。
+                ColoredBox(color: Colors.black.withValues(alpha: 0.22)),
+                layered,
+              ],
+            ),
           );
             },
           );

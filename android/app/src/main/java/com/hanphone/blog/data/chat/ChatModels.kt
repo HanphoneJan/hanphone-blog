@@ -18,6 +18,14 @@ data class PublicChatMessage(
     val tempId: String? = null
 )
 
+/** 通话记录消息附加信息（messages.meta jsonb） */
+data class CallMessageMeta(
+    val callId: String? = null,
+    val media: String? = null,
+    val status: String? = null,
+    val durationSec: Int = 0
+)
+
 /** 私信消息（与管理员/个人的对话） */
 data class PrivateChatMessage(
     val id: Long = 0,
@@ -27,7 +35,24 @@ data class PrivateChatMessage(
     val timestamp: String = "",
     val isRead: Boolean = false,
     val toAi: Boolean = false,
-    val fromAi: Boolean = false
+    val fromAi: Boolean = false,
+    val kind: String? = null,
+    val meta: CallMessageMeta? = null
+) {
+    val isCallRecord: Boolean get() = kind == "call"
+}
+
+/** 1:1 通话 ICE 服务器（GET /chat-api/api/rtc/ice） */
+data class IceServerDto(
+    val urls: List<String>? = null,
+    val username: String? = null,
+    val credential: String? = null
+)
+
+data class CallIceConfigResponse(
+    val success: Boolean? = null,
+    val iceServers: List<IceServerDto>? = null,
+    val ttl: Int = 3600
 )
 
 /** GET /chat-api/api/messages/admin 返回结构 */

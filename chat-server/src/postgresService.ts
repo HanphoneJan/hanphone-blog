@@ -156,14 +156,16 @@ export class PostgresService {
       await PostgresService.ensureConversation(conversationId, message.senderId);
 
       const now = new Date();
+      const metaJson = message.meta ? JSON.stringify(message.meta) : null;
       const result = await pool.query(`
-        INSERT INTO messages (conversation_id, role, content, timestamp)
-        VALUES ($1, $2, $3, $4)
+        INSERT INTO messages (conversation_id, role, content, timestamp, kind, meta)
+        VALUES ($1, $2, $3, $4, $5, $6::jsonb)
         RETURNING id
-      `, [conversationId, role, message.content, now]);
+      `, [conversationId, role, message.content, now, message.kind || 'text', metaJson]);
 
       return {
         ...message,
+        kind: message.kind || 'text',
         id: result.rows[0].id,
         timestamp: now,
       };
@@ -193,6 +195,7 @@ export class PostgresService {
           return null;
         }
         const isAssistant = row.role === 'assistant';
+        const isCall = row.kind === 'call';
         return {
           id: row.id,
           senderId: isAssistant ? convReceiver : convSender,
@@ -200,8 +203,10 @@ export class PostgresService {
           content: row.content,
           timestamp: row.timestamp,
           isRead: row.is_read === true,
-          toAi: row.role === 'user' && convReceiver === 1000,
+          toAi: !isCall && row.role === 'user' && convReceiver === 1000,
           fromAi: isAssistant,
+          kind: isCall ? 'call' : 'text',
+          meta: row.meta ?? undefined,
         };
       }).filter(msg => msg !== null) as PrivateMessage[];
     } catch (error) {
@@ -235,6 +240,7 @@ export class PostgresService {
           return null;
         }
         const isAssistant = row.role === 'assistant';
+        const isCall = row.kind === 'call';
         return {
           id: row.id,
           senderId: isAssistant ? receiver : sender,
@@ -242,8 +248,10 @@ export class PostgresService {
           content: row.content,
           timestamp: row.timestamp,
           isRead: row.is_read === true,
-          toAi: row.role === 'user',
+          toAi: !isCall && row.role === 'user',
           fromAi: isAssistant,
+          kind: isCall ? 'call' : 'text',
+          meta: row.meta ?? undefined,
         };
       }).filter(msg => msg !== null) as PrivateMessage[];
     } catch (error) {
@@ -277,6 +285,7 @@ export class PostgresService {
           return null;
         }
         const isAssistant = row.role === 'assistant';
+        const isCall = row.kind === 'call';
         return {
           id: row.id,
           senderId: isAssistant ? receiver : sender,
@@ -284,8 +293,10 @@ export class PostgresService {
           content: row.content,
           timestamp: row.timestamp,
           isRead: row.is_read === true,
-          toAi: row.role === 'user',
+          toAi: !isCall && row.role === 'user',
           fromAi: isAssistant,
+          kind: isCall ? 'call' : 'text',
+          meta: row.meta ?? undefined,
         };
       }).filter(msg => msg !== null) as PrivateMessage[];
     } catch (error) {
@@ -428,6 +439,82 @@ export class PostgresService {
       console.error('删除公共聊天消息失败:', error);
       throw error;
     }
+  }
+
+  // ===== 通话会话与通话记录 =====
+
+  /** 呼叫发起时写入会话（失败不阻断信令）。 */
+  static async createCallSession(input: {
+    callId: string;
+    callerId: number;
+    calleeId: number;
+    media: 'audio' | 'video';
+  }): Promise<void> {
+    try {
+      await queryWithRetry(`
+        INSERT INTO call_sessions (call_id, caller_id, callee_id, media, status, started_at)
+        VALUES ($1, $2, $3, $4, 'ringing', now())
+        ON CONFLICT (call_id) DO NOTHING
+      `, [input.callId, input.callerId, input.calleeId, input.media]);
+    } catch (error) {
+      console.error('保存通话会话失败:', error);
+    }
+  }
+
+  static async markCallSessionAccepted(callId: string): Promise<void> {
+    try {
+      await queryWithRetry(`
+        UPDATE call_sessions
+        SET status = 'accepted', accepted_at = now()
+        WHERE call_id = $1
+      `, [callId]);
+    } catch (error) {
+      console.error('更新通话接听状态失败:', error);
+    }
+  }
+
+  static async finishCallSession(input: {
+    callId: string;
+    status: string;
+    endReason: string;
+    durationSec: number;
+  }): Promise<void> {
+    try {
+      await queryWithRetry(`
+        UPDATE call_sessions
+        SET status = $2, end_reason = $3, ended_at = now(), duration_sec = $4
+        WHERE call_id = $1
+      `, [input.callId, input.status, input.endReason, input.durationSec]);
+    } catch (error) {
+      console.error('更新通话结束状态失败:', error);
+    }
+  }
+
+  /** 在私信里写入一条 kind=call 的通话摘要（旧客户端会按普通文本展示 content）。 */
+  static async saveCallRecordMessage(input: {
+    callId: string;
+    callerId: number;
+    calleeId: number;
+    media: 'audio' | 'video';
+    status: string;
+    durationSec: number;
+    content: string;
+  }): Promise<PrivateMessage> {
+    return PostgresService.saveMessage({
+      senderId: input.callerId,
+      receiverId: input.calleeId,
+      content: input.content,
+      isRead: false,
+      toAi: false,
+      fromAi: false,
+      kind: 'call',
+      meta: {
+        callId: input.callId,
+        media: input.media,
+        status: input.status,
+        durationSec: input.durationSec,
+      },
+    });
   }
 
   // ===== FCM 设备令牌 =====

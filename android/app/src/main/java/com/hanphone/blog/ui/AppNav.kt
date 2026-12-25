@@ -29,6 +29,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -94,7 +97,9 @@ import com.hanphone.blog.ui.admin.AdminVisitorsScreen
 import com.hanphone.blog.core.clearAuth
 import com.hanphone.blog.data.auth.TokenRefresher
 import com.hanphone.blog.util.Jwt
+import com.hanphone.blog.ui.chat.ChatPublicScreen
 import com.hanphone.blog.ui.chat.ChatScreen
+import com.hanphone.blog.ui.chat.ChatUserScreen
 import com.hanphone.blog.ui.bookmark.BookmarksScreen
 import com.hanphone.blog.ui.docs.DocsScreen
 import com.hanphone.blog.ui.docs.DocMarkdownScreen
@@ -132,6 +137,12 @@ internal fun MainScaffold() {
     val currentRoute = backStackEntry?.destination?.route
     val showBottomBar = MainTab.entries.any { it.route == currentRoute }
     val selectedTab = MainTab.entries.firstOrNull { it.route == currentRoute }
+    // 消息页/会话页都视为“聊天界面可见”：会话页独立路由（无底部 Tab），也用于抑制重复通知
+    LaunchedEffect(currentRoute) {
+        ChatSocket.chatUiVisible = currentRoute == MainTab.CHAT.route ||
+            currentRoute == "chat/public" ||
+            currentRoute?.startsWith("chat/user/") == true
+    }
 
     // 第三方登录从浏览器回来：成功就提示并收掉还开着的登录/注册页，失败说明原因
     // （登录态本身已由 OAuthLogin 写入，这里只管导航与反馈；不要监听 token 变化，
@@ -151,9 +162,10 @@ internal fun MainScaffold() {
             null -> Unit
         }
     }
-    // 未读私信红点（管理员=各会话未读之和；普通用户=来自博主/AI 的未读）——只显示红点，不显示数量
+    // 未读私信/公共聊天室红点（管理员=各私信会话未读 + 公共群未读；普通用户=博主未读 + 公共群未读）
     val adminUnread by ChatSocket.adminUnread.collectAsState()
-    val hasUnread = adminUnread.values.any { it > 0 }
+    val publicUnread by ChatSocket.publicUnread.collectAsState()
+    val hasUnread = publicUnread > 0 || adminUnread.values.any { it > 0 }
     // 键盘弹出时隐藏底部导航栏，让主 Tab（聊天/随笔内嵌等）底部输入能贴齐键盘顶
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
@@ -282,7 +294,39 @@ internal fun MainScaffold() {
                 )
             }
             composable(MainTab.CHAT.route) {
-                ChatScreen(onLogin = { navController.navigate("login") })
+                ChatScreen(
+                    onLogin = { navController.navigate("login") },
+                    onOpenPublic = { navController.navigate("chat/public") },
+                    onOpenAdmin = { navController.navigate("chat/user/1000") },
+                    onOpenUser = { u ->
+                        val name = Uri.encode(u.nickname.ifBlank { u.username })
+                        val avatar = Uri.encode(u.avatar.orEmpty())
+                        navController.navigate("chat/user/${u.id}?name=$name&avatar=$avatar")
+                    }
+                )
+            }
+            composable("chat/public") {
+                ChatPublicScreen(
+                    onLogin = { navController.navigate("login") },
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(
+                "chat/user/{userId}",
+                arguments = listOf(
+                    navArgument("userId") { type = NavType.LongType },
+                    navArgument("name") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    navArgument("avatar") { type = NavType.StringType; nullable = true; defaultValue = null }
+                )
+            ) { entry ->
+                val userId = entry.arguments?.getLong("userId") ?: 1000L
+                ChatUserScreen(
+                    targetUserId = userId.takeUnless { it == 1000L },
+                    peerName = entry.arguments?.getString("name"),
+                    peerAvatar = entry.arguments?.getString("avatar"),
+                    onLogin = { navController.navigate("login") },
+                    onBack = { navController.popBackStack() }
+                )
             }
             composable(MainTab.PROFILE.route) {
                 ProfileScreen(

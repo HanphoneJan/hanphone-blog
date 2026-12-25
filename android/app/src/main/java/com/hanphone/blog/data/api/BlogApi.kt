@@ -4,6 +4,7 @@ import com.hanphone.blog.data.chat.ChatMessagesResponse
 import com.hanphone.blog.data.chat.ChatUnreadResponse
 import com.hanphone.blog.data.chat.ChatUsersResponse
 import com.hanphone.blog.data.chat.ChatAdminResponse
+import com.hanphone.blog.data.chat.CallIceConfigResponse
 import com.hanphone.blog.data.chat.DeviceAck
 import com.hanphone.blog.data.chat.DeviceTokenBody
 import com.hanphone.blog.data.model.ApiResult
@@ -260,6 +261,10 @@ interface BlogApi {
         @Header("Authorization") auth: String?,
         @Query("limit") limit: Int = 200
     ): ChatMessagesResponse
+
+    // 1:1 通话：ICE / TURN 临时凭证
+    @GET("https://hanphone.cn/chat-api/api/rtc/ice")
+    suspend fun rtcIce(@Header("Authorization") auth: String?): CallIceConfigResponse
 
     // ===== FCM 设备令牌（hanphone-chat，带 Bearer 时关联用户 = 收私信推送；匿名 = 仅收热点推送）=====
     @POST("https://hanphone.cn/chat-api/api/devices")

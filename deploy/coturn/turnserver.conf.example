@@ -1,0 +1,41 @@
+# coturn 样例配置（1:1 语音/视频通话 TURN 中继）
+# 复制到 /etc/coturn/turnserver.conf 后按实际值修改；不要把 static-auth-secret 提交进仓库。
+
+# 监听端口：STUN/TURN 明文 + TURN over TLS
+listening-port=3478
+tls-listening-port=5349
+listening-ip=0.0.0.0
+
+# 公网 IP / 内网 IP（单网卡只填公网 IP；云主机 NAT 写成 <public>/<private>）
+external-ip=203.0.113.10
+
+realm=hanphone.cn
+server-name=turn.hanphone.cn
+
+# TURN REST API 临时凭证：必须与 chat-server 的 TURN_AUTH_SECRET 一致
+use-auth-secret
+static-auth-secret=REPLACE_WITH_LONG_RANDOM_SECRET
+
+# 中继端口段（防火墙/安全组需放行 UDP，建议按并发规模留足）
+min-port=49160
+max-port=49300
+
+# TLS 证书（Let's Encrypt 续期后需要 reload/restart coturn）
+cert=/etc/letsencrypt/live/turn.hanphone.cn/fullchain.pem
+pkey=/etc/letsencrypt/live/turn.hanphone.cn/privkey.pem
+
+fingerprint
+no-multicast-peers
+no-cli
+
+# 禁止中继到内网/环回/链路本地地址，避免被当作内网跳板
+denied-peer-ip=127.0.0.0-127.255.255.255
+denied-peer-ip=10.0.0.0-10.255.255.255
+denied-peer-ip=172.16.0.0-172.31.255.255
+denied-peer-ip=192.168.0.0-192.168.255.255
+denied-peer-ip=169.254.0.0-169.254.255.255
+
+# 限制滥用
+user-quota=12
+total-quota=1200
+max-bps=4000000

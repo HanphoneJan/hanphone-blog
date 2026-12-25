@@ -8,6 +8,8 @@ import { registerPublicRoomHandler } from './publicRoomHandler.js';
 import { pushToUser, pushBroadcast, isPushEnabled } from './pushService.js';
 import { ServerToClientEvents, ClientToServerEvents } from './types.js';
 import publicRoomRoutes from './publicRoomRoutes.js';
+import { registerCallHandler } from './callHandler.js';
+import { buildIceConfig } from './rtcCredentials.js';
 
 // Agent Service 配置
 const AGENT_SERVICE_URL = process.env.AGENT_SERVICE_URL || 'http://localhost:8001';
@@ -254,6 +256,17 @@ app.get('/health', (req: Request, res: Response) => {
   res.json({ status: 'healthy', service: 'hanphone-server', timestamp: new Date().toISOString() });
 });
 
+// 1:1 通话 ICE 配置（含按用户签发的短时效 TURN 凭证）
+app.get('/chat-api/api/rtc/ice', authenticateUser, (req: Request, res: Response) => {
+  try {
+    const user = (req as any).user;
+    res.json(buildIceConfig(Number(user.id)));
+  } catch (error) {
+    console.error('[RTC] 生成 ICE 配置失败:', error);
+    res.status(500).json({ success: false, message: '服务器内部错误' });
+  }
+});
+
 // [调试日志] 添加一个中间件来打印所有传入的HTTP请求
 app.use((req, res, next) => {
   console.log(`[HTTP Request] ${req.method} ${req.url}`);
@@ -269,6 +282,9 @@ const io = new SocketIOServer<ClientToServerEvents, ServerToClientEvents>(server
 
 // [调试日志] 打印Socket.IO配置
 console.log('[Socket.IO] Socket.IO server configured with path:', io.path());
+
+// 1:1 语音/视频通话信令
+registerCallHandler(io);
 
 // 中间件：验证token并获取用户信息
 async function authenticateUser(req: Request, res: Response, next: Function) {
@@ -575,6 +591,9 @@ io.on('connection', (socket) => {
       
       // 存储用户信息到socket
       socket.data.user = user;
+      // 认证成功立即记录心跳：后续 setUserOnlineStatus 要走 blog API，
+      // 若在此 await 期间 30s 心跳巡检触发，不能把刚认证的连接当成「从未心跳」踢掉。
+      heartbeatMap.set(socket.id, Date.now());
       // 认证成功，清除认证超时定时器
       clearTimeout(authTimeout);
       console.log(`[Socket.IO:authenticate] 用户 ${socket.id} 认证成功: ${user.username} (ID: ${user.id})`);

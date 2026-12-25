@@ -201,6 +201,10 @@ object ContentStore {
     suspend fun readChatUsers(): List<ChatUser>? = read("chat_users.json", chatUsersType)
     suspend fun writeChatUsers(items: List<ChatUser>) = write("chat_users.json", chatUsersType, items)
 
+    // ===== 公共聊天室已读位置（按账号本地保存，用于未读角标）=====
+    suspend fun readPublicReadId(userId: Long): Long? = read("chat_public_read_$userId.json", Long::class.java)
+    suspend fun writePublicReadId(userId: Long, messageId: Long) = write("chat_public_read_$userId.json", Long::class.java, messageId)
+
     // ===== 数据管理（设置页按功能删除/查看占用）=====
     suspend fun delete(name: String): Unit = withContext(Dispatchers.IO) {
         runCatching { File(dir, name).delete() }

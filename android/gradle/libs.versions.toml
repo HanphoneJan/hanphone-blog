@@ -34,6 +34,8 @@ webkit = "1.18.0"
 junit = "4.13.2"
 # 后台播放：ExoPlayer + MediaSession（前台服务 + 通知栏/锁屏/蓝牙控制）
 media3 = "1.11.1"
+# 1:1 语音/视频通话：维护中的 WebRTC Android 构建（package org.webrtc）
+streamWebrtc = "1.3.10"
 
 [libraries]
 core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -73,6 +75,7 @@ firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.r
 firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }
 media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
 media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
+stream-webrtc-android = { group = "io.getstream", name = "stream-webrtc-android", version.ref = "streamWebrtc" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

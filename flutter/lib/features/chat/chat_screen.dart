@@ -8,7 +8,9 @@ import '../../core/auth/auth_controller.dart';
 import '../../core/i18n/l10n.dart';
 import '../../core/utils/format.dart';
 import '../../data/chat/chat_socket.dart';
+import '../../data/model/call.dart';
 import '../../data/model/chat.dart';
+import '../call/call_controller.dart';
 import '../../ui/components/app_skeleton.dart';
 import '../../ui/components/user_widgets.dart';
 
@@ -25,22 +27,50 @@ class ChatScreen extends ConsumerStatefulWidget {
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends ConsumerState<ChatScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 2, vsync: this);
+sealed class _ChatTarget {
+  const _ChatTarget();
+}
 
+class _PublicTarget extends _ChatTarget {
+  const _PublicTarget();
+}
+
+class _AdminTarget extends _ChatTarget {
+  const _AdminTarget();
+}
+
+class _UserTarget extends _ChatTarget {
+  const _UserTarget(this.user);
+
+  final ChatUser user;
+}
+
+class _ChatScreenState extends ConsumerState<ChatScreen>
+    with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final socket = ref.read(chatSocketProvider);
     socket.notice.addListener(_onNotice);
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    socket.setAppResumed(
+      lifecycle == null || lifecycle == AppLifecycleState.resumed,
+    );
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     ref.read(chatSocketProvider).notice.removeListener(_onNotice);
-    _tabs.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    ref
+        .read(chatSocketProvider)
+        .setAppResumed(state == AppLifecycleState.resumed);
   }
 
   void _onNotice() {
@@ -50,86 +80,69 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     ref.read(chatSocketProvider).notice.value = null;
   }
 
-  Future<void> _showNoticeDialog() {
-    return showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          dialogContext.tr('公告'),
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        content: Text(
-          dialogContext.tr('📢 欢迎来到云林有风聊天室：在聊天室 @寒枫 可召唤 AI 回复；私信可直接给博主留言。'),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(dialogContext.tr('知道了')),
-          ),
-        ],
-      ),
-    );
+  void _openConversation(_ChatTarget target) {
+    switch (target) {
+      case _PublicTarget():
+        context.push('/chat/public');
+      case _AdminTarget():
+        context.push('/chat/$_adminUserId');
+      case _UserTarget(:final user):
+        context.push('/chat/${user.id}', extra: user);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final session = ref.watch(authControllerProvider);
-    final user = session?.user;
-    final socket = ref.watch(chatSocketProvider);
+    final user = ref.watch(authControllerProvider)?.user;
+    if (user == null) {
+      return const SafeArea(
+        top: true,
+        bottom: false,
+        child: Column(
+          children: <Widget>[
+            _ChatPageTitle(),
+            Expanded(child: _LoginGate(message: '登录后可查看消息')),
+          ],
+        ),
+      );
+    }
 
     return SafeArea(
       top: true,
       bottom: false,
       child: Column(
         children: <Widget>[
-          ValueListenableBuilder<ChatConnectionState>(
-            valueListenable: socket.state,
-            builder: (context, state, child) {
-              return ValueListenableBuilder<int>(
-                valueListenable: socket.onlineCount,
-                builder: (context, count, child) => _ChatStatusBar(
-                  state: state,
-                  onlineCount: count,
-                  loggedIn: user != null,
-                  onReconnect: socket.reconnect,
-                  onShowNotice: _showNoticeDialog,
-                ),
-              );
-            },
-          ),
-          SizedBox(
-            height: 34,
-            child: TabBar(
-              controller: _tabs,
-              dividerHeight: 0,
-              indicatorWeight: 3,
-              tabs: <Widget>[
-                Tab(height: 34, text: context.tr('聊天室')),
-                Tab(height: 34, text: context.tr('私信')),
-              ],
-            ),
-          ),
-          Expanded(
-            child: TabBarView(
-              controller: _tabs,
-              physics: const NeverScrollableScrollPhysics(),
-              children: <Widget>[
-                const _PublicChatView(),
-                if (user == null)
-                  const _LoginGate(message: '登录后可给博主发私信')
-                else if (user.isAdmin)
-                  const _AdminInbox()
-                else
-                  _PrivateConversationView(
-                    peer: _adminUserId,
-                    peerName: _adminPeerName,
-                    addBottomSafe: false,
-                  ),
-              ],
-            ),
-          ),
+          const _ChatPageTitle(),
+          Expanded(child: _ConversationListView(onOpen: _openConversation)),
         ],
       ),
+    );
+  }
+}
+
+class _ChatPageTitle extends StatelessWidget {
+  const _ChatPageTitle();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Column(
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              context.tr('消息'),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+        Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
+      ],
     );
   }
 }
@@ -172,7 +185,9 @@ class _LoginGate extends StatelessWidget {
 // ==================== 公共聊天室 ====================
 
 class _PublicChatView extends ConsumerStatefulWidget {
-  const _PublicChatView();
+  const _PublicChatView({this.onBack});
+
+  final VoidCallback? onBack;
 
   @override
   ConsumerState<_PublicChatView> createState() => _PublicChatViewState();
@@ -185,12 +200,17 @@ class _PublicChatViewState extends ConsumerState<_PublicChatView> {
   @override
   void initState() {
     super.initState();
-    ref.read(chatSocketProvider).publicMessages.addListener(_onMessages);
+    final socket = ref.read(chatSocketProvider);
+    socket.publicMessages.addListener(_onMessages);
+    // 进入公共聊天室即视为已读；离开后新消息重新计入未读角标
+    socket.setPublicRoomViewing(true);
   }
 
   @override
   void dispose() {
-    ref.read(chatSocketProvider).publicMessages.removeListener(_onMessages);
+    final socket = ref.read(chatSocketProvider);
+    socket.publicMessages.removeListener(_onMessages);
+    socket.setPublicRoomViewing(false);
     _controller.dispose();
     _scroll.dispose();
     super.dispose();
@@ -224,6 +244,7 @@ class _PublicChatViewState extends ConsumerState<_PublicChatView> {
 
     return Column(
       children: <Widget>[
+        _PublicChatHeader(onBack: widget.onBack),
         Expanded(
           child: ValueListenableBuilder<List<PublicChatMessage>>(
             valueListenable: socket.publicMessages,
@@ -263,9 +284,69 @@ class _PublicChatViewState extends ConsumerState<_PublicChatView> {
           controller: _controller,
           hint: context.tr('说点什么…（@寒枫 召唤 AI）'),
           onSend: _send,
-          bottomSafe: false,
+          bottomSafe: true,
         ),
       ],
+    );
+  }
+}
+
+class _PublicChatHeader extends ConsumerWidget {
+  const _PublicChatHeader({this.onBack});
+
+  final VoidCallback? onBack;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final socket = ref.watch(chatSocketProvider);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+      child: Row(
+        children: <Widget>[
+          if (onBack != null)
+            IconButton(
+              onPressed: onBack,
+              tooltip: context.tr('返回'),
+              icon: const Icon(Icons.arrow_back_outlined),
+            ),
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer,
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              Icons.groups_outlined,
+              size: 20,
+              color: scheme.onPrimaryContainer,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              context.tr('公共聊天室'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          ValueListenableBuilder<int>(
+            valueListenable: socket.onlineCount,
+            builder: (context, count, child) => Text(
+              context.tr('在线 {count} 人', {'count': count}),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: scheme.outline,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -274,19 +355,16 @@ class _PublicChatViewState extends ConsumerState<_PublicChatView> {
 
 class _PrivateConversationView extends ConsumerStatefulWidget {
   const _PrivateConversationView({
-    super.key,
     required this.peer,
     this.peerName,
     this.peerAvatar,
     this.onBack,
-    this.addBottomSafe = true,
   });
 
   final int peer;
   final String? peerName;
   final String? peerAvatar;
   final VoidCallback? onBack;
-  final bool addBottomSafe;
 
   @override
   ConsumerState<_PrivateConversationView> createState() =>
@@ -352,6 +430,7 @@ class _PrivateConversationViewState
   Widget build(BuildContext context) {
     final socket = ref.watch(chatSocketProvider);
     final user = ref.watch(authControllerProvider)?.user;
+    final callController = ref.watch(callControllerProvider);
 
     if (user == null) {
       _openedPeer = null;
@@ -380,12 +459,25 @@ class _PrivateConversationViewState
                 ? admin?.avatar
                 : (peerUser?.avatar ?? widget.peerAvatar);
 
+            final callPeer = CallPeer(
+              id: widget.peer,
+              nickname: peerName,
+              avatar: peerAvatar,
+            );
+
             return Column(
               children: <Widget>[
                 _PrivateHeader(
                   peerName: peerName,
                   peerAvatar: peerAvatar,
                   onBack: widget.onBack,
+                  callSupported: callController.supported,
+                  onVoiceCall: () => unawaited(
+                    callController.startCall(callPeer, CallMedia.audio),
+                  ),
+                  onVideoCall: () => unawaited(
+                    callController.startCall(callPeer, CallMedia.video),
+                  ),
                 ),
                 Expanded(
                   child: ValueListenableBuilder<List<PrivateChatMessage>>(
@@ -431,7 +523,7 @@ class _PrivateConversationViewState
                       ? context.tr('给博主留言…')
                       : context.tr('回复 {name}…', {'name': peerName}),
                   onSend: _send,
-                  bottomSafe: widget.addBottomSafe,
+                  bottomSafe: true,
                 ),
               ],
             );
@@ -458,20 +550,33 @@ ChatMsgLike _privateMsgLike(
     avatar: (message.fromAi || mine) ? null : peerAvatar,
     timestamp: message.timestamp,
     mine: mine,
-    showRead: mine && message.isRead && message.id > 0,
+    showRead: mine && message.isRead && message.id > 0 && !message.isCallRecord,
+    kind: message.kind,
+    callMedia: message.meta?.media,
   );
 }
 
 class _PrivateHeader extends StatelessWidget {
-  const _PrivateHeader({required this.peerName, this.peerAvatar, this.onBack});
+  const _PrivateHeader({
+    required this.peerName,
+    this.peerAvatar,
+    this.onBack,
+    this.callSupported = false,
+    this.onVoiceCall,
+    this.onVideoCall,
+  });
 
   final String peerName;
   final String? peerAvatar;
   final VoidCallback? onBack;
+  final bool callSupported;
+  final VoidCallback? onVoiceCall;
+  final VoidCallback? onVideoCall;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
       child: Row(
@@ -494,71 +599,167 @@ class _PrivateHeader extends StatelessWidget {
               ),
             ),
           ),
+          if (callSupported)
+            IconButton(
+              onPressed: () => _showCallOptions(context),
+              tooltip: context.tr('通话'),
+              icon: Icon(Icons.call_outlined, color: scheme.primary),
+            ),
         ],
+      ),
+    );
+  }
+
+  void _showCallOptions(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            _CallOptionTile(
+              icon: Icons.call_outlined,
+              label: context.tr('语音通话'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                onVoiceCall?.call();
+              },
+            ),
+            const _ConversationDivider(),
+            _CallOptionTile(
+              icon: Icons.videocam_outlined,
+              label: context.tr('视频通话'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                onVideoCall?.call();
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
       ),
     );
   }
 }
 
-// ==================== 管理员收件箱 ====================
+class _CallOptionTile extends StatelessWidget {
+  const _CallOptionTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
 
-class _AdminInbox extends ConsumerStatefulWidget {
-  const _AdminInbox();
-
-  @override
-  ConsumerState<_AdminInbox> createState() => _AdminInboxState();
-}
-
-class _AdminInboxState extends ConsumerState<_AdminInbox> {
-  ChatUser? _open;
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: Row(
+          children: <Widget>[
+            Icon(icon, size: 22, color: scheme.primary),
+            const SizedBox(width: 14),
+            Text(label, style: Theme.of(context).textTheme.bodyLarge),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ==================== 会话列表 ====================
+
+class _ConversationListView extends ConsumerWidget {
+  const _ConversationListView({required this.onOpen});
+
+  final ValueChanged<_ChatTarget> onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authControllerProvider)?.user;
-    if (user == null) {
-      return const _LoginGate(message: '登录后可管理私信');
-    }
-
-    final open = _open;
-    if (open != null) {
-      return _PrivateConversationView(
-        key: ValueKey<int>(open.id),
-        peer: open.id,
-        peerName: open.displayName,
-        peerAvatar: open.avatar,
-        addBottomSafe: false,
-        onBack: () => setState(() => _open = null),
-      );
-    }
-
     final socket = ref.watch(chatSocketProvider);
-    return ValueListenableBuilder<List<ChatUser>>(
-      valueListenable: socket.users,
-      builder: (context, users, child) {
-        return ValueListenableBuilder<bool>(
-          valueListenable: socket.usersLoading,
-          builder: (context, loading, child) {
-            if (users.isEmpty) {
-              return loading
-                  ? const _InboxSkeleton()
-                  : const _ChatEmpty(message: '还没有用户发来私信');
+    if (user == null) {
+      return const _LoginGate(message: '登录后可查看消息');
+    }
+    return ValueListenableBuilder<Map<int, int>>(
+      valueListenable: socket.unreadByUser,
+      builder: (context, unread, child) {
+        return ValueListenableBuilder<int>(
+          valueListenable: socket.publicUnread,
+          builder: (context, publicUnread, child) {
+            final publicTile = _PublicRoomTile(
+              unread: publicUnread,
+              onTap: () => onOpen(const _PublicTarget()),
+            );
+            if (!user.isAdmin) {
+              return ListView(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                children: <Widget>[
+                  publicTile,
+                  const _ConversationDivider(),
+                  ValueListenableBuilder<ChatUser?>(
+                    valueListenable: socket.adminProfile,
+                    builder: (context, admin, child) => _ConversationTile(
+                      title: _adminPeerName,
+                      subtitle: _presenceLabel(context, admin),
+                      subtitleHighlighted: admin?.isOnline ?? false,
+                      avatarUrl: admin?.avatar,
+                      avatarName: _adminPeerName,
+                      online: admin?.isOnline ?? false,
+                      unread: unread[_adminUserId] ?? 0,
+                      onTap: () => onOpen(const _AdminTarget()),
+                    ),
+                  ),
+                ],
+              );
             }
-            return ValueListenableBuilder<Map<int, int>>(
-              valueListenable: socket.unreadByUser,
-              builder: (context, unread, child) {
-                return ListView.builder(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  itemCount: users.length,
-                  itemBuilder: (context, index) {
-                    final item = users[index];
-                    return _InboxTile(
-                      user: item,
-                      unread: unread[item.id] ?? 0,
-                      onTap: () => setState(() => _open = item),
-                    );
-                  },
-                );
-              },
+            return Column(
+              children: <Widget>[
+                publicTile,
+                const _ConversationDivider(),
+                Expanded(
+                  child: ValueListenableBuilder<List<ChatUser>>(
+                    valueListenable: socket.users,
+                    builder: (context, users, child) {
+                      return ValueListenableBuilder<bool>(
+                        valueListenable: socket.usersLoading,
+                        builder: (context, loading, child) {
+                          if (users.isEmpty) {
+                            return loading
+                                ? const _InboxSkeleton()
+                                : const _ChatEmpty(message: '还没有用户发来私信');
+                          }
+                          return ListView.separated(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            itemCount: users.length,
+                            separatorBuilder: (context, index) =>
+                                const _ConversationDivider(),
+                            itemBuilder: (context, index) {
+                              final item = users[index];
+                              return _ConversationTile(
+                                title: item.displayName,
+                                subtitle: _presenceLabel(context, item),
+                                subtitleHighlighted: item.isOnline,
+                                avatarUrl: item.avatar,
+                                avatarName: item.displayName,
+                                online: item.isOnline,
+                                unread: unread[item.id] ?? 0,
+                                onTap: () => onOpen(_UserTarget(item)),
+                              );
+                            },
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
             );
           },
         );
@@ -567,59 +768,119 @@ class _AdminInboxState extends ConsumerState<_AdminInbox> {
   }
 }
 
-class _InboxTile extends StatelessWidget {
-  const _InboxTile({
-    required this.user,
-    required this.unread,
-    required this.onTap,
-  });
+class _PublicRoomTile extends ConsumerWidget {
+  const _PublicRoomTile({required this.unread, required this.onTap});
 
-  final ChatUser user;
   final int unread;
   final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final socket = ref.watch(chatSocketProvider);
+    final scheme = Theme.of(context).colorScheme;
+    return ValueListenableBuilder<int>(
+      valueListenable: socket.onlineCount,
+      builder: (context, count, child) => _ConversationTile(
+        title: context.tr('公共聊天室'),
+        subtitle: context.tr('在线 {count} 人', {'count': count}),
+        leading: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: scheme.primaryContainer,
+            shape: BoxShape.circle,
+          ),
+          alignment: Alignment.center,
+          child: Icon(
+            Icons.groups_outlined,
+            size: 24,
+            color: scheme.onPrimaryContainer,
+          ),
+        ),
+        unread: unread,
+        onTap: onTap,
+      ),
+    );
+  }
+}
+
+class _ConversationDivider extends StatelessWidget {
+  const _ConversationDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return Divider(
+      height: 1,
+      thickness: 1,
+      color: Theme.of(context).colorScheme.outlineVariant,
+    );
+  }
+}
+
+class _ConversationTile extends StatelessWidget {
+  const _ConversationTile({
+    required this.title,
+    required this.subtitle,
+    required this.unread,
+    required this.onTap,
+    this.subtitleHighlighted = false,
+    this.avatarUrl,
+    this.avatarName,
+    this.online = false,
+    this.leading,
+  });
+
+  final String title;
+  final String subtitle;
+  final int unread;
+  final VoidCallback onTap;
+  final bool subtitleHighlighted;
+  final String? avatarUrl;
+  final String? avatarName;
+  final bool online;
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final leadingWidget =
+        leading ??
+        Stack(
+          clipBehavior: Clip.none,
+          children: <Widget>[
+            Avatar(url: avatarUrl, name: avatarName ?? title, size: 44),
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: Container(
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(
+                  color: online
+                      ? const Color(0xFF27AE60)
+                      : const Color(0xFFB0B7C3),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: scheme.surface, width: 2),
+                ),
+              ),
+            ),
+          ],
+        );
     return InkWell(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Row(
           children: <Widget>[
-            SizedBox(
-              width: 44,
-              height: 44,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: <Widget>[
-                  Avatar(url: user.avatar, name: user.displayName, size: 44),
-                  Positioned(
-                    right: 0,
-                    bottom: 0,
-                    child: Container(
-                      width: 12,
-                      height: 12,
-                      decoration: BoxDecoration(
-                        color: user.isOnline
-                            ? const Color(0xFF27AE60)
-                            : const Color(0xFFB0B7C3),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: scheme.surface, width: 2),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            SizedBox(width: 44, height: 44, child: leadingWidget),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    user.displayName,
+                    title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyLarge?.copyWith(
@@ -629,16 +890,12 @@ class _InboxTile extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    user.isOnline
-                        ? context.tr('在线')
-                        : (user.lastSeenAt != null && user.lastSeenAt! > 0
-                              ? context.tr('最后在线 {time}', {
-                                  'time': _lastSeen(user.lastSeenAt!),
-                                })
-                              : context.tr('离线')),
+                    subtitle,
                     style: theme.textTheme.labelSmall?.copyWith(
                       height: 17 / 11,
-                      color: user.isOnline ? scheme.primary : scheme.outline,
+                      color: subtitleHighlighted
+                          ? scheme.primary
+                          : scheme.outline,
                     ),
                   ),
                 ],
@@ -666,18 +923,28 @@ class _InboxTile extends StatelessWidget {
       ),
     );
   }
+}
 
-  String _lastSeen(int epochMs) {
-    final date = DateTime.fromMillisecondsSinceEpoch(epochMs);
-    final diff = DateTime.now().difference(date);
-    if (diff.inMinutes < 1) return L10n.tr('刚刚');
-    if (diff.inMinutes < 60) {
-      return L10n.tr('{n}分钟前', {'n': diff.inMinutes});
-    }
-    if (diff.inHours < 24) return L10n.tr('{n}小时前', {'n': diff.inHours});
-    if (diff.inDays < 7) return L10n.tr('{n}天前', {'n': diff.inDays});
-    return L10n.tr('{m}月{d}日', {'m': date.month, 'd': date.day});
+String _presenceLabel(BuildContext context, ChatUser? user) {
+  if (user == null) return context.tr('离线');
+  if (user.isOnline) return context.tr('在线');
+  final lastSeenAt = user.lastSeenAt;
+  if (lastSeenAt != null && lastSeenAt > 0) {
+    return context.tr('最后在线 {time}', {'time': _lastSeenText(lastSeenAt)});
   }
+  return context.tr('离线');
+}
+
+String _lastSeenText(int epochMs) {
+  final date = DateTime.fromMillisecondsSinceEpoch(epochMs);
+  final diff = DateTime.now().difference(date);
+  if (diff.inMinutes < 1) return L10n.tr('刚刚');
+  if (diff.inMinutes < 60) {
+    return L10n.tr('{n}分钟前', {'n': diff.inMinutes});
+  }
+  if (diff.inHours < 24) return L10n.tr('{n}小时前', {'n': diff.inHours});
+  if (diff.inDays < 7) return L10n.tr('{n}天前', {'n': diff.inDays});
+  return L10n.tr('{m}月{d}日', {'m': date.month, 'd': date.day});
 }
 
 class _InboxSkeleton extends StatelessWidget {
@@ -721,9 +988,14 @@ class _InboxSkeleton extends StatelessWidget {
 }
 
 class ChatConversationScreen extends StatelessWidget {
-  const ChatConversationScreen({super.key, required this.userId});
+  const ChatConversationScreen({
+    super.key,
+    required this.userId,
+    this.initialUser,
+  });
 
   final int userId;
+  final ChatUser? initialUser;
 
   @override
   Widget build(BuildContext context) {
@@ -735,8 +1007,26 @@ class ChatConversationScreen extends StatelessWidget {
         bottom: false,
         child: _PrivateConversationView(
           peer: userId,
+          peerName: initialUser?.displayName,
+          peerAvatar: initialUser?.avatar,
           onBack: () => context.pop(),
         ),
+      ),
+    );
+  }
+}
+
+class ChatPublicConversationScreen extends StatelessWidget {
+  const ChatPublicConversationScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      body: SafeArea(
+        top: true,
+        bottom: false,
+        child: _PublicChatView(onBack: () => context.pop()),
       ),
     );
   }
@@ -763,7 +1053,7 @@ class _ChatComposer extends StatelessWidget {
     final scheme = theme.colorScheme;
     final bottomInset = bottomSafe ? MediaQuery.paddingOf(context).bottom : 0.0;
     return Padding(
-      padding: EdgeInsets.fromLTRB(10, 6, 10, 6 + bottomInset),
+      padding: EdgeInsets.fromLTRB(10, 6, 10, 12 + bottomInset),
       child: Row(
         children: <Widget>[
           Expanded(
@@ -823,83 +1113,6 @@ class _ChatComposer extends StatelessWidget {
                 ),
               );
             },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ==================== 连接状态条 ====================
-
-class _ChatStatusBar extends StatelessWidget {
-  const _ChatStatusBar({
-    required this.state,
-    required this.onlineCount,
-    required this.loggedIn,
-    required this.onReconnect,
-    required this.onShowNotice,
-  });
-
-  final ChatConnectionState state;
-  final int onlineCount;
-  final bool loggedIn;
-  final VoidCallback onReconnect;
-  final VoidCallback onShowNotice;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-
-    final bool connected = loggedIn && state == ChatConnectionState.connected;
-    final bool connecting = loggedIn && state == ChatConnectionState.connecting;
-
-    final String label;
-    final Color color;
-    var canReconnect = false;
-    if (!loggedIn) {
-      label = context.tr('未登录');
-      color = scheme.outline;
-    } else if (connected) {
-      label = context.tr('聊天室在线 {count}', {'count': onlineCount});
-      color = scheme.primary;
-    } else if (connecting) {
-      label = context.tr('连接中…');
-      color = scheme.outline;
-    } else {
-      // 原生：DISCONNECTED / ERROR 都显示同一句，点击文字重连。
-      label = context.tr('网络异常，点击重连');
-      color = scheme.error;
-      canReconnect = true;
-    }
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-      child: Row(
-        children: <Widget>[
-          // 原生头部是「消息 + 公告」，这里按此前要求不重复页面标题，仅保留公告入口。
-          SizedBox(
-            width: 30,
-            height: 30,
-            child: IconButton(
-              onPressed: onShowNotice,
-              tooltip: context.tr('公告'),
-              padding: EdgeInsets.zero,
-              iconSize: 16,
-              style: IconButton.styleFrom(
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              icon: Icon(Icons.notifications, size: 16, color: scheme.primary),
-            ),
-          ),
-          const Spacer(),
-          GestureDetector(
-            onTap: canReconnect ? onReconnect : null,
-            child: Text(
-              label,
-              style: theme.textTheme.labelSmall?.copyWith(color: color),
-            ),
           ),
         ],
       ),
@@ -973,6 +1186,8 @@ class ChatMessageItem extends ChatItem {
     required this.groupStart,
     required this.groupEnd,
     this.showRead = false,
+    this.callRecord = false,
+    this.callMedia,
   });
 
   final String content;
@@ -984,6 +1199,8 @@ class ChatMessageItem extends ChatItem {
   final bool groupStart;
   final bool groupEnd;
   final bool showRead;
+  final bool callRecord;
+  final String? callMedia;
 
   ChatMessageItem copyWith({bool? groupStart, bool? groupEnd}) {
     return ChatMessageItem(
@@ -997,6 +1214,8 @@ class ChatMessageItem extends ChatItem {
       groupStart: groupStart ?? this.groupStart,
       groupEnd: groupEnd ?? this.groupEnd,
       showRead: showRead,
+      callRecord: callRecord,
+      callMedia: callMedia,
     );
   }
 }
@@ -1014,6 +1233,8 @@ class ChatMsgLike {
     required this.mine,
     this.showRead = false,
     this.forceGroupStart = false,
+    this.kind = 'text',
+    this.callMedia,
   });
 
   final String key;
@@ -1026,6 +1247,10 @@ class ChatMsgLike {
   final bool mine;
   final bool showRead;
   final bool forceGroupStart;
+  final String kind;
+  final String? callMedia;
+
+  bool get callRecord => kind == 'call';
 }
 
 /// 相邻消息间隔超过该时长 → 拆新组并插入时间分隔。
@@ -1054,6 +1279,8 @@ List<ChatItem> buildChatItems(List<ChatMsgLike> messages) {
           prev.mine != message.mine ||
           prev.senderId != message.senderId ||
           prev.fromAi != message.fromAi ||
+          prev.kind == 'call' ||
+          message.kind == 'call' ||
           isBigGap ||
           isNewDay ||
           message.forceGroupStart;
@@ -1085,6 +1312,8 @@ List<ChatItem> buildChatItems(List<ChatMsgLike> messages) {
         groupStart: groupStart,
         groupEnd: false,
         showRead: message.showRead,
+        callRecord: message.callRecord,
+        callMedia: message.callMedia,
       ),
     );
     lastMessageIndex = items.length - 1;
@@ -1119,6 +1348,8 @@ class _ChatItemView extends StatelessWidget {
         :final groupStart,
         :final groupEnd,
         :final showRead,
+        :final callRecord,
+        :final callMedia,
       ) =>
         _MessageBubble(
           content: content,
@@ -1131,6 +1362,8 @@ class _ChatItemView extends StatelessWidget {
           showRead: showRead,
           groupStart: groupStart,
           groupEnd: groupEnd,
+          callRecord: callRecord,
+          callMedia: callMedia,
         ),
     };
   }
@@ -1202,6 +1435,8 @@ class _MessageBubble extends StatelessWidget {
     this.showRead = false,
     this.groupStart = true,
     this.groupEnd = true,
+    this.callRecord = false,
+    this.callMedia,
   });
 
   final String content;
@@ -1214,6 +1449,8 @@ class _MessageBubble extends StatelessWidget {
   final bool showRead;
   final bool groupStart;
   final bool groupEnd;
+  final bool callRecord;
+  final String? callMedia;
 
   @override
   Widget build(BuildContext context) {
@@ -1221,10 +1458,10 @@ class _MessageBubble extends StatelessWidget {
     final scheme = theme.colorScheme;
     final background = fromAi
         ? scheme.tertiaryContainer
-        : (mine ? scheme.primaryContainer : scheme.surfaceContainerHigh);
+        : (mine ? scheme.primary : scheme.surfaceContainerHigh);
     final foreground = fromAi
         ? scheme.onTertiaryContainer
-        : (mine ? scheme.onPrimaryContainer : scheme.onSurface);
+        : (mine ? scheme.onPrimary : scheme.onSurface);
 
     final topStart = mine && groupStart
         ? 16.0
@@ -1235,7 +1472,9 @@ class _MessageBubble extends StatelessWidget {
     final bottom = groupEnd ? 16.0 : 6.0;
 
     final clock = _clockOf(timestamp);
-    final showMeta = groupEnd && (clock.isNotEmpty || showRead);
+    // 通话记录不需要已读/未读状态
+    final showReadState = showRead && !callRecord;
+    final showMeta = groupEnd && (clock.isNotEmpty || showReadState);
 
     return Padding(
       padding: EdgeInsets.only(top: 1, bottom: groupEnd ? 12 : 3),
@@ -1283,12 +1522,34 @@ class _MessageBubble extends StatelessWidget {
                       bottomRight: Radius.circular(bottom),
                     ),
                   ),
-                  child: Text(
-                    content,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: foreground,
-                    ),
-                  ),
+                  child: callRecord
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Icon(
+                              callMedia == 'video'
+                                  ? Icons.videocam_outlined
+                                  : Icons.call_outlined,
+                              size: 16,
+                              color: foreground,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                content,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: foreground,
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      : Text(
+                          content,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: foreground,
+                          ),
+                        ),
                 ),
                 if (showMeta)
                   Padding(
@@ -1296,7 +1557,7 @@ class _MessageBubble extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
-                        if (showRead) ...<Widget>[
+                        if (showReadState) ...<Widget>[
                           Text(
                             context.tr('已读'),
                             style: theme.textTheme.labelSmall?.copyWith(

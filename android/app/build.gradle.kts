@@ -133,6 +133,8 @@ dependencies {
     // 音乐库后台播放：ExoPlayer + MediaSession（前台服务、通知栏/锁屏控制）
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
+    // 1:1 通话 WebRTC（org.webrtc）
+    implementation(libs.stream.webrtc.android)
 
     testImplementation(libs.junit)
 

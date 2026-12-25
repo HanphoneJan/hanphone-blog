@@ -1,6 +1,6 @@
 import '../../core/utils/json.dart';
-
 import '../../core/i18n/l10n.dart';
+import 'call.dart';
 
 enum ChatConnectionState { disconnected, connecting, connected, error }
 
@@ -84,6 +84,8 @@ class PrivateChatMessage {
     this.isRead = false,
     this.toAi = false,
     this.fromAi = false,
+    this.kind = 'text',
+    this.meta,
   });
 
   final int id;
@@ -94,6 +96,10 @@ class PrivateChatMessage {
   final bool isRead;
   final bool toAi;
   final bool fromAi;
+  final String kind;
+  final CallMessageMeta? meta;
+
+  bool get isCallRecord => kind == 'call';
 
   DateTime? get time => DateTime.tryParse(timestamp)?.toLocal();
 
@@ -109,10 +115,13 @@ class PrivateChatMessage {
       isRead: isRead ?? this.isRead,
       toAi: toAi,
       fromAi: fromAi,
+      kind: kind,
+      meta: meta,
     );
   }
 
   factory PrivateChatMessage.fromJson(Map<String, dynamic> json) {
+    final rawMeta = asMap(json['meta']);
     return PrivateChatMessage(
       id: asInt(json['id']),
       senderId: asInt(json['senderId']),
@@ -122,6 +131,10 @@ class PrivateChatMessage {
       isRead: asBool(json['isRead']),
       toAi: asBool(json['toAi']),
       fromAi: asBool(json['fromAi']),
+      kind: (asString(json['kind']) ?? 'text').isEmpty
+          ? 'text'
+          : (asString(json['kind']) ?? 'text'),
+      meta: rawMeta.isEmpty ? null : CallMessageMeta.fromJson(rawMeta),
     );
   }
 
@@ -134,6 +147,8 @@ class PrivateChatMessage {
     'isRead': isRead,
     'toAi': toAi,
     'fromAi': fromAi,
+    'kind': kind,
+    if (meta != null) 'meta': meta!.toJson(),
   };
 }
 

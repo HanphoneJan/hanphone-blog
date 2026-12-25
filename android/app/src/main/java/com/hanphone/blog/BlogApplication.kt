@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import com.hanphone.blog.data.cache.ImageCaches
+import com.hanphone.blog.data.call.CallManager
 import com.hanphone.blog.data.push.PushNotifications
 import com.hanphone.blog.playback.MusicNotifications
 import dagger.hilt.android.HiltAndroidApp
@@ -52,6 +53,8 @@ class BlogApplication : Application() {
         SearchHistoryStore.init(this)
         ImageCaches.init(this)
         PushNotifications.init(this)
+        // 1:1 通话管理器（只保存 applicationContext，WebRTC 在首次通话时惰性初始化）
+        CallManager.init(this)
         // 音乐播放通知渠道（前台服务通知；服务里也会幂等再建一次）
         MusicNotifications.ensureChannel(this)
         // 预取「猜你想搜」：接口经 CDN 单程 1.5–2s，冷启动先拿一次，进搜索页时直接命中缓存

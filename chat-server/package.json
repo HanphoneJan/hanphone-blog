@@ -9,6 +9,7 @@
     "start": "node --import dotenv/config dist/server.js",
     "dev": "tsx --import dotenv/config src/server.ts",
     "build": "tsc",
+    "test": "node --import tsx --test test/*.test.ts",
     "clean": "rimraf dist"
   },
   "dependencies": {

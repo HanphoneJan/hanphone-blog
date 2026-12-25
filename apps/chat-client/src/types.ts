@@ -24,6 +24,32 @@ export interface Message {
   fromAi?: boolean; // 是否来自AI
   userNickname?: string; // 可选字段，用于管理员界面显示消息来源用户昵称
   tempId?: string; // 临时ID，用于乐观更新
+  kind?: 'text' | 'call'; // 通话记录消息
+  meta?: {
+    callId?: string;
+    media?: 'audio' | 'video';
+    status?: string;
+    durationSec?: number;
+  };
+}
+
+export type CallMedia = 'audio' | 'video';
+
+export interface CallPeer {
+  id: number;
+  nickname: string;
+  avatar?: string;
+}
+
+export interface IceServerConfig {
+  urls: string | string[];
+  username?: string;
+  credential?: string;
+}
+
+export interface IceConfigResponse {
+  iceServers: IceServerConfig[];
+  ttl: number;
 }
 
 // 公共聊天室消息类型
@@ -53,6 +79,20 @@ export interface ServerToClientEvents {
   aiMessageComplete: (message: Message) => void;
   // 已读回执
   conversationRead: (data: { peerUserId: number; readUpToMessageId: number }) => void;
+  // 1:1 通话信令
+  'call:ringing': (data: { callId: string; toUserId: number; media: CallMedia; expiresAt: number }) => void;
+  'call:incoming': (data: { callId: string; fromUser: { id: number; username: string; nickname: string; avatar: string; type: string }; media: CallMedia; expiresAt: number }) => void;
+  'call:accepted': (data: { callId: string }) => void;
+  'call:offer': (data: { callId: string; sdp: string }) => void;
+  'call:answer': (data: { callId: string; sdp: string }) => void;
+  'call:ice': (data: { callId: string; candidate: RTCIceCandidateInit }) => void;
+  'call:rejected': (data: { callId: string }) => void;
+  'call:cancelled': (data: { callId: string; reason?: string }) => void;
+  'call:ended': (data: { callId: string; reason: string; durationSec: number }) => void;
+  'call:busy': (data: { callId?: string }) => void;
+  'call:unavailable': (data: { callId?: string }) => void;
+  'call:timeout': (data: { callId?: string }) => void;
+  'call:error': (data: { callId?: string; message: string }) => void;
 }
 
 export interface ClientToServerEvents {
@@ -64,6 +104,15 @@ export interface ClientToServerEvents {
   heartbeat: () => void;
   markConversationRead: (peerUserId: number) => void; // 进入会话标记已读
   disconnect: () => void;
+  // 1:1 通话信令
+  'call:invite': (data: { toUserId: number; media: CallMedia }) => void;
+  'call:accept': (data: { callId: string }) => void;
+  'call:reject': (data: { callId: string }) => void;
+  'call:cancel': (data: { callId: string }) => void;
+  'call:offer': (data: { callId: string; sdp: string }) => void;
+  'call:answer': (data: { callId: string; sdp: string }) => void;
+  'call:ice': (data: { callId: string; candidate: RTCIceCandidateInit }) => void;
+  'call:hangup': (data: { callId: string }) => void;
 }
 
 // 登录响应类型

@@ -2,10 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Send, LogOut, User, Search, ChevronLeft,
   Home, MessageCircle, Bot,
-  Sun, Moon, Trash2, VolumeX, Volume2, Users
+  Sun, Moon, Trash2, VolumeX, Volume2, Users, Phone, Video
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useChat } from '../contexts/ChatContext';
+import { useCall } from '../contexts/CallContext';
 import { useTheme } from '../contexts/ThemeContext';
 import MessageBubble from '../components/MessageBubble';
 import { Button } from '@/components/ui/button';
@@ -42,6 +43,7 @@ const AdminPage: React.FC = () => {
     selectedUser, selectUser, selectUserById, socket,
     unreadCounts, setActivePeer
   } = useChat();
+  const { startCall } = useCall();
   const { theme, toggleTheme } = useTheme();
 
   const scrollToBottom = () => {
@@ -541,24 +543,52 @@ const AdminPage: React.FC = () => {
                   </p>
                 </div>
               </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => aiAdminReply(selectedUser.id)}
-                disabled={isAiReplying}
-                className={`shrink-0 gap-2 rounded-full px-4 h-8 text-xs font-medium transition-colors ${
-                  isAiReplying
-                    ? 'bg-accent text-white hover:bg-accent'
-                    : 'text-text-s hover:text-text-p hover:bg-muted'
-                }`}
-              >
-                {isAiReplying ? (
-                  <Bot className="h-3.5 w-3.5 animate-pulse" />
-                ) : (
-                  <Bot className="h-3.5 w-3.5" />
-                )}
-                <span className="hidden sm:inline">{isAiReplying ? '生成中...' : 'AI 回复'}</span>
-              </Button>
+              <div className="flex items-center gap-1 shrink-0">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => void startCall({
+                    id: selectedUser.id,
+                    nickname: selectedUser.nickname || selectedUser.username,
+                    avatar: selectedUser.avatar,
+                  }, 'audio')}
+                  className="rounded-full text-text-s hover:text-text-p"
+                  title="语音通话"
+                >
+                  <Phone className="h-[18px] w-[18px]" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => void startCall({
+                    id: selectedUser.id,
+                    nickname: selectedUser.nickname || selectedUser.username,
+                    avatar: selectedUser.avatar,
+                  }, 'video')}
+                  className="rounded-full text-text-s hover:text-text-p"
+                  title="视频通话"
+                >
+                  <Video className="h-[18px] w-[18px]" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => aiAdminReply(selectedUser.id)}
+                  disabled={isAiReplying}
+                  className={`shrink-0 gap-2 rounded-full px-4 h-8 text-xs font-medium transition-colors ${
+                    isAiReplying
+                      ? 'bg-accent text-white hover:bg-accent'
+                      : 'text-text-s hover:text-text-p hover:bg-muted'
+                  }`}
+                >
+                  {isAiReplying ? (
+                    <Bot className="h-3.5 w-3.5 animate-pulse" />
+                  ) : (
+                    <Bot className="h-3.5 w-3.5" />
+                  )}
+                  <span className="hidden sm:inline">{isAiReplying ? '生成中...' : 'AI 回复'}</span>
+                </Button>
+              </div>
             </header>
 
             {/* 消息列表 */}

@@ -102,6 +102,7 @@ import com.hanphone.blog.core.clearAuth
 import com.hanphone.blog.data.auth.TokenRefresher
 import com.hanphone.blog.util.Jwt
 import com.hanphone.blog.ui.chat.ChatScreen
+import com.hanphone.blog.ui.call.CallOverlay
 import com.hanphone.blog.ui.docs.DocsScreen
 import com.hanphone.blog.ui.docs.DocMarkdownScreen
 import com.hanphone.blog.ui.friendlinks.FriendLinksScreen
@@ -255,6 +256,8 @@ fun BlogAppRoot() {
                 MainScaffold()
                 // 更新弹窗挂在根界面：启动检查与设置页手动检查共用，切页/旋转不丢
                 UpdateDialogs()
+                // 1:1 语音/视频通话全局覆盖层（来电、呼叫中、通话中）
+                CallOverlay()
             }
         }
     }

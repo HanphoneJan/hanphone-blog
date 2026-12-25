@@ -45,6 +45,24 @@ CREATE SEQUENCE IF NOT EXISTS messages_id_seq AS integer START WITH 1 INCREMENT 
 ALTER SEQUENCE messages_id_seq OWNED BY messages.id;
 ALTER TABLE ONLY messages ALTER COLUMN id SET DEFAULT nextval('messages_id_seq'::regclass);
 CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages (conversation_id, "timestamp");
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS kind character varying(16) NOT NULL DEFAULT 'text';
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS meta jsonb;
+
+-- ---------- call_sessions（1:1 语音/视频通话会话） ----------
+CREATE TABLE IF NOT EXISTS call_sessions (
+    call_id character varying(64) NOT NULL PRIMARY KEY,
+    caller_id integer NOT NULL,
+    callee_id integer NOT NULL,
+    media character varying(8) NOT NULL,
+    status character varying(16) NOT NULL DEFAULT 'ringing',
+    end_reason character varying(32),
+    started_at timestamp without time zone NOT NULL DEFAULT now(),
+    accepted_at timestamp without time zone,
+    ended_at timestamp without time zone,
+    duration_sec integer NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_call_sessions_caller ON call_sessions (caller_id, started_at DESC);
+CREATE INDEX IF NOT EXISTS idx_call_sessions_callee ON call_sessions (callee_id, started_at DESC);
 
 -- ---------- public_room_messages（公共聊天室） ----------
 CREATE TABLE IF NOT EXISTS public_room_messages (

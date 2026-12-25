@@ -6,11 +6,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,7 +46,9 @@ internal sealed interface ChatItem {
         val timestamp: String,
         val groupStart: Boolean,
         val groupEnd: Boolean,
-        val showRead: Boolean = false
+        val showRead: Boolean = false,
+        val callRecord: Boolean = false,
+        val callMedia: String? = null
     ) : ChatItem
 }
 
@@ -56,7 +63,9 @@ internal data class ChatMsgLike(
     val timestamp: String,
     val mine: Boolean,
     val showRead: Boolean,
-    val forceGroupStart: Boolean = false
+    val forceGroupStart: Boolean = false,
+    val kind: String = "text",
+    val callMedia: String? = null
 )
 
 /** 相邻消息间隔超过该时长 → 拆新组并插入时间分隔（与 Web 端一致） */
@@ -77,6 +86,7 @@ internal fun buildChatItems(msgs: List<ChatMsgLike>): List<ChatItem> {
             val isBigGap = curTime != null && prevTime != null && curTime.time - prevTime.time > GROUP_GAP_MS
             val newGroup =
                 p.mine != m.mine || p.senderId != m.senderId || p.fromAi != m.fromAi ||
+                    p.kind == "call" || m.kind == "call" ||
                     isBigGap || isNewDay || m.forceGroupStart
 
             if (isNewDay) {
@@ -99,7 +109,9 @@ internal fun buildChatItems(msgs: List<ChatMsgLike>): List<ChatItem> {
             timestamp = m.timestamp,
             groupStart = groupStart,
             groupEnd = false,
-            showRead = m.showRead
+            showRead = m.showRead,
+            callRecord = m.kind == "call",
+            callMedia = m.callMedia
         ))
         lastMsgIndex = items.size - 1
         prev = m
@@ -146,18 +158,12 @@ internal fun MessageBubble(
     showRead: Boolean = false,
     groupStart: Boolean = true,
     groupEnd: Boolean = true,
+    callRecord: Boolean = false,
+    callMedia: String? = null,
     modifier: Modifier = Modifier
 ) {
-    val bg = when {
-        fromAi -> MaterialTheme.colorScheme.tertiaryContainer
-        mine -> MaterialTheme.colorScheme.primaryContainer
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
-    }
-    val fg = when {
-        fromAi -> MaterialTheme.colorScheme.onTertiaryContainer
-        mine -> MaterialTheme.colorScheme.onPrimaryContainer
-        else -> MaterialTheme.colorScheme.onSurface
-    }
+    val bg = if (fromAi) MaterialTheme.colorScheme.tertiaryContainer else if (mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
+    val fg = if (fromAi) MaterialTheme.colorScheme.onTertiaryContainer else if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
     // 圆角：组首保留原有"尾巴"圆角、组中贴合处收小、组末收底
     val topStart = when {
         mine && groupStart -> 16.dp
@@ -189,12 +195,29 @@ internal fun MessageBubble(
                     contentColor = fg,
                     modifier = Modifier.padding(top = 2.dp)
                 ) {
-                    Text(content, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                    if (callRecord) {
+                        Row(
+                            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                if (callMedia == "video") Icons.Outlined.Videocam else Icons.Outlined.Call,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = fg
+                            )
+                            Text(content, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    } else {
+                        Text(content, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                    }
                 }
-                // 时间/已读：仅组末显示
-                if (groupEnd && (timestamp.isNotBlank() || showRead)) {
+                // 时间/已读：仅组末显示；通话记录不显示已读状态
+                val showReadState = showRead && !callRecord
+                if (groupEnd && (timestamp.isNotBlank() || showReadState)) {
                     Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (showRead) {
+                        if (showReadState) {
                             Text("已读", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
                         if (timestamp.isNotBlank()) {

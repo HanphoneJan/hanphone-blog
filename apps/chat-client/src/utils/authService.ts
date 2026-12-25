@@ -115,6 +115,14 @@ export const authService = {
     }
   },
 
+  // 通话 ICE / TURN 临时凭证
+  async getIceConfig(token: string) {
+    const response = await axios.get<any>(API_ENDPOINTS.RTC_ICE, {
+      headers: getAuthHeaders(token),
+    });
+    return response.data;
+  },
+
   // 获取公共聊天历史
   async getPublicHistory(token: string | null, limit: number = 100) {
     try {

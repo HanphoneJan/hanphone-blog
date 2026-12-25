@@ -8,6 +8,8 @@ import { User } from './types.js';
 
 const BLOG_API_URL = process.env.BLOG_API_URL || 'http://localhost:8090';
 const BLOG_INTERNAL_KEY = process.env.BLOG_INTERNAL_KEY || '';
+// blog 内部接口不应把 chat-server 拖死：单次请求最多等 5 秒
+const BLOG_API_TIMEOUT_MS = 5_000;
 
 interface BlogApiResponse<T> {
   flag: boolean;
@@ -27,10 +29,13 @@ async function blogApiFetch<T>(path: string, options: RequestInit = {}): Promise
     ...(options.headers as Record<string, string> || {}),
   };
 
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), BLOG_API_TIMEOUT_MS);
   try {
     const response = await fetch(url, {
       ...options,
       headers,
+      signal: controller.signal,
     });
 
     if (!response.ok) {
@@ -47,8 +52,13 @@ async function blogApiFetch<T>(path: string, options: RequestInit = {}): Promise
 
     return result.data;
   } catch (error) {
-    console.error(`Blog API 请求异常: ${url}, error=${error}`);
+    const cause = (error as { cause?: { code?: string; message?: string } })?.cause;
+    console.error(
+      `Blog API 请求异常: ${url}, error=${error}${cause ? `, cause=${cause.code || cause.message || cause}` : ''}`,
+    );
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -93,25 +103,42 @@ export async function getUserByUsername(username: string): Promise<User | null> 
  * 权限字段最多延迟 60s 生效（可接受）。在线状态不走此函数。
  */
 const userCache = new Map<number, { user: User | null; cachedAt: number }>();
+const userInflight = new Map<number, Promise<User | null>>();
 const USER_CACHE_TTL_MS = 60_000;
+// 失败结果只短缓存：避免 blog 短暂抖动导致聊天鉴权 401 持续一分钟
+const USER_FAIL_CACHE_TTL_MS = 3_000;
 const USER_CACHE_MAX = 1000;
 
 export async function getUserById(userId: number): Promise<User | null> {
   const cached = userCache.get(userId);
-  if (cached && Date.now() - cached.cachedAt < USER_CACHE_TTL_MS) {
-    return cached.user;
+  if (cached) {
+    const ttl = cached.user ? USER_CACHE_TTL_MS : USER_FAIL_CACHE_TTL_MS;
+    if (Date.now() - cached.cachedAt < ttl) {
+      return cached.user;
+    }
   }
-  const data = await blogApiFetch<any>(`/api/user/${userId}`);
-  const user = convertBlogUser(data);
-  userCache.set(userId, { user, cachedAt: Date.now() });
-  // 简易防膨胀：超限时淘汰最早写入的条目
-  if (userCache.size > USER_CACHE_MAX) {
-    const oldest = [...userCache.entries()]
-      .sort((a, b) => a[1].cachedAt - b[1].cachedAt)
-      .slice(0, Math.floor(USER_CACHE_MAX / 5));
-    for (const [k] of oldest) userCache.delete(k);
+  // 并发请求共用一次 blog 查询，避免鉴权热路径在 blog 抖动时形成请求风暴
+  const pending = userInflight.get(userId);
+  if (pending) {
+    return pending;
   }
-  return user;
+  const task = (async () => {
+    const data = await blogApiFetch<any>(`/api/user/${userId}`);
+    const user = convertBlogUser(data);
+    userCache.set(userId, { user, cachedAt: Date.now() });
+    // 简易防膨胀：超限时淘汰最早写入的条目
+    if (userCache.size > USER_CACHE_MAX) {
+      const oldest = [...userCache.entries()]
+        .sort((a, b) => a[1].cachedAt - b[1].cachedAt)
+        .slice(0, Math.floor(USER_CACHE_MAX / 5));
+      for (const [k] of oldest) userCache.delete(k);
+    }
+    return user;
+  })().finally(() => {
+    userInflight.delete(userId);
+  });
+  userInflight.set(userId, task);
+  return task;
 }
 
 /**

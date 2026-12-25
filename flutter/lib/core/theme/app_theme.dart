@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
 import '../settings/theme_preferences.dart';
@@ -202,10 +204,22 @@ abstract final class AppTheme {
     AppPageTransition pageTransition = AppPageTransition.system,
     bool reduceMotion = false,
   }) {
+    // Android 原生 Compose 使用系统默认字体（FontFamily.Default → sans-serif），
+    // Flutter 的 Material3 Typography 却固定挂到 Roboto + 我们旧的 Noto CJK fallback，
+    // 导致中文字体与字重（Noto Regular 合成粗体）和原生不一致。
+    // 未自定义字体时，Android 上改用系统 sans-serif，与原生对齐。
+    final useAndroidSystemFont =
+        fontFamily == null && defaultTargetPlatform == TargetPlatform.android;
+    final effectiveFontFamily = useAndroidSystemFont
+        ? 'sans-serif'
+        : fontFamily;
+    final effectiveFontFallback = useAndroidSystemFont
+        ? null
+        : AppTones.fontFallback;
     final base = ThemeData(
       colorScheme: scheme,
-      fontFamily: fontFamily,
-      fontFamilyFallback: AppTones.fontFallback,
+      fontFamily: effectiveFontFamily,
+      fontFamilyFallback: effectiveFontFallback,
     );
     final textTheme = base.textTheme.copyWith(
       // 对齐 android/.../ui/theme/Type.kt
@@ -256,8 +270,8 @@ abstract final class AppTheme {
           height: 24 / 16,
           fontWeight: FontWeight.w600,
           color: scheme.onSurface,
-          fontFamily: fontFamily,
-          fontFamilyFallback: AppTones.fontFallback,
+          fontFamily: effectiveFontFamily,
+          fontFamilyFallback: effectiveFontFallback,
         ),
       ),
       dividerTheme: DividerThemeData(
@@ -293,8 +307,8 @@ abstract final class AppTheme {
         backgroundColor: scheme.inverseSurface,
         contentTextStyle: textTheme.bodyMedium?.copyWith(
           color: scheme.onInverseSurface,
-          fontFamily: fontFamily,
-          fontFamilyFallback: AppTones.fontFallback,
+          fontFamily: effectiveFontFamily,
+          fontFamilyFallback: effectiveFontFallback,
         ),
       ),
       // 自定义页面转场只影响 MaterialPageRoute；GoRouter 默认使用 MaterialPage。
