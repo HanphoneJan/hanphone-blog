@@ -80,10 +80,6 @@ const AdminPage: React.FC = () => {
     publicMessagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
   }, [publicMessages]);
 
-  useEffect(() => {
-    publicMessagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
-  }, [publicMessages]);
-
   const handleSendMessage = () => {
     if (inputValue.trim() && selectedUser) {
       sendAdminMessage(selectedUser.id, inputValue);
@@ -126,11 +122,8 @@ const AdminPage: React.FC = () => {
   };
 
   useEffect(() => {
-    if (selectedUser && socket) {
-      socket.emit('requestUserMessages', selectedUser.id);
-      scrollToBottom();
-    }
-  }, [selectedUser?.id, socket]);
+    scrollToBottom();
+  }, [selectedUser?.id]);
 
   useEffect(() => {
     if (!socket) return;
@@ -253,17 +246,18 @@ const AdminPage: React.FC = () => {
     };
   }, [isPublicRoomSelected, user]);
 
-  const filteredMessages = selectedUser
-    ? messages.filter(msg => {
+  const filteredMessages = useMemo(() => {
+    if (!selectedUser || !user) return [];
+    const selectedId = Number(selectedUser.id);
+    const myId = Number(user.id);
+    return messages.filter(msg => {
       const senderId = Number(msg.senderId);
       const receiverId = Number(msg.receiverId);
-      const selectedId = Number(selectedUser.id);
-      const myId = Number(user?.id);
       // 必须按会话双方双向匹配：管理员自聊 selectedId=1000 时，普通用户发给管理员的消息 receiverId 也是 1000
       return (senderId === myId && receiverId === selectedId) ||
         (senderId === selectedId && receiverId === myId);
-    })
-    : [];
+    });
+  }, [messages, selectedUser?.id, user?.id]);
 
   // 私信会话展示项：日期/时间分隔 + 同发送者成组（时间只在组末显示，对齐 Android/普通用户端）
   const privateDisplay = useMemo(() => {
@@ -272,6 +266,7 @@ const AdminPage: React.FC = () => {
       senderId: Number(msg.senderId),
       fromAi: !!msg.fromAi,
       timestamp: msg.timestamp,
+      kind: msg.kind,
     }));
     const byKey = new Map<string, typeof filteredMessages[number]>(filteredMessages.map((m, i) => [String(m.id ?? `p-${i}`), m]));
     return { items: buildChatDisplay(sources), byKey };
@@ -681,18 +676,20 @@ const AdminPage: React.FC = () => {
                   className="flex-1 min-h-[40px] max-h-[150px] bg-input-bg border border-border text-sm leading-relaxed rounded-xl py-1.5 px-4 focus-visible:ring-1 focus-visible:ring-sent/30"
                   rows={1}
                 />
-                <Button
-                  onClick={handleSendMessage}
-                  disabled={!inputValue.trim()}
-                  className={`shrink-0 h-10 w-10 rounded-full p-0 transition-all ${inputValue.trim() ? 'scale-100 opacity-100' : 'scale-90 opacity-0 pointer-events-none'}`}
-                >
-                  <Send className="h-4 w-4" />
-                </Button>
-                <FileAttachButton
-                  disabled={uploadState.uploading}
-                  onFile={handlePickedFile}
-                  title="发送文件（也可粘贴或拖拽）"
-                />
+                {inputValue.trim() ? (
+                  <Button
+                    onClick={handleSendMessage}
+                    className="shrink-0 h-10 w-10 rounded-full p-0 flex items-center justify-center"
+                  >
+                    <Send className="h-4 w-4" />
+                  </Button>
+                ) : (
+                  <FileAttachButton
+                    disabled={uploadState.uploading}
+                    onFile={handlePickedFile}
+                    title="发送文件（也可粘贴或拖拽）"
+                  />
+                )}
               </div>
             </div>
           </>

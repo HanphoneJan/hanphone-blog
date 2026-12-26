@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { motion } from 'framer-motion';
 import { User, Bot, Phone, Video } from 'lucide-react';
 import { Avatar, AvatarImage,AvatarFallback } from '@/components/ui/avatar';
@@ -32,7 +32,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
   const isCallRecord = message.kind === 'call';
   const fileMeta = getFileMessageMeta(message);
 
-  const bubbleRadius = 'rounded-[12px]';
+  const bubbleRadius = 'rounded-2xl';
 
   const bubbleColorClass = isCallRecord
     ? 'bg-surface text-text-s border border-border'
@@ -106,4 +106,4 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
   );
 };
 
-export default MessageBubble;
+export default memo(MessageBubble);

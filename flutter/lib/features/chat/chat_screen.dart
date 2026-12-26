@@ -394,6 +394,8 @@ class _PrivateConversationViewState
   int? _openedPeer;
   bool _uploadingFile = false;
   double? _uploadProgress;
+  int _lastMessageCount = 0;
+  bool _initialScrollDone = false;
 
   @override
   void initState() {
@@ -401,6 +403,11 @@ class _PrivateConversationViewState
     final socket = ref.read(chatSocketProvider);
     socket.privateMessages.addListener(_onMessages);
     _openIfNeeded();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      _initialScrollDone = true;
+    });
   }
 
   void _openIfNeeded() {
@@ -422,10 +429,25 @@ class _PrivateConversationViewState
   }
 
   void _onMessages() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scroll.hasClients) return;
-      _scroll.jumpTo(_scroll.position.maxScrollExtent);
-    });
+    final messages = ref.read(chatSocketProvider).privateMessages.value;
+    final length = messages.length;
+    if (length == _lastMessageCount) return; // 已读回执等仅改字段，不滚动
+    final grew = length > _lastMessageCount;
+    _lastMessageCount = length;
+    if (!grew || messages.isEmpty) return;
+    final nearBottom =
+        _scroll.hasClients &&
+        (_scroll.position.maxScrollExtent - _scroll.position.pixels <= 180);
+    final lastMine = messages.last.isMine(
+      ref.read(authControllerProvider)?.user?.id,
+    );
+    if (!_initialScrollDone || nearBottom || lastMine) {
+      _initialScrollDone = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scroll.hasClients) return;
+        _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      });
+    }
   }
 
   Future<void> _send() async {
@@ -766,9 +788,12 @@ class _PrivateConversationViewState
                           vertical: 6,
                         ),
                         itemCount: items.length,
-                        itemBuilder: (context, index) => _ChatItemView(
-                          item: items[index],
-                          myAvatar: user.avatar,
+                        itemBuilder: (context, index) => KeyedSubtree(
+                          key: ValueKey<String>(items[index].key),
+                          child: _ChatItemView(
+                            item: items[index],
+                            myAvatar: user.avatar,
+                          ),
                         ),
                       );
                     },
@@ -1410,43 +1435,42 @@ class _ChatComposer extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 2),
+              // 输入框为空显示附件按钮，开始输入后切换为发送按钮
               ValueListenableBuilder<TextEditingValue>(
                 valueListenable: controller,
                 builder: (context, value, child) {
-                  final enabled = value.text.trim().isNotEmpty;
+                  if (value.text.trim().isNotEmpty) {
+                    return IconButton(
+                      onPressed: onSend,
+                      tooltip: context.tr('发送'),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 40,
+                        height: 40,
+                      ),
+                      iconSize: 20,
+                      icon: Icon(Icons.send_outlined, color: scheme.primary),
+                    );
+                  }
+                  if (onPickFile == null) return const SizedBox.shrink();
                   return IconButton(
-                    onPressed: enabled ? onSend : null,
-                    tooltip: context.tr('发送'),
+                    onPressed: uploading ? null : onPickFile,
+                    tooltip: context.tr('发送文件'),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints.tightFor(
                       width: 40,
                       height: 40,
                     ),
-                    iconSize: 20,
+                    iconSize: 24,
                     icon: Icon(
-                      Icons.send_outlined,
-                      color: enabled ? scheme.primary : scheme.outline,
+                      Icons.add_circle_outline,
+                      color: uploading
+                          ? scheme.outlineVariant
+                          : scheme.onSurfaceVariant,
                     ),
                   );
                 },
               ),
-              if (onPickFile != null)
-                IconButton(
-                  onPressed: uploading ? null : onPickFile,
-                  tooltip: context.tr('发送文件'),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(
-                    width: 40,
-                    height: 40,
-                  ),
-                  iconSize: 24,
-                  icon: Icon(
-                    Icons.add_circle_outline,
-                    color: uploading
-                        ? scheme.outlineVariant
-                        : scheme.onSurfaceVariant,
-                  ),
-                ),
             ],
           ),
         ],
@@ -1621,6 +1645,8 @@ List<ChatItem> buildChatItems(List<ChatMsgLike> messages) {
           prev.fromAi != message.fromAi ||
           prev.kind == 'call' ||
           message.kind == 'call' ||
+          prev.kind == 'file' ||
+          message.kind == 'file' ||
           isBigGap ||
           isNewDay ||
           message.forceGroupStart;
@@ -1808,13 +1834,8 @@ class _MessageBubble extends StatelessWidget {
         ? scheme.onTertiaryContainer
         : (mine ? scheme.onPrimary : scheme.onSurface);
 
-    final topStart = mine && groupStart
-        ? 16.0
-        : (!mine && groupStart ? 4.0 : 6.0);
-    final topEnd = !mine && groupStart
-        ? 16.0
-        : (mine && groupStart ? 4.0 : 6.0);
-    final bottom = groupEnd ? 16.0 : 6.0;
+    // 所有气泡统一 16 圆角，分组只影响头像/昵称/时间显示
+    const bubbleRadius = 16.0;
 
     final clock = _clockOf(timestamp);
     // 通话记录不需要已读/未读状态
@@ -1871,12 +1892,7 @@ class _MessageBubble extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: background,
-                      borderRadius: BorderRadius.only(
-                        topLeft: Radius.circular(topStart),
-                        topRight: Radius.circular(topEnd),
-                        bottomLeft: Radius.circular(bottom),
-                        bottomRight: Radius.circular(bottom),
-                      ),
+                      borderRadius: BorderRadius.circular(bubbleRadius),
                     ),
                     child: callRecord
                         ? Row(

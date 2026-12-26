@@ -77,6 +77,7 @@ class ChatSocketService {
   Timer? _publicPersistTimer;
   Timer? _privatePersistTimer;
   final Map<int, DateTime> _privateFetchedAt = <int, DateTime>{};
+  int _openSeq = 0;
 
   // 公共聊天室未读（本地按账号保存已读位置）
   int? _publicReadId;
@@ -448,6 +449,7 @@ class ChatSocketService {
   /// 节流与原生一致：切 Tab / 反复进入页面不重复拉 REST，避免闪烁与请求风暴。
   Future<void> openConversation(int peer, {bool force = false}) async {
     if (peer <= 0) return;
+    final seq = ++_openSeq;
     currentPeer.value = peer;
     privateError.value = null;
 
@@ -471,6 +473,7 @@ class ChatSocketService {
     }
     if (privateMessages.value.isEmpty) {
       final raw = await _cache.read(_privateKey(peer));
+      if (seq != _openSeq || currentPeer.value != peer) return;
       if (raw is List) {
         privateMessages.value = _sortedPrivateHistory(
           raw
@@ -487,29 +490,54 @@ class ChatSocketService {
       final history = adminPeer
           ? await _api.messagesWithAdmin()
           : await _api.messagesWithUser(peer);
-      privateMessages.value = _sortedPrivateHistory(history);
+      if (seq != _openSeq || currentPeer.value != peer) return;
+      // 历史与请求期间实时到达的消息合并，避免覆盖丢失
+      final existing = _privateListPeer == peer
+          ? privateMessages.value
+          : const <PrivateChatMessage>[];
+      final merged = _mergePrivateHistory(history, existing);
+      privateMessages.value = merged;
       _privateListPeer = peer;
       _privateFetchedAt[peer] = DateTime.now();
       await _cache.write(
         _privateKey(peer),
-        privateMessages.value
-            .map((message) => message.toJson())
-            .toList(growable: false),
+        merged.map((message) => message.toJson()).toList(growable: false),
       );
       if (adminPeer && adminProfile.value == null) {
-        adminProfile.value = await _api.adminProfile();
+        final profile = await _api.adminProfile();
+        if (seq != _openSeq || currentPeer.value != peer) return;
+        adminProfile.value = profile;
       }
     } catch (error, stackTrace) {
+      if (seq != _openSeq || currentPeer.value != peer) return;
       AppLog.w('load private history failed', error, stackTrace);
       privateError.value = '历史消息加载失败，点击重试';
     }
+    if (seq != _openSeq || currentPeer.value != peer) return;
     _emitMarkRead(peer);
+  }
+
+  List<PrivateChatMessage> _mergePrivateHistory(
+    List<PrivateChatMessage> history,
+    List<PrivateChatMessage> live,
+  ) {
+    final byId = <int, PrivateChatMessage>{};
+    for (final message in history) {
+      if (message.id > 0) byId[message.id] = message;
+    }
+    for (final message in live) {
+      if (message.id > 0 && !byId.containsKey(message.id)) {
+        byId[message.id] = message;
+      }
+    }
+    return _sortedPrivateHistory(byId.values.toList(growable: false));
   }
 
   /// 关闭会话；只有当前会话仍是 [peer] 时才复位（切会话时旧页面 dispose 不会误清）。
   void closeConversation([int? peer]) {
     if (peer != null && currentPeer.value != peer) return;
     currentPeer.value = 0;
+    _openSeq++;
   }
 
   void markRead(int peer) => _emitMarkRead(peer);

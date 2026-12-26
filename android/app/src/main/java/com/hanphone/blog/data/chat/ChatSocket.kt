@@ -113,9 +113,8 @@ object ChatSocket {
     /** 进入会话时取内存缓存（无则 null，由页面兜底读磁盘缓存） */
     fun restorePrivateHistory(key: String): List<PrivateChatMessage>? = privateHistoryCache[key]
 
-    /** REST/磁盘结果写入内存缓存；fromRemote=true 才记录拉取时间（磁盘恢复不延迟下次 REST） */
+    /** REST/磁盘结果写入内存缓存（空列表也要写，避免服务端清空后残留旧缓存）；fromRemote=true 才记录拉取时间 */
     fun cachePrivateHistory(key: String, messages: List<PrivateChatMessage>, fromRemote: Boolean = false) {
-        if (messages.isEmpty()) return
         privateHistoryCache[key] = messages
         if (fromRemote) privateFetchedAt[key] = System.currentTimeMillis()
     }
@@ -425,12 +424,20 @@ object ChatSocket {
         s.on("message") { args ->
             val obj = args.firstOrNull() as? JSONObject ?: return@on
             val m = parsePrivate(obj)
-            _lastPrivate.value = m
-            if (m.id != 0L && _privateMessages.value.none { it.id == m.id }) {
-                _privateMessages.value = _privateMessages.value + m
+            val myId = TokenStore.userId.value
+            // 管理员只维护当前会话的最后一条（避免其他会话消息触发会话页重算）；
+            // 普通用户把私信累积在 _privateMessages 供与博主会话使用。
+            if (m.id != 0L) {
+                val active = activeConversationUserId
+                val belongsActive = active != null && myId != null &&
+                    ((m.senderId == myId && m.receiverId == active) ||
+                        (m.senderId == active && m.receiverId == myId))
+                if (belongsActive) _lastPrivate.value = m
+                if (TokenStore.userType.value != "1" && _privateMessages.value.none { it.id == m.id }) {
+                    _privateMessages.value = _privateMessages.value + m
+                }
             }
             // 已读回执/未读数：非自己发出的消息
-            val myId = TokenStore.userId.value
             val isMine = m.senderId != 0L && m.senderId == myId
             if (!isMine && m.id != 0L) {
                 val peerId = m.senderId

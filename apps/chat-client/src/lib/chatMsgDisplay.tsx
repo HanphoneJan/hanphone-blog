@@ -9,6 +9,7 @@ export interface ChatDisplaySource {
   senderId: number | null;
   fromAi: boolean;
   timestamp: Date;
+  kind?: string;
   forceGroupStart?: boolean; // 流式临时气泡强制自成一组
 }
 
@@ -62,7 +63,10 @@ export function buildChatDisplay(messages: ChatDisplaySource[]): ChatDisplayItem
       const isNewDay = !isSameDay(msg.timestamp, prev.timestamp);
       const isBigGap = msg.timestamp.getTime() - prev.timestamp.getTime() > GROUP_GAP_MS;
       const newGroup =
-        prev.senderId !== msg.senderId || prev.fromAi !== msg.fromAi || isBigGap || isNewDay || !!msg.forceGroupStart;
+        prev.senderId !== msg.senderId || prev.fromAi !== msg.fromAi ||
+        prev.kind === 'call' || msg.kind === 'call' ||
+        prev.kind === 'file' || msg.kind === 'file' ||
+        isBigGap || isNewDay || !!msg.forceGroupStart;
 
       if (isNewDay) {
         items.push({ key: `date-${msg.key}`, type: 'date-separator', text: formatDateSeparator(msg.timestamp) });

@@ -90,6 +90,7 @@ internal fun buildChatItems(msgs: List<ChatMsgLike>): List<ChatItem> {
             val newGroup =
                 p.mine != m.mine || p.senderId != m.senderId || p.fromAi != m.fromAi ||
                     p.kind == "call" || m.kind == "call" ||
+                    p.kind == "file" || m.kind == "file" ||
                     isBigGap || isNewDay || m.forceGroupStart
 
             if (isNewDay) {
@@ -149,7 +150,7 @@ internal fun ChatDivider(item: ChatItem) {
 }
 
 /** 聊天气泡：我的靠右（primaryContainer，头像在右），他人靠左，AI 特殊色。
- *  组内贴合（相邻圆角收小）、昵称仅组首显示、时间/已读仅组末显示（对齐微信/QQ/Telegram）。 */
+ *  所有气泡统一 16dp 圆角（不随分组变形）；昵称仅组首显示、时间/已读仅组末显示。 */
 @Composable
 internal fun MessageBubble(
     content: String,
@@ -169,19 +170,7 @@ internal fun MessageBubble(
 ) {
     val bg = if (fromAi) MaterialTheme.colorScheme.tertiaryContainer else if (mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
     val fg = if (fromAi) MaterialTheme.colorScheme.onTertiaryContainer else if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-    // 圆角：组首保留原有"尾巴"圆角、组中贴合处收小、组末收底
-    val topStart = when {
-        mine && groupStart -> 16.dp
-        !mine && groupStart -> 4.dp
-        else -> 6.dp
-    }
-    val topEnd = when {
-        !mine && groupStart -> 16.dp
-        mine && groupStart -> 4.dp
-        else -> 6.dp
-    }
-    val bottomStart = if (groupEnd) 16.dp else 6.dp
-    val bottomEnd = if (groupEnd) 16.dp else 6.dp
+    val bubbleShape = RoundedCornerShape(16.dp)
 
     Row(modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
         if (!mine) {
@@ -204,7 +193,7 @@ internal fun MessageBubble(
                     }
                 } else {
                     Surface(
-                        shape = RoundedCornerShape(topStart = topStart, topEnd = topEnd, bottomStart = bottomStart, bottomEnd = bottomEnd),
+                        shape = bubbleShape,
                         color = bg,
                         contentColor = fg,
                         modifier = Modifier.padding(top = 2.dp)

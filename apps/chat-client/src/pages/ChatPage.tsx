@@ -229,6 +229,7 @@ const ChatPage: React.FC = () => {
       senderId: Number(msg.senderId),
       fromAi: !!msg.fromAi,
       timestamp: msg.timestamp,
+      kind: msg.kind,
       forceGroupStart: !!(msg.tempId && msg.content === ''), // 流式 AI 临时气泡自成一组
     })));
     const byKey = new Map<string, Message>(messages.map((m, i) => [String(m.id ?? `p-${i}`), m]));
@@ -393,22 +394,21 @@ const ChatPage: React.FC = () => {
             />
           </div>
 
-          <Button
-            variant="mobile_primary"
-            onClick={handleSendMessage}
-            disabled={!inputValue.trim()}
-            className={`shrink-0 h-[38px] w-[38px] rounded-full p-0 flex items-center justify-center transition-all ${
-              inputValue.trim() ? 'scale-100 opacity-100' : 'scale-90 opacity-0 pointer-events-none'
-            }`}
-          >
-            <Send className="h-4 w-4" />
-          </Button>
-
-          <FileAttachButton
-            disabled={isAiMode || uploadState.uploading}
-            onFile={handlePickedFile}
-            title={isAiMode ? 'AI 模式暂不支持发送文件' : '发送文件（也可粘贴或拖拽）'}
-          />
+          {inputValue.trim() ? (
+            <Button
+              variant="mobile_primary"
+              onClick={handleSendMessage}
+              className="shrink-0 h-[38px] w-[38px] rounded-full p-0 flex items-center justify-center"
+            >
+              <Send className="h-4 w-4" />
+            </Button>
+          ) : (
+            <FileAttachButton
+              disabled={isAiMode || uploadState.uploading}
+              onFile={handlePickedFile}
+              title={isAiMode ? 'AI 模式暂不支持发送文件' : '发送文件（也可粘贴或拖拽）'}
+            />
+          )}
         </div>
       </div>
     </div>

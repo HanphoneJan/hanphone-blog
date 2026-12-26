@@ -588,8 +588,26 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         console.log('loadUserMessages - 处理后的消息:', processedMessages);
         console.log('loadUserMessages - 当前selectedUser ID:', userId);
 
-        // 清空当前消息列表，然后设置新的消息
-        setMessages(processedMessages);
+        // 以历史为权威，同时保留请求期间通过 socket 新到达的该会话消息（id 大于历史最大 id）
+        const historyIds = new Set(processedMessages.map((msg: Message) => msg.id));
+        const maxHistoryId = processedMessages.reduce(
+          (max: number, msg: Message) => (typeof msg.id === 'number' && msg.id > max ? msg.id : max),
+          0,
+        );
+        setMessages(prevMessages => {
+          const newer = prevMessages.filter(msg => {
+            if (typeof msg.id !== 'number' || historyIds.has(msg.id) || msg.id <= maxHistoryId) return false;
+            const sender = Number(msg.senderId);
+            const receiver = Number(msg.receiverId);
+            const myId = Number(user.id);
+            const peerId = Number(userId);
+            return (sender === myId && receiver === peerId) || (sender === peerId && receiver === myId);
+          });
+          if (newer.length === 0) return processedMessages;
+          return [...processedMessages, ...newer].sort(
+            (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
+          );
+        });
       } else {
         console.error('加载聊天记录失败:', response.message);
       }

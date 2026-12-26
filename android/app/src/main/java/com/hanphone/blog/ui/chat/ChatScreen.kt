@@ -97,11 +97,9 @@ import com.hanphone.blog.ui.components.RowListSkeleton
 import com.hanphone.blog.ui.components.imeLiftAboveKeyboard
 import com.hanphone.blog.util.MediaPicker
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -402,13 +400,23 @@ private fun AdminThreadContent(
         mutableStateOf<List<PrivateChatMessage>>(ChatSocket.restorePrivateHistory(convKey) ?: emptyList())
     }
     var historyError by remember(convKey) { mutableStateOf<String?>(null) }
-    // 发送后触发一次 REST 确认刷新（服务端把乐观 id=0 消息替换为权威记录）
+    // 历史请求序号：忽略过期响应，避免快速切会话/连续发送时旧响应覆盖新历史
+    var historyFetchSeq by remember(convKey) { mutableIntStateOf(0) }
+    // 发送后防抖触发一次 REST 确认刷新
     var refreshTick by remember(convKey) { mutableIntStateOf(0) }
     var input by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     val toast = rememberToast()
     val scope = rememberCoroutineScope()
     var uploading by remember { mutableStateOf(false) }
+    var refreshJob by remember(convKey) { mutableStateOf<Job?>(null) }
+    fun scheduleRefresh(delayMs: Long = 350) {
+        refreshJob?.cancel()
+        refreshJob = scope.launch {
+            delay(delayMs)
+            refreshTick++
+        }
+    }
 
     // 私信附件：应用内底部面板 → 相册（MediaStore 网格）/ 拍摄（FileProvider）/ 文件（MediaStore 列表）
     // 选中后压缩/复制到缓存 → 校验大小 → Bearer 上传 → 等认证完成再 fileId 发 socket
@@ -464,10 +472,7 @@ private fun AdminThreadContent(
                 hideKeyboard(context, view)
                 // 服务端会广播权威 message；稍等落库后触发一次 REST 刷新兜底（避开 socket 保存竞态）
                 ChatSocket.markPrivateDirty(convKey)
-                scope.launch {
-                    delay(350)
-                    refreshTick++
-                }
+                scheduleRefresh()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -556,27 +561,45 @@ private fun AdminThreadContent(
     LaunchedEffect(token, state, refreshTick, targetUserId) {
         val t = token
         if (t != null && state == ChatConnectionState.CONNECTED && ChatSocket.needsPrivateRefresh(convKey)) {
+            val seq = ++historyFetchSeq
             try {
                 val resp = if (targetUserId != null) repo.chatMessagesWithUser(t, targetUserId) else repo.adminMessages(t)
+                if (seq != historyFetchSeq) return@LaunchedEffect
                 if (resp.success) {
-                    history = resp.messages
+                    // 历史响应与请求期间实时到达的当前会话消息合并，避免覆盖丢消息
+                    val merged = resp.messages.filter { it.id > 0 }.toMutableList()
+                    if (targetUserId != null) {
+                        val myId = myUserId ?: 0L
+                        val lp = ChatSocket.lastPrivate.value
+                        val maxId = merged.maxOfOrNull { it.id } ?: 0L
+                        if (lp != null && lp.id > maxId &&
+                            ((lp.senderId == myId && lp.receiverId == targetUserId) ||
+                                (lp.senderId == targetUserId && lp.receiverId == myId))
+                        ) merged.add(lp)
+                    }
+                    history = merged
                     historyError = null
-                    ChatSocket.cachePrivateHistory(convKey, resp.messages, fromRemote = true) // 权威历史落内存 + 记节流
-                    if (resp.messages.isEmpty()) {
+                    ChatSocket.cachePrivateHistory(convKey, merged, fromRemote = true) // 权威历史落内存 + 记节流
+                    if (merged.isEmpty()) {
                         ContentStore.writePrivateChat(convKey, emptyList()) // 服务端已无消息，清掉磁盘缓存（避免已删消息冷启动闪现）
                     } else {
-                        ContentStore.writePrivateChat(convKey, resp.messages) // 权威历史落盘
+                        ContentStore.writePrivateChat(convKey, merged) // 权威历史落盘
                     }
                 } else historyError = "历史消息加载失败，点击重试"
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                historyError = e.message?.ifBlank { null } ?: "历史消息加载失败，点击重试"
+                if (seq == historyFetchSeq) {
+                    historyError = e.message?.ifBlank { null } ?: "历史消息加载失败，点击重试"
+                }
             }
         }
     }
-    // 实时合并（socket 事件追加 + 已读回执覆盖）。cacheRevision 变化时重读 ChatSocket 缓存
-    val all = remember(history, socketPrivates, lastPrivate, refreshTick, myUserId, targetUserId, cacheRevision) {
+    // 实时合并（socket 事件追加 + 已读回执覆盖）。管理员只依赖当前会话最后一条；普通用户用累计私信列表
+    val liveMessagesKey: Any? = if (targetUserId != null) lastPrivate else socketPrivates
+    val all = remember(history, liveMessagesKey, myUserId, targetUserId, cacheRevision) {
         val map = LinkedHashMap<Long, PrivateChatMessage>()
-        history.forEach { map[it.id] = it }
+        history.forEach { if (it.id > 0) map[it.id] = it }
         // 已读回执（markOwnSentRead 更新缓存后）：只把缓存里的 isRead 覆盖到已有消息上，
         // 不追加缓存中已不存在（如服务端已删）的消息——成员关系以 history（REST/Disk 权威）为准
         ChatSocket.restorePrivateHistory(convKey)?.forEach { cached ->
@@ -587,17 +610,17 @@ private fun AdminThreadContent(
             val lp = lastPrivate
             val myId = myUserId ?: 0L
             // 必须按会话对端双向匹配：管理员自聊 target=1000 时，普通用户发给管理员的消息 receiverId 也是 1000
-            val belongs = lp != null && lp.id != 0L &&
+            if (lp != null && lp.id != 0L &&
                 ((lp.senderId == myId && lp.receiverId == targetUserId) ||
                     (lp.senderId == targetUserId && lp.receiverId == myId))
-            if (belongs && lp != null) map[lp.id] = lp
+            ) map[lp.id] = lp
         } else {
             socketPrivates.forEach { if (it.id != 0L) map[it.id] = it }
         }
         map.values.toList()
     }
 
-    // 会话变化：滚动到底 + 节流落盘（5s 一次；id=0 的本地乐观气泡不写缓存）。items 已含日期/时间分隔，用 items.size 定位底端
+    // 会话变化：滚动到底 + 节流落盘（5s 一次）。items 已含日期/时间分隔，用 items.size 定位底端
     val items = remember(all, myUserId, peerName, resolvedPeerAvatar) {
         buildChatItems(all.map { m ->
             val mine = m.senderId == myUserId
@@ -618,13 +641,20 @@ private fun AdminThreadContent(
         })
     }
     var lastPrivatePersist by remember { mutableStateOf(0L) }
+    var didInitialScroll by remember(convKey) { mutableStateOf(false) }
     LaunchedEffect(items.size) {
         if (items.isNotEmpty()) {
-            listState.scrollToItem(items.size - 1)
+            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            val nearBottom = lastVisible >= items.size - 3
+            val lastMine = (items.lastOrNull() as? ChatItem.Msg)?.mine == true
+            if (!didInitialScroll || nearBottom || lastMine) {
+                listState.scrollToItem(items.size - 1)
+                didInitialScroll = true
+            }
             val now = System.currentTimeMillis()
             if (now - lastPrivatePersist >= 5_000) {
                 lastPrivatePersist = now
-                ContentStore.writePrivateChat(convKey, all.filter { it.id != 0L })
+                ContentStore.writePrivateChat(convKey, all.filter { it.id > 0 })
             }
         }
     }
@@ -632,21 +662,17 @@ private fun AdminThreadContent(
     fun send() {
         val content = input.trim()
         if (content.isEmpty() || token == null) return
+        if (state != ChatConnectionState.CONNECTED) {
+            toast("连接已断开，消息未发送")
+            return
+        }
         if (targetUserId != null) ChatSocket.sendAdminMessage(targetUserId, content)
         else ChatSocket.sendPrivate(content)
-        history = history + PrivateChatMessage(
-            id = 0L,
-            senderId = myUserId ?: 0,
-            receiverId = targetUserId ?: 1000,
-            content = content,
-            timestamp = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(Date()),
-            isRead = false // 乐观气泡：已读状态待服务端确认/对方已读回执
-        )
         input = ""
         hideKeyboard(context, view)
-        // 标记会话需要服务端确认，触发一次节流 REST 刷新（乐观消息替换为权威记录）
+        // 不本地伪造乐观气泡：服务端广播权威 message 后由实时合并写入，避免 id=0 与真消息重复
         ChatSocket.markPrivateDirty(convKey)
-        refreshTick++
+        scheduleRefresh()
     }
 
     val callPeer = CallPeer(
@@ -1142,15 +1168,20 @@ private fun ChatInput(
                     }
                 )
             }
-            IconButton(onClick = onSend, enabled = value.isNotBlank(), modifier = Modifier.padding(start = 2.dp).size(40.dp)) {
-                Icon(
-                    Icons.Outlined.Send,
-                    "发送",
-                    modifier = Modifier.size(20.dp),
-                    tint = if (value.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                )
-            }
-            if (onPickFile != null) {
+            // 输入框为空显示附件按钮，开始输入后切换为发送按钮（非空时不显示附件按钮）
+            if (value.isNotBlank()) {
+                IconButton(
+                    onClick = onSend,
+                    modifier = Modifier.padding(start = 2.dp).size(40.dp)
+                ) {
+                    Icon(
+                        Icons.Outlined.Send,
+                        "发送",
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            } else if (onPickFile != null) {
                 IconButton(
                     onClick = onPickFile,
                     enabled = !uploading,
