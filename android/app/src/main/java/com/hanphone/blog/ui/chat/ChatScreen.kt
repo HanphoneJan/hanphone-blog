@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -40,11 +41,11 @@ import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Send
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -965,13 +966,13 @@ private fun ConversationList(
     }
 }
 
-/** 1 物理像素发丝线：避免 1dp 在 3x 屏上变成 3px 粗线 */
+/** 细分隔线：1.5 物理像素，比 1px 稍粗一点、又远细于 1dp */
 @Composable
 private fun HairlineDivider() {
     val density = LocalDensity.current
     HorizontalDivider(
-        thickness = with(density) { 1.toDp() },
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        thickness = with(density) { 1.5f.toDp() },
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
     )
 }
 
@@ -1075,67 +1076,80 @@ private fun ChatInput(
     uploading: Boolean = false,
     onPickFile: (() -> Unit)? = null
 ) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    Column(Modifier.fillMaxWidth()) {
+        if (uploading) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "上传中…",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 8.dp)
+                )
+                LinearProgressIndicator(
+                    modifier = Modifier.weight(1f).height(3.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                )
+            }
+        }
         Row(
-            Modifier.weight(1f)
-                .clip(RoundedCornerShape(22.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            BasicTextField(
-                value = value,
-                onValueChange = onChange,
-                modifier = Modifier.weight(1f).padding(start = 14.dp, end = 4.dp, top = 11.dp, bottom = 11.dp),
-                textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { onSend() }),
-                decorationBox = { inner ->
-                    Box {
-                        if (value.isEmpty()) {
-                            Text(
-                                hint,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.outline,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        inner()
-                    }
-                }
-            )
-        }
-        IconButton(onClick = onSend, enabled = value.isNotBlank(), modifier = Modifier.padding(start = 2.dp).size(40.dp)) {
-            Icon(
-                Icons.Outlined.Send,
-                "发送",
-                modifier = Modifier.size(20.dp),
-                tint = if (value.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-            )
-        }
-        if (onPickFile != null) {
-            IconButton(
-                onClick = onPickFile,
-                enabled = !uploading,
-                modifier = Modifier.size(40.dp)
+            Row(
+                Modifier.weight(1f)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                if (uploading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                } else {
+                BasicTextField(
+                    value = value,
+                    onValueChange = onChange,
+                    modifier = Modifier.weight(1f).padding(start = 14.dp, end = 4.dp, top = 11.dp, bottom = 11.dp),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { onSend() }),
+                    decorationBox = { inner ->
+                        Box {
+                            if (value.isEmpty()) {
+                                Text(
+                                    hint,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.outline,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            inner()
+                        }
+                    }
+                )
+            }
+            IconButton(onClick = onSend, enabled = value.isNotBlank(), modifier = Modifier.padding(start = 2.dp).size(40.dp)) {
+                Icon(
+                    Icons.Outlined.Send,
+                    "发送",
+                    modifier = Modifier.size(20.dp),
+                    tint = if (value.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                )
+            }
+            if (onPickFile != null) {
+                IconButton(
+                    onClick = onPickFile,
+                    enabled = !uploading,
+                    modifier = Modifier.size(40.dp)
+                ) {
                     Icon(
                         Icons.Outlined.AddCircleOutline,
                         "发送文件",
                         modifier = Modifier.size(24.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (uploading) MaterialTheme.colorScheme.outlineVariant
+                        else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

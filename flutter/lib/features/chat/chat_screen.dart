@@ -153,8 +153,8 @@ class _ChatPageTitle extends StatelessWidget {
         ),
         Divider(
           height: 1,
-          thickness: 1 / MediaQuery.devicePixelRatioOf(context),
-          color: scheme.outlineVariant.withValues(alpha: 0.5),
+          thickness: 1.5 / MediaQuery.devicePixelRatioOf(context),
+          color: scheme.outlineVariant.withValues(alpha: 0.6),
         ),
       ],
     );
@@ -1078,9 +1078,9 @@ class _ConversationDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return Divider(
       height: 1,
-      thickness: 1 / MediaQuery.devicePixelRatioOf(context),
+      thickness: 1.5 / MediaQuery.devicePixelRatioOf(context),
       color: Theme.of(context).colorScheme.outlineVariant
-          .withValues(alpha: 0.5),
+          .withValues(alpha: 0.6),
     );
   }
 }
@@ -1427,32 +1427,22 @@ class _ChatComposer extends StatelessWidget {
                 },
               ),
               if (onPickFile != null)
-                uploading
-                    ? const SizedBox(
-                        width: 40,
-                        height: 40,
-                        child: Center(
-                          child: SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        ),
-                      )
-                    : IconButton(
-                        onPressed: onPickFile,
-                        tooltip: context.tr('发送文件'),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints.tightFor(
-                          width: 40,
-                          height: 40,
-                        ),
-                        iconSize: 24,
-                        icon: Icon(
-                          Icons.add_circle_outline,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
+                IconButton(
+                  onPressed: uploading ? null : onPickFile,
+                  tooltip: context.tr('发送文件'),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 40,
+                    height: 40,
+                  ),
+                  iconSize: 24,
+                  icon: Icon(
+                    Icons.add_circle_outline,
+                    color: uploading
+                        ? scheme.outlineVariant
+                        : scheme.onSurfaceVariant,
+                  ),
+                ),
             ],
           ),
         ],
