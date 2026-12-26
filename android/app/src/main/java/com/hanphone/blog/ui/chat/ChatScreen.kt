@@ -585,7 +585,12 @@ private fun AdminThreadContent(
         }
         if (targetUserId != null) {
             val lp = lastPrivate
-            if (lp != null && lp.id != 0L && (lp.senderId == targetUserId || lp.receiverId == targetUserId)) map[lp.id] = lp
+            val myId = myUserId ?: 0L
+            // 必须按会话对端双向匹配：管理员自聊 target=1000 时，普通用户发给管理员的消息 receiverId 也是 1000
+            val belongs = lp != null && lp.id != 0L &&
+                ((lp.senderId == myId && lp.receiverId == targetUserId) ||
+                    (lp.senderId == targetUserId && lp.receiverId == myId))
+            if (belongs && lp != null) map[lp.id] = lp
         } else {
             socketPrivates.forEach { if (it.id != 0L) map[it.id] = it }
         }
@@ -668,8 +673,11 @@ private fun AdminThreadContent(
                     Avatar(url = resolvedPeerAvatar, name = peerName.firstOrNull()?.toString() ?: "友", size = 34.dp)
                     Text("  $peerName", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.weight(1f))
-                    IconButton(onClick = { showCallPicker = true }) {
-                        Icon(Icons.Outlined.Call, contentDescription = "通话", tint = MaterialTheme.colorScheme.primary)
+                    val isSelfChat = targetUserId != null && targetUserId == myUserId
+                    if (!isSelfChat) {
+                        IconButton(onClick = { showCallPicker = true }) {
+                            Icon(Icons.Outlined.Call, contentDescription = "通话", tint = MaterialTheme.colorScheme.primary)
+                        }
                     }
                 }
                 Box(Modifier.fillMaxWidth().weight(1f)) {
@@ -719,7 +727,11 @@ private fun AdminThreadContent(
                 ChatInput(
                     value = input,
                     onChange = { input = it },
-                    hint = if (targetUserId != null) "回复 $peerName…" else "给博主留言…",
+                    hint = when {
+                        targetUserId == null -> "给博主留言…"
+                        targetUserId == myUserId -> "给自己留言…"
+                        else -> "回复 $peerName…"
+                    },
                     onSend = { send() },
                     uploading = uploading,
                     onPickFile = { if (!uploading) showAttachSheet = true }

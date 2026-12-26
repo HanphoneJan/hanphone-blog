@@ -701,16 +701,18 @@ class _PrivateConversationViewState
         return ValueListenableBuilder<ChatUser?>(
           valueListenable: socket.adminProfile,
           builder: (context, admin, child) {
-            final peerUser = widget.peer == _adminUserId
+            final selfChat = user.id == widget.peer;
+            final adminPeer = !user.isAdmin && widget.peer == _adminUserId;
+            final peerUser = adminPeer
                 ? null
                 : _findChatUser(users, widget.peer);
-            final peerName = widget.peer == _adminUserId
+            final peerName = adminPeer
                 ? _adminPeerName
                 : (peerUser?.displayName ??
                       widget.peerName ??
                       context.tr('私信'));
-            // 对端头像：博主取 adminProfile，其余用户取 socket 用户表 / 路由参数。
-            final peerAvatar = widget.peer == _adminUserId
+            // 对端头像：普通用户看博主取 adminProfile，其余取用户表 / 路由参数。
+            final peerAvatar = adminPeer
                 ? admin?.avatar
                 : (peerUser?.avatar ?? widget.peerAvatar);
 
@@ -726,7 +728,7 @@ class _PrivateConversationViewState
                   peerName: peerName,
                   peerAvatar: peerAvatar,
                   onBack: widget.onBack,
-                  callSupported: callController.supported,
+                  callSupported: callController.supported && !selfChat,
                   onVoiceCall: () => unawaited(
                     callController.startCall(callPeer, CallMedia.audio),
                   ),
@@ -774,8 +776,10 @@ class _PrivateConversationViewState
                 ),
                 _ChatComposer(
                   controller: _controller,
-                  hint: widget.peer == _adminUserId
+                  hint: adminPeer
                       ? context.tr('给博主留言…')
+                      : selfChat
+                      ? context.tr('给自己留言…')
                       : context.tr('回复 {name}…', {'name': peerName}),
                   onSend: _send,
                   bottomSafe: true,

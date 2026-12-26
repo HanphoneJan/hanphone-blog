@@ -379,7 +379,8 @@ class ChatSocketService {
     if (text.isEmpty) return;
     final peer = currentPeer.value;
     if (peer <= 0) return;
-    if (peer == 1000) {
+    // 普通用户与博主（peer=1000）走 userMessage；管理员即使与自己的 peer=1000 也走 adminMessage
+    if (peer == 1000 && !_isAdmin) {
       _socket?.emit('userMessage', text);
     } else {
       _socket?.emit('adminMessage', <Object>[peer, text]);
@@ -423,7 +424,7 @@ class ChatSocketService {
     if (!authenticated.value) return;
     final peer = currentPeer.value;
     if (peer <= 0) return;
-    if (peer == 1000) {
+    if (peer == 1000 && !_isAdmin) {
       _socket?.emit('userMessage', <Object?>['', null, false, id]);
     } else {
       _socket?.emit('adminMessage', <Object?>[peer, '', id]);
@@ -481,7 +482,9 @@ class ChatSocketService {
       _privateListPeer = peer;
     }
     try {
-      final history = peer == 1000
+      // 只有普通用户与博主会话（peer=1000）走 /messages/admin；管理员与自己的 1000 走 /messages/1000
+      final adminPeer = peer == 1000 && !_isAdmin;
+      final history = adminPeer
           ? await _api.messagesWithAdmin()
           : await _api.messagesWithUser(peer);
       privateMessages.value = _sortedPrivateHistory(history);
@@ -493,7 +496,7 @@ class ChatSocketService {
             .map((message) => message.toJson())
             .toList(growable: false),
       );
-      if (peer == 1000 && adminProfile.value == null) {
+      if (adminPeer && adminProfile.value == null) {
         adminProfile.value = await _api.adminProfile();
       }
     } catch (error, stackTrace) {
@@ -529,8 +532,12 @@ class ChatSocketService {
     final myId = _myUserId;
     final mine = message.isMine(myId);
     final peer = currentPeer.value;
+    // 按 (我, 对端) 双向匹配：管理员自聊 peer=1000 时，普通用户发给管理员的消息 receiverId 也是 1000
     final belongs =
-        peer > 0 && (message.senderId == peer || message.receiverId == peer);
+        peer > 0 &&
+        myId != null &&
+        ((message.senderId == myId && message.receiverId == peer) ||
+            (message.senderId == peer && message.receiverId == myId));
 
     if (belongs &&
         message.id > 0 &&
@@ -771,8 +778,9 @@ class ChatSocketService {
     }
   }
 
-  String _privateKey(int peer) =>
-      peer == 1000 ? 'chat.private.admin.v1' : 'chat.private.u$peer.v1';
+  String _privateKey(int peer) => peer == 1000 && !_isAdmin
+      ? 'chat.private.admin.v1'
+      : 'chat.private.u$peer.v1';
 
   void _persistPublic({bool force = false}) {
     if (!force) {

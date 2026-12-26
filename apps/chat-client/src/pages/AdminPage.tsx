@@ -255,10 +255,13 @@ const AdminPage: React.FC = () => {
 
   const filteredMessages = selectedUser
     ? messages.filter(msg => {
-      const senderIdStr = String(msg.senderId);
-      const receiverIdStr = String(msg.receiverId);
-      const selectedUserIdStr = String(selectedUser.id);
-      return senderIdStr === selectedUserIdStr || receiverIdStr === selectedUserIdStr;
+      const senderId = Number(msg.senderId);
+      const receiverId = Number(msg.receiverId);
+      const selectedId = Number(selectedUser.id);
+      const myId = Number(user?.id);
+      // 必须按会话双方双向匹配：管理员自聊 selectedId=1000 时，普通用户发给管理员的消息 receiverId 也是 1000
+      return (senderId === myId && receiverId === selectedId) ||
+        (senderId === selectedId && receiverId === myId);
     })
     : [];
 
@@ -585,32 +588,36 @@ const AdminPage: React.FC = () => {
                 </div>
               </div>
               <div className="flex items-center gap-1 shrink-0">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => void startCall({
-                    id: selectedUser.id,
-                    nickname: selectedUser.nickname || selectedUser.username,
-                    avatar: selectedUser.avatar,
-                  }, 'audio')}
-                  className="rounded-full text-text-s hover:text-text-p"
-                  title="语音通话"
-                >
-                  <Phone className="h-[18px] w-[18px]" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => void startCall({
-                    id: selectedUser.id,
-                    nickname: selectedUser.nickname || selectedUser.username,
-                    avatar: selectedUser.avatar,
-                  }, 'video')}
-                  className="rounded-full text-text-s hover:text-text-p"
-                  title="视频通话"
-                >
-                  <Video className="h-[18px] w-[18px]" />
-                </Button>
+                {selectedUser.id !== user.id && (
+                  <>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => void startCall({
+                        id: selectedUser.id,
+                        nickname: selectedUser.nickname || selectedUser.username,
+                        avatar: selectedUser.avatar,
+                      }, 'audio')}
+                      className="rounded-full text-text-s hover:text-text-p"
+                      title="语音通话"
+                    >
+                      <Phone className="h-[18px] w-[18px]" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => void startCall({
+                        id: selectedUser.id,
+                        nickname: selectedUser.nickname || selectedUser.username,
+                        avatar: selectedUser.avatar,
+                      }, 'video')}
+                      className="rounded-full text-text-s hover:text-text-p"
+                      title="视频通话"
+                    >
+                      <Video className="h-[18px] w-[18px]" />
+                    </Button>
+                  </>
+                )}
                 <Button
                   variant="ghost"
                   size="sm"

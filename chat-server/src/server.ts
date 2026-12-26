@@ -819,12 +819,13 @@ io.on('connection', (socket) => {
         return;
       }
 
-      // 保存消息
+      // 保存消息：管理员给自己（userId === admin.id，即自聊）时发送者即接收者，直接标记已读
+      const selfChat = admin.id === userId;
       const message = await PostgresService.saveMessage({
         senderId: admin.id,
         receiverId: userId,
         content,
-        isRead: false,
+        isRead: selfChat,
         kind: attachment ? 'file' : 'text',
         meta: attachment ? attachment.meta : undefined,
       });
@@ -847,8 +848,10 @@ io.on('connection', (socket) => {
 
       // 发送消息给指定用户
       io.to(userId.toString()).emit('message', message);
-      // 也发送给发送消息的管理员自己
-      socket.emit('message', message);
+      // 也发送给发送消息的管理员自己；自聊时管理员就在 target room 里，避免同一 socket 收到两份
+      if (admin.id !== userId) {
+        socket.emit('message', message);
+      }
 
       // 目标用户离线才推 FCM（在线由 socket 通知）
       if (!isUserOnline(userId)) {
@@ -903,15 +906,17 @@ io.on('connection', (socket) => {
           senderId: admin.id,
           receiverId: userId,
           content: aiReply.trim(),
-          isRead: false
+          isRead: admin.id === userId
         });
 
         console.log(`[Socket.IO:aiAdminReply] AI回复已保存，ID: ${message.id}`);
 
         // 发送给用户
         io.to(userId.toString()).emit('message', message);
-        // 发送给管理员自己
-        socket.emit('message', message);
+        // 发送给管理员自己；自聊时管理员就在 target room 里，避免同一 socket 收到两份
+        if (admin.id !== userId) {
+          socket.emit('message', message);
+        }
       } else {
         socket.emit('notification', 'AI未能生成回复');
       }

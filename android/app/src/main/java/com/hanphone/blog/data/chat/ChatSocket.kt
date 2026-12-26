@@ -605,7 +605,8 @@ object ChatSocket {
     private fun markOwnSentRead(peerUserId: Long, readUpTo: Long) {
         if (readUpTo <= 0) return
         val myId = TokenStore.userId.value ?: return
-        val key = if (peerUserId == 1000L) "admin" else "u$peerUserId"
+        // 普通用户的 1000 是博主会话（admin 缓存桶）；管理员的 1000 是「与自己的会话」（u1000）
+        val key = if (myId != 1000L && peerUserId == 1000L) "admin" else "u$peerUserId"
         val cache = privateHistoryCache[key] ?: return
         var changed = false
         val updated = cache.map {

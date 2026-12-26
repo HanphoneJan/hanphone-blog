@@ -147,7 +147,8 @@ export class PostgresService {
   static async getAllUsersWithLatestMessage(): Promise<(User & { latestMessageTime?: Date })[]> {
     try {
       const users = await blogGetAllUsers();
-      const normalUsers = users.filter(u => u.type === '0');
+      // 管理员本人也在列表中（允许管理员与自己对话，会话 id 同样是 conv_1000_1000）
+      const allUsers = users;
 
       // 从 chat_db 获取每个用户与管理员对话的最新消息时间
       const result = await pool.query(`
@@ -166,7 +167,7 @@ export class PostgresService {
         }
       }
 
-      return normalUsers.map(user => ({
+      return allUsers.map(user => ({
         ...user,
         latestMessageTime: timeMap.get(user.id),
       }));
@@ -207,13 +208,22 @@ export class PostgresService {
       const now = new Date();
       const metaJson = message.meta ? JSON.stringify(message.meta) : null;
       const result = await pool.query(`
-        INSERT INTO messages (conversation_id, role, content, timestamp, kind, meta)
-        VALUES ($1, $2, $3, $4, $5, $6::jsonb)
+        INSERT INTO messages (conversation_id, role, content, timestamp, is_read, kind, meta)
+        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)
         RETURNING id
-      `, [conversationId, role, message.content, now, message.kind || 'text', metaJson]);
+      `, [
+        conversationId,
+        role,
+        message.content,
+        now,
+        message.isRead === true,
+        message.kind || 'text',
+        metaJson,
+      ]);
 
       return {
         ...message,
+        isRead: message.isRead === true,
         kind: message.kind || 'text',
         id: result.rows[0].id,
         timestamp: now,

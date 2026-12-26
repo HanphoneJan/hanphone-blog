@@ -320,8 +320,10 @@ internal fun MainScaffold() {
                 )
             ) { entry ->
                 val userId = entry.arguments?.getLong("userId") ?: 1000L
+                val userType by TokenStore.userType.collectAsState()
                 ChatUserScreen(
-                    targetUserId = userId.takeUnless { it == 1000L },
+                    // 普通用户打开 1000 = 与博主会话（targetUserId=null）；管理员打开 1000 = 与自己对话
+                    targetUserId = userId.takeUnless { it == 1000L && userType != "1" },
                     peerName = entry.arguments?.getString("name"),
                     peerAvatar = entry.arguments?.getString("avatar"),
                     onLogin = { navController.navigate("login") },

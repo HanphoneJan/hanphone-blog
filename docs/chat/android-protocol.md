@@ -28,6 +28,7 @@
 ### 私信
 - 普通用户发：`userMessage`（`content, tempId?, toAi?, fileId?`）→ 服务端向 `ADMIN_ROOM` 与本人 emit `message`
 - 管理员发：`adminMessage`（`userId, content, fileId?`）
+- 管理员可与自己对话：`adminMessage(1000, ...)` 合法，会话写入 `conv_1000_1000`，历史走 `GET /messages/1000`；`/users/all`、`/users/sorted` 均包含管理员自身。自聊消息保存时直接 `is_read = true`（发送者即接收者），广播只向 `ADMIN_ROOM` 发一次，避免同一 socket 收到两份。客户端不能只用 `peer == 1000` 判断是否普通用户会话，必须按当前用户身份分支：管理员自聊仍走 `adminMessage`；会话消息归属要按 `(myId, peerId)` 双向配对过滤（否则其他用户发给管理员的 `receiverId=1000` 消息会串进自聊）；自聊不显示语音/视频通话按钮。
 - 接收：`message`（PrivateMessage，camelCase：`senderId`/`receiverId`/`fromAi`/`isRead`...）
 
 ### 附件消息（`kind = 'file'`）
