@@ -22,14 +22,19 @@ void main() {
       },
     });
     expect(message.isCallRecord, isTrue);
+    expect(message.isFileRecord, isFalse);
+    expect(message.fileMeta, isNull);
     expect(message.meta?.media, 'video');
     expect(message.meta?.status, 'completed');
     expect(message.meta?.durationSec, 65);
     expect(message.copyWith(isRead: true).isCallRecord, isTrue);
     final json = message.toJson();
     expect(json['kind'], 'call');
+    final meta = json['meta'] as Map<String, dynamic>;
+    expect(meta.containsKey('fileId'), isFalse);
     final parsed = PrivateChatMessage.fromJson(json);
     expect(parsed.meta?.callId, 'call-1');
+    expect(parsed.fileMeta, isNull);
   });
 
   test('普通文本私信保持 text 且无 meta', () {

@@ -1,0 +1,485 @@
+package com.hanphone.blog.ui.chat
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.AudioFile
+import androidx.compose.material.icons.outlined.BrokenImage
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.FolderZip
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.VideoFile
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.hanphone.blog.data.auth.TokenRefresher
+import com.hanphone.blog.data.auth.TokenStore
+import com.hanphone.blog.data.cache.ImageCaches
+import com.hanphone.blog.data.chat.CallMessageMeta
+import com.hanphone.blog.data.chat.ChatFiles
+import com.hanphone.blog.ui.components.rememberToast
+import com.hanphone.blog.util.Jwt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import okhttp3.Headers
+import java.util.Locale
+import kotlin.math.roundToInt
+
+private enum class ImageLoadState { LOADING, SUCCESS, ERROR }
+
+private val MAX_IMAGE_WIDTH = 200.dp
+private val MAX_IMAGE_HEIGHT = 220.dp
+private val MIN_IMAGE_SIDE = 72.dp
+
+/** 文件大小文案（对齐 Web：B / KB / MB） */
+internal fun formatFileSize(bytes: Long): String {
+    if (bytes < 0) return ""
+    if (bytes < 1024) return "$bytes B"
+    val kb = bytes / 1024.0
+    if (kb < 1024) {
+        return if (kb < 10) String.format(Locale.US, "%.1f KB", kb) else "${kb.roundToInt()} KB"
+    }
+    val mb = kb / 1024.0
+    return if (mb < 10) String.format(Locale.US, "%.1f MB", mb) else "${mb.roundToInt()} MB"
+}
+
+/**
+ * 私信图片附件：带 Authorization 加载 `/preview`（复用 CHAT 图片缓存分区），
+ * 点击全屏预览，可下载原图到系统「下载」。
+ */
+@Composable
+internal fun FileImageAttachment(
+    meta: CallMessageMeta,
+    contentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val fileId = meta.fileId?.takeIf { it.isNotBlank() } ?: return
+    val context = LocalContext.current
+    val toast = rememberToast()
+    val scope = rememberCoroutineScope()
+    val currentToken by TokenStore.token.collectAsState()
+    var authToken by remember(fileId) {
+        mutableStateOf(currentToken?.takeIf { !Jwt.isExpired(it, skewSeconds = 120) })
+    }
+    var reloadTick by remember(fileId) { mutableIntStateOf(0) }
+    var retrying by remember(fileId) { mutableStateOf(false) }
+
+    LaunchedEffect(fileId, currentToken) {
+        val t = currentToken
+        if (t == null) {
+            authToken = null
+            return@LaunchedEffect
+        }
+        authToken = if (Jwt.isExpired(t, skewSeconds = 120)) {
+            TokenRefresher.refresh(t) ?: t
+        } else {
+            t
+        }
+    }
+
+    // 重试：token 可能被服务端判过期（时钟偏差/提前失效），先强制续期一次再重建请求
+    fun retryLoad() {
+        if (retrying) return
+        retrying = true
+        scope.launch {
+            try {
+                val t = TokenStore.token.value
+                if (t != null) {
+                    authToken = TokenRefresher.refresh(t) ?: t
+                }
+                reloadTick++
+            } finally {
+                retrying = false
+            }
+        }
+    }
+
+    val request = remember(fileId, authToken, reloadTick) {
+        authToken?.let { tk ->
+            ImageRequest.Builder(context.applicationContext)
+                .data(ChatFiles.previewUrl(fileId))
+                .headers(Headers.Builder().add("Authorization", "Bearer $tk").build())
+                .crossfade(180)
+                .build()
+        }
+    }
+    var loadState by remember(fileId, authToken, reloadTick) { mutableStateOf(ImageLoadState.LOADING) }
+    val (imgWidth, imgHeight) = remember(meta.width, meta.height) {
+        chatImageSize(meta.width, meta.height)
+    }
+    var showPreview by remember(fileId) { mutableStateOf(false) }
+    var downloading by remember(fileId) { mutableStateOf(false) }
+
+    fun downloadOriginal() {
+        if (downloading) return
+        downloading = true
+        scope.launch {
+            try {
+                val saved = ChatFiles.downloadOriginal(
+                    context = context,
+                    fileId = fileId,
+                    fileName = meta.name?.takeIf { it.isNotBlank() } ?: "图片",
+                    mimeType = meta.mime
+                )
+                toast("已保存到下载：$saved")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast("下载失败：${e.message ?: "请稍后重试"}")
+            } finally {
+                downloading = false
+            }
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .size(imgWidth, imgHeight)
+            .clip(RoundedCornerShape(8.dp))
+            .background(contentColor.copy(alpha = 0.10f)),
+        contentAlignment = Alignment.Center
+    ) {
+        val error = loadState == ImageLoadState.ERROR
+        if (error) {
+            Column(
+                Modifier.fillMaxSize().clickable(enabled = !retrying) { retryLoad() }.padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    Icons.Outlined.BrokenImage,
+                    contentDescription = null,
+                    tint = contentColor.copy(alpha = 0.72f),
+                    modifier = Modifier.size(24.dp)
+                )
+                Text(
+                    "图片加载失败",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = contentColor.copy(alpha = 0.85f),
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+                Text(
+                    if (retrying) "重试中…" else "点击重试",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = contentColor.copy(alpha = 0.65f)
+                )
+            }
+        } else if (request == null) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(22.dp),
+                strokeWidth = 2.dp,
+                color = contentColor.copy(alpha = 0.75f)
+            )
+        } else {
+            AsyncImage(
+                model = request,
+                imageLoader = ImageCaches.loader(ImageCaches.Feature.CHAT),
+                contentDescription = meta.name?.takeIf { it.isNotBlank() } ?: "图片",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(enabled = loadState == ImageLoadState.SUCCESS) { showPreview = true },
+                onLoading = { loadState = ImageLoadState.LOADING },
+                onSuccess = { loadState = ImageLoadState.SUCCESS },
+                onError = { loadState = ImageLoadState.ERROR }
+            )
+            if (loadState == ImageLoadState.LOADING) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(22.dp),
+                    strokeWidth = 2.dp,
+                    color = contentColor.copy(alpha = 0.75f)
+                )
+            }
+        }
+    }
+
+    if (showPreview && request != null) {
+        ChatImagePreviewDialog(
+            meta = meta,
+            request = request,
+            downloading = downloading,
+            onDownload = { downloadOriginal() },
+            onDismiss = { if (!downloading) showPreview = false }
+        )
+    }
+}
+
+/** 全屏图片预览：深色背景、可关闭，底部显示文件名与下载原图 */
+@Composable
+private fun ChatImagePreviewDialog(
+    meta: CallMessageMeta,
+    request: ImageRequest,
+    downloading: Boolean,
+    onDownload: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        Box(Modifier.fillMaxSize().background(Color(0xFF0B0B0C))) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(12.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    IconButton(onClick = onDismiss, enabled = !downloading) {
+                        Icon(
+                            Icons.Filled.Close,
+                            contentDescription = "关闭",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+                Box(
+                    Modifier.fillMaxWidth().weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    var state by remember(request) { mutableStateOf(ImageLoadState.LOADING) }
+                    AsyncImage(
+                        model = request,
+                        imageLoader = ImageCaches.loader(ImageCaches.Feature.CHAT),
+                        contentDescription = meta.name?.takeIf { it.isNotBlank() } ?: "图片预览",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                        onLoading = { state = ImageLoadState.LOADING },
+                        onSuccess = { state = ImageLoadState.SUCCESS },
+                        onError = { state = ImageLoadState.ERROR }
+                    )
+                    when (state) {
+                        ImageLoadState.LOADING -> CircularProgressIndicator(
+                            modifier = Modifier.size(28.dp),
+                            strokeWidth = 2.dp,
+                            color = Color.White
+                        )
+                        ImageLoadState.ERROR -> Text(
+                            "图片加载失败，请关闭后重试",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.82f)
+                        )
+                        ImageLoadState.SUCCESS -> Unit
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        meta.name?.takeIf { it.isNotBlank() } ?: "图片",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color.White.copy(alpha = 0.16f),
+                        contentColor = Color.White,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable(enabled = !downloading, onClick = onDownload)
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (downloading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(14.dp),
+                                    strokeWidth = 2.dp,
+                                    color = Color.White
+                                )
+                            } else {
+                                Icon(
+                                    Icons.Outlined.Download,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            Text(
+                                if (downloading) "下载中…" else "下载原图",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 私信非图片附件卡片：类型图标 + 文件名 + 大小，点击下载原文件 */
+@Composable
+internal fun FileAttachmentCard(
+    meta: CallMessageMeta,
+    contentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val fileId = meta.fileId?.takeIf { it.isNotBlank() } ?: return
+    val context = LocalContext.current
+    val toast = rememberToast()
+    val scope = rememberCoroutineScope()
+    var downloading by remember(fileId) { mutableStateOf(false) }
+
+    fun download() {
+        if (downloading) return
+        downloading = true
+        scope.launch {
+            try {
+                val saved = ChatFiles.downloadOriginal(
+                    context = context,
+                    fileId = fileId,
+                    fileName = meta.name?.takeIf { it.isNotBlank() } ?: "文件",
+                    mimeType = meta.mime
+                )
+                toast("已保存到下载：$saved")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast("下载失败：${e.message ?: "请稍后重试"}")
+            } finally {
+                downloading = false
+            }
+        }
+    }
+
+    Row(
+        modifier = modifier
+            .widthIn(min = 160.dp, max = 230.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(enabled = !downloading, onClick = { download() })
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(contentColor.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                fileIcon(meta.name ?: "", meta.mime ?: ""),
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                meta.name?.takeIf { it.isNotBlank() } ?: "未命名文件",
+                style = MaterialTheme.typography.bodyMedium,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                formatFileSize(meta.size),
+                style = MaterialTheme.typography.labelSmall,
+                color = contentColor.copy(alpha = 0.72f),
+                maxLines = 1
+            )
+        }
+        if (downloading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                strokeWidth = 2.dp,
+                color = contentColor.copy(alpha = 0.8f)
+            )
+        } else {
+            Icon(
+                Icons.Outlined.Download,
+                contentDescription = "下载",
+                tint = contentColor.copy(alpha = 0.8f),
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+private fun chatImageSize(width: Int?, height: Int?): Pair<Dp, Dp> {
+    val w = width?.takeIf { it > 0 } ?: 4
+    val h = height?.takeIf { it > 0 } ?: 3
+    val ratio = w.toFloat() / h.toFloat()
+    var boxWidth: Dp
+    var boxHeight: Dp
+    if (ratio >= 1f) {
+        boxWidth = MAX_IMAGE_WIDTH
+        boxHeight = MAX_IMAGE_WIDTH / ratio
+    } else {
+        boxHeight = MAX_IMAGE_HEIGHT
+        boxWidth = MAX_IMAGE_HEIGHT * ratio
+    }
+    boxWidth = boxWidth.coerceAtLeast(MIN_IMAGE_SIDE)
+    boxHeight = boxHeight.coerceAtLeast(MIN_IMAGE_SIDE)
+    return boxWidth to boxHeight
+}
+
+private fun fileIcon(name: String, mime: String): ImageVector {
+    val lower = name.lowercase(Locale.ROOT)
+    val ext = lower.substringAfterLast('.', "")
+    val lowerMime = mime.lowercase(Locale.ROOT)
+    return when {
+        ext in setOf("zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz") -> Icons.Outlined.FolderZip
+        lowerMime.startsWith("image/") ||
+            ext in setOf("png", "jpg", "jpeg", "gif", "webp", "bmp", "avif", "heic") -> Icons.Outlined.Image
+        lowerMime.startsWith("video/") ||
+            ext in setOf("mp4", "mov", "mkv", "avi", "webm") -> Icons.Outlined.VideoFile
+        lowerMime.startsWith("audio/") ||
+            ext in setOf("mp3", "wav", "flac", "aac", "ogg", "m4a") -> Icons.Outlined.AudioFile
+        ext in setOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "md", "csv", "json", "xml", "html", "htm", "epub") ->
+            Icons.Outlined.Description
+        else -> Icons.AutoMirrored.Outlined.InsertDriveFile
+    }
+}

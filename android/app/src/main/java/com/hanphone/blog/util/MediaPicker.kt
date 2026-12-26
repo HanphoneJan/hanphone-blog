@@ -56,6 +56,7 @@ object MediaPicker {
                     // 压缩失败就退回原文件（例如 HEIF 解码失败），至少不要阻断上传
                     src
                 }
+                if (out != src) runCatching { src.delete() }
                 PickedMedia(
                     file = out,
                     name = out.name,

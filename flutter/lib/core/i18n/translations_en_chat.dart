@@ -157,4 +157,18 @@ const Map<String, String> enChatTranslations = <String, String>{
       'approved.',
   '上传中…': 'Uploading…',
   '从相册选择': 'Choose from gallery',
+
+  // 私信附件
+  '发送文件': 'Send file',
+  '文件不能超过 20MB': 'Files must be 20 MB or smaller',
+  '不能发送空文件': 'Cannot send an empty file',
+  '选择文件失败：{error}': 'Failed to select a file: {error}',
+  '读取文件失败：{error}': 'Failed to read the file: {error}',
+  '上传失败：{error}': 'Upload failed: {error}',
+  '文件上传失败': 'File upload failed',
+  '文件为空': 'The file is empty',
+  '未命名文件': 'Unnamed file',
+  '查看图片': 'View image',
+  '关闭预览': 'Close preview',
+  '保存原图': 'Save original',
 };

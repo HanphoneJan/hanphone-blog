@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.hanphone.blog.data.chat.CallMessageMeta
 import com.hanphone.blog.ui.components.Avatar
 import com.hanphone.blog.util.resolveImageUrl
 import java.text.SimpleDateFormat
@@ -48,7 +49,8 @@ internal sealed interface ChatItem {
         val groupEnd: Boolean,
         val showRead: Boolean = false,
         val callRecord: Boolean = false,
-        val callMedia: String? = null
+        val callMedia: String? = null,
+        val fileMeta: CallMessageMeta? = null
     ) : ChatItem
 }
 
@@ -65,7 +67,8 @@ internal data class ChatMsgLike(
     val showRead: Boolean,
     val forceGroupStart: Boolean = false,
     val kind: String = "text",
-    val callMedia: String? = null
+    val callMedia: String? = null,
+    val fileMeta: CallMessageMeta? = null
 )
 
 /** 相邻消息间隔超过该时长 → 拆新组并插入时间分隔（与 Web 端一致） */
@@ -111,7 +114,8 @@ internal fun buildChatItems(msgs: List<ChatMsgLike>): List<ChatItem> {
             groupEnd = false,
             showRead = m.showRead,
             callRecord = m.kind == "call",
-            callMedia = m.callMedia
+            callMedia = m.callMedia,
+            fileMeta = if (m.kind == "file") m.fileMeta else null
         ))
         lastMsgIndex = items.size - 1
         prev = m
@@ -160,6 +164,7 @@ internal fun MessageBubble(
     groupEnd: Boolean = true,
     callRecord: Boolean = false,
     callMedia: String? = null,
+    fileMeta: CallMessageMeta? = null,
     modifier: Modifier = Modifier
 ) {
     val bg = if (fromAi) MaterialTheme.colorScheme.tertiaryContainer else if (mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
@@ -195,8 +200,17 @@ internal fun MessageBubble(
                     contentColor = fg,
                     modifier = Modifier.padding(top = 2.dp)
                 ) {
-                    if (callRecord) {
-                        Row(
+                    val attachmentMeta = fileMeta?.takeIf { !it.fileId.isNullOrBlank() }
+                    when {
+                        attachmentMeta != null && attachmentMeta.image -> Box(Modifier.padding(4.dp)) {
+                            FileImageAttachment(meta = attachmentMeta, contentColor = fg)
+                        }
+                        attachmentMeta != null -> FileAttachmentCard(
+                            meta = attachmentMeta,
+                            contentColor = fg,
+                            modifier = Modifier.padding(2.dp)
+                        )
+                        callRecord -> Row(
                             Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -209,8 +223,7 @@ internal fun MessageBubble(
                             )
                             Text(content, style = MaterialTheme.typography.bodyMedium)
                         }
-                    } else {
-                        Text(content, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                        else -> Text(content, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                     }
                 }
                 // 时间/已读：仅组末显示；通话记录不显示已读状态

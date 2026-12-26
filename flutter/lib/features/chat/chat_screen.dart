@@ -1,15 +1,22 @@
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_controller.dart';
+import '../../core/auth/jwt.dart';
 import '../../core/i18n/l10n.dart';
+import '../../core/net/api_exception.dart';
+import '../../core/platform/doc_file_actions.dart';
 import '../../core/utils/format.dart';
 import '../../data/chat/chat_socket.dart';
 import '../../data/model/call.dart';
 import '../../data/model/chat.dart';
+import '../../data/repo/chat_file_repository.dart';
 import '../call/call_controller.dart';
 import '../../ui/components/app_skeleton.dart';
 import '../../ui/components/user_widgets.dart';
@@ -378,6 +385,8 @@ class _PrivateConversationViewState
 
   /// 已发起加载的会话对端，避免每帧重复拉取（登录后回到本页也能补一次）。
   int? _openedPeer;
+  bool _uploadingFile = false;
+  double? _uploadProgress;
 
   @override
   void initState() {
@@ -418,6 +427,92 @@ class _PrivateConversationViewState
     _controller.clear();
     FocusScope.of(context).unfocus();
     ref.read(chatSocketProvider).sendPrivate(text);
+  }
+
+  void _showSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  String _errorText(Object error) {
+    if (error is ApiException) return context.tr(error.message);
+    final raw = error.toString();
+    final text = raw.startsWith('Exception: ') ? raw.substring(11) : raw;
+    return context.tr(text);
+  }
+
+  Future<void> _pickAndSendFile() async {
+    if (_uploadingFile) return;
+    if (ref.read(chatSocketProvider).state.value !=
+        ChatConnectionState.connected) {
+      _showSnack(context.tr('聊天服务未连接，请稍后再试'));
+      return;
+    }
+    XFile? file;
+    try {
+      file = await openFile();
+    } catch (error) {
+      if (!mounted) return;
+      _showSnack(context.tr('选择文件失败：{error}', {'error': _errorText(error)}));
+      return;
+    }
+    if (file == null || !mounted) return;
+
+    final int length;
+    try {
+      length = await file.length();
+    } catch (error) {
+      if (!mounted) return;
+      _showSnack(context.tr('读取文件失败：{error}', {'error': _errorText(error)}));
+      return;
+    }
+    if (!mounted) return;
+    if (length <= 0) {
+      _showSnack(context.tr('不能发送空文件'));
+      return;
+    }
+    if (length > ChatFileRepository.maxFileSize) {
+      _showSnack(context.tr('文件不能超过 20MB'));
+      return;
+    }
+
+    setState(() {
+      _uploadingFile = true;
+      _uploadProgress = 0;
+    });
+    try {
+      final repo = ref.read(chatFileRepositoryProvider);
+      final meta = await repo.uploadPrivateFile(
+        file,
+        onSendProgress: (sent, total) {
+          if (!mounted) return;
+          setState(() {
+            _uploadProgress = total > 0 ? (sent / total).clamp(0.0, 1.0) : null;
+          });
+        },
+      );
+      // 上传后若期间 token 临近过期，先刷新再发 socket 消息。
+      await repo.ensureFreshToken();
+      if (!mounted) return;
+      final socket = ref.read(chatSocketProvider);
+      if (socket.state.value != ChatConnectionState.connected) {
+        _showSnack(context.tr('聊天服务未连接，请稍后再试'));
+        return;
+      }
+      socket.sendPrivateFile(meta.fileId);
+    } catch (error) {
+      if (!mounted) return;
+      _showSnack(context.tr('上传失败：{error}', {'error': _errorText(error)}));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _uploadingFile = false;
+          _uploadProgress = null;
+        });
+      }
+    }
   }
 
   void _retry() {
@@ -524,6 +619,9 @@ class _PrivateConversationViewState
                       : context.tr('回复 {name}…', {'name': peerName}),
                   onSend: _send,
                   bottomSafe: true,
+                  onPickFile: _pickAndSendFile,
+                  uploading: _uploadingFile,
+                  uploadProgress: _uploadProgress,
                 ),
               ],
             );
@@ -553,6 +651,7 @@ ChatMsgLike _privateMsgLike(
     showRead: mine && message.isRead && message.id > 0 && !message.isCallRecord,
     kind: message.kind,
     callMedia: message.meta?.media,
+    fileMeta: message.isFileRecord ? message.fileMeta : null,
   );
 }
 
@@ -1048,79 +1147,144 @@ class _ChatComposer extends StatelessWidget {
     required this.hint,
     required this.onSend,
     required this.bottomSafe,
+    this.onPickFile,
+    this.uploading = false,
+    this.uploadProgress,
   });
 
   final TextEditingController controller;
   final String hint;
   final Future<void> Function() onSend;
   final bool bottomSafe;
+  final VoidCallback? onPickFile;
+  final bool uploading;
+  final double? uploadProgress;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final bottomInset = bottomSafe ? MediaQuery.paddingOf(context).bottom : 0.0;
+    final progress = uploadProgress;
     return Padding(
       padding: EdgeInsets.fromLTRB(10, 6, 10, 12 + bottomInset),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Expanded(
-            child: TextField(
-              controller: controller,
-              minLines: 1,
-              maxLines: 1,
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) => onSend(),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurface,
-              ),
-              decoration: InputDecoration(
-                hintText: hint,
-                hintStyle: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.outline,
-                ),
-                isDense: true,
-                filled: true,
-                fillColor: scheme.surfaceContainerHigh,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(22),
-                  borderSide: BorderSide.none,
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(22),
-                  borderSide: BorderSide.none,
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(22),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 11,
-                ),
+          if (uploading)
+            Padding(
+              padding: const EdgeInsets.only(left: 4, right: 4, bottom: 6),
+              child: Row(
+                children: <Widget>[
+                  Text(
+                    context.tr('上传中…'),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: progress?.clamp(0.0, 1.0),
+                        minHeight: 4,
+                        backgroundColor: scheme.surfaceContainerHighest,
+                      ),
+                    ),
+                  ),
+                  if (progress != null) ...<Widget>[
+                    const SizedBox(width: 8),
+                    Text(
+                      '${(progress.clamp(0.0, 1.0) * 100).round()}%',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
-          ),
-          const SizedBox(width: 2),
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: controller,
-            builder: (context, value, child) {
-              final enabled = value.text.trim().isNotEmpty;
-              return IconButton(
-                onPressed: enabled ? onSend : null,
-                tooltip: context.tr('发送'),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(
-                  width: 40,
-                  height: 40,
+          Row(
+            children: <Widget>[
+              if (onPickFile != null) ...<Widget>[
+                IconButton(
+                  onPressed: uploading ? null : onPickFile,
+                  tooltip: context.tr('发送文件'),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 40,
+                    height: 40,
+                  ),
+                  iconSize: 21,
+                  icon: Icon(
+                    Icons.attach_file_outlined,
+                    color: uploading
+                        ? scheme.outlineVariant
+                        : scheme.onSurfaceVariant,
+                  ),
                 ),
-                iconSize: 20,
-                icon: Icon(
-                  Icons.send_outlined,
-                  color: enabled ? scheme.primary : scheme.outline,
+                const SizedBox(width: 2),
+              ],
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  minLines: 1,
+                  maxLines: 1,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => onSend(),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurface,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: hint,
+                    hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.outline,
+                    ),
+                    isDense: true,
+                    filled: true,
+                    fillColor: scheme.surfaceContainerHigh,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(22),
+                      borderSide: BorderSide.none,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(22),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(22),
+                      borderSide: BorderSide.none,
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                  ),
                 ),
-              );
-            },
+              ),
+              const SizedBox(width: 2),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: controller,
+                builder: (context, value, child) {
+                  final enabled = value.text.trim().isNotEmpty;
+                  return IconButton(
+                    onPressed: enabled ? onSend : null,
+                    tooltip: context.tr('发送'),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 40,
+                      height: 40,
+                    ),
+                    iconSize: 20,
+                    icon: Icon(
+                      Icons.send_outlined,
+                      color: enabled ? scheme.primary : scheme.outline,
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
         ],
       ),
@@ -1196,6 +1360,7 @@ class ChatMessageItem extends ChatItem {
     this.showRead = false,
     this.callRecord = false,
     this.callMedia,
+    this.fileMeta,
   });
 
   final String content;
@@ -1209,6 +1374,7 @@ class ChatMessageItem extends ChatItem {
   final bool showRead;
   final bool callRecord;
   final String? callMedia;
+  final FileMessageMeta? fileMeta;
 
   ChatMessageItem copyWith({bool? groupStart, bool? groupEnd}) {
     return ChatMessageItem(
@@ -1224,6 +1390,7 @@ class ChatMessageItem extends ChatItem {
       showRead: showRead,
       callRecord: callRecord,
       callMedia: callMedia,
+      fileMeta: fileMeta,
     );
   }
 }
@@ -1243,6 +1410,7 @@ class ChatMsgLike {
     this.forceGroupStart = false,
     this.kind = 'text',
     this.callMedia,
+    this.fileMeta,
   });
 
   final String key;
@@ -1257,6 +1425,7 @@ class ChatMsgLike {
   final bool forceGroupStart;
   final String kind;
   final String? callMedia;
+  final FileMessageMeta? fileMeta;
 
   bool get callRecord => kind == 'call';
 }
@@ -1322,6 +1491,7 @@ List<ChatItem> buildChatItems(List<ChatMsgLike> messages) {
         showRead: message.showRead,
         callRecord: message.callRecord,
         callMedia: message.callMedia,
+        fileMeta: message.fileMeta,
       ),
     );
     lastMessageIndex = items.length - 1;
@@ -1358,6 +1528,7 @@ class _ChatItemView extends StatelessWidget {
         :final showRead,
         :final callRecord,
         :final callMedia,
+        :final fileMeta,
       ) =>
         _MessageBubble(
           content: content,
@@ -1372,6 +1543,7 @@ class _ChatItemView extends StatelessWidget {
           groupEnd: groupEnd,
           callRecord: callRecord,
           callMedia: callMedia,
+          fileMeta: fileMeta,
         ),
     };
   }
@@ -1445,6 +1617,7 @@ class _MessageBubble extends StatelessWidget {
     this.groupEnd = true,
     this.callRecord = false,
     this.callMedia,
+    this.fileMeta,
   });
 
   final String content;
@@ -1459,6 +1632,7 @@ class _MessageBubble extends StatelessWidget {
   final bool groupEnd;
   final bool callRecord;
   final String? callMedia;
+  final FileMessageMeta? fileMeta;
 
   @override
   Widget build(BuildContext context) {
@@ -1517,10 +1691,9 @@ class _MessageBubble extends StatelessWidget {
                   ),
                 Container(
                   constraints: const BoxConstraints(maxWidth: 300),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
+                  padding: fileMeta != null && fileMeta!.image
+                      ? const EdgeInsets.all(4)
+                      : const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
                     color: background,
                     borderRadius: BorderRadius.only(
@@ -1552,6 +1725,13 @@ class _MessageBubble extends StatelessWidget {
                             ),
                           ],
                         )
+                      : fileMeta != null
+                      ? (fileMeta!.image
+                            ? _PrivateImageBubble(file: fileMeta!)
+                            : _PrivateFileCard(
+                                file: fileMeta!,
+                                foreground: foreground,
+                              ))
                       : Text(
                           content,
                           style: theme.textTheme.bodyMedium?.copyWith(
@@ -1592,6 +1772,618 @@ class _MessageBubble extends StatelessWidget {
             Avatar(url: myAvatar, name: context.tr('我'), size: 32),
           ],
         ],
+      ),
+    );
+  }
+}
+
+// ==================== 私信附件 ====================
+
+Size _privateImageBubbleSize(FileMessageMeta file) {
+  const maxWidth = 220.0;
+  const maxHeight = 260.0;
+  const minSide = 72.0;
+  final width = file.width ?? 0;
+  final height = file.height ?? 0;
+  if (width <= 0 || height <= 0) {
+    return const Size(maxWidth, 165);
+  }
+  final ratio = width / height;
+  var displayWidth = maxWidth;
+  var displayHeight = maxWidth / ratio;
+  if (displayHeight > maxHeight) {
+    displayHeight = maxHeight;
+    displayWidth = maxHeight * ratio;
+  }
+  return Size(
+    displayWidth.clamp(minSide, maxWidth),
+    displayHeight.clamp(minSide, maxHeight),
+  );
+}
+
+Size _privateImageContainSize(FileMessageMeta file, Size bounds) {
+  final width = file.width ?? 0;
+  final height = file.height ?? 0;
+  if (width <= 0 || height <= 0 || bounds.width <= 0 || bounds.height <= 0) {
+    return bounds;
+  }
+  final scale = math.min(bounds.width / width, bounds.height / height);
+  return Size(width * scale, height * scale);
+}
+
+String _formatFileSize(int bytes) {
+  if (bytes <= 0) return '0 B';
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) {
+    return '${(bytes / 1024).toStringAsFixed(1)} KB';
+  }
+  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+}
+
+String _downloadFileName(FileMessageMeta file, {String fallback = 'file'}) {
+  final raw = file.name.trim();
+  return sanitizeDocFileName(raw.isEmpty ? fallback : raw);
+}
+
+String _downloadMime(FileMessageMeta file) {
+  final mime = file.mime.trim();
+  return mime.isEmpty ? 'application/octet-stream' : mime;
+}
+
+IconData _fileKindIcon(FileMessageMeta file) {
+  final mime = file.mime.toLowerCase();
+  final name = file.name.toLowerCase();
+  if (mime == 'application/pdf' || name.endsWith('.pdf')) {
+    return Icons.picture_as_pdf_outlined;
+  }
+  if (mime.startsWith('audio/')) return Icons.audiotrack_outlined;
+  if (mime.startsWith('video/')) return Icons.movie_outlined;
+  if (mime.startsWith('image/')) return Icons.image_outlined;
+  if (mime.contains('zip') ||
+      mime.contains('compressed') ||
+      mime.contains('tar') ||
+      name.endsWith('.zip') ||
+      name.endsWith('.rar') ||
+      name.endsWith('.7z') ||
+      name.endsWith('.tar.gz')) {
+    return Icons.folder_zip_outlined;
+  }
+  if (mime.contains('word') ||
+      mime.startsWith('text/') ||
+      name.endsWith('.doc') ||
+      name.endsWith('.docx') ||
+      name.endsWith('.txt') ||
+      name.endsWith('.md')) {
+    return Icons.description_outlined;
+  }
+  return Icons.insert_drive_file_outlined;
+}
+
+String _fileErrorText(BuildContext context, Object error) {
+  if (error is ApiException) return context.tr(error.message);
+  final raw = error.toString();
+  final text = raw.startsWith('Exception: ') ? raw.substring(11) : raw;
+  return context.tr(text);
+}
+
+void _showChatSnack(BuildContext context, String message) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
+}
+
+Future<void> _openPrivateImageViewer(
+  BuildContext context,
+  FileMessageMeta file,
+) {
+  return Navigator.of(context, rootNavigator: true).push<void>(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => _PrivateImageViewerPage(file: file),
+    ),
+  );
+}
+
+class _PrivateImageBubble extends StatelessWidget {
+  const _PrivateImageBubble({required this.file});
+
+  final FileMessageMeta file;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = _privateImageBubbleSize(file);
+    return Tooltip(
+      message: context.tr('查看图片'),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => unawaited(_openPrivateImageViewer(context, file)),
+        child: _PrivateFileImage(
+          file: file,
+          width: size.width,
+          height: size.height,
+          borderRadius: 10,
+        ),
+      ),
+    );
+  }
+}
+
+class _PrivateFileCard extends ConsumerStatefulWidget {
+  const _PrivateFileCard({required this.file, required this.foreground});
+
+  final FileMessageMeta file;
+  final Color foreground;
+
+  @override
+  ConsumerState<_PrivateFileCard> createState() => _PrivateFileCardState();
+}
+
+class _PrivateFileCardState extends ConsumerState<_PrivateFileCard> {
+  bool _downloading = false;
+  double? _progress;
+
+  Future<void> _download() async {
+    if (_downloading) return;
+    setState(() {
+      _downloading = true;
+      _progress = null;
+    });
+    try {
+      final bytes = await ref
+          .read(chatFileRepositoryProvider)
+          .downloadOriginal(
+            widget.file.fileId,
+            onReceiveProgress: (received, total) {
+              if (!mounted || total <= 0) return;
+              setState(() {
+                _progress = (received / total).clamp(0.0, 1.0);
+              });
+            },
+          );
+      if (!mounted) return;
+      if (bytes.isEmpty) {
+        throw const ApiException('文件为空');
+      }
+      final saved = await saveDocFile(
+        fileName: _downloadFileName(widget.file),
+        bytes: bytes,
+        mimeType: _downloadMime(widget.file),
+      );
+      if (!mounted) return;
+      _showChatSnack(
+        context,
+        saved.isEmpty
+            ? context.tr('已取消保存')
+            : context.tr('已保存到 {path}', {'path': saved}),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      _showChatSnack(
+        context,
+        context.tr('下载失败：{error}', {'error': _fileErrorText(context, error)}),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _downloading = false;
+          _progress = null;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final foreground = widget.foreground;
+    final file = widget.file;
+    return InkWell(
+      onTap: _downloading ? null : _download,
+      borderRadius: BorderRadius.circular(8),
+      child: SizedBox(
+        width: 220,
+        child: Row(
+          children: <Widget>[
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: foreground.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              alignment: Alignment.center,
+              child: Icon(_fileKindIcon(file), size: 20, color: foreground),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    file.name.isEmpty ? context.tr('未命名文件') : file.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: foreground,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _formatFileSize(file.size),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: foreground.withValues(alpha: 0.7),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            if (_downloading)
+              SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  value: _progress,
+                  color: foreground,
+                ),
+              )
+            else
+              Icon(Icons.download_outlined, size: 20, color: foreground),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PrivateFileImage extends ConsumerStatefulWidget {
+  const _PrivateFileImage({
+    required this.file,
+    this.width,
+    this.height,
+    this.fit = BoxFit.cover,
+    this.borderRadius = 10,
+    this.onDark = false,
+  });
+
+  final FileMessageMeta file;
+  final double? width;
+  final double? height;
+  final BoxFit fit;
+  final double borderRadius;
+  final bool onDark;
+
+  @override
+  ConsumerState<_PrivateFileImage> createState() => _PrivateFileImageState();
+}
+
+class _PrivateFileImageState extends ConsumerState<_PrivateFileImage> {
+  static const Duration _refreshLeeway = Duration(seconds: 120);
+
+  int _attempt = 0;
+  bool _refreshing = false;
+  bool _refreshFailed = false;
+  String? _refreshScheduledFor;
+
+  String get _url => ChatFileRepository.previewUrl(widget.file.fileId);
+
+  String _cacheKey(int? userId) =>
+      'chat-file-preview:${userId ?? ''}:${widget.file.fileId}';
+
+  Future<void> _refreshToken(String staleToken) async {
+    try {
+      final ok = await ref
+          .read(authControllerProvider.notifier)
+          .refresh(staleToken: staleToken);
+      if (!mounted) return;
+      if (!ok) {
+        setState(() {
+          _refreshFailed = true;
+          _refreshing = false;
+        });
+      } else {
+        _refreshing = false;
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _refreshFailed = true;
+        _refreshing = false;
+      });
+    }
+  }
+
+  Future<void> _retry(int? userId) async {
+    final token = ref.read(authControllerProvider)?.token;
+    await CachedNetworkImage.evictFromCache(_url, cacheKey: _cacheKey(userId));
+    if (!mounted) return;
+    if (token != null &&
+        token.isNotEmpty &&
+        isTokenExpired(token, leeway: _refreshLeeway)) {
+      await ref
+          .read(authControllerProvider.notifier)
+          .refresh(staleToken: token);
+    }
+    if (!mounted) return;
+    setState(() {
+      _attempt++;
+      _refreshing = false;
+      _refreshFailed = false;
+      _refreshScheduledFor = null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final token = ref.watch(
+      authControllerProvider.select((session) => session?.token),
+    );
+    final userId = ref.watch(
+      authControllerProvider.select((session) => session?.user?.id),
+    );
+    if (token == null || token.isEmpty) {
+      return _placeholder(context, error: true);
+    }
+    if (isTokenExpired(token, leeway: _refreshLeeway)) {
+      final scheduleKey = '$token:$_attempt';
+      if (!_refreshFailed &&
+          !_refreshing &&
+          _refreshScheduledFor != scheduleKey) {
+        _refreshScheduledFor = scheduleKey;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          final current = ref.read(authControllerProvider)?.token;
+          if (current != token) return;
+          _refreshing = true;
+          unawaited(_refreshToken(token));
+        });
+      }
+      if (_refreshFailed) {
+        return _placeholder(
+          context,
+          error: true,
+          onRetry: () => unawaited(_retry(userId)),
+        );
+      }
+      return _placeholder(context, loading: true);
+    }
+
+    final url = _url;
+    final cacheKey = _cacheKey(userId);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final logicalWidth = widget.width;
+    final decodeWidth =
+        logicalWidth != null && logicalWidth.isFinite && logicalWidth > 0
+        ? (logicalWidth * dpr).round()
+        : null;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(widget.borderRadius),
+      child: CachedNetworkImage(
+        key: ValueKey<String>('$cacheKey:$token:$_attempt'),
+        imageUrl: url,
+        cacheKey: cacheKey,
+        httpHeaders: <String, String>{'Authorization': 'Bearer $token'},
+        width: widget.width,
+        height: widget.height,
+        fit: widget.fit,
+        memCacheWidth: decodeWidth,
+        maxWidthDiskCache: decodeWidth,
+        fadeInDuration: const Duration(milliseconds: 150),
+        fadeOutDuration: const Duration(milliseconds: 100),
+        placeholder: (context, url) => _placeholder(context, loading: true),
+        errorWidget: (context, url, error) => _placeholder(
+          context,
+          error: true,
+          onRetry: () => unawaited(_retry(userId)),
+        ),
+      ),
+    );
+  }
+
+  Widget _placeholder(
+    BuildContext context, {
+    bool error = false,
+    bool loading = false,
+    VoidCallback? onRetry,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final width = widget.width ?? 220;
+    final height = widget.height ?? 160;
+    final foreground = widget.onDark ? Colors.white : scheme.onSurfaceVariant;
+    final background = widget.onDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : scheme.surfaceContainerHighest.withValues(alpha: 0.55);
+    final child = loading
+        ? SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(strokeWidth: 2, color: foreground),
+          )
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(
+                error ? Icons.broken_image_outlined : Icons.image_outlined,
+                size: 24,
+                color: foreground,
+              ),
+              if (onRetry != null) ...<Widget>[
+                const SizedBox(height: 4),
+                Text(
+                  context.tr('重试'),
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(color: foreground),
+                ),
+              ],
+            ],
+          );
+    final box = Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(widget.borderRadius),
+      ),
+      alignment: Alignment.center,
+      child: child,
+    );
+    if (onRetry == null) return box;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onRetry,
+      child: box,
+    );
+  }
+}
+
+class _PrivateImageViewerPage extends ConsumerStatefulWidget {
+  const _PrivateImageViewerPage({required this.file});
+
+  final FileMessageMeta file;
+
+  @override
+  ConsumerState<_PrivateImageViewerPage> createState() =>
+      _PrivateImageViewerPageState();
+}
+
+class _PrivateImageViewerPageState
+    extends ConsumerState<_PrivateImageViewerPage> {
+  bool _saving = false;
+  double? _progress;
+
+  void _showSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _saveOriginal() async {
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _progress = null;
+    });
+    try {
+      final bytes = await ref
+          .read(chatFileRepositoryProvider)
+          .downloadOriginal(
+            widget.file.fileId,
+            onReceiveProgress: (received, total) {
+              if (!mounted || total <= 0) return;
+              setState(() {
+                _progress = (received / total).clamp(0.0, 1.0);
+              });
+            },
+          );
+      if (!mounted) return;
+      if (bytes.isEmpty) {
+        throw const ApiException('文件为空');
+      }
+      final saved = await saveDocFile(
+        fileName: _downloadFileName(widget.file, fallback: 'image'),
+        bytes: bytes,
+        mimeType: _downloadMime(widget.file),
+      );
+      if (!mounted) return;
+      _showSnack(
+        saved.isEmpty
+            ? context.tr('已取消保存')
+            : context.tr('已保存到 {path}', {'path': saved}),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      _showSnack(
+        context.tr('下载失败：{error}', {'error': _fileErrorText(context, error)}),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _progress = null;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final file = widget.file;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: SafeArea(
+        child: Stack(
+          children: <Widget>[
+            Positioned.fill(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final size = _privateImageContainSize(
+                    file,
+                    constraints.biggest,
+                  );
+                  return Center(
+                    child: InteractiveViewer(
+                      minScale: 1,
+                      maxScale: 4,
+                      child: SizedBox(
+                        width: size.width,
+                        height: size.height,
+                        child: _PrivateFileImage(
+                          file: file,
+                          width: size.width,
+                          height: size.height,
+                          fit: BoxFit.contain,
+                          borderRadius: 0,
+                          onDark: true,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                child: Row(
+                  children: <Widget>[
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      tooltip: context.tr('关闭预览'),
+                      icon: const Icon(Icons.close, color: Colors.white),
+                    ),
+                    const Spacer(),
+                    TextButton.icon(
+                      onPressed: _saving ? null : _saveOriginal,
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        disabledForegroundColor: Colors.white54,
+                      ),
+                      icon: _saving
+                          ? SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                value: _progress,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.download_outlined),
+                      label: Text(context.tr('保存原图')),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

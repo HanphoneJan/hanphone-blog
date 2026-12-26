@@ -372,6 +372,21 @@ class ChatSocketService {
     }
   }
 
+  /// 发送私信附件：先通过 `/chat-api/api/files` 上传拿到 fileId，再走对应事件。
+  /// 普通用户 `userMessage(content, tempId?, toAi, fileId?)`（peer == 1000）；
+  /// 管理员 `adminMessage(userId, content, fileId?)`（peer != 1000）。
+  void sendPrivateFile(String fileId) {
+    final id = fileId.trim();
+    if (id.isEmpty) return;
+    final peer = currentPeer.value;
+    if (peer <= 0) return;
+    if (peer == 1000) {
+      _socket?.emit('userMessage', <Object?>['', null, false, id]);
+    } else {
+      _socket?.emit('adminMessage', <Object?>[peer, '', id]);
+    }
+  }
+
   /// 发送 1:1 通话信令（call:* 事件，复用当前 Socket.IO 连接）。
   void emitCall(String event, Map<String, Object?> payload) {
     final socket = _socket;

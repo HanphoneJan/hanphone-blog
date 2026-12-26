@@ -18,12 +18,25 @@ data class PublicChatMessage(
     val tempId: String? = null
 )
 
-/** 通话记录消息附加信息（messages.meta jsonb） */
+/**
+ * 消息 meta（messages.meta jsonb）：通话记录与文件附件共用同一列。
+ * - 通话（kind=call）：callId / media / status / durationSec；
+ * - 附件（kind=file）：fileId / name / size / mime / image / width / height。
+ *
+ * 所有字段都有默认值：旧缓存里只有通话字段时仍能反序列化，通话侧 `meta?.media` 不受影响。
+ */
 data class CallMessageMeta(
     val callId: String? = null,
     val media: String? = null,
     val status: String? = null,
-    val durationSec: Int = 0
+    val durationSec: Int = 0,
+    val fileId: String? = null,
+    val name: String? = null,
+    val size: Long = 0L,
+    val mime: String? = null,
+    val image: Boolean = false,
+    val width: Int? = null,
+    val height: Int? = null
 )
 
 /** 私信消息（与管理员/个人的对话） */
@@ -40,7 +53,21 @@ data class PrivateChatMessage(
     val meta: CallMessageMeta? = null
 ) {
     val isCallRecord: Boolean get() = kind == "call"
+    val isFileRecord: Boolean get() = kind == "file"
 }
+
+/** 聊天附件上传响应（POST /chat-api/api/files） */
+data class ChatFileUploadResponse(
+    val success: Boolean = false,
+    val file: CallMessageMeta? = null,
+    val message: String? = null
+)
+
+/** 聊天附件接口/下载失败（message 可直接展示给用户） */
+class ChatFileException(
+    val statusCode: Int? = null,
+    message: String
+) : Exception(message)
 
 /** 1:1 通话 ICE 服务器（GET /chat-api/api/rtc/ice） */
 data class IceServerDto(

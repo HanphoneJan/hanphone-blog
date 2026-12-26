@@ -73,6 +73,53 @@ class PublicChatMessage {
   };
 }
 
+/// 私信附件消息的 `meta`（文件信息，camelCase）。
+class FileMessageMeta {
+  const FileMessageMeta({
+    required this.fileId,
+    required this.name,
+    required this.size,
+    this.mime = '',
+    this.image = false,
+    this.width,
+    this.height,
+  });
+
+  final String fileId;
+  final String name;
+  final int size;
+  final String mime;
+  final bool image;
+  final int? width;
+  final int? height;
+
+  factory FileMessageMeta.fromJson(Map<String, dynamic> json) {
+    final rawWidth = json['width'];
+    final rawHeight = json['height'];
+    final width = rawWidth == null ? null : asInt(rawWidth);
+    final height = rawHeight == null ? null : asInt(rawHeight);
+    return FileMessageMeta(
+      fileId: asString(json['fileId']) ?? '',
+      name: asString(json['name']) ?? '',
+      size: asInt(json['size']),
+      mime: asString(json['mime']) ?? '',
+      image: asBool(json['image']),
+      width: width != null && width > 0 ? width : null,
+      height: height != null && height > 0 ? height : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'fileId': fileId,
+    'name': name,
+    'size': size,
+    'mime': mime,
+    'image': image,
+    if (width != null) 'width': width,
+    if (height != null) 'height': height,
+  };
+}
+
 /// 私信：字段是 **camelCase**（senderId / isRead）。
 class PrivateChatMessage {
   const PrivateChatMessage({
@@ -86,6 +133,7 @@ class PrivateChatMessage {
     this.fromAi = false,
     this.kind = 'text',
     this.meta,
+    this.fileMeta,
   });
 
   final int id;
@@ -98,8 +146,10 @@ class PrivateChatMessage {
   final bool fromAi;
   final String kind;
   final CallMessageMeta? meta;
+  final FileMessageMeta? fileMeta;
 
   bool get isCallRecord => kind == 'call';
+  bool get isFileRecord => kind == 'file';
 
   DateTime? get time => DateTime.tryParse(timestamp)?.toLocal();
 
@@ -117,11 +167,25 @@ class PrivateChatMessage {
       fromAi: fromAi,
       kind: kind,
       meta: meta,
+      fileMeta: fileMeta,
     );
   }
 
   factory PrivateChatMessage.fromJson(Map<String, dynamic> json) {
     final rawMeta = asMap(json['meta']);
+    final rawKind = (asString(json['kind']) ?? 'text').trim();
+    final kind = rawKind.isEmpty ? 'text' : rawKind;
+    final fileId = asString(rawMeta['fileId'])?.trim() ?? '';
+    final hasFileMeta = fileId.isNotEmpty;
+    final fileMeta = hasFileMeta ? FileMessageMeta.fromJson(rawMeta) : null;
+    // 通话记录保留 CallMessageMeta（媒体/状态/时长）；文件消息的 meta 不再
+    // 误解析成没有 callId 的 CallMessageMeta；旧缓存缺 meta 时两者都为 null。
+    final CallMessageMeta? meta;
+    if (rawMeta.isEmpty || (hasFileMeta && kind != 'call')) {
+      meta = null;
+    } else {
+      meta = CallMessageMeta.fromJson(rawMeta);
+    }
     return PrivateChatMessage(
       id: asInt(json['id']),
       senderId: asInt(json['senderId']),
@@ -131,25 +195,30 @@ class PrivateChatMessage {
       isRead: asBool(json['isRead']),
       toAi: asBool(json['toAi']),
       fromAi: asBool(json['fromAi']),
-      kind: (asString(json['kind']) ?? 'text').isEmpty
-          ? 'text'
-          : (asString(json['kind']) ?? 'text'),
-      meta: rawMeta.isEmpty ? null : CallMessageMeta.fromJson(rawMeta),
+      kind: kind,
+      meta: meta,
+      fileMeta: fileMeta,
     );
   }
 
-  Map<String, dynamic> toJson() => <String, dynamic>{
-    'id': id,
-    'senderId': senderId,
-    'receiverId': receiverId,
-    'content': content,
-    'timestamp': timestamp,
-    'isRead': isRead,
-    'toAi': toAi,
-    'fromAi': fromAi,
-    'kind': kind,
-    if (meta != null) 'meta': meta!.toJson(),
-  };
+  Map<String, dynamic> toJson() {
+    final metaJson = <String, dynamic>{
+      if (meta != null) ...meta!.toJson(),
+      if (fileMeta != null) ...fileMeta!.toJson(),
+    };
+    return <String, dynamic>{
+      'id': id,
+      'senderId': senderId,
+      'receiverId': receiverId,
+      'content': content,
+      'timestamp': timestamp,
+      'isRead': isRead,
+      'toAi': toAi,
+      'fromAi': fromAi,
+      'kind': kind,
+      if (metaJson.isNotEmpty) 'meta': metaJson,
+    };
+  }
 }
 
 class ChatUser {

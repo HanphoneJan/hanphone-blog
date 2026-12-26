@@ -2,6 +2,8 @@ package com.hanphone.blog.ui.chat
 
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,6 +29,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Send
@@ -51,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +72,8 @@ import com.hanphone.blog.data.auth.TokenRefresher
 import com.hanphone.blog.data.auth.TokenStore
 import com.hanphone.blog.data.cache.ContentStore
 import com.hanphone.blog.data.chat.ChatConnectionState
+import com.hanphone.blog.data.chat.ChatFiles
+import com.hanphone.blog.data.chat.ChatFileException
 import com.hanphone.blog.data.chat.ChatSocket
 import com.hanphone.blog.data.chat.ChatUser
 import com.hanphone.blog.data.chat.PrivateChatMessage
@@ -80,10 +86,16 @@ import com.hanphone.blog.util.Jwt
 import com.hanphone.blog.ui.components.Avatar
 import com.hanphone.blog.ui.components.RowListSkeleton
 import com.hanphone.blog.ui.components.imeLiftAboveKeyboard
+import com.hanphone.blog.util.MediaPicker
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.hanphone.blog.ui.components.rememberToast
 
 /**
@@ -384,6 +396,65 @@ private fun AdminThreadContent(
     var refreshTick by remember(convKey) { mutableIntStateOf(0) }
     var input by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
+    val toast = rememberToast()
+    val scope = rememberCoroutineScope()
+    var uploading by remember { mutableStateOf(false) }
+
+    // 私信附件：SAF 选任意文件（无需存储权限）→ 本地压缩/复制到缓存 → 校验大小 → Bearer 上传 → fileId 发 socket
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null || uploading) return@rememberLauncherForActivityResult
+        uploading = true
+        scope.launch {
+            var picked: MediaPicker.PickedMedia? = null
+            try {
+                val media = try {
+                    MediaPicker.prepare(context, uri)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    toast("无法读取文件：${e.message ?: "请稍后重试"}")
+                    return@launch
+                }
+                picked = media
+                val file = media.file
+                val size = withContext(Dispatchers.IO) { file.length() }
+                if (!file.isFile || size <= 0L) {
+                    toast("不能发送空文件")
+                    return@launch
+                }
+                if (size > ChatFiles.MAX_UPLOAD_BYTES) {
+                    toast("文件不能超过 20MB")
+                    return@launch
+                }
+                val meta = ChatFiles.uploadFile(repo, file, media.mimeType, media.name)
+                val fileId = meta.fileId?.takeIf { it.isNotBlank() }
+                    ?: throw ChatFileException(message = "上传响应缺少文件 ID")
+                val sent = if (targetUserId != null) {
+                    ChatSocket.sendAdminFile(targetUserId, fileId)
+                } else {
+                    ChatSocket.sendPrivateFile(fileId)
+                }
+                if (!sent) {
+                    toast("连接已断开，文件未发送，请稍后重试")
+                    return@launch
+                }
+                hideKeyboard(context, view)
+                // 服务端会广播权威 message；稍等落库后触发一次 REST 刷新兜底（避开 socket 保存竞态）
+                ChatSocket.markPrivateDirty(convKey)
+                scope.launch {
+                    delay(350)
+                    refreshTick++
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast(e.message?.takeIf { it.isNotBlank() } ?: "发送失败，请稍后重试")
+            } finally {
+                uploading = false
+                MediaPicker.cleanup(picked?.file)
+            }
+        }
+    }
 
     // 冷启动秒显：单例内存缓存 → 磁盘缓存（写入内存缓存但不污染 REST 节流时间）
     LaunchedEffect(convKey) {
@@ -468,7 +539,8 @@ private fun AdminThreadContent(
                 mine = mine,
                 showRead = mine && m.isRead && m.id != 0L && (m.kind ?: "text") != "call",
                 kind = m.kind ?: "text",
-                callMedia = m.meta?.media
+                callMedia = m.meta?.media,
+                fileMeta = if ((m.kind ?: "text") == "file") m.meta else null
             )
         })
     }
@@ -568,6 +640,7 @@ private fun AdminThreadContent(
                                         groupEnd = item.groupEnd,
                                         callRecord = item.callRecord,
                                         callMedia = item.callMedia,
+                                        fileMeta = item.fileMeta,
                                         modifier = Modifier.padding(top = 1.dp, bottom = if (item.groupEnd) 12.dp else 3.dp)
                                     )
                                 }
@@ -575,7 +648,14 @@ private fun AdminThreadContent(
                         }
                     }
                 }
-                ChatInput(value = input, onChange = { input = it }, hint = if (targetUserId != null) "回复 $peerName…" else "给博主留言…", onSend = { send() })
+                ChatInput(
+                    value = input,
+                    onChange = { input = it },
+                    hint = if (targetUserId != null) "回复 $peerName…" else "给博主留言…",
+                    onSend = { send() },
+                    uploading = uploading,
+                    onPickFile = { if (!uploading) filePicker.launch(arrayOf("*/*")) }
+                )
             }
         }
     }
@@ -859,12 +939,36 @@ private fun ChatInput(
     value: String,
     onChange: (String) -> Unit,
     hint: String,
-    onSend: () -> Unit
+    onSend: () -> Unit,
+    uploading: Boolean = false,
+    onPickFile: (() -> Unit)? = null
 ) {
     Row(
         Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (onPickFile != null) {
+            IconButton(
+                onClick = onPickFile,
+                enabled = !uploading,
+                modifier = Modifier.padding(end = 2.dp).size(40.dp)
+            ) {
+                if (uploading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                } else {
+                    Icon(
+                        Icons.Outlined.AttachFile,
+                        "发送文件",
+                        modifier = Modifier.size(21.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
         Row(
             Modifier.weight(1f)
                 .clip(RoundedCornerShape(22.dp))

@@ -34,7 +34,11 @@ data/
   cache/ContentStore.kt 磁盘缓存：冷启动秒显（filesDir JSON，Gson 读写）
   chat/ChatSocket.kt    socket.io 单例：聊天室/私信/AI 流式/心跳(25s)/chatUiVisible
   chat/ChatNotifier.kt  socket 私信系统通知（委托 PushNotifications）
-  chat/ChatModels.kt    聊天相关模型
+  chat/ChatModels.kt    聊天相关模型（CallMessageMeta 同时承载 file 附件字段）
+  chat/ChatFiles.kt     附件上传/预览/下载（Bearer + 过期续期；下载保存到 Downloads）
+  api/ChatFileApi.kt    POST /chat-api/api/files multipart 上传接口
+  ui/chat/ChatAttachments.kt  私信附件气泡（图片预览/全屏 Dialog、文件卡片）
+  ui/chat/ChatScreen.kt  消息页：私信输入栏附件按钮（SAF 选文件）
   push/PushNotifications.kt    通知渠道（chat_messages / hot_updates）+ 通知展示
   push/PushRegistrar.kt        FCM token 取用/上报/注销（google-services.json 缺失则静默跳过）
   push/BlogMessagingService.kt FCM 前台消息展示 + onNewToken 上报
@@ -130,6 +134,7 @@ ui/
 - 私信事件：`userMessage`（普通用户发给管理员）、`adminMessage(userId, content)`（管理员回）、`message`（收到私信）、`userListUpdated`（管理员在线用户）。
 - **已读回执**：进入会话即 emit `markConversationRead(peerUserId)`（普通用户=1000，管理员=对方 userId）；收到 `conversationRead { peerUserId, readUpToMessageId }` 时把自己发给对方、`id<=readUpToMessageId` 的消息标已读（`ChatSocket` 单例内存缓存 + 修订号 `privateCacheRevision` 驱动 UI 刷新）。管理员收件箱未读数 = REST `GET /chat-api/api/users/unread`（60s 节流）+ socket 新消息实时增量（未在查看该会话时 +1、查看时即时标记已读）。协议见 `docs/chat/android-protocol.md`。
 - **socket 常连与红点**：连接钩子在 `ui/App.kt` 的 `BlogAppRoot`（登录态变化即 `ChatSocket.connect/disconnect`），**不必先打开消息页**；`ChatSocket.adminUnread`（userId→未读数，两角色通用）非空即底部「消息」Tab 显示红点（只红点、不显数字），管理员冷启动时 `App.kt` 预取 `/users/unread` 校正。私信通知条件 =「消息页不可见 **或** App 不在前台」→ 后台/离开消息页都弹（`ChatSocket.appInForeground` 由 `MainActivity.onResume/onPause` 维护）。
+- **私信附件（2026-12）**：输入栏回形针走 `ActivityResultContracts.OpenDocument()`（`*/*`，无需存储权限）→ `MediaPicker.prepare`（图片压缩/其它复制到 cache）→ 校验 ≤20MB → `ChatFiles.uploadFile`（`POST /chat-api/api/files`，`scope=private`，Bearer；过期先 `TokenRefresher.refresh`，401 重试一次）→ `ChatSocket.sendPrivateFile`/`sendAdminFile`（服务端生成占位 content 与 `meta` 并广播；客户端不伪造消息）。图片气泡用 Coil + `Authorization` 加载 `/preview`（复用 `ImageCaches.Feature.CHAT`），点击全屏 Dialog 可下载原图；非图片走 `FileAttachmentCard` 下载原文件并保存到 Downloads（`util/Downloads.kt` 的 MediaStore/Android 8-9 逻辑与文库共用）。`CallMessageMeta` 追加 file 字段并全部带默认值，兼容旧 `kind=call` 缓存与旧消息；公共聊天室不显示附件入口。
 - **FCM 推送（杀进程兜底）**：`data/push/` 包。`PushRegistrar` 启动/前台恢复/`onNewToken` 时取 FCM token → 同时上报 **博客 server `POST /api/devices`**（热点推送；`Token` 头由拦截器注入关联用户）与 **chat-server `POST /chat-api/api/devices`**（私信推送；带 Bearer）；`BlogMessagingService` 收前台消息并展示。**热点更新由博客 server 直接经 FCM 广播**（`data.type=hot`，渠道 `hot_updates`；过渡期博客无 token 时兜底走 chat-server `/chat-api/internal/push`）；**私信推送由 chat-server 在「接收方无在线 socket」时才发**（与 socket 通知去重）。凭证：`android/app/google-services.json`（缺失时 `BuildConfig.FCM_CONFIGURED=false`，FCM 自动禁用、构建仍成功）+ 服务端 `FCM_SERVICE_ACCOUNT`。
 - 私信 REST（**Bearer**）：普通用户 `GET /chat-api/api/messages/admin`；管理员 `GET /chat-api/api/users/all` + `GET /chat-api/api/messages/{userId}` + `GET /chat-api/api/users/unread`。
 - **管理员 vs 普通用户**：`/messages/admin` 对管理员返回 403；`/users/all` 对普通用户返回 403 —— 所有这类调用必须 try/catch，否则 Retrofit HttpException 会崩掉整个 App。

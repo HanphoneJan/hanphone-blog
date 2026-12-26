@@ -70,4 +70,103 @@ void main() {
     expect(response.success, isTrue);
     expect(response.messages, hasLength(1));
   });
+
+  test('文件消息解析 kind / fileMeta 并往返', () {
+    final message = PrivateChatMessage.fromJson(<String, dynamic>{
+      'id': 11,
+      'senderId': 7,
+      'receiverId': 1000,
+      'content': '[图片]',
+      'timestamp': '2026-12-01T10:00:00Z',
+      'isRead': false,
+      'toAi': false,
+      'fromAi': false,
+      'kind': 'file',
+      'meta': <String, dynamic>{
+        'fileId': 'f_123',
+        'name': 'photo.png',
+        'size': 2048,
+        'mime': 'image/png',
+        'image': true,
+        'width': 800,
+        'height': 600,
+      },
+    });
+    expect(message.isFileRecord, isTrue);
+    expect(message.isCallRecord, isFalse);
+    expect(message.meta, isNull);
+    expect(message.fileMeta?.fileId, 'f_123');
+    expect(message.fileMeta?.name, 'photo.png');
+    expect(message.fileMeta?.size, 2048);
+    expect(message.fileMeta?.mime, 'image/png');
+    expect(message.fileMeta?.image, isTrue);
+    expect(message.fileMeta?.width, 800);
+    expect(message.fileMeta?.height, 600);
+
+    final json = message.toJson();
+    expect(json['kind'], 'file');
+    final meta = json['meta'] as Map<String, dynamic>;
+    expect(meta['fileId'], 'f_123');
+    expect(meta['width'], 800);
+    expect(meta.containsKey('durationSec'), isFalse);
+
+    final parsed = PrivateChatMessage.fromJson(json);
+    expect(parsed.fileMeta?.fileId, 'f_123');
+    expect(parsed.fileMeta?.width, 800);
+    expect(parsed.copyWith(isRead: true).fileMeta?.fileId, 'f_123');
+  });
+
+  test('非图片文件消息与旧缓存兼容', () {
+    final pdf = PrivateChatMessage.fromJson(<String, dynamic>{
+      'id': 12,
+      'senderId': 1000,
+      'receiverId': 7,
+      'content': '[文件] report.pdf',
+      'timestamp': '2026-12-01T10:00:00Z',
+      'kind': 'file',
+      'meta': <String, dynamic>{
+        'fileId': 'f_456',
+        'name': 'report.pdf',
+        'size': 4096,
+        'mime': 'application/pdf',
+        'image': false,
+      },
+    });
+    expect(pdf.fileMeta?.image, isFalse);
+    expect(pdf.fileMeta?.width, isNull);
+    expect(pdf.fileMeta?.height, isNull);
+    final pdfJson = pdf.toJson();
+    final pdfMeta = pdfJson['meta'] as Map<String, dynamic>;
+    expect(pdfMeta.containsKey('width'), isFalse);
+    final pdfRoundTrip = PrivateChatMessage.fromJson(pdfJson);
+    expect(pdfRoundTrip.fileMeta?.name, 'report.pdf');
+
+    // 旧缓存：kind=file 但没有 meta / fileId，不崩且仍显示占位文本。
+    final legacy = PrivateChatMessage.fromJson(<String, dynamic>{
+      'id': 13,
+      'senderId': 7,
+      'receiverId': 1000,
+      'content': '[文件] old.txt',
+      'timestamp': '2026-12-01T10:00:00Z',
+      'kind': 'file',
+    });
+    expect(legacy.isFileRecord, isTrue);
+    expect(legacy.fileMeta, isNull);
+    expect(legacy.meta, isNull);
+    expect(legacy.content, '[文件] old.txt');
+    expect(legacy.toJson().containsKey('meta'), isFalse);
+
+    // kind=file 但 meta 没有 fileId（旧缓存缺文件字段）。
+    final legacyMeta = PrivateChatMessage.fromJson(<String, dynamic>{
+      'id': 14,
+      'senderId': 7,
+      'receiverId': 1000,
+      'content': '[文件] old.txt',
+      'timestamp': '2026-12-01T10:00:00Z',
+      'kind': 'file',
+      'meta': <String, dynamic>{'foo': 'bar'},
+    });
+    expect(legacyMeta.fileMeta, isNull);
+    expect(legacyMeta.content, '[文件] old.txt');
+  });
 }

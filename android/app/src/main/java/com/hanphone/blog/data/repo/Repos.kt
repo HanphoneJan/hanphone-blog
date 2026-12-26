@@ -5,6 +5,9 @@ import com.hanphone.blog.data.api.BlogApi
 import com.hanphone.blog.data.api.FileApi
 import com.hanphone.blog.data.api.UploadAvatarResult
 import com.hanphone.blog.data.auth.TokenStore
+import com.hanphone.blog.data.chat.CallMessageMeta
+import com.hanphone.blog.data.chat.ChatFileException
+import com.hanphone.blog.data.chat.ChatFileUploadResponse
 import com.hanphone.blog.data.chat.ChatMessagesResponse
 import com.hanphone.blog.data.chat.ChatUnreadResponse
 import com.hanphone.blog.data.chat.ChatUsersResponse
@@ -49,11 +52,15 @@ import com.hanphone.blog.data.model.Vendor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.ResponseBody
+import retrofit2.HttpException
 import retrofit2.Response
 import java.io.File
+import java.io.IOException
 import com.hanphone.blog.util.md5Hex
 
 private const val PAGE_SIZE = 10
@@ -332,6 +339,54 @@ class BlogRepository(private val api: BlogApi = ApiClient.api) {
     /** 管理员：与指定用户的历史记录 */
     suspend fun chatMessagesWithUser(token: String, userId: Long): ChatMessagesResponse =
         withContext(Dispatchers.IO) { api.chatMessagesWithUser(userId, "Bearer $token") }
+
+    /**
+     * 上传私信附件（POST /chat-api/api/files，multipart scope=private + file）。
+     * 返回服务端解析后的附件元数据（含 fileId / 图片宽高）；失败抛 [ChatFileException]。
+     */
+    suspend fun uploadChatFile(
+        token: String,
+        file: File,
+        mimeType: String,
+        fileName: String = file.name
+    ): CallMessageMeta =
+        withContext(Dispatchers.IO) {
+            val mediaType = mimeType.toMediaTypeOrNull() ?: "application/octet-stream".toMediaType()
+            val filePart = MultipartBody.Part.createFormData(
+                "file",
+                fileName.ifBlank { file.name },
+                file.asRequestBody(mediaType)
+            )
+            val scopePart = "private".toRequestBody("text/plain".toMediaType())
+            try {
+                val resp = ApiClient.chatFileApi.uploadChatFile("Bearer $token", scopePart, filePart)
+                if (!resp.success) {
+                    throw ChatFileException(message = resp.message?.takeIf { it.isNotBlank() } ?: "上传失败")
+                }
+                val meta = resp.file ?: throw ChatFileException(message = "上传响应缺少文件信息")
+                if (meta.fileId.isNullOrBlank()) throw ChatFileException(message = "上传响应缺少文件 ID")
+                meta
+            } catch (e: HttpException) {
+                val serverMessage = runCatching {
+                    val body = e.response()?.errorBody()?.string().orEmpty()
+                    if (body.isBlank()) null
+                    else ApiClient.moshi.adapter(ChatFileUploadResponse::class.java)
+                        .fromJson(body)?.message?.takeIf { it.isNotBlank() }
+                }.getOrNull()
+                throw ChatFileException(
+                    statusCode = e.code(),
+                    message = serverMessage ?: when (e.code()) {
+                        401 -> "登录已过期，请重新登录"
+                        413 -> "文件不能超过 20MB"
+                        429 -> "上传太频繁，请稍后再试"
+                        in 500..599 -> "服务器繁忙，请稍后再试"
+                        else -> "上传失败（HTTP ${e.code()}）"
+                    }
+                )
+            } catch (e: IOException) {
+                throw ChatFileException(message = "网络异常，上传失败：${e.message ?: "请检查网络"}")
+            }
+        }
 
     /** 1:1 通话 ICE / TURN 临时凭证 */
     suspend fun rtcIce(token: String): CallIceConfigResponse =

@@ -1,13 +1,9 @@
 package com.hanphone.blog.ui.docs
 
 import android.content.ActivityNotFoundException
-import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
-import android.os.Environment
-import android.provider.MediaStore
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
@@ -27,6 +23,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.hanphone.blog.BuildConfig
 import com.hanphone.blog.ui.components.rememberToast
+import com.hanphone.blog.util.sanitizeFileName
+import com.hanphone.blog.util.saveBytesToDownloads
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -51,10 +49,7 @@ fun docMimeType(type: String): String = when (type.removePrefix(".").lowercase(L
 }
 
 /** 清理文件名中的非法字符（保留中文与常见标点） */
-fun sanitizeDocFileName(name: String): String {
-    val cleaned = name.replace(Regex("""[\\/:*?"<>|\u0000-\u001f]"""), "_").trim().trim('.')
-    return cleaned.ifBlank { "document" }
-}
+fun sanitizeDocFileName(name: String): String = sanitizeFileName(name, "document")
 
 private class DocFileActionState(
     val downloading: Boolean,
@@ -97,7 +92,7 @@ private fun rememberDocFileActionState(docId: String, fileName: String, mimeType
                     try {
                         val bytes = fetchBytes()
                         val saved = withContext(Dispatchers.IO) {
-                            saveDocToDownloads(context, safeName, mimeType, bytes)
+                            saveBytesToDownloads(context, safeName, mimeType, bytes)
                         }
                         toast("已保存到下载：$saved")
                     } catch (e: Exception) {
@@ -151,46 +146,6 @@ fun DocFileActionButtons(docId: String, fileName: String, mimeType: String) {
             Icon(Icons.Outlined.Download, "下载到本机", modifier = Modifier.size(22.dp))
         }
     }
-}
-
-private fun saveDocToDownloads(
-    context: Context,
-    fileName: String,
-    mimeType: String,
-    bytes: ByteArray
-): String {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        val resolver = context.contentResolver
-        val values = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, fileName)
-            put(MediaStore.Downloads.MIME_TYPE, mimeType)
-            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-            put(MediaStore.Downloads.IS_PENDING, 1)
-        }
-        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-            ?: throw IOException("无法创建下载文件")
-        try {
-            resolver.openOutputStream(uri)?.use { it.write(bytes) }
-                ?: throw IOException("无法写入下载文件")
-            val done = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
-            resolver.update(uri, done, null, null)
-            return "Downloads/$fileName"
-        } catch (t: Throwable) {
-            runCatching { resolver.delete(uri, null, null) }
-            throw t
-        }
-    }
-    // Android 8/9：写入应用专属 Downloads 目录（免存储权限）
-    val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
-    dir.mkdirs()
-    var target = File(dir, fileName)
-    if (target.exists()) {
-        val base = fileName.substringBeforeLast('.', fileName)
-        val ext = fileName.substringAfterLast('.', "").let { if (it.isBlank()) "" else ".$it" }
-        target = File(dir, "${base}_${System.currentTimeMillis()}$ext")
-    }
-    target.writeBytes(bytes)
-    return target.absolutePath
 }
 
 private fun openDocFileWithChooser(context: Context, file: File, mimeType: String) {

@@ -510,6 +510,22 @@ object ChatSocket {
         s.emit("userMessage", content.trim())
     }
 
+    /**
+     * 普通用户发送文件私信：附件先经 REST 上传拿到 fileId，
+     * 再按协议发 `userMessage(content="", tempId=null, toAi=false, fileId)`。
+     * 消息正文/meta 由服务端生成并广播 `message`，客户端不伪造本地消息。
+     * @return 是否已投递到已连接的 socket
+     */
+    fun sendPrivateFile(fileId: String): Boolean {
+        if (fileId.isBlank()) return false
+        val s = socket ?: return false
+        if (_state.value != ChatConnectionState.CONNECTED) return false
+        return runCatching {
+            s.emit("userMessage", "", JSONObject.NULL, false, fileId)
+            true
+        }.getOrDefault(false)
+    }
+
     fun isConnected(): Boolean = _state.value == ChatConnectionState.CONNECTED
 
     /** 发送 1:1 通话信令（call:* 事件，复用当前 Socket.IO 连接） */
@@ -524,6 +540,20 @@ object ChatSocket {
         val s = socket ?: return
         if (_state.value != ChatConnectionState.CONNECTED) return
         s.emit("adminMessage", userId, content.trim())
+    }
+
+    /**
+     * 管理员发送文件私信：`adminMessage(userId, "", fileId)`。
+     * 同样由服务端生成占位 content/meta 并广播回显。
+     */
+    fun sendAdminFile(userId: Long, fileId: String): Boolean {
+        if (userId <= 0 || fileId.isBlank()) return false
+        val s = socket ?: return false
+        if (_state.value != ChatConnectionState.CONNECTED) return false
+        return runCatching {
+            s.emit("adminMessage", userId, "", fileId)
+            true
+        }.getOrDefault(false)
     }
 
     /**
@@ -642,11 +672,24 @@ object ChatSocket {
                     callId = m.optString("callId").takeIf { it.isNotBlank() },
                     media = m.optString("media").takeIf { it.isNotBlank() },
                     status = m.optString("status").takeIf { it.isNotBlank() },
-                    durationSec = m.optInt("durationSec", 0)
+                    durationSec = m.optInt("durationSec", 0),
+                    fileId = m.optNullableString("fileId"),
+                    name = m.optNullableString("name"),
+                    size = m.optLong("size", 0L),
+                    mime = m.optNullableString("mime"),
+                    image = m.optBoolean("image", false),
+                    width = m.optPositiveIntOrNull("width"),
+                    height = m.optPositiveIntOrNull("height")
                 )
             }
         )
     }
+
+    private fun JSONObject.optNullableString(key: String): String? =
+        if (!has(key) || isNull(key)) null else optString(key).takeIf { it.isNotBlank() }
+
+    private fun JSONObject.optPositiveIntOrNull(key: String): Int? =
+        if (!has(key) || isNull(key)) null else optInt(key, 0).takeIf { it > 0 }
 
     private fun parseChatUser(obj: JSONObject) = ChatUser(
         id = obj.optLong("id"),

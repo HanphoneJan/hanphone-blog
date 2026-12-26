@@ -159,7 +159,24 @@ private fun OkHttpClient.Builder.withAppHeaders(): OkHttpClient.Builder = addInt
     /** 后台管理 API：与公开接口同一 baseUrl / Token 拦截器，后端按 token 内 userType=1 放行 */
     val adminApi: AdminApi by lazy { apiRetrofit.create(AdminApi::class.java) }
 
-    /** 文件服务 API（hanphone.top，上传等；无需博客 Token） */
+    /** Chat 附件上传 API（chat-server，独立超时；Bearer 鉴权由调用方传入） */
+    val chatFileApi: ChatFileApi by lazy {
+        val client = OkHttpClient.Builder()
+            .withAppHeaders()
+            .addInterceptor(logging)
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .writeTimeout(120, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .build()
+
+        Retrofit.Builder()
+            .baseUrl("https://hanphone.cn/")
+            .client(client)
+            .addConverterFactory(MoshiConverterFactory.create(moshi))
+            .build()
+            .create(ChatFileApi::class.java)
+    }
+
     val fileApi: FileApi by lazy {
         val client = OkHttpClient.Builder()
             .withAppHeaders()

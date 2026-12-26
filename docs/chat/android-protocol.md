@@ -37,7 +37,7 @@
 - 私信附件需要会话双方（上传者或 `peer_id`）带 Bearer 访问；公共聊天室附件为公开资源。
 - `toAi=true` 的私信暂不支持附件（服务端拒绝并回 `notification`）；当前每用户上传配额 30 次/小时、200MB/24h。
 - 同一条消息只绑定一个附件；未绑定消息的上传文件 24 小时后由定时任务清理。位图生成最长边 1600 的 webp 预览（`/preview`，已去 EXIF），原图保留用于下载；非位图（含 SVG/HTML）一律 `Content-Disposition: attachment`，绝不 inline 返回。
-- 当前客户端进度：Web 已支持私信（含管理员端）发送文件/粘贴截图/拖拽，图片可点开看大图，其余为下载卡片；Android / Flutter 与公共聊天室 Web 入口后续接入。
+- 当前客户端进度：Web、Android、Flutter 均已支持**私信**（含管理员与用户会话）发送文件——Web 支持回形针/粘贴截图/拖拽；Android/Flutter 走系统文件选择器，上传有进度/加载态，图片带 Bearer 加载 `/preview` 并可点开大图，其余文件显示下载卡片（Android 保存到系统 Downloads，Flutter 用 `saveDocFile`：Android MediaStore / 桌面保存对话框 / iOS 文档目录）。公共聊天室发送入口三端暂未开放；旧客户端继续按 `content` 占位文本降级。
 
 ### 已读回执
 - 客户端「进入会话即标记已读」：emit `markConversationRead(peerUserId)`（`peerUserId` = 对方用户 ID。
