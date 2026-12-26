@@ -16,6 +16,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
@@ -37,6 +39,10 @@ object ChatSocket {
 
     private val _state = MutableStateFlow(ChatConnectionState.DISCONNECTED)
     val state: StateFlow<ChatConnectionState> = _state
+
+    /** 服务端认证是否完成：transport CONNECTED 早于 authenticate 成功，发消息/附件必须等这个为 true */
+    private val _authenticated = MutableStateFlow(false)
+    val authenticated: StateFlow<Boolean> = _authenticated
 
     private val _messages = MutableStateFlow<List<PublicChatMessage>>(emptyList())
     val messages: StateFlow<List<PublicChatMessage>> = _messages
@@ -289,6 +295,7 @@ object ChatSocket {
             return
         }
         manuallyClosed = false
+        _authenticated.value = false
         _state.value = ChatConnectionState.CONNECTING
         _notice.value = null
 
@@ -303,6 +310,7 @@ object ChatSocket {
         socket = s
 
         s.on(Socket.EVENT_CONNECT) {
+            _authenticated.value = false
             _state.value = ChatConnectionState.CONNECTED
             // 每次（重）连都取当前 token；access 只有 30 分钟，过期时先静默续期再认证，
             // 否则服务端会回「认证失败，无效的令牌」，用户看到的就是「令牌过期」。
@@ -322,16 +330,19 @@ object ChatSocket {
         }
         s.on(Socket.EVENT_DISCONNECT) {
             // 非手动断开时 socket.io 会自动重连，此间视为"重连中"而非失败
+            _authenticated.value = false
             stopHeartbeat()
             persistPublic(force = true) // 断线前把最新消息落盘
             CallManager.onSocketDisconnected()
             _state.value = if (manuallyClosed) ChatConnectionState.DISCONNECTED else ChatConnectionState.CONNECTING
         }
         s.on("reconnect_attempt") {
+            _authenticated.value = false
             _state.value = ChatConnectionState.CONNECTING
         }
         s.on(Socket.EVENT_CONNECT_ERROR) {
             // UI 已有重连提示条/状态展示，这里不再弹 toast
+            _authenticated.value = false
             _state.value = ChatConnectionState.ERROR
         }
         s.on("notification") { args ->
@@ -339,7 +350,11 @@ object ChatSocket {
                 val text = it.toString()
                 // 「认证成功」是每次连接都发的例行状态，弹 toast 只产生干扰——不进 notice 通道；
                 // 其余为错误/操作类notification，仍会 toast 提示
-                if (!text.startsWith("认证成功")) _notice.value = text
+                if (text.startsWith("认证成功")) {
+                    _authenticated.value = true
+                } else {
+                    _notice.value = text
+                }
             }
         }
         s.on("publicHistory") { args ->
@@ -475,6 +490,7 @@ object ChatSocket {
 
     /** 设置页「数据管理」：清空聊天相关的内存态（联动删除磁盘缓存） */
     fun clearLocalData() {
+        _authenticated.value = false
         _messages.value = emptyList()
         _privateMessages.value = emptyList()
         _lastPrivate.value = null
@@ -519,7 +535,7 @@ object ChatSocket {
     fun sendPrivateFile(fileId: String): Boolean {
         if (fileId.isBlank()) return false
         val s = socket ?: return false
-        if (_state.value != ChatConnectionState.CONNECTED) return false
+        if (_state.value != ChatConnectionState.CONNECTED || !_authenticated.value) return false
         return runCatching {
             s.emit("userMessage", "", JSONObject.NULL, false, fileId)
             true
@@ -527,6 +543,18 @@ object ChatSocket {
     }
 
     fun isConnected(): Boolean = _state.value == ChatConnectionState.CONNECTED
+
+    /**
+     * 等待 socket 认证连接就绪（文件选择器等外部 Activity 返回时 socket 可能还在重连）。
+     * 超时返回 false，不抛异常。
+     */
+    suspend fun awaitConnected(timeoutMs: Long = 10_000): Boolean {
+        if (_state.value == ChatConnectionState.CONNECTED && _authenticated.value) return true
+        if (socket == null) return false
+        return withTimeoutOrNull(timeoutMs) {
+            authenticated.first { it && _state.value == ChatConnectionState.CONNECTED }
+        } != null
+    }
 
     /** 发送 1:1 通话信令（call:* 事件，复用当前 Socket.IO 连接） */
     fun emitCall(event: String, payload: JSONObject) {
@@ -549,7 +577,7 @@ object ChatSocket {
     fun sendAdminFile(userId: Long, fileId: String): Boolean {
         if (userId <= 0 || fileId.isBlank()) return false
         val s = socket ?: return false
-        if (_state.value != ChatConnectionState.CONNECTED) return false
+        if (_state.value != ChatConnectionState.CONNECTED || !_authenticated.value) return false
         return runCatching {
             s.emit("adminMessage", userId, "", fileId)
             true

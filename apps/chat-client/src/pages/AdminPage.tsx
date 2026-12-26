@@ -666,11 +666,6 @@ const AdminPage: React.FC = () => {
             <div className="px-2 py-4 md:px-10 md:pb-8 bg-bg/95 backdrop-blur-xl border-t border-border">
               <UploadProgressBar state={uploadState} />
               <div className="max-w-4xl mx-auto flex items-end gap-3">
-                <FileAttachButton
-                  disabled={uploadState.uploading}
-                  onFile={handlePickedFile}
-                  title="发送文件（也可粘贴或拖拽）"
-                />
                 <Textarea
                   value={inputValue}
                   onChange={(e) => setInputValue(e.target.value)}
@@ -686,6 +681,11 @@ const AdminPage: React.FC = () => {
                 >
                   <Send className="h-4 w-4" />
                 </Button>
+                <FileAttachButton
+                  disabled={uploadState.uploading}
+                  onFile={handlePickedFile}
+                  title="发送文件（也可粘贴或拖拽）"
+                />
               </div>
             </div>
           </>

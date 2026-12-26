@@ -1,8 +1,13 @@
 package com.hanphone.blog.ui.chat
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,7 +34,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Send
@@ -59,6 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -68,6 +74,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.hanphone.blog.data.auth.TokenRefresher
 import com.hanphone.blog.data.auth.TokenStore
 import com.hanphone.blog.data.cache.ContentStore
@@ -87,6 +95,7 @@ import com.hanphone.blog.ui.components.Avatar
 import com.hanphone.blog.ui.components.RowListSkeleton
 import com.hanphone.blog.ui.components.imeLiftAboveKeyboard
 import com.hanphone.blog.util.MediaPicker
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -152,7 +161,7 @@ fun ChatScreen(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold
         )
-        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+        HairlineDivider()
         Box(Modifier.fillMaxWidth().weight(1f)) {
             if (token == null) {
                 Column(
@@ -400,15 +409,23 @@ private fun AdminThreadContent(
     val scope = rememberCoroutineScope()
     var uploading by remember { mutableStateOf(false) }
 
-    // 私信附件：SAF 选任意文件（无需存储权限）→ 本地压缩/复制到缓存 → 校验大小 → Bearer 上传 → fileId 发 socket
-    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null || uploading) return@rememberLauncherForActivityResult
+    // 私信附件：应用内底部面板 → 相册（MediaStore 网格）/ 拍摄（FileProvider）/ 文件（MediaStore 列表）
+    // 选中后压缩/复制到缓存 → 校验大小 → Bearer 上传 → 等认证完成再 fileId 发 socket
+    var showAttachSheet by remember { mutableStateOf(false) }
+    var galleryOpen by remember { mutableStateOf(false) }
+    var filePickerOpen by remember { mutableStateOf(false) }
+    var fileAccessRevision by remember { mutableIntStateOf(0) }
+    var cameraUri by remember { mutableStateOf<Uri?>(null) }
+    var cameraName by remember { mutableStateOf<String?>(null) }
+
+    fun startUpload(uri: Uri, displayName: String? = null) {
+        if (uploading) return
         uploading = true
         scope.launch {
             var picked: MediaPicker.PickedMedia? = null
             try {
                 val media = try {
-                    MediaPicker.prepare(context, uri)
+                    MediaPicker.prepare(context, uri, displayName)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -429,6 +446,11 @@ private fun AdminThreadContent(
                 val meta = ChatFiles.uploadFile(repo, file, media.mimeType, media.name)
                 val fileId = meta.fileId?.takeIf { it.isNotBlank() }
                     ?: throw ChatFileException(message = "上传响应缺少文件 ID")
+                // 刚从选择器返回时 socket 可能还在后台重连，等认证完成再发消息
+                if (!ChatSocket.awaitConnected()) {
+                    toast("连接已断开，文件未发送，请稍后重试")
+                    return@launch
+                }
                 val sent = if (targetUserId != null) {
                     ChatSocket.sendAdminFile(targetUserId, fileId)
                 } else {
@@ -454,6 +476,51 @@ private fun AdminThreadContent(
                 MediaPicker.cleanup(picked?.file)
             }
         }
+    }
+
+    val photoFallbackPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) startUpload(uri)
+    }
+    val fileFallbackPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) startUpload(uri)
+    }
+    val allFilesAccessLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        fileAccessRevision++
+    }
+    val galleryPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Manifest.permission.READ_MEDIA_IMAGES
+    } else {
+        Manifest.permission.READ_EXTERNAL_STORAGE
+    }
+    val galleryPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            galleryOpen = true
+        } else {
+            toast("未授予相册权限，已打开系统相册")
+            photoFallbackPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val uri = cameraUri
+        val name = cameraName
+        cameraUri = null
+        cameraName = null
+        if (ok && uri != null) startUpload(uri, name)
+    }
+    fun launchCamera() {
+        try {
+            val dir = File(context.cacheDir, "chat_camera").apply { mkdirs() }
+            val file = File(dir, "照片_${System.currentTimeMillis()}.jpg")
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            cameraUri = uri
+            cameraName = file.name
+            cameraLauncher.launch(uri)
+        } catch (e: Exception) {
+            toast("无法打开相机：${e.message ?: "请稍后重试"}")
+        }
+    }
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) launchCamera() else toast("未授予相机权限")
     }
 
     // 冷启动秒显：单例内存缓存 → 磁盘缓存（写入内存缓存但不污染 REST 节流时间）
@@ -654,7 +721,7 @@ private fun AdminThreadContent(
                     hint = if (targetUserId != null) "回复 $peerName…" else "给博主留言…",
                     onSend = { send() },
                     uploading = uploading,
-                    onPickFile = { if (!uploading) filePicker.launch(arrayOf("*/*")) }
+                    onPickFile = { if (!uploading) showAttachSheet = true }
                 )
             }
         }
@@ -693,6 +760,64 @@ private fun AdminThreadContent(
                 }
             }
         }
+    }
+    if (showAttachSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showAttachSheet = false },
+            sheetState = callSheetState
+        ) {
+            AttachSourceSheetContent(
+                onGallery = {
+                    showAttachSheet = false
+                    val granted = ContextCompat.checkSelfPermission(context, galleryPermission) == PackageManager.PERMISSION_GRANTED
+                    if (granted) {
+                        galleryOpen = true
+                    } else {
+                        galleryPermissionLauncher.launch(galleryPermission)
+                    }
+                },
+                onCamera = {
+                    showAttachSheet = false
+                    val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                    if (granted) launchCamera() else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                },
+                onFile = {
+                    showAttachSheet = false
+                    filePickerOpen = true
+                }
+            )
+        }
+    }
+    if (galleryOpen) {
+        GalleryPickerDialog(
+            onDismiss = { galleryOpen = false },
+            onConfirm = { uri ->
+                galleryOpen = false
+                startUpload(uri)
+            },
+            onSystemGallery = {
+                galleryOpen = false
+                photoFallbackPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }
+        )
+    }
+    if (filePickerOpen) {
+        LocalFilePickerDialog(
+            reloadKey = fileAccessRevision,
+            onRequestFileAccess = {
+                runCatching { allFilesAccessLauncher.launch(allFilesAccessIntent(context)) }
+                    .onFailure { toast("无法打开设置：${it.message ?: "请稍后重试"}") }
+            },
+            onDismiss = { filePickerOpen = false },
+            onConfirm = { item ->
+                filePickerOpen = false
+                startUpload(item.uri, item.name)
+            },
+            onBrowseAll = {
+                filePickerOpen = false
+                fileFallbackPicker.launch(arrayOf("*/*"))
+            }
+        )
     }
     }
 }
@@ -840,12 +965,19 @@ private fun ConversationList(
     }
 }
 
+/** 1 物理像素发丝线：避免 1dp 在 3x 屏上变成 3px 粗线 */
+@Composable
+private fun HairlineDivider() {
+    val density = LocalDensity.current
+    HorizontalDivider(
+        thickness = with(density) { 1.toDp() },
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+    )
+}
+
 @Composable
 private fun ConversationDivider() {
-    HorizontalDivider(
-        thickness = 1.dp,
-        color = MaterialTheme.colorScheme.outlineVariant
-    )
+    HairlineDivider()
 }
 
 @Composable
@@ -947,28 +1079,6 @@ private fun ChatInput(
         Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (onPickFile != null) {
-            IconButton(
-                onClick = onPickFile,
-                enabled = !uploading,
-                modifier = Modifier.padding(end = 2.dp).size(40.dp)
-            ) {
-                if (uploading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                } else {
-                    Icon(
-                        Icons.Outlined.AttachFile,
-                        "发送文件",
-                        modifier = Modifier.size(21.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
         Row(
             Modifier.weight(1f)
                 .clip(RoundedCornerShape(22.dp))
@@ -1007,6 +1117,28 @@ private fun ChatInput(
                 modifier = Modifier.size(20.dp),
                 tint = if (value.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
             )
+        }
+        if (onPickFile != null) {
+            IconButton(
+                onClick = onPickFile,
+                enabled = !uploading,
+                modifier = Modifier.size(40.dp)
+            ) {
+                if (uploading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                } else {
+                    Icon(
+                        Icons.Outlined.AddCircleOutline,
+                        "发送文件",
+                        modifier = Modifier.size(24.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
     }
 }

@@ -4,4 +4,6 @@
     <cache-path name="updates" path="updates/" />
     <!-- 文库「用其他应用打开」缓存：cacheDir/docs/ -->
     <cache-path name="docs" path="docs/" />
+    <!-- 私信拍照临时文件：cacheDir/chat_camera/ -->
+    <cache-path name="chat_camera" path="chat_camera/" />
 </paths>

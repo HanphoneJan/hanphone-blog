@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show File, Platform;
 import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -6,6 +7,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../../core/auth/auth_controller.dart';
 import '../../core/auth/jwt.dart';
@@ -20,6 +22,7 @@ import '../../data/repo/chat_file_repository.dart';
 import '../call/call_controller.dart';
 import '../../ui/components/app_skeleton.dart';
 import '../../ui/components/user_widgets.dart';
+import 'chat_picker.dart';
 
 /// 与博主（管理员）单聊时对端的固定 id。
 const int _adminUserId = 1000;
@@ -148,7 +151,11 @@ class _ChatPageTitle extends StatelessWidget {
             ),
           ),
         ),
-        Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
+        Divider(
+          height: 1,
+          thickness: 1 / MediaQuery.devicePixelRatioOf(context),
+          color: scheme.outlineVariant.withValues(alpha: 0.5),
+        ),
       ],
     );
   }
@@ -443,13 +450,129 @@ class _PrivateConversationViewState
     return context.tr(text);
   }
 
-  Future<void> _pickAndSendFile() async {
+  Future<void> _openAttachSheet() async {
     if (_uploadingFile) return;
-    if (ref.read(chatSocketProvider).state.value !=
-        ChatConnectionState.connected) {
-      _showSnack(context.tr('聊天服务未连接，请稍后再试'));
+    await showAttachmentSourceSheet(
+      context,
+      onGallery: () => unawaited(_pickFromGallery()),
+      onCamera: () => unawaited(_capturePhoto()),
+      onFile: () => unawaited(_pickFromFiles()),
+    );
+  }
+
+  Future<void> _pickFromGallery() async {
+    if (!mounted || _uploadingFile) return;
+    if (!Platform.isAndroid) {
+      await _pickImageViaSelector();
       return;
     }
+    var status = await Permission.photos.status;
+    if (!status.isGranted) {
+      status = await Permission.photos.request();
+    }
+    if (!mounted) return;
+    if (!status.isGranted) {
+      final uri = await ChatMediaChannel.pickSystemImage();
+      if (!mounted || uri == null) return;
+      await _sendPickedUri(uri);
+      return;
+    }
+    final result = await Navigator.of(context).push<GalleryPick>(
+      MaterialPageRoute<GalleryPick>(
+        builder: (_) => const ChatGalleryPage(),
+        fullscreenDialog: true,
+      ),
+    );
+    if (!mounted || result == null) return;
+    if (result.fallback) {
+      final uri = await ChatMediaChannel.pickSystemImage();
+      if (!mounted || uri == null) return;
+      await _sendPickedUri(uri);
+      return;
+    }
+    final image = result.image;
+    if (image == null) return;
+    await _sendPickedUri(image.uri, name: image.name);
+  }
+
+  Future<void> _pickImageViaSelector() async {
+    XFile? file;
+    try {
+      file = await openFile(
+        acceptedTypeGroups: const <XTypeGroup>[
+          XTypeGroup(
+            label: '图片',
+            extensions: <String>[
+              'png',
+              'jpg',
+              'jpeg',
+              'gif',
+              'webp',
+              'bmp',
+              'heic',
+              'heif',
+              'avif',
+            ],
+          ),
+        ],
+      );
+    } catch (error) {
+      if (!mounted) return;
+      _showSnack(context.tr('选择文件失败：{error}', {'error': _errorText(error)}));
+      return;
+    }
+    if (!mounted || file == null) return;
+    await _sendPickedFile(file);
+  }
+
+  Future<void> _capturePhoto() async {
+    if (!mounted || _uploadingFile) return;
+    if (!Platform.isAndroid) {
+      _showSnack(context.tr('当前平台不支持拍照'));
+      return;
+    }
+    var status = await Permission.camera.status;
+    if (!status.isGranted) {
+      status = await Permission.camera.request();
+    }
+    if (!mounted) return;
+    if (!status.isGranted) {
+      _showSnack(context.tr('未授予相机权限'));
+      return;
+    }
+    try {
+      final file = await ChatMediaChannel.capturePhoto();
+      if (!mounted || file == null) return;
+      await _sendPickedFile(file);
+    } catch (error) {
+      if (!mounted) return;
+      _showSnack(context.tr('打开相机失败：{error}', {'error': _errorText(error)}));
+    }
+  }
+
+  Future<void> _pickFromFiles() async {
+    if (!mounted || _uploadingFile) return;
+    if (!Platform.isAndroid) {
+      await _pickFileViaSelector();
+      return;
+    }
+    final result = await Navigator.of(context).push<FilePick>(
+      MaterialPageRoute<FilePick>(
+        builder: (_) => const ChatFilePickerPage(),
+        fullscreenDialog: true,
+      ),
+    );
+    if (!mounted || result == null) return;
+    if (result.browseAll) {
+      await _pickFileViaSelector();
+      return;
+    }
+    final item = result.file;
+    if (item == null) return;
+    await _sendPickedUri(item.uri, name: item.name, mime: item.mime);
+  }
+
+  Future<void> _pickFileViaSelector() async {
     XFile? file;
     try {
       file = await openFile();
@@ -458,22 +581,57 @@ class _PrivateConversationViewState
       _showSnack(context.tr('选择文件失败：{error}', {'error': _errorText(error)}));
       return;
     }
-    if (file == null || !mounted) return;
+    if (!mounted || file == null) return;
+    await _sendPickedFile(file);
+  }
 
-    final int length;
+  Future<void> _sendPickedUri(String uri, {String? name, String? mime}) async {
+    if (!mounted || _uploadingFile) return;
+    XFile? file;
     try {
-      length = await file.length();
+      file = await ChatMediaChannel.copyUri(uri, name: name, mime: mime);
     } catch (error) {
       if (!mounted) return;
       _showSnack(context.tr('读取文件失败：{error}', {'error': _errorText(error)}));
       return;
     }
-    if (!mounted) return;
+    if (!mounted || file == null) return;
+    await _sendPickedFile(file);
+  }
+
+  Future<void> _sendPickedFile(XFile file) async {
+    if (!mounted || _uploadingFile) return;
+    final isCacheCopy =
+        file.path.contains('/chat_picked/') ||
+        file.path.contains('/chat_camera/');
+    void cleanupCopy() {
+      if (!isCacheCopy) return;
+      try {
+        final copied = File(file.path);
+        if (copied.existsSync()) copied.deleteSync();
+      } catch (_) {}
+    }
+
+    final int length;
+    try {
+      length = await file.length();
+    } catch (error) {
+      cleanupCopy();
+      if (!mounted) return;
+      _showSnack(context.tr('读取文件失败：{error}', {'error': _errorText(error)}));
+      return;
+    }
+    if (!mounted) {
+      cleanupCopy();
+      return;
+    }
     if (length <= 0) {
+      cleanupCopy();
       _showSnack(context.tr('不能发送空文件'));
       return;
     }
     if (length > ChatFileRepository.maxFileSize) {
+      cleanupCopy();
       _showSnack(context.tr('文件不能超过 20MB'));
       return;
     }
@@ -497,7 +655,8 @@ class _PrivateConversationViewState
       await repo.ensureFreshToken();
       if (!mounted) return;
       final socket = ref.read(chatSocketProvider);
-      if (socket.state.value != ChatConnectionState.connected) {
+      if (!await socket.waitForConnected()) {
+        if (!mounted) return;
         _showSnack(context.tr('聊天服务未连接，请稍后再试'));
         return;
       }
@@ -506,6 +665,7 @@ class _PrivateConversationViewState
       if (!mounted) return;
       _showSnack(context.tr('上传失败：{error}', {'error': _errorText(error)}));
     } finally {
+      cleanupCopy();
       if (mounted) {
         setState(() {
           _uploadingFile = false;
@@ -619,7 +779,7 @@ class _PrivateConversationViewState
                       : context.tr('回复 {name}…', {'name': peerName}),
                   onSend: _send,
                   bottomSafe: true,
-                  onPickFile: _pickAndSendFile,
+                  onPickFile: _openAttachSheet,
                   uploading: _uploadingFile,
                   uploadProgress: _uploadProgress,
                 ),
@@ -918,8 +1078,9 @@ class _ConversationDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return Divider(
       height: 1,
-      thickness: 1,
-      color: Theme.of(context).colorScheme.outlineVariant,
+      thickness: 1 / MediaQuery.devicePixelRatioOf(context),
+      color: Theme.of(context).colorScheme.outlineVariant
+          .withValues(alpha: 0.5),
     );
   }
 }
@@ -1207,25 +1368,6 @@ class _ChatComposer extends StatelessWidget {
             ),
           Row(
             children: <Widget>[
-              if (onPickFile != null) ...<Widget>[
-                IconButton(
-                  onPressed: uploading ? null : onPickFile,
-                  tooltip: context.tr('发送文件'),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(
-                    width: 40,
-                    height: 40,
-                  ),
-                  iconSize: 21,
-                  icon: Icon(
-                    Icons.attach_file_outlined,
-                    color: uploading
-                        ? scheme.outlineVariant
-                        : scheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(width: 2),
-              ],
               Expanded(
                 child: TextField(
                   controller: controller,
@@ -1284,6 +1426,33 @@ class _ChatComposer extends StatelessWidget {
                   );
                 },
               ),
+              if (onPickFile != null)
+                uploading
+                    ? const SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: Center(
+                          child: SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      )
+                    : IconButton(
+                        onPressed: onPickFile,
+                        tooltip: context.tr('发送文件'),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 40,
+                          height: 40,
+                        ),
+                        iconSize: 24,
+                        icon: Icon(
+                          Icons.add_circle_outline,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
             ],
           ),
         ],
@@ -1689,56 +1858,61 @@ class _MessageBubble extends StatelessWidget {
                       ),
                     ),
                   ),
-                Container(
-                  constraints: const BoxConstraints(maxWidth: 300),
-                  padding: fileMeta != null && fileMeta!.image
-                      ? const EdgeInsets.all(4)
-                      : const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: background,
-                    borderRadius: BorderRadius.only(
-                      topLeft: Radius.circular(topStart),
-                      topRight: Radius.circular(topEnd),
-                      bottomLeft: Radius.circular(bottom),
-                      bottomRight: Radius.circular(bottom),
+                if (fileMeta != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 300),
+                      child: fileMeta!.image
+                          ? _PrivateImageBubble(file: fileMeta!)
+                          : _PrivateFileCard(file: fileMeta!),
                     ),
-                  ),
-                  child: callRecord
-                      ? Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Icon(
-                              callMedia == 'video'
-                                  ? Icons.videocam_outlined
-                                  : Icons.call_outlined,
-                              size: 16,
-                              color: foreground,
-                            ),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                content,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: foreground,
+                  )
+                else
+                  Container(
+                    constraints: const BoxConstraints(maxWidth: 300),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: background,
+                      borderRadius: BorderRadius.only(
+                        topLeft: Radius.circular(topStart),
+                        topRight: Radius.circular(topEnd),
+                        bottomLeft: Radius.circular(bottom),
+                        bottomRight: Radius.circular(bottom),
+                      ),
+                    ),
+                    child: callRecord
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Icon(
+                                callMedia == 'video'
+                                    ? Icons.videocam_outlined
+                                    : Icons.call_outlined,
+                                size: 16,
+                                color: foreground,
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  content,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: foreground,
+                                  ),
                                 ),
                               ),
+                            ],
+                          )
+                        : Text(
+                            content,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: foreground,
                             ),
-                          ],
-                        )
-                      : fileMeta != null
-                      ? (fileMeta!.image
-                            ? _PrivateImageBubble(file: fileMeta!)
-                            : _PrivateFileCard(
-                                file: fileMeta!,
-                                foreground: foreground,
-                              ))
-                      : Text(
-                          content,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: foreground,
                           ),
-                        ),
-                ),
+                  ),
                 if (showMeta)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
@@ -1895,13 +2069,13 @@ class _PrivateImageBubble extends StatelessWidget {
     return Tooltip(
       message: context.tr('查看图片'),
       child: InkWell(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         onTap: () => unawaited(_openPrivateImageViewer(context, file)),
         child: _PrivateFileImage(
           file: file,
           width: size.width,
           height: size.height,
-          borderRadius: 10,
+          borderRadius: 12,
         ),
       ),
     );
@@ -1909,10 +2083,9 @@ class _PrivateImageBubble extends StatelessWidget {
 }
 
 class _PrivateFileCard extends ConsumerStatefulWidget {
-  const _PrivateFileCard({required this.file, required this.foreground});
+  const _PrivateFileCard({required this.file});
 
   final FileMessageMeta file;
-  final Color foreground;
 
   @override
   ConsumerState<_PrivateFileCard> createState() => _PrivateFileCardState();
@@ -1975,64 +2148,91 @@ class _PrivateFileCardState extends ConsumerState<_PrivateFileCard> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final foreground = widget.foreground;
+    final scheme = theme.colorScheme;
     final file = widget.file;
-    return InkWell(
-      onTap: _downloading ? null : _download,
-      borderRadius: BorderRadius.circular(8),
-      child: SizedBox(
-        width: 220,
-        child: Row(
-          children: <Widget>[
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: foreground.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              alignment: Alignment.center,
-              child: Icon(_fileKindIcon(file), size: 20, color: foreground),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    file.name.isEmpty ? context.tr('未命名文件') : file.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: foreground,
-                      fontWeight: FontWeight.w500,
-                    ),
+    final tint = chatFileTint(file.name, file.mime);
+    final hairline = 1 / MediaQuery.devicePixelRatioOf(context);
+    return Material(
+      color: scheme.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: scheme.outlineVariant.withValues(alpha: 0.7),
+          width: hairline,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: _downloading ? null : _download,
+        child: SizedBox(
+          width: 236,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: tint.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    _formatFileSize(file.size),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: foreground.withValues(alpha: 0.7),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            if (_downloading)
-              SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  value: _progress,
-                  color: foreground,
+                  alignment: Alignment.center,
+                  child: Icon(_fileKindIcon(file), size: 22, color: tint),
                 ),
-              )
-            else
-              Icon(Icons.download_outlined, size: 20, color: foreground),
-          ],
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        file.name.isEmpty ? context.tr('未命名文件') : file.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        _formatFileSize(file.size),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHigh,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: _downloading
+                      ? SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            value: _progress,
+                            color: scheme.primary,
+                          ),
+                        )
+                      : Icon(
+                          Icons.download_outlined,
+                          size: 18,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -2045,7 +2245,7 @@ class _PrivateFileImage extends ConsumerStatefulWidget {
     this.width,
     this.height,
     this.fit = BoxFit.cover,
-    this.borderRadius = 10,
+    this.borderRadius = 12,
     this.onDark = false,
   });
 

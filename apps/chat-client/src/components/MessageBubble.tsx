@@ -63,31 +63,33 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
 
         {/* 消息内容 */}
         <div className={`flex flex-col ${isOwn ? 'items-end' : 'items-start'} min-w-0`}>
-          {/* 气泡 */}
-          <div
-            className={`
-              im-bubble relative flex items-center
-              ${bubbleColorClass}
-              ${bubbleRadius}
-            `}
-          >
-            {isLoading ? (
-              <div className="flex items-center gap-1.5 py-1 px-0.5">
-                <span className="h-1.5 w-1.5 animate-typing-dot rounded-full bg-current opacity-40" style={{ animationDelay: '0ms' }} />
-                <span className="h-1.5 w-1.5 animate-typing-dot rounded-full bg-current opacity-40" style={{ animationDelay: '200ms' }} />
-                <span className="h-1.5 w-1.5 animate-typing-dot rounded-full bg-current opacity-40" style={{ animationDelay: '400ms' }} />
-              </div>
-            ) : isCallRecord ? (
-              <span className="flex items-center gap-1.5 px-1 py-0.5 text-xs">
-                {message.meta?.media === 'video' ? <Video className="h-3.5 w-3.5 shrink-0" /> : <Phone className="h-3.5 w-3.5 shrink-0" />}
-                <span>{message.content}</span>
-              </span>
-            ) : fileMeta ? (
-              <FileAttachmentView meta={fileMeta} />
-            ) : (
-              <p className="whitespace-pre-wrap break-words">{message.content}</p>
-            )}
-          </div>
+          {/* 附件不走消息气泡：图片独立圆角缩略图，文件用独立中性卡片 */}
+          {fileMeta ? (
+            <FileAttachmentView meta={fileMeta} />
+          ) : (
+            <div
+              className={`
+                im-bubble relative flex items-center
+                ${bubbleColorClass}
+                ${bubbleRadius}
+              `}
+            >
+              {isLoading ? (
+                <div className="flex items-center gap-1.5 py-1 px-0.5">
+                  <span className="h-1.5 w-1.5 animate-typing-dot rounded-full bg-current opacity-40" style={{ animationDelay: '0ms' }} />
+                  <span className="h-1.5 w-1.5 animate-typing-dot rounded-full bg-current opacity-40" style={{ animationDelay: '200ms' }} />
+                  <span className="h-1.5 w-1.5 animate-typing-dot rounded-full bg-current opacity-40" style={{ animationDelay: '400ms' }} />
+                </div>
+              ) : isCallRecord ? (
+                <span className="flex items-center gap-1.5 px-1 py-0.5 text-xs">
+                  {message.meta?.media === 'video' ? <Video className="h-3.5 w-3.5 shrink-0" /> : <Phone className="h-3.5 w-3.5 shrink-0" />}
+                  <span>{message.content}</span>
+                </span>
+              ) : (
+                <p className="whitespace-pre-wrap break-words">{message.content}</p>
+              )}
+            </div>
+          )}
 
           {/* 时间 — 仅组末条显示；私聊时自己的已读消息带"已读"回执 */}
           {showTime && (

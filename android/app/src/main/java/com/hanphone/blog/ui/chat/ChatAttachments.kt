@@ -1,6 +1,8 @@
 package com.hanphone.blog.ui.chat
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
@@ -46,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -68,8 +72,8 @@ import kotlin.math.roundToInt
 
 private enum class ImageLoadState { LOADING, SUCCESS, ERROR }
 
-private val MAX_IMAGE_WIDTH = 200.dp
-private val MAX_IMAGE_HEIGHT = 220.dp
+private val MAX_IMAGE_WIDTH = 210.dp
+private val MAX_IMAGE_HEIGHT = 240.dp
 private val MIN_IMAGE_SIDE = 72.dp
 
 /** 文件大小文案（对齐 Web：B / KB / MB） */
@@ -91,12 +95,13 @@ internal fun formatFileSize(bytes: Long): String {
 @Composable
 internal fun FileImageAttachment(
     meta: CallMessageMeta,
-    contentColor: Color,
     modifier: Modifier = Modifier
 ) {
     val fileId = meta.fileId?.takeIf { it.isNotBlank() } ?: return
     val context = LocalContext.current
     val toast = rememberToast()
+    val placeholderColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val fgColor = MaterialTheme.colorScheme.onSurfaceVariant
     val scope = rememberCoroutineScope()
     val currentToken by TokenStore.token.collectAsState()
     var authToken by remember(fileId) {
@@ -176,8 +181,8 @@ internal fun FileImageAttachment(
     Box(
         modifier = modifier
             .size(imgWidth, imgHeight)
-            .clip(RoundedCornerShape(8.dp))
-            .background(contentColor.copy(alpha = 0.10f)),
+            .clip(RoundedCornerShape(12.dp))
+            .background(placeholderColor),
         contentAlignment = Alignment.Center
     ) {
         val error = loadState == ImageLoadState.ERROR
@@ -190,26 +195,26 @@ internal fun FileImageAttachment(
                 Icon(
                     Icons.Outlined.BrokenImage,
                     contentDescription = null,
-                    tint = contentColor.copy(alpha = 0.72f),
+                    tint = fgColor,
                     modifier = Modifier.size(24.dp)
                 )
                 Text(
                     "图片加载失败",
                     style = MaterialTheme.typography.labelSmall,
-                    color = contentColor.copy(alpha = 0.85f),
+                    color = fgColor,
                     modifier = Modifier.padding(top = 4.dp)
                 )
                 Text(
                     if (retrying) "重试中…" else "点击重试",
                     style = MaterialTheme.typography.labelSmall,
-                    color = contentColor.copy(alpha = 0.65f)
+                    color = fgColor.copy(alpha = 0.72f)
                 )
             }
         } else if (request == null) {
             CircularProgressIndicator(
                 modifier = Modifier.size(22.dp),
                 strokeWidth = 2.dp,
-                color = contentColor.copy(alpha = 0.75f)
+                color = fgColor
             )
         } else {
             AsyncImage(
@@ -228,7 +233,7 @@ internal fun FileImageAttachment(
                 CircularProgressIndicator(
                     modifier = Modifier.size(22.dp),
                     strokeWidth = 2.dp,
-                    color = contentColor.copy(alpha = 0.75f)
+                    color = fgColor
                 )
             }
         }
@@ -358,11 +363,13 @@ private fun ChatImagePreviewDialog(
     }
 }
 
-/** 私信非图片附件卡片：类型图标 + 文件名 + 大小，点击下载原文件 */
+/**
+ * 私信非图片附件卡片：独立中性卡片（不跟发送/接收气泡共用底色）。
+ * 类型图标（按类别着色）+ 文件名 + 大小 + 圆形下载按钮，整卡点击下载原文件。
+ */
 @Composable
 internal fun FileAttachmentCard(
     meta: CallMessageMeta,
-    contentColor: Color,
     modifier: Modifier = Modifier
 ) {
     val fileId = meta.fileId?.takeIf { it.isNotBlank() } ?: return
@@ -370,6 +377,11 @@ internal fun FileAttachmentCard(
     val toast = rememberToast()
     val scope = rememberCoroutineScope()
     var downloading by remember(fileId) { mutableStateOf(false) }
+    val density = LocalDensity.current
+    val hairline = with(density) { 1.toDp() }
+    val scheme = MaterialTheme.colorScheme
+    val tint = fileTint(meta.name ?: "", meta.mime ?: "")
+    val shape = RoundedCornerShape(14.dp)
 
     fun download() {
         if (downloading) return
@@ -395,56 +407,83 @@ internal fun FileAttachmentCard(
 
     Row(
         modifier = modifier
-            .widthIn(min = 160.dp, max = 230.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .widthIn(min = 196.dp, max = 268.dp)
+            .clip(shape)
+            .background(scheme.surface)
+            .border(BorderStroke(hairline, scheme.outlineVariant.copy(alpha = 0.7f)), shape)
             .clickable(enabled = !downloading, onClick = { download() })
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Box(
             Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(contentColor.copy(alpha = 0.12f)),
+                .size(40.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(tint.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 fileIcon(meta.name ?: "", meta.mime ?: ""),
                 contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(20.dp)
+                tint = tint,
+                modifier = Modifier.size(22.dp)
             )
         }
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 meta.name?.takeIf { it.isNotBlank() } ?: "未命名文件",
                 style = MaterialTheme.typography.bodyMedium,
-                color = contentColor,
+                color = scheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 formatFileSize(meta.size),
                 style = MaterialTheme.typography.labelSmall,
-                color = contentColor.copy(alpha = 0.72f),
+                color = scheme.onSurfaceVariant,
                 maxLines = 1
             )
         }
-        if (downloading) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(18.dp),
-                strokeWidth = 2.dp,
-                color = contentColor.copy(alpha = 0.8f)
-            )
-        } else {
-            Icon(
-                Icons.Outlined.Download,
-                contentDescription = "下载",
-                tint = contentColor.copy(alpha = 0.8f),
-                modifier = Modifier.size(20.dp)
-            )
+        Box(
+            Modifier.size(32.dp).clip(CircleShape).background(scheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center
+        ) {
+            if (downloading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = scheme.primary
+                )
+            } else {
+                Icon(
+                    Icons.Outlined.Download,
+                    contentDescription = "下载",
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
+    }
+}
+
+private fun fileTint(name: String, mime: String): Color {
+    val ext = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+    val lowerMime = mime.lowercase(Locale.ROOT)
+    return when {
+        ext == "pdf" || lowerMime == "application/pdf" -> Color(0xFFE5484D)
+        ext in setOf("doc", "docx") || lowerMime.contains("word") -> Color(0xFF3B82F6)
+        ext in setOf("xls", "xlsx", "csv") || lowerMime.contains("excel") ||
+            lowerMime.contains("spreadsheet") -> Color(0xFF2E9E5B)
+        ext in setOf("ppt", "pptx") || lowerMime.contains("presentation") -> Color(0xFFE07A2F)
+        ext in setOf("zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz") ||
+            lowerMime.contains("zip") || lowerMime.contains("compressed") -> Color(0xFFC98A1B)
+        lowerMime.startsWith("audio/") || lowerMime.startsWith("video/") ||
+            ext in setOf("mp3", "wav", "flac", "aac", "ogg", "m4a", "mp4", "mov", "mkv", "avi", "webm") ->
+            Color(0xFF8B5CF6)
+        ext in setOf("png", "jpg", "jpeg", "gif", "webp", "bmp", "avif", "heic") ||
+            lowerMime.startsWith("image/") -> Color(0xFF12A594)
+        else -> Color(0xFF6B7280)
     }
 }
 
@@ -466,7 +505,7 @@ private fun chatImageSize(width: Int?, height: Int?): Pair<Dp, Dp> {
     return boxWidth to boxHeight
 }
 
-private fun fileIcon(name: String, mime: String): ImageVector {
+internal fun fileIcon(name: String, mime: String): ImageVector {
     val lower = name.lowercase(Locale.ROOT)
     val ext = lower.substringAfterLast('.', "")
     val lowerMime = mime.lowercase(Locale.ROOT)

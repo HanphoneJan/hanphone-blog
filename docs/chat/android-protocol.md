@@ -37,7 +37,7 @@
 - 私信附件需要会话双方（上传者或 `peer_id`）带 Bearer 访问；公共聊天室附件为公开资源。
 - `toAi=true` 的私信暂不支持附件（服务端拒绝并回 `notification`）；当前每用户上传配额 30 次/小时、200MB/24h。
 - 同一条消息只绑定一个附件；未绑定消息的上传文件 24 小时后由定时任务清理。位图生成最长边 1600 的 webp 预览（`/preview`，已去 EXIF），原图保留用于下载；非位图（含 SVG/HTML）一律 `Content-Disposition: attachment`，绝不 inline 返回。
-- 当前客户端进度：Web、Android、Flutter 均已支持**私信**（含管理员与用户会话）发送文件——Web 支持回形针/粘贴截图/拖拽；Android/Flutter 走系统文件选择器，上传有进度/加载态，图片带 Bearer 加载 `/preview` 并可点开大图，其余文件显示下载卡片（Android 保存到系统 Downloads，Flutter 用 `saveDocFile`：Android MediaStore / 桌面保存对话框 / iOS 文档目录）。公共聊天室发送入口三端暂未开放；旧客户端继续按 `content` 占位文本降级。
+- 当前客户端进度：Web、Android、Flutter 均已支持**私信**（含管理员与用户会话）发送文件——Web 支持粘贴截图/拖拽与加号附件菜单（图片/文件）；Android/Flutter 点击输入栏发送按钮右侧的圆边加号弹出应用内底部面板（相册 / 拍摄 / 文件），相册走 MediaStore 缩略图网格、文件走 MediaStore 最近文件分类页（Android 11+ 需在系统设置里开启「所有文件访问」才能看到其他应用写入的文档，页面内提供引导；保留弱化的「浏览全部文件…」SAF 兜底）；上传有进度/加载态，图片带 Bearer 加载 `/preview` 并可点开大图（图片消息与文件卡片不使用消息气泡，文件卡片为独立中性卡片），其余文件显示下载卡片（Android 保存到系统 Downloads，Flutter 用 `saveDocFile`：Android MediaStore / 桌面保存对话框 / iOS 文档目录）。**上传完成后发送 `userMessage`/`adminMessage` 前必须等 socket 认证成功（`notification: 认证成功…`），transport CONNECTED 早于 `authenticate` 完成，提前发送会被服务端以未认证/不是管理员拒绝。** 公共聊天室发送入口三端暂未开放；旧客户端继续按 `content` 占位文本降级。
 
 ### 已读回执
 - 客户端「进入会话即标记已读」：emit `markConversationRead(peerUserId)`（`peerUserId` = 对方用户 ID。

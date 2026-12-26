@@ -194,23 +194,22 @@ internal fun MessageBubble(
             ) {
                 // 昵称：仅组首（他人消息）显示
                 if (!mine && groupStart) Text(nickname, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Surface(
-                    shape = RoundedCornerShape(topStart = topStart, topEnd = topEnd, bottomStart = bottomStart, bottomEnd = bottomEnd),
-                    color = bg,
-                    contentColor = fg,
-                    modifier = Modifier.padding(top = 2.dp)
-                ) {
-                    val attachmentMeta = fileMeta?.takeIf { !it.fileId.isNullOrBlank() }
-                    when {
-                        attachmentMeta != null && attachmentMeta.image -> Box(Modifier.padding(4.dp)) {
-                            FileImageAttachment(meta = attachmentMeta, contentColor = fg)
-                        }
-                        attachmentMeta != null -> FileAttachmentCard(
-                            meta = attachmentMeta,
-                            contentColor = fg,
-                            modifier = Modifier.padding(2.dp)
-                        )
-                        callRecord -> Row(
+                val attachmentMeta = fileMeta?.takeIf { !it.fileId.isNullOrBlank() }
+                if (attachmentMeta != null) {
+                    // 图片/文件附件不走消息气泡：图片独立圆角缩略图，文件用独立中性卡片
+                    if (attachmentMeta.image) {
+                        FileImageAttachment(meta = attachmentMeta, modifier = Modifier.padding(top = 2.dp))
+                    } else {
+                        FileAttachmentCard(meta = attachmentMeta, modifier = Modifier.padding(top = 2.dp))
+                    }
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(topStart = topStart, topEnd = topEnd, bottomStart = bottomStart, bottomEnd = bottomEnd),
+                        color = bg,
+                        contentColor = fg,
+                        modifier = Modifier.padding(top = 2.dp)
+                    ) {
+                        if (callRecord) Row(
                             Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -222,8 +221,7 @@ internal fun MessageBubble(
                                 tint = fg
                             )
                             Text(content, style = MaterialTheme.typography.bodyMedium)
-                        }
-                        else -> Text(content, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                        } else Text(content, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                     }
                 }
                 // 时间/已读：仅组末显示；通话记录不显示已读状态

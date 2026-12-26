@@ -3,4 +3,5 @@
 <paths>
     <cache-path name="updates" path="updates/" />
     <cache-path name="docs" path="docs/" />
+    <cache-path name="chat_camera" path="chat_camera/" />
 </paths>

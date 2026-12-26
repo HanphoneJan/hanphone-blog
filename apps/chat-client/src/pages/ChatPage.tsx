@@ -382,12 +382,6 @@ const ChatPage: React.FC = () => {
             {isListening ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
           </Button>
 
-          <FileAttachButton
-            disabled={isAiMode || uploadState.uploading}
-            onFile={handlePickedFile}
-            title={isAiMode ? 'AI 模式暂不支持发送文件' : '发送文件（也可粘贴或拖拽）'}
-          />
-
           <div className="flex-1 relative group">
             <Textarea
               value={inputValue}
@@ -409,6 +403,12 @@ const ChatPage: React.FC = () => {
           >
             <Send className="h-4 w-4" />
           </Button>
+
+          <FileAttachButton
+            disabled={isAiMode || uploadState.uploading}
+            onFile={handlePickedFile}
+            title={isAiMode ? 'AI 模式暂不支持发送文件' : '发送文件（也可粘贴或拖拽）'}
+          />
         </div>
       </div>
     </div>

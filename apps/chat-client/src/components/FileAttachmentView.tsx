@@ -90,7 +90,7 @@ const FileAttachmentView: React.FC<FileAttachmentViewProps> = ({ meta }) => {
   if (meta.image) {
     if (previewError) {
       return (
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-text-s">
           <AlertCircle className="h-4 w-4 shrink-0 opacity-70" />
           <span className="opacity-80">图片加载失败</span>
           <button
@@ -99,7 +99,7 @@ const FileAttachmentView: React.FC<FileAttachmentViewProps> = ({ meta }) => {
               setPreviewUrl(null);
               setRetryTick((n) => n + 1);
             }}
-            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 opacity-80 hover:opacity-100 hover:bg-black/10"
+            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 opacity-80 hover:bg-input-bg hover:opacity-100"
             title="重试"
           >
             <RotateCw className="h-3 w-3" />
@@ -112,11 +112,11 @@ const FileAttachmentView: React.FC<FileAttachmentViewProps> = ({ meta }) => {
       const ratio = meta.width && meta.height ? `${meta.width} / ${meta.height}` : '4 / 3';
       return (
         <div
-          className="flex w-[200px] max-w-full items-center justify-center rounded-lg bg-current/10"
+          className="flex w-[200px] max-w-full items-center justify-center rounded-xl border border-border/60 bg-surface"
           style={{ aspectRatio: ratio, maxHeight: 260 }}
           title={meta.name}
         >
-          <Loader2 className="h-5 w-5 animate-spin opacity-50" />
+          <Loader2 className="h-5 w-5 animate-spin text-text-dim" />
         </div>
       );
     }
@@ -125,7 +125,7 @@ const FileAttachmentView: React.FC<FileAttachmentViewProps> = ({ meta }) => {
         <button
           type="button"
           onClick={() => setLightboxOpen(true)}
-          className="block max-w-full cursor-zoom-in overflow-hidden rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-current/40"
+          className="block max-w-full cursor-zoom-in overflow-hidden rounded-xl border border-border/60 bg-surface shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-sent/50"
           title="点击查看大图"
         >
           <img
@@ -179,22 +179,26 @@ const FileAttachmentView: React.FC<FileAttachmentViewProps> = ({ meta }) => {
     );
   }
 
+  const tint = fileTint(meta.name, meta.mime);
   return (
     <button
       type="button"
       onClick={handleDownload}
       disabled={downloading}
-      className="flex min-w-[150px] max-w-[260px] items-center gap-2.5 text-left disabled:opacity-70"
+      className="flex w-[240px] max-w-full items-center gap-3 rounded-[14px] border border-border bg-surface p-2.5 text-left shadow-sm transition hover:bg-input-bg/60 disabled:opacity-70"
       title="下载文件"
     >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-current/10">
-        <FileTypeIcon name={meta.name} />
+      <span
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px]"
+        style={{ color: tint, backgroundColor: `${tint}24` }}
+      >
+        <FileTypeIcon name={meta.name} className="h-[22px] w-[22px]" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-xs font-medium">{meta.name}</span>
-        <span className="block text-3xs opacity-60">{formatFileSize(meta.size)}</span>
+        <span className="block truncate text-[13px] font-medium text-text-p">{meta.name}</span>
+        <span className="block text-[11px] text-text-dim">{formatFileSize(meta.size)}</span>
       </span>
-      <span className="shrink-0 opacity-70">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-input-bg text-text-s">
         {downloading ? (
           <Loader2 className="h-4 w-4 animate-spin" />
         ) : (
@@ -203,6 +207,20 @@ const FileAttachmentView: React.FC<FileAttachmentViewProps> = ({ meta }) => {
       </span>
     </button>
   );
+};
+
+const fileTint = (name: string, mime: string): string => {
+  const lower = name.toLowerCase();
+  const ext = lower.includes('.') ? lower.slice(lower.lastIndexOf('.') + 1) : '';
+  const lowerMime = mime.toLowerCase();
+  if (ext === 'pdf' || lowerMime === 'application/pdf') return '#E5484D';
+  if (['doc', 'docx'].includes(ext) || lowerMime.includes('word')) return '#3B82F6';
+  if (['xls', 'xlsx', 'csv'].includes(ext) || lowerMime.includes('excel') || lowerMime.includes('spreadsheet')) return '#2E9E5B';
+  if (['ppt', 'pptx'].includes(ext) || lowerMime.includes('presentation')) return '#E07A2F';
+  if (['zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2', 'xz'].includes(ext) || lowerMime.includes('zip') || lowerMime.includes('compressed')) return '#C98A1B';
+  if (lowerMime.startsWith('audio/') || lowerMime.startsWith('video/') || ['mp3', 'wav', 'flac', 'aac', 'ogg', 'm4a', 'mp4', 'mov', 'mkv', 'avi', 'webm'].includes(ext)) return '#8B5CF6';
+  if (lowerMime.startsWith('image/') || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'avif', 'heic'].includes(ext)) return '#12A594';
+  return '#6B7280';
 };
 
 export default FileAttachmentView;

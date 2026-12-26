@@ -40,6 +40,9 @@ class ChatSocketService {
 
   final ValueNotifier<ChatConnectionState> state =
       ValueNotifier<ChatConnectionState>(ChatConnectionState.disconnected);
+
+  /// 服务端认证是否完成：transport 建连早于 authenticate 成功，发消息必须等这个为 true。
+  final ValueNotifier<bool> authenticated = ValueNotifier<bool>(false);
   final ValueNotifier<List<PublicChatMessage>> publicMessages =
       ValueNotifier<List<PublicChatMessage>>(const <PublicChatMessage>[]);
   final ValueNotifier<List<PrivateChatMessage>> privateMessages =
@@ -105,15 +108,18 @@ class ChatSocketService {
     if (existing != null) {
       _manuallyClosed = false;
       if (!existing.connected) {
+        authenticated.value = false;
         state.value = ChatConnectionState.connecting;
         existing.connect();
       } else {
+        authenticated.value = false;
         unawaited(_authenticate());
       }
       return;
     }
 
     _manuallyClosed = false;
+    authenticated.value = false;
     state.value = ChatConnectionState.connecting;
     notice.value = null;
     unawaited(_seedCaches());
@@ -135,10 +141,12 @@ class ChatSocketService {
     _socket = socket;
 
     socket.onConnect((_) {
+      authenticated.value = false;
       state.value = ChatConnectionState.connected;
       unawaited(_authenticate(token));
     });
     socket.onDisconnect((_) {
+      authenticated.value = false;
       _heartbeat?.cancel();
       _persistPublic(force: true);
       _persistPrivate(force: true);
@@ -152,13 +160,18 @@ class ChatSocketService {
           : ChatConnectionState.connecting;
     });
     socket.onConnectError((_) {
+      authenticated.value = false;
       state.value = ChatConnectionState.error;
     });
 
     socket.on('notification', (data) {
       final text = data?.toString() ?? '';
-      // 「认证成功」是每次连接的例行提示，不打扰用户。
-      if (!text.startsWith('认证成功')) notice.value = text;
+      // 「认证成功」是每次连接的例行提示，不打扰用户；同时标记认证完成。
+      if (text.startsWith('认证成功')) {
+        authenticated.value = true;
+      } else {
+        notice.value = text;
+      }
     });
     socket.on('publicHistory', (data) {
       final items = _sortedPublicHistory(
@@ -302,6 +315,7 @@ class ChatSocketService {
     }
     _socket?.dispose();
     _socket = null;
+    authenticated.value = false;
     state.value = ChatConnectionState.disconnected;
     if (clear) {
       privateMessages.value = const <PrivateChatMessage>[];
@@ -372,12 +386,41 @@ class ChatSocketService {
     }
   }
 
+  /// 等待 socket 认证连接就绪（文件选择器返回等场景可能仍在重连）；超时返回 false。
+  Future<bool> waitForConnected({
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
+    bool ready() =>
+        state.value == ChatConnectionState.connected && authenticated.value;
+    if (ready()) return true;
+    final completer = Completer<bool>();
+    void listener() {
+      if (ready() && !completer.isCompleted) {
+        completer.complete(true);
+      }
+    }
+
+    state.addListener(listener);
+    authenticated.addListener(listener);
+    final timer = Timer(timeout, () {
+      if (!completer.isCompleted) completer.complete(false);
+    });
+    try {
+      return await completer.future;
+    } finally {
+      timer.cancel();
+      state.removeListener(listener);
+      authenticated.removeListener(listener);
+    }
+  }
+
   /// 发送私信附件：先通过 `/chat-api/api/files` 上传拿到 fileId，再走对应事件。
   /// 普通用户 `userMessage(content, tempId?, toAi, fileId?)`（peer == 1000）；
   /// 管理员 `adminMessage(userId, content, fileId?)`（peer != 1000）。
   void sendPrivateFile(String fileId) {
     final id = fileId.trim();
     if (id.isEmpty) return;
+    if (!authenticated.value) return;
     final peer = currentPeer.value;
     if (peer <= 0) return;
     if (peer == 1000) {
@@ -844,6 +887,7 @@ class ChatSocketService {
     _socket?.dispose();
     _socket = null;
     state.dispose();
+    authenticated.dispose();
     publicMessages.dispose();
     privateMessages.dispose();
     users.dispose();
