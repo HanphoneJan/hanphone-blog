@@ -51,6 +51,7 @@
 
 ### 实时聊天与通话
 - `chat-server` 同时提供 REST 与 Socket.IO（`/chat-api/socket.io`）：公共聊天室、私信、未读/已读、设备令牌与 FCM 推送协调。
+- 聊天附件由 `chat-server` 自管（不入 `admin-file` 公开静态目录）：上传/预览/下载走 `/chat-api/api/files`，元数据在 `chat_files`，文件在 `CHAT_UPLOAD_DIR`；消息存 `kind='file'` + `meta.fileId`，旧客户端按 `content` 占位文本降级；私信需会话双方鉴权，公共房间匿名可读；单文件 ≤20MB，位图预览 webp（去 EXIF），非位图强制下载。
 - 鉴权：socket 连接后 `authenticate` 裸 access（30 分钟）；客户端首次连接/重连前若过期先 `/auth/refresh`；心跳 25s，服务端 60s 无心跳断开。
 - 通话：1:1 语音/视频 WebRTC P2P，信令复用 Socket.IO（`call:*`）；TURN 临时凭证由 `/chat-api/api/rtc/ice` 按用户短时效签发（HMAC-SHA1，coturn），NAT 穿透失败自动回落中继；结束后在私信写入 `kind=call` 记录；Flutter 桌面不提供发起入口。
 - 离线推送：FCM 设备令牌上报到 `POST /api/devices`（博客热点广播兜底过渡到 chat-server 内部推送）与 `POST /chat-api/api/devices`（私信，仅接收方无在线 socket 时推送）。

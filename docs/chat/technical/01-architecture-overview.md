@@ -311,6 +311,9 @@ hanphone-chat/
 | `/chat/message/stream` | POST | 流式聊天(SSE) |
 | `/chat/memories/{user_id}/{conv_id}` | GET | 获取记忆摘要 |
 | `/chat-api/api/public/history` | GET | 公共大厅消息历史（无需认证） |
+| `/chat-api/api/files` | POST | 上传聊天附件（Bearer，multipart，≤20MB；`scope=private/public`） |
+| `/chat-api/api/files/{id}` | GET | 下载/查看附件（私信校验会话双方，公共可匿名；位图可 inline，非位图强制 attachment） |
+| `/chat-api/api/files/{id}/preview` | GET | 位图 webp 预览（最长边 1600，去 EXIF） |
 | `/tools/list` | GET | 列出可用工具 |
 | `/admin/reload-prompt` | POST | 热重载Prompt |
 
