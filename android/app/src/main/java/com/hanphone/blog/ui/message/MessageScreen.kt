@@ -113,7 +113,7 @@ fun MessageScreen(onBack: () -> Unit) {
                 when {
                     vm.loading && items.isEmpty() -> RowListSkeleton(Modifier.padding(top = 8.dp), count = 5, leading = 40.dp)
                     vm.error != null && items.isEmpty() -> ErrorBox(vm.error!!, onRetry = { vm.refresh() })
-                    items.isEmpty() -> EmptyBox("还没有留言，来踩一脚吧～")
+                    items.isEmpty() -> Unit
                     else -> LazyColumn(
                         Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(16.dp),

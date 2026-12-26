@@ -58,7 +58,7 @@ const AdminPage: React.FC = () => {
     const targetUserId = selectedUser.id;
     void uploadFile(file, (uploaded) => {
       try {
-        sendAdminFileMessage(targetUserId, uploaded.fileId);
+        sendAdminFileMessage(targetUserId, uploaded);
       } catch (error) {
         showToast(error instanceof Error ? error.message : '文件发送失败', 'error');
       }

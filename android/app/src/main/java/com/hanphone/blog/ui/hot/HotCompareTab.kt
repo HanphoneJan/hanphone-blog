@@ -87,6 +87,7 @@ import com.hanphone.blog.util.formatDate
 import java.net.URLEncoder
 import kotlin.math.max
 import kotlin.math.roundToInt
+import com.hanphone.blog.ui.theme.AppButtonShape
 
 // =====================================================================
 // 对比
@@ -107,6 +108,7 @@ internal fun CompareTab(vm: HotViewModel) {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             OutlinedButton(
+                shape = AppButtonShape,
                 onClick = { pickerOpen = true },
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
             ) {
@@ -134,7 +136,7 @@ internal fun CompareTab(vm: HotViewModel) {
             ) {
                 vm.selected.forEachIndexed { i, m ->
                     val color = CHART_PALETTE[i % CHART_PALETTE.size]
-                    Surface(shape = RoundedCornerShape(7.dp), color = color.copy(alpha = 0.12f), contentColor = color) {
+                    Surface(shape = RoundedCornerShape(6.dp), color = color.copy(alpha = 0.12f), contentColor = color) {
                         Row(
                             Modifier.padding(start = 9.dp, end = 3.dp, top = 3.dp, bottom = 3.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -198,7 +200,7 @@ internal fun CompareTab(vm: HotViewModel) {
                         color = MaterialTheme.colorScheme.outline,
                         modifier = Modifier.padding(top = 2.dp)
                     )
-                    OutlinedButton(onClick = { pickerOpen = true }, modifier = Modifier.padding(top = 14.dp)) {
+                    OutlinedButton(shape = AppButtonShape, onClick = { pickerOpen = true }, modifier = Modifier.padding(top = 14.dp)) {
                         Icon(Icons.Filled.Add, null, Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("添加模型")
@@ -439,7 +441,7 @@ private fun CompareTable(compare: ModelCompare) {
         Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(10.dp))
             .padding(vertical = 4.dp)
     ) {
         // 表头

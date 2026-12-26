@@ -58,7 +58,7 @@ const ChatPage: React.FC = () => {
     }
     void uploadFile(file, (uploaded) => {
       try {
-        sendFileMessage(uploaded.fileId);
+        sendFileMessage(uploaded);
       } catch (error) {
         showToast(error instanceof Error ? error.message : '文件发送失败', 'error');
       }

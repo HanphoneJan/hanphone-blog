@@ -5,7 +5,7 @@ import '../../core/i18n/l10n.dart';
 /// 搜索胶囊：与原生 `SearchField`（android/.../ui/components/Common.kt）同一套口径，
 /// 值来自腾讯会议安卓版实测（2026-12）：
 ///
-/// - 44dp 高、全圆角 22、左右内边距 16dp、无聚焦框
+/// - 44dp 高、圆角 10、左右内边距 16dp、无聚焦框
 /// - 图标 20dp，色 `#4E5461`(tertiary)；占位 15sp `#7B818F`(onSurfaceVariant) 全不透明
 /// - 白底，与页面用 1px `#EBEBEB`(outlineVariant) 发丝线分界；聚焦时占位隐藏
 ///
@@ -77,7 +77,7 @@ class _SearchFieldState extends State<SearchField> {
       height: 44,
       decoration: BoxDecoration(
         color: dark ? scheme.surfaceContainerHigh : scheme.surface,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(10),
         border: dark ? null : Border.all(color: scheme.outlineVariant),
       ),
       padding: EdgeInsets.only(

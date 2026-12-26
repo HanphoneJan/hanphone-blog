@@ -125,7 +125,7 @@ fun AdminEntry(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier.size(34.dp).background(tint.copy(alpha = 0.12f), RoundedCornerShape(9.dp)),
+            Modifier.size(34.dp).background(tint.copy(alpha = 0.12f), RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(icon, null, tint = tint, modifier = Modifier.size(19.dp))
@@ -178,7 +178,7 @@ fun AdminStarMark(
     Box(
         modifier
             .size(18.dp)
-            .background(color.copy(alpha = 0.16f), RoundedCornerShape(5.dp)),
+            .background(color.copy(alpha = 0.16f), RoundedCornerShape(6.dp)),
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -247,7 +247,7 @@ fun AdminRowMenu(actions: List<AdminMenuAction>) {
 @Composable
 fun AdminChip(text: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(10.dp),
         color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
         contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.clickable(onClick = onClick)

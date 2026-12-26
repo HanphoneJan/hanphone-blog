@@ -181,7 +181,7 @@ internal fun FileImageAttachment(
     Box(
         modifier = modifier
             .size(imgWidth, imgHeight)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(placeholderColor),
         contentAlignment = Alignment.Center
     ) {
@@ -324,11 +324,11 @@ private fun ChatImagePreviewDialog(
                         modifier = Modifier.weight(1f)
                     )
                     Surface(
-                        shape = RoundedCornerShape(50),
+                        shape = RoundedCornerShape(8.dp),
                         color = Color.White.copy(alpha = 0.16f),
                         contentColor = Color.White,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(50))
+                            .clip(RoundedCornerShape(8.dp))
                             .clickable(enabled = !downloading, onClick = onDownload)
                     ) {
                         Row(
@@ -381,7 +381,7 @@ internal fun FileAttachmentCard(
     val hairline = with(density) { 1.toDp() }
     val scheme = MaterialTheme.colorScheme
     val tint = fileTint(meta.name ?: "", meta.mime ?: "")
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(10.dp)
 
     fun download() {
         if (downloading) return
@@ -419,7 +419,7 @@ internal fun FileAttachmentCard(
         Box(
             Modifier
                 .size(40.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(6.dp))
                 .background(tint.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center
         ) {

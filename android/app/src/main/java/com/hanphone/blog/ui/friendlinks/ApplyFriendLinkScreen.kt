@@ -50,6 +50,7 @@ import com.hanphone.blog.util.MediaPicker
 import com.hanphone.blog.util.UrlRules
 import com.hanphone.blog.util.resolveImageUrl
 import kotlinx.coroutines.launch
+import com.hanphone.blog.ui.theme.AppButtonShape
 
 /** 申请友链的两种填写方式（对齐网页 ApplyModal 的「表单填写 / 文本粘贴」tab） */
 private enum class ApplyMode { FORM, TEXT }
@@ -295,6 +296,7 @@ fun ApplyFriendLinkScreen(onBack: () -> Unit, onDone: () -> Unit = onBack) {
             }
 
             Button(
+                shape = AppButtonShape,
                 onClick = { submit() },
                 enabled = !submitting && !uploadingAvatar && !uploadingSiteshot,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp)

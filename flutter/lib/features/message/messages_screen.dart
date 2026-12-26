@@ -145,19 +145,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     }
     final list = messages ?? const <Message>[];
     if (list.isEmpty) {
-      return LayoutBuilder(
-        builder: (context, constraints) => ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: <Widget>[
-            SizedBox(
-              height: constraints.maxHeight,
-              child: Center(
-                child: AppEmptyView(message: context.tr('还没有留言，来踩一脚吧～')),
-              ),
-            ),
-          ],
-        ),
-      );
+      return ListView(physics: const AlwaysScrollableScrollPhysics());
     }
     return ListView.separated(
       physics: const AlwaysScrollableScrollPhysics(),

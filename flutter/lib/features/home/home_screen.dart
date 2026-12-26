@@ -507,7 +507,7 @@ class _SeeAllLink extends StatelessWidget {
     final theme = Theme.of(context);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(50),
+      borderRadius: BorderRadius.circular(4),
       child: Padding(
         padding: const EdgeInsets.only(left: 8, right: 2, top: 2, bottom: 2),
         child: Row(

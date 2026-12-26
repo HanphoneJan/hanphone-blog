@@ -178,7 +178,7 @@ fun ForgotPasswordScreen(onBack: () -> Unit, onDone: () -> Unit) {
                 onClick = { doReset() },
                 enabled = !submitting,
                 modifier = Modifier.fillMaxWidth().height(40.dp),
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(8.dp)
             ) {
                 Text(if (submitting) "提交中…" else "重置密码")
             }

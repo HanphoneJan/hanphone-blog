@@ -46,6 +46,7 @@ import com.hanphone.blog.ui.components.PullRefresh
 import com.hanphone.blog.ui.components.BookmarkListSkeleton
 import com.hanphone.blog.ui.components.rememberToast
 import kotlinx.coroutines.launch
+import com.hanphone.blog.ui.theme.AppButtonShape
 
 private val TABS = listOf(
     BookmarkStore.BLOG to "博客",
@@ -149,7 +150,7 @@ private fun LoginGuide(onLogin: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 6.dp)
         )
-        Button(onClick = onLogin, modifier = Modifier.padding(top = 16.dp)) { Text("去登录") }
+        Button(shape = AppButtonShape, onClick = onLogin, modifier = Modifier.padding(top = 16.dp)) { Text("去登录") }
     }
 }
 

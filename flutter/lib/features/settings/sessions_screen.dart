@@ -288,7 +288,7 @@ class _SessionBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(50),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Text(
         label,

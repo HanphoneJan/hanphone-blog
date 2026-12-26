@@ -52,6 +52,7 @@ import com.hanphone.blog.util.emailError
 import com.hanphone.blog.util.formatDateTime
 import com.hanphone.blog.util.nicknameError
 import com.hanphone.blog.util.passwordError
+import com.hanphone.blog.ui.theme.AppButtonShape
 
 /**
  * 后台个人中心（原生，替代原先的 /admin/personal WebView）。
@@ -297,6 +298,7 @@ private fun InfoTab(vm: AdminPersonalViewModel, onChangePassword: () -> Unit) {
         AdminField(vm.avatar, vm::onAvatar, "头像 URL", placeholder = "可留空")
 
         Button(
+            shape = AppButtonShape,
             onClick = { save() },
             enabled = !vm.busy && !vm.uploading,
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
@@ -304,6 +306,7 @@ private fun InfoTab(vm: AdminPersonalViewModel, onChangePassword: () -> Unit) {
             Text(if (vm.busy) "保存中…" else "保存修改")
         }
         OutlinedButton(
+            shape = AppButtonShape,
             onClick = onChangePassword,
             enabled = !vm.busy,
             modifier = Modifier.fillMaxWidth()

@@ -29,7 +29,7 @@ class LiquidGlassSurface extends StatelessWidget {
     super.key,
     required this.child,
     required this.fallbackColor,
-    this.borderRadius = const BorderRadius.all(Radius.circular(18)),
+    this.borderRadius = const BorderRadius.all(Radius.circular(10)),
     this.padding = EdgeInsets.zero,
   });
 

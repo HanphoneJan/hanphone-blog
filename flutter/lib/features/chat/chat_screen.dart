@@ -210,6 +210,8 @@ class _PublicChatView extends ConsumerStatefulWidget {
 class _PublicChatViewState extends ConsumerState<_PublicChatView> {
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scroll = ScrollController();
+  int _lastMessageCount = 0;
+  bool _initialScrollDone = false;
 
   @override
   void initState() {
@@ -218,6 +220,12 @@ class _PublicChatViewState extends ConsumerState<_PublicChatView> {
     socket.publicMessages.addListener(_onMessages);
     // 进入公共聊天室即视为已读；离开后新消息重新计入未读角标
     socket.setPublicRoomViewing(true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      _initialScrollDone = true;
+      _lastMessageCount = socket.publicMessages.value.length;
+    });
   }
 
   @override
@@ -231,18 +239,33 @@ class _PublicChatViewState extends ConsumerState<_PublicChatView> {
   }
 
   void _onMessages() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scroll.hasClients) return;
-      _scroll.jumpTo(_scroll.position.maxScrollExtent);
-    });
+    final messages = ref.read(chatSocketProvider).publicMessages.value;
+    final length = messages.length;
+    if (length == _lastMessageCount) return;
+    final grew = length > _lastMessageCount;
+    _lastMessageCount = length;
+    if (!grew || messages.isEmpty) return;
+    final nearBottom =
+        _scroll.hasClients &&
+        (_scroll.position.maxScrollExtent - _scroll.position.pixels <= 180);
+    final lastMine = messages.last.isMine(
+      ref.read(authControllerProvider)?.user?.id,
+    );
+    if (!_initialScrollDone || nearBottom || lastMine) {
+      _initialScrollDone = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scroll.hasClients) return;
+        _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      });
+    }
   }
 
   Future<void> _send() async {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
+    if (!ref.read(chatSocketProvider).sendPublic(text)) return;
     _controller.clear();
     FocusScope.of(context).unfocus();
-    ref.read(chatSocketProvider).sendPublic(text);
   }
 
   @override
@@ -264,12 +287,14 @@ class _PublicChatViewState extends ConsumerState<_PublicChatView> {
             valueListenable: socket.publicMessages,
             builder: (context, messages, child) {
               if (messages.isEmpty) {
-                return const _ChatEmpty(message: '还没有消息，来说第一句吧～');
+                return const SizedBox.expand();
               }
               final items = buildChatItems(<ChatMsgLike>[
                 for (final message in messages)
                   ChatMsgLike(
-                    key: message.tempId ?? 'id_${message.id}',
+                    key: message.clientTempId ??
+                        message.tempId ??
+                        'id_${message.id}',
                     content: message.content,
                     senderId: message.userId ?? 0,
                     fromAi: message.fromAi,
@@ -277,8 +302,11 @@ class _PublicChatViewState extends ConsumerState<_PublicChatView> {
                     avatar: message.avatar,
                     timestamp: message.timestamp,
                     mine: message.isMine(myId),
-                    // 流式 AI 气泡自成一组，避免与终态消息粘连。
-                    forceGroupStart: message.tempId != null,
+                    // 仅流式 AI 气泡自成一组，避免与终态消息粘连。
+                    forceGroupStart:
+                        message.tempId != null && message.fromAi,
+                    clientTempId: message.clientTempId,
+                    sendState: message.sendState,
                   ),
               ]);
               return ListView.builder(
@@ -288,8 +316,14 @@ class _PublicChatViewState extends ConsumerState<_PublicChatView> {
                   vertical: 6,
                 ),
                 itemCount: items.length,
-                itemBuilder: (context, index) =>
-                    _ChatItemView(item: items[index], myAvatar: myAvatar),
+                itemBuilder: (context, index) => KeyedSubtree(
+                  key: ValueKey<String>(items[index].key),
+                  child: _ChatItemView(
+                    item: items[index],
+                    myAvatar: myAvatar,
+                    onRetry: socket.retryPublic,
+                  ),
+                ),
               );
             },
           ),
@@ -453,9 +487,9 @@ class _PrivateConversationViewState
   Future<void> _send() async {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
+    if (!ref.read(chatSocketProvider).sendPrivate(text)) return;
     _controller.clear();
     FocusScope.of(context).unfocus();
-    ref.read(chatSocketProvider).sendPrivate(text);
   }
 
   void _showSnack(String message) {
@@ -682,7 +716,7 @@ class _PrivateConversationViewState
         _showSnack(context.tr('聊天服务未连接，请稍后再试'));
         return;
       }
-      socket.sendPrivateFile(meta.fileId);
+      socket.sendPrivateFile(meta);
     } catch (error) {
       if (!mounted) return;
       _showSnack(context.tr('上传失败：{error}', {'error': _errorText(error)}));
@@ -765,11 +799,14 @@ class _PrivateConversationViewState
                       if (messages.isEmpty) {
                         return ValueListenableBuilder<String?>(
                           valueListenable: socket.privateError,
-                          builder: (context, error, child) => _ChatEmpty(
-                            message: error ?? '还没有留言，打个招呼吧～',
-                            isError: error != null,
-                            onRetry: error == null ? null : _retry,
-                          ),
+                          builder: (context, error, child) {
+                            if (error == null) return const SizedBox.expand();
+                            return _ChatEmpty(
+                              message: error,
+                              isError: true,
+                              onRetry: _retry,
+                            );
+                          },
                         );
                       }
                       final items = buildChatItems(<ChatMsgLike>[
@@ -793,6 +830,7 @@ class _PrivateConversationViewState
                           child: _ChatItemView(
                             item: items[index],
                             myAvatar: user.avatar,
+                            onRetry: socket.retryPrivate,
                           ),
                         ),
                       );
@@ -829,7 +867,9 @@ ChatMsgLike _privateMsgLike(
 }) {
   final mine = message.isMine(myId);
   return ChatMsgLike(
-    key: 'p_${message.id}_${message.timestamp}',
+    key: message.clientTempId != null
+        ? 'p_${message.clientTempId}'
+        : 'p_${message.id}_${message.timestamp}',
     content: message.content,
     senderId: message.senderId,
     fromAi: message.fromAi,
@@ -841,6 +881,8 @@ ChatMsgLike _privateMsgLike(
     kind: message.kind,
     callMedia: message.meta?.media,
     fileMeta: message.isFileRecord ? message.fileMeta : null,
+    clientTempId: message.clientTempId,
+    sendState: message.sendState,
   );
 }
 
@@ -1416,15 +1458,15 @@ class _ChatComposer extends StatelessWidget {
                     filled: true,
                     fillColor: scheme.surfaceContainerHigh,
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(22),
+                      borderRadius: BorderRadius.circular(10),
                       borderSide: BorderSide.none,
                     ),
                     enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(22),
+                      borderRadius: BorderRadius.circular(10),
                       borderSide: BorderSide.none,
                     ),
                     focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(22),
+                      borderRadius: BorderRadius.circular(10),
                       borderSide: BorderSide.none,
                     ),
                     contentPadding: const EdgeInsets.symmetric(
@@ -1548,6 +1590,8 @@ class ChatMessageItem extends ChatItem {
     this.callRecord = false,
     this.callMedia,
     this.fileMeta,
+    this.clientTempId,
+    this.sendState = ChatSendState.sent,
   });
 
   final String content;
@@ -1562,6 +1606,8 @@ class ChatMessageItem extends ChatItem {
   final bool callRecord;
   final String? callMedia;
   final FileMessageMeta? fileMeta;
+  final String? clientTempId;
+  final ChatSendState sendState;
 
   ChatMessageItem copyWith({bool? groupStart, bool? groupEnd}) {
     return ChatMessageItem(
@@ -1578,6 +1624,8 @@ class ChatMessageItem extends ChatItem {
       callRecord: callRecord,
       callMedia: callMedia,
       fileMeta: fileMeta,
+      clientTempId: clientTempId,
+      sendState: sendState,
     );
   }
 }
@@ -1598,6 +1646,8 @@ class ChatMsgLike {
     this.kind = 'text',
     this.callMedia,
     this.fileMeta,
+    this.clientTempId,
+    this.sendState = ChatSendState.sent,
   });
 
   final String key;
@@ -1613,6 +1663,8 @@ class ChatMsgLike {
   final String kind;
   final String? callMedia;
   final FileMessageMeta? fileMeta;
+  final String? clientTempId;
+  final ChatSendState sendState;
 
   bool get callRecord => kind == 'call';
 }
@@ -1681,6 +1733,8 @@ List<ChatItem> buildChatItems(List<ChatMsgLike> messages) {
         callRecord: message.callRecord,
         callMedia: message.callMedia,
         fileMeta: message.fileMeta,
+        clientTempId: message.clientTempId,
+        sendState: message.sendState,
       ),
     );
     lastMessageIndex = items.length - 1;
@@ -1695,10 +1749,11 @@ List<ChatItem> buildChatItems(List<ChatMsgLike> messages) {
 }
 
 class _ChatItemView extends StatelessWidget {
-  const _ChatItemView({required this.item, this.myAvatar});
+  const _ChatItemView({required this.item, this.myAvatar, this.onRetry});
 
   final ChatItem item;
   final String? myAvatar;
+  final ValueChanged<String>? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -1718,6 +1773,8 @@ class _ChatItemView extends StatelessWidget {
         :final callRecord,
         :final callMedia,
         :final fileMeta,
+        :final clientTempId,
+        :final sendState,
       ) =>
         _MessageBubble(
           content: content,
@@ -1733,6 +1790,12 @@ class _ChatItemView extends StatelessWidget {
           callRecord: callRecord,
           callMedia: callMedia,
           fileMeta: fileMeta,
+          sendState: sendState,
+          onRetry: sendState == ChatSendState.failed &&
+                  clientTempId != null &&
+                  onRetry != null
+              ? () => onRetry!(clientTempId)
+              : null,
         ),
     };
   }
@@ -1754,7 +1817,7 @@ class _DateDividerChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
           decoration: BoxDecoration(
             color: scheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(50),
+            borderRadius: BorderRadius.circular(4),
           ),
           child: Text(
             text,
@@ -1807,6 +1870,8 @@ class _MessageBubble extends StatelessWidget {
     this.callRecord = false,
     this.callMedia,
     this.fileMeta,
+    this.sendState = ChatSendState.sent,
+    this.onRetry,
   });
 
   final String content;
@@ -1822,6 +1887,8 @@ class _MessageBubble extends StatelessWidget {
   final bool callRecord;
   final String? callMedia;
   final FileMessageMeta? fileMeta;
+  final ChatSendState sendState;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -1834,8 +1901,8 @@ class _MessageBubble extends StatelessWidget {
         ? scheme.onTertiaryContainer
         : (mine ? scheme.onPrimary : scheme.onSurface);
 
-    // 所有气泡统一 16 圆角，分组只影响头像/昵称/时间显示
-    const bubbleRadius = 16.0;
+    // 所有气泡统一 10 圆角，分组只影响头像/昵称/时间显示
+    const bubbleRadius = 10.0;
 
     final clock = _clockOf(timestamp);
     // 通话记录不需要已读/未读状态
@@ -1922,6 +1989,23 @@ class _MessageBubble extends StatelessWidget {
                               color: foreground,
                             ),
                           ),
+                  ),
+                if (!callRecord && sendState != ChatSendState.sent)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: GestureDetector(
+                      onTap: sendState == ChatSendState.failed ? onRetry : null,
+                      child: Text(
+                        sendState == ChatSendState.sending
+                            ? context.tr('发送中…')
+                            : context.tr('发送失败，点击重试'),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: sendState == ChatSendState.failed
+                              ? scheme.error
+                              : scheme.outline,
+                        ),
+                      ),
+                    ),
                   ),
                 if (showMeta)
                   Padding(
@@ -2079,7 +2163,7 @@ class _PrivateImageBubble extends StatelessWidget {
     return Tooltip(
       message: context.tr('查看图片'),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         onTap: () => unawaited(_openPrivateImageViewer(context, file)),
         child: _PrivateFileImage(
           file: file,
@@ -2165,7 +2249,7 @@ class _PrivateFileCardState extends ConsumerState<_PrivateFileCard> {
     return Material(
       color: scheme.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(10),
         side: BorderSide(
           color: scheme.outlineVariant.withValues(alpha: 0.7),
           width: hairline,
@@ -2185,7 +2269,7 @@ class _PrivateFileCardState extends ConsumerState<_PrivateFileCard> {
                   height: 40,
                   decoration: BoxDecoration(
                     color: tint.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(6),
                   ),
                   alignment: Alignment.center,
                   child: Icon(_fileKindIcon(file), size: 22, color: tint),

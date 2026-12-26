@@ -280,7 +280,7 @@ private fun StatCard(
     onClick: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(10.dp),
         color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
         else MaterialTheme.colorScheme.surface,
         border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
@@ -348,7 +348,7 @@ private fun MonthlyChart(points: List<AdminMonthly>) {
             Modifier
                 .fillMaxWidth()
                 .height(190.dp)
-                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(10.dp))
                 .padding(8.dp)
         ) {
             CartesianChartHost(

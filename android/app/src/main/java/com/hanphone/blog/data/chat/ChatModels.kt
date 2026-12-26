@@ -3,9 +3,13 @@ package com.hanphone.blog.data.chat
 /** 聊天连接状态 */
 enum class ChatConnectionState { DISCONNECTED, CONNECTING, CONNECTED, ERROR }
 
+/** 本地乐观消息状态 */
+enum class ChatSendState { SENT, SENDING, FAILED }
+
 /**
  * 公共聊天室消息（对应 server 端 PublicMessage：snake_case 字段）。
  * timestamp 为 ISO 字符串，UI 层格式化显示。
+ * tempId 仅用于 AI 流式临时气泡；clientTempId 用于用户乐观消息与其服务端回执匹配。
  */
 data class PublicChatMessage(
     val id: Long = 0,
@@ -15,7 +19,11 @@ data class PublicChatMessage(
     val content: String = "",
     val fromAi: Boolean = false,
     val timestamp: String = "",
-    val tempId: String? = null
+    val tempId: String? = null,
+    val clientTempId: String? = null,
+    val sendState: ChatSendState = ChatSendState.SENT,
+    val kind: String? = null,
+    val meta: CallMessageMeta? = null
 )
 
 /**
@@ -50,7 +58,9 @@ data class PrivateChatMessage(
     val toAi: Boolean = false,
     val fromAi: Boolean = false,
     val kind: String? = null,
-    val meta: CallMessageMeta? = null
+    val meta: CallMessageMeta? = null,
+    val clientTempId: String? = null,
+    val sendState: ChatSendState = ChatSendState.SENT
 ) {
     val isCallRecord: Boolean get() = kind == "call"
     val isFileRecord: Boolean get() = kind == "file"

@@ -45,6 +45,7 @@ import com.hanphone.blog.ui.components.FormField
 import com.hanphone.blog.ui.components.imeLiftAboveKeyboard
 import com.hanphone.blog.ui.components.rememberToast
 import kotlinx.coroutines.launch
+import com.hanphone.blog.ui.theme.AppButtonShape
 
 /**
  * 登录页：用户名 + 密码 → POST /login → 保存 token（内存 + DataStore）。
@@ -153,7 +154,7 @@ fun LoginScreen(
                 onClick = { doLogin() },
                 enabled = !loading,
                 modifier = Modifier.fillMaxWidth().height(40.dp),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
             ) {
                 if (loading) {
                     CircularProgressIndicator(
@@ -184,6 +185,7 @@ fun LoginScreen(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
+                    shape = AppButtonShape,
                     onClick = { startOAuth(OAuthLogin.GITHUB) },
                     enabled = !loading,
                     modifier = Modifier.weight(1f)
@@ -191,6 +193,7 @@ fun LoginScreen(
                     Text("GitHub 登录")
                 }
                 OutlinedButton(
+                    shape = AppButtonShape,
                     onClick = { startOAuth(OAuthLogin.GOOGLE) },
                     enabled = !loading,
                     modifier = Modifier.weight(1f)

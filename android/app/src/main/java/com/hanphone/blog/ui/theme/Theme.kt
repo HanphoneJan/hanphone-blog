@@ -2,7 +2,6 @@ package com.hanphone.blog.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -76,16 +75,16 @@ private val DarkColors = darkColorScheme(
 )
 
 /**
- * 卡片圆角 12dp（与 Flutter 的 cardTheme 同值）：白日是「白画布 + 白卡」，
- * 两者靠 1px #EBEBEB 描边分界（Card 换成 OutlinedCard），圆角再大就成了胶囊。
- * 表单大卡（FormCard）单独用 24dp。其余角色保持 M3 默认，弹窗（extraLarge）不受影响。
+ * 全 App 圆角尺度见 [AppRadius]：卡片 10dp（与 Flutter cardTheme 同值），
+ * 白日是「白画布 + 白卡」，两者靠 1px #EBEBEB 描边分界。
+ * 表单大卡（FormCard）单独用 16dp；弹窗/底部弹层也用 16dp；不再使用 24/28dp 大圆角。
  */
 private val BlogShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(28.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    extraSmall = AppRadius.xs,
+    small = AppRadius.sm,
+    medium = AppRadius.lg,
+    large = AppRadius.lg,
+    extraLarge = AppRadius.xl
 )
 
 @Composable

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,7 @@ import '../../core/auth/auth_controller.dart';
 import '../../core/auth/jwt.dart';
 import '../../core/cache/disk_cache.dart';
 import '../../core/config.dart';
+import '../../core/i18n/l10n.dart';
 import '../../core/utils/json.dart';
 import '../../core/utils/log.dart';
 import '../../data/api/chat_api.dart';
@@ -93,7 +95,12 @@ class ChatSocketService {
   bool _manuallyClosed = false;
   bool _seeded = false;
   int? _myUserId;
+  String _myNickname = '';
+  String? _myAvatar;
   bool _isAdmin = false;
+  final Map<String, Timer> _sendTimers = <String, Timer>{};
+  final math.Random _random = math.Random();
+  int _localIdSeq = 0;
 
   bool get isAdmin => _isAdmin;
 
@@ -102,8 +109,11 @@ class ChatSocketService {
 
   void connect(String token) {
     final session = _ref.read(authControllerProvider);
-    _myUserId = session?.user?.id;
-    _isAdmin = session?.user?.isAdmin ?? false;
+    final user = session?.user;
+    _myUserId = user?.id;
+    _myNickname = user?.displayName ?? '';
+    _myAvatar = user?.avatar;
+    _isAdmin = user?.isAdmin ?? false;
 
     final existing = _socket;
     if (existing != null) {
@@ -175,12 +185,27 @@ class ChatSocketService {
       }
     });
     socket.on('publicHistory', (data) {
-      final items = _sortedPublicHistory(
+      final server = _sortedPublicHistory(
         asList(data, PublicChatMessage.fromJson),
       );
-      publicMessages.value = items;
+      final existing = publicMessages.value;
+      final byId = <int, PublicChatMessage>{
+        for (final item in server) item.id: item,
+      };
+      for (final item in existing) {
+        if (item.id > 0 &&
+            item.sendState == ChatSendState.sent &&
+            !byId.containsKey(item.id)) {
+          byId[item.id] = item;
+        }
+      }
+      final confirmed = _sortedPublicHistory(byId.values.toList());
+      final localOnly = existing
+          .where((item) => item.id <= 0)
+          .toList(growable: false);
+      publicMessages.value = <PublicChatMessage>[...confirmed, ...localOnly];
       _persistPublic(force: true);
-      _schedulePublicUnreadSync(initMarkerIfEmpty: items.isEmpty);
+      _schedulePublicUnreadSync(initMarkerIfEmpty: confirmed.isEmpty);
     });
     socket.on('publicMessageBroadcast', (data) {
       final message = PublicChatMessage.fromJson(asMap(data));
@@ -188,14 +213,32 @@ class ChatSocketService {
           publicMessages.value.any((item) => item.id == message.id)) {
         return;
       }
-      // 终态由广播补全，清掉 AI 临时气泡。
-      final withoutTemp = publicMessages.value
-          .where((item) => item.tempId == null)
+      // 终态由广播补全：只清掉 AI 流式临时气泡，不碰用户待发消息。
+      final kept = publicMessages.value
+          .where((item) => !(item.fromAi && item.tempId != null))
           .toList(growable: true);
-      withoutTemp.add(message);
-      publicMessages.value = withoutTemp;
+      kept.add(message);
+      publicMessages.value = _sortedPublicHistory(kept);
       _persistPublic();
       _schedulePublicUnreadSync();
+    });
+    socket.on('publicMessageAck', (data) {
+      final json = asMap(data);
+      final clientTempId = asString(json['clientTempId']) ?? '';
+      final rawMessage = json['message'];
+      if (clientTempId.isEmpty || rawMessage is! Map) return;
+      final message = PublicChatMessage.fromJson(asMap(rawMessage));
+      _applyPublicAck(clientTempId, message);
+    });
+    socket.on('sendFailed', (data) {
+      final json = asMap(data);
+      final clientTempId = asString(json['clientTempId']) ?? '';
+      if (clientTempId.isEmpty) return;
+      if (asString(json['scope']) == 'public') {
+        _markPublicFailed(clientTempId);
+      } else {
+        _markPrivateFailed(clientTempId);
+      }
     });
     socket.on('publicAiStreamStart', (data) {
       final json = asMap(data);
@@ -265,6 +308,7 @@ class ChatSocketService {
       _schedulePublicUnreadSync();
     });
     socket.on('message', _handlePrivateMessage);
+    socket.on('messageAck', _handlePrivateMessageAck);
     socket.on('conversationRead', _handleConversationRead);
     socket.on('userListUpdated', _handleUserListUpdated);
     socket.on('adminOnlineStatus', (data) {
@@ -316,6 +360,10 @@ class ChatSocketService {
     }
     _socket?.dispose();
     _socket = null;
+    for (final timer in _sendTimers.values) {
+      timer.cancel();
+    }
+    _sendTimers.clear();
     authenticated.value = false;
     state.value = ChatConnectionState.disconnected;
     if (clear) {
@@ -368,24 +416,268 @@ class ChatSocketService {
     });
   }
 
-  // ===== 发送 =====
-  void sendPublic(String content) {
-    final text = content.trim();
-    if (text.isEmpty) return;
-    _socket?.emit('publicMessage', text);
+  // ===== 乐观消息与回执 =====
+  String _newClientTempId() =>
+      'm_${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(1 << 32)}';
+
+  int _nextLocalId() => --_localIdSeq;
+
+  String _nowIso() => DateTime.now().toIso8601String();
+
+  String _filePlaceholder(FileMessageMeta meta) =>
+      meta.image ? '[图片]' : '[文件] ${meta.name.isEmpty ? '文件' : meta.name}';
+
+  void _scheduleSendTimeout(String clientTempId) {
+    _sendTimers.remove(clientTempId)?.cancel();
+    _sendTimers[clientTempId] = Timer(const Duration(seconds: 10), () {
+      _sendTimers.remove(clientTempId);
+      _markPublicFailed(clientTempId);
+      _markPrivateFailed(clientTempId);
+    });
   }
 
-  void sendPrivate(String content) {
-    final text = content.trim();
-    if (text.isEmpty) return;
-    final peer = currentPeer.value;
-    if (peer <= 0) return;
-    // 普通用户与博主（peer=1000）走 userMessage；管理员即使与自己的 peer=1000 也走 adminMessage
-    if (peer == 1000 && !_isAdmin) {
-      _socket?.emit('userMessage', text);
+  void _cancelSendTimeout(String clientTempId) {
+    if (clientTempId.isEmpty) return;
+    _sendTimers.remove(clientTempId)?.cancel();
+  }
+
+  PublicChatMessage _confirmedPublic(
+    PublicChatMessage message,
+    String clientTempId,
+  ) {
+    return PublicChatMessage(
+      id: message.id,
+      userId: message.userId,
+      nickname: message.nickname,
+      avatar: message.avatar,
+      content: message.content,
+      fromAi: message.fromAi,
+      timestamp: message.timestamp,
+      tempId: message.tempId,
+      clientTempId: clientTempId.isEmpty ? message.clientTempId : clientTempId,
+      sendState: ChatSendState.sent,
+    );
+  }
+
+  void _applyPublicAck(String clientTempId, PublicChatMessage message) {
+    _cancelSendTimeout(clientTempId);
+    final confirmed = _confirmedPublic(message, clientTempId);
+    final list = List<PublicChatMessage>.of(publicMessages.value);
+    final existingIdx = confirmed.id > 0
+        ? list.indexWhere((item) => item.id == confirmed.id)
+        : -1;
+    final pendingIdx = list.indexWhere(
+      (item) =>
+          item.clientTempId == clientTempId &&
+          item.sendState != ChatSendState.sent,
+    );
+    if (pendingIdx >= 0 && existingIdx >= 0) {
+      if (pendingIdx == existingIdx) {
+        list[pendingIdx] = confirmed;
+      } else {
+        list.removeAt(pendingIdx);
+        final idx = list.indexWhere((item) => item.id == confirmed.id);
+        if (idx >= 0) list[idx] = confirmed;
+      }
+    } else if (pendingIdx >= 0) {
+      list[pendingIdx] = confirmed;
+    } else if (existingIdx >= 0) {
+      list[existingIdx] = confirmed;
     } else {
-      _socket?.emit('adminMessage', <Object>[peer, text]);
+      list.add(confirmed);
     }
+    publicMessages.value = List<PublicChatMessage>.unmodifiable(list);
+    _persistPublic();
+    _schedulePublicUnreadSync();
+  }
+
+  void _markPublicFailed(String clientTempId) {
+    if (clientTempId.isEmpty) return;
+    final list = publicMessages.value;
+    if (!list.any(
+      (item) =>
+          item.clientTempId == clientTempId &&
+          item.sendState == ChatSendState.sending,
+    )) {
+      return;
+    }
+    publicMessages.value = List<PublicChatMessage>.unmodifiable(
+      list.map(
+        (item) =>
+            item.clientTempId == clientTempId &&
+                item.sendState == ChatSendState.sending
+            ? item.copyWith(sendState: ChatSendState.failed)
+            : item,
+      ),
+    );
+  }
+
+  void _markPrivateFailed(String clientTempId) {
+    if (clientTempId.isEmpty) return;
+    final list = privateMessages.value;
+    if (!list.any(
+      (item) =>
+          item.clientTempId == clientTempId &&
+          item.sendState == ChatSendState.sending,
+    )) {
+      return;
+    }
+    privateMessages.value = List<PrivateChatMessage>.unmodifiable(
+      list.map(
+        (item) =>
+            item.clientTempId == clientTempId &&
+                item.sendState == ChatSendState.sending
+            ? item.copyWith(sendState: ChatSendState.failed)
+            : item,
+      ),
+    );
+  }
+
+  // ===== 发送 =====
+  bool sendPublic(String content) {
+    final text = content.trim();
+    if (text.isEmpty) return false;
+    final socket = _socket;
+    final myId = _myUserId;
+    if (socket == null || myId == null) return false;
+    final clientTempId = _newClientTempId();
+    final pending = PublicChatMessage(
+      id: _nextLocalId(),
+      userId: myId,
+      nickname: _myNickname.isNotEmpty ? _myNickname : L10n.tr('我'),
+      avatar: _myAvatar,
+      content: text,
+      fromAi: false,
+      timestamp: _nowIso(),
+      clientTempId: clientTempId,
+      sendState: ChatSendState.sending,
+    );
+    publicMessages.value = <PublicChatMessage>[
+      ...publicMessages.value,
+      pending,
+    ];
+    _scheduleSendTimeout(clientTempId);
+    try {
+      socket.emit('publicMessage', <Object?>[text, clientTempId]);
+    } catch (_) {
+      _cancelSendTimeout(clientTempId);
+      _markPublicFailed(clientTempId);
+      return false;
+    }
+    return true;
+  }
+
+  bool retryPublic(String clientTempId) {
+    final socket = _socket;
+    if (socket == null || clientTempId.isEmpty) return false;
+    final index = publicMessages.value.indexWhere(
+      (item) =>
+          item.clientTempId == clientTempId &&
+          item.sendState == ChatSendState.failed,
+    );
+    if (index < 0) return false;
+    final target = publicMessages.value[index].copyWith(
+      sendState: ChatSendState.sending,
+    );
+    final list = List<PublicChatMessage>.of(publicMessages.value);
+    list[index] = target;
+    publicMessages.value = List<PublicChatMessage>.unmodifiable(list);
+    _scheduleSendTimeout(clientTempId);
+    try {
+      socket.emit('publicMessage', <Object?>[target.content, clientTempId]);
+    } catch (_) {
+      _cancelSendTimeout(clientTempId);
+      _markPublicFailed(clientTempId);
+      return false;
+    }
+    return true;
+  }
+
+  bool sendPrivate(String content) {
+    final text = content.trim();
+    if (text.isEmpty) return false;
+    final socket = _socket;
+    final myId = _myUserId;
+    final peer = currentPeer.value;
+    if (socket == null || myId == null || peer <= 0) return false;
+    final clientTempId = _newClientTempId();
+    final pending = PrivateChatMessage(
+      id: 0,
+      senderId: myId,
+      receiverId: peer,
+      content: text,
+      timestamp: _nowIso(),
+      isRead: peer == myId,
+      kind: 'text',
+      clientTempId: clientTempId,
+      sendState: ChatSendState.sending,
+    );
+    privateMessages.value = <PrivateChatMessage>[
+      ...privateMessages.value,
+      pending,
+    ];
+    _privateListPeer = peer;
+    _scheduleSendTimeout(clientTempId);
+    try {
+      if (peer == 1000 && !_isAdmin) {
+        socket.emit('userMessage', <Object?>[text, clientTempId]);
+      } else {
+        socket.emit('adminMessage', <Object?>[peer, text, clientTempId]);
+      }
+    } catch (_) {
+      _cancelSendTimeout(clientTempId);
+      _markPrivateFailed(clientTempId);
+      return false;
+    }
+    return true;
+  }
+
+  bool retryPrivate(String clientTempId) {
+    final socket = _socket;
+    if (socket == null || clientTempId.isEmpty) return false;
+    final index = privateMessages.value.indexWhere(
+      (item) =>
+          item.clientTempId == clientTempId &&
+          item.sendState == ChatSendState.failed,
+    );
+    if (index < 0) return false;
+    final target = privateMessages.value[index].copyWith(
+      sendState: ChatSendState.sending,
+    );
+    final list = List<PrivateChatMessage>.of(privateMessages.value);
+    list[index] = target;
+    privateMessages.value = List<PrivateChatMessage>.unmodifiable(list);
+    _scheduleSendTimeout(clientTempId);
+    final fileId = target.fileMeta?.fileId ?? '';
+    try {
+      if (target.receiverId == 1000 && !_isAdmin) {
+        if (fileId.isNotEmpty) {
+          socket.emit('userMessage', <Object?>['', clientTempId, false, fileId]);
+        } else {
+          socket.emit('userMessage', <Object?>[target.content, clientTempId]);
+        }
+      } else {
+        if (fileId.isNotEmpty) {
+          socket.emit('adminMessage', <Object?>[
+            target.receiverId,
+            '',
+            clientTempId,
+            fileId,
+          ]);
+        } else {
+          socket.emit('adminMessage', <Object?>[
+            target.receiverId,
+            target.content,
+            clientTempId,
+          ]);
+        }
+      }
+    } catch (_) {
+      _cancelSendTimeout(clientTempId);
+      _markPrivateFailed(clientTempId);
+      return false;
+    }
+    return true;
   }
 
   /// 等待 socket 认证连接就绪（文件选择器返回等场景可能仍在重连）；超时返回 false。
@@ -416,19 +708,44 @@ class ChatSocketService {
     }
   }
 
-  /// 发送私信附件：先通过 `/chat-api/api/files` 上传拿到 fileId，再走对应事件。
-  /// 普通用户 `userMessage(content, tempId?, toAi, fileId?)`（peer == 1000）；
-  /// 管理员 `adminMessage(userId, content, fileId?)`（peer != 1000）。
-  void sendPrivateFile(String fileId) {
-    final id = fileId.trim();
+  /// 发送私信附件：先通过 `/chat-api/api/files` 上传拿到 fileId/meta，
+  /// 立即插入乐观消息，再走对应事件（普通用户 `userMessage` / 管理员 `adminMessage`）。
+  void sendPrivateFile(FileMessageMeta meta) {
+    final id = meta.fileId.trim();
     if (id.isEmpty) return;
     if (!authenticated.value) return;
     final peer = currentPeer.value;
-    if (peer <= 0) return;
-    if (peer == 1000 && !_isAdmin) {
-      _socket?.emit('userMessage', <Object?>['', null, false, id]);
-    } else {
-      _socket?.emit('adminMessage', <Object?>[peer, '', id]);
+    final myId = _myUserId;
+    final socket = _socket;
+    if (peer <= 0 || myId == null || socket == null) return;
+    final clientTempId = _newClientTempId();
+    final pending = PrivateChatMessage(
+      id: 0,
+      senderId: myId,
+      receiverId: peer,
+      content: _filePlaceholder(meta),
+      timestamp: _nowIso(),
+      isRead: peer == myId,
+      kind: 'file',
+      fileMeta: meta,
+      clientTempId: clientTempId,
+      sendState: ChatSendState.sending,
+    );
+    privateMessages.value = <PrivateChatMessage>[
+      ...privateMessages.value,
+      pending,
+    ];
+    _privateListPeer = peer;
+    _scheduleSendTimeout(clientTempId);
+    try {
+      if (peer == 1000 && !_isAdmin) {
+        socket.emit('userMessage', <Object?>['', clientTempId, false, id]);
+      } else {
+        socket.emit('adminMessage', <Object?>[peer, '', clientTempId, id]);
+      }
+    } catch (_) {
+      _cancelSendTimeout(clientTempId);
+      _markPrivateFailed(clientTempId);
     }
   }
 
@@ -530,7 +847,13 @@ class ChatSocketService {
         byId[message.id] = message;
       }
     }
-    return _sortedPrivateHistory(byId.values.toList(growable: false));
+    final pending = live
+        .where((message) => message.id <= 0)
+        .toList(growable: false);
+    return <PrivateChatMessage>[
+      ..._sortedPrivateHistory(byId.values.toList(growable: false)),
+      ...pending,
+    ];
   }
 
   /// 关闭会话；只有当前会话仍是 [peer] 时才复位（切会话时旧页面 dispose 不会误清）。
@@ -555,6 +878,53 @@ class ChatSocketService {
   }
 
   // ===== 事件处理 =====
+  void _handlePrivateMessageAck(dynamic data) {
+    final json = asMap(data);
+    final clientTempId = asString(json['clientTempId']) ?? '';
+    final rawMessage = json['message'];
+    if (rawMessage is! Map) return;
+    final message = PrivateChatMessage.fromJson(asMap(rawMessage));
+    if (clientTempId.isNotEmpty) _cancelSendTimeout(clientTempId);
+    final confirmed = message.copyWith(
+      clientTempId: clientTempId.isEmpty ? message.clientTempId : clientTempId,
+      sendState: ChatSendState.sent,
+    );
+    final myId = _myUserId;
+    final peer = confirmed.senderId == myId
+        ? confirmed.receiverId
+        : confirmed.senderId;
+    if (peer != currentPeer.value) return;
+    final list = List<PrivateChatMessage>.of(privateMessages.value);
+    final existingIdx = confirmed.id > 0
+        ? list.indexWhere((item) => item.id == confirmed.id)
+        : -1;
+    final pendingIdx = clientTempId.isEmpty
+        ? -1
+        : list.indexWhere(
+            (item) =>
+                item.clientTempId == clientTempId &&
+                item.sendState != ChatSendState.sent,
+          );
+    if (pendingIdx >= 0 && existingIdx >= 0) {
+      if (pendingIdx == existingIdx) {
+        list[pendingIdx] = confirmed;
+      } else {
+        list.removeAt(pendingIdx);
+        final idx = list.indexWhere((item) => item.id == confirmed.id);
+        if (idx >= 0) list[idx] = confirmed;
+      }
+    } else if (pendingIdx >= 0) {
+      list[pendingIdx] = confirmed;
+    } else if (existingIdx >= 0) {
+      list[existingIdx] = confirmed;
+    } else {
+      list.add(confirmed);
+    }
+    privateMessages.value = List<PrivateChatMessage>.unmodifiable(list);
+    _privateListPeer = peer;
+    _persistPrivate();
+  }
+
   void _handlePrivateMessage(dynamic data) {
     final message = PrivateChatMessage.fromJson(asMap(data));
     final myId = _myUserId;
@@ -737,7 +1107,12 @@ class ChatSocketService {
     final userId = _myUserId;
     if (!_publicReadLoaded || userId == null) return;
     final messages = publicMessages.value
-        .where((message) => message.id > 0 && message.tempId == null)
+        .where(
+          (message) =>
+              message.id > 0 &&
+              message.tempId == null &&
+              message.sendState == ChatSendState.sent,
+        )
         .toList(growable: false);
     final maxId = messages.fold<int>(
       0,
@@ -827,7 +1202,12 @@ class ChatSocketService {
     await _cache.write(
       'chat.public.v1',
       publicMessages.value
-          .where((message) => message.tempId == null)
+          .where(
+            (message) =>
+                message.tempId == null &&
+                message.sendState == ChatSendState.sent &&
+                message.id > 0,
+          )
           .map((message) => message.toJson())
           .toList(growable: false),
     );
@@ -852,6 +1232,10 @@ class ChatSocketService {
     await _cache.write(
       _privateKey(peer),
       privateMessages.value
+          .where(
+            (message) =>
+                message.id > 0 && message.sendState == ChatSendState.sent,
+          )
           .map((message) => message.toJson())
           .toList(growable: false),
     );
@@ -917,6 +1301,10 @@ class ChatSocketService {
   }
 
   void dispose() {
+    for (final timer in _sendTimers.values) {
+      timer.cancel();
+    }
+    _sendTimers.clear();
     _heartbeat?.cancel();
     _publicPersistTimer?.cancel();
     _privatePersistTimer?.cancel();

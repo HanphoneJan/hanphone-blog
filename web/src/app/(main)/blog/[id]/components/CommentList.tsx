@@ -28,11 +28,7 @@ function CommentList({
   handleDeleteComment
 }: CommentListProps) {
   if (comments.length === 0) {
-    return (
-      <div className="text-center text-[rgb(var(--text-muted))] blog-text-sm py-3">
-        暂无评论，快来发表第一条评论吧
-      </div>
-    )
+    return null
   }
 
   return (

@@ -82,6 +82,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import com.hanphone.blog.ui.theme.AppButtonShape
 
 internal data class GalleryImage(
     val uri: Uri,
@@ -316,7 +317,7 @@ private fun AttachSourceItem(
     ) {
         Box(
             Modifier.size(60.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(10.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
             contentAlignment = Alignment.Center
         ) {
@@ -441,6 +442,7 @@ internal fun GalleryPickerDialog(
                 }
                 if (!images.isNullOrEmpty()) {
                     Button(
+                        shape = AppButtonShape,
                         onClick = { selected?.let(onConfirm) },
                         enabled = selected != null,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).height(46.dp)
@@ -639,6 +641,7 @@ internal fun LocalFilePickerDialog(
                 }
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                     Button(
+                        shape = AppButtonShape,
                         onClick = { selected?.let(onConfirm) },
                         enabled = selected != null,
                         modifier = Modifier.fillMaxWidth().height(46.dp)

@@ -83,6 +83,7 @@ import com.hanphone.blog.data.cache.ContentStore
 import com.hanphone.blog.data.chat.ChatConnectionState
 import com.hanphone.blog.data.chat.ChatFiles
 import com.hanphone.blog.data.chat.ChatFileException
+import com.hanphone.blog.data.chat.ChatSendState
 import com.hanphone.blog.data.chat.ChatSocket
 import com.hanphone.blog.data.chat.ChatUser
 import com.hanphone.blog.data.chat.PrivateChatMessage
@@ -105,6 +106,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.hanphone.blog.ui.components.rememberToast
+import com.hanphone.blog.ui.theme.AppButtonShape
 
 /**
  * 消息页（Hub）：统一会话列表（公共聊天室排第一项 + 私信）。
@@ -169,7 +171,7 @@ fun ChatScreen(
                     verticalArrangement = Arrangement.Center
                 ) {
                     Text("登录后可查看消息", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button(onClick = onLogin, modifier = Modifier.padding(top = 16.dp)) { Text("去登录") }
+                    Button(shape = AppButtonShape, onClick = onLogin, modifier = Modifier.padding(top = 16.dp)) { Text("去登录") }
                 }
             } else {
                 ConversationList(
@@ -238,6 +240,7 @@ private fun PublicRoomContent(onLogin: () -> Unit, onBack: (() -> Unit)? = null)
     val messages by ChatSocket.messages.collectAsState()
     var input by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
+    var didInitialScroll by remember { mutableStateOf(false) }
 
     // 进入公共聊天室即视为已读；离开后新消息重新计入未读角标
     DisposableEffect(Unit) {
@@ -255,9 +258,10 @@ private fun PublicRoomContent(onLogin: () -> Unit, onBack: (() -> Unit)? = null)
 
     fun send() {
         if (input.isBlank()) return
-        ChatSocket.send(input)
-        input = ""
-        hideKeyboard(context, view)
+        if (ChatSocket.send(input)) {
+            input = ""
+            hideKeyboard(context, view)
+        }
     }
 
     Column(Modifier.fillMaxSize().imeLiftAboveKeyboard()) {
@@ -298,21 +302,19 @@ private fun PublicRoomContent(onLogin: () -> Unit, onBack: (() -> Unit)? = null)
             token == null -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("登录后可进入聊天室", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button(onClick = onLogin, modifier = Modifier.padding(top = 16.dp)) { Text("去登录") }
+                    Button(shape = AppButtonShape, onClick = onLogin, modifier = Modifier.padding(top = 16.dp)) { Text("去登录") }
                 }
             }
 
             else -> {
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     if (messages.isEmpty()) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("还没有消息，来说第一句吧～", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
-                        }
+                        Box(Modifier.fillMaxSize())
                     } else {
                         val items = remember(messages, myUserId) {
                             buildChatItems(messages.map { msg ->
                                 ChatMsgLike(
-                                    key = msg.tempId ?: "id_${msg.id}",
+                                    key = msg.clientTempId ?: msg.tempId ?: "id_${msg.id}",
                                     content = msg.content,
                                     senderId = msg.userId ?: 0,
                                     fromAi = msg.fromAi,
@@ -321,12 +323,22 @@ private fun PublicRoomContent(onLogin: () -> Unit, onBack: (() -> Unit)? = null)
                                     timestamp = msg.timestamp,
                                     mine = msg.userId != null && msg.userId == myUserId,
                                     showRead = false,
-                                    forceGroupStart = msg.tempId != null // 流式 AI 气泡自成一组
+                                    forceGroupStart = msg.tempId != null && msg.fromAi, // 仅流式 AI 气泡自成一组
+                                    clientTempId = msg.clientTempId,
+                                    sendState = msg.sendState
                                 )
                             })
                         }
                         LaunchedEffect(items.size) {
-                            if (items.isNotEmpty()) listState.scrollToItem(items.size - 1)
+                            if (items.isNotEmpty()) {
+                                val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+                                val nearBottom = lastVisible >= items.size - 3
+                                val lastMine = (items.lastOrNull() as? ChatItem.Msg)?.mine == true
+                                if (!didInitialScroll || nearBottom || lastMine) {
+                                    listState.scrollToItem(items.size - 1)
+                                    didInitialScroll = true
+                                }
+                            }
                         }
                         LazyColumn(
                             state = listState,
@@ -346,6 +358,10 @@ private fun PublicRoomContent(onLogin: () -> Unit, onBack: (() -> Unit)? = null)
                                         myAvatar = myAvatar,
                                         groupStart = item.groupStart,
                                         groupEnd = item.groupEnd,
+                                        sendState = item.sendState,
+                                        onRetry = if (item.sendState == ChatSendState.FAILED && item.clientTempId != null) {
+                                            { ChatSocket.retryPublic(item.clientTempId) }
+                                        } else null,
                                         modifier = Modifier.padding(top = 1.dp, bottom = if (item.groupEnd) 12.dp else 3.dp)
                                     )
                                 }
@@ -377,6 +393,7 @@ private fun AdminThreadContent(
     val myAvatar by TokenStore.avatar.collectAsState()
     val state by ChatSocket.state.collectAsState()
     val socketPrivates by ChatSocket.privateMessages.collectAsState()
+    val pendingByConv by ChatSocket.pendingPrivate.collectAsState()
     val lastPrivate by ChatSocket.lastPrivate.collectAsState()
     val cacheRevision by ChatSocket.privateCacheRevision.collectAsState()
     val repo = remember { BlogRepository() }
@@ -409,14 +426,6 @@ private fun AdminThreadContent(
     val toast = rememberToast()
     val scope = rememberCoroutineScope()
     var uploading by remember { mutableStateOf(false) }
-    var refreshJob by remember(convKey) { mutableStateOf<Job?>(null) }
-    fun scheduleRefresh(delayMs: Long = 350) {
-        refreshJob?.cancel()
-        refreshJob = scope.launch {
-            delay(delayMs)
-            refreshTick++
-        }
-    }
 
     // 私信附件：应用内底部面板 → 相册（MediaStore 网格）/ 拍摄（FileProvider）/ 文件（MediaStore 列表）
     // 选中后压缩/复制到缓存 → 校验大小 → Bearer 上传 → 等认证完成再 fileId 发 socket
@@ -453,7 +462,7 @@ private fun AdminThreadContent(
                     return@launch
                 }
                 val meta = ChatFiles.uploadFile(repo, file, media.mimeType, media.name)
-                val fileId = meta.fileId?.takeIf { it.isNotBlank() }
+                meta.fileId?.takeIf { it.isNotBlank() }
                     ?: throw ChatFileException(message = "上传响应缺少文件 ID")
                 // 刚从选择器返回时 socket 可能还在后台重连，等认证完成再发消息
                 if (!ChatSocket.awaitConnected()) {
@@ -461,18 +470,15 @@ private fun AdminThreadContent(
                     return@launch
                 }
                 val sent = if (targetUserId != null) {
-                    ChatSocket.sendAdminFile(targetUserId, fileId)
+                    ChatSocket.sendAdminFile(targetUserId, meta)
                 } else {
-                    ChatSocket.sendPrivateFile(fileId)
+                    ChatSocket.sendPrivateFile(meta)
                 }
                 if (!sent) {
                     toast("连接已断开，文件未发送，请稍后重试")
                     return@launch
                 }
                 hideKeyboard(context, view)
-                // 服务端会广播权威 message；稍等落库后触发一次 REST 刷新兜底（避开 socket 保存竞态）
-                ChatSocket.markPrivateDirty(convKey)
-                scheduleRefresh()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -597,7 +603,8 @@ private fun AdminThreadContent(
     }
     // 实时合并（socket 事件追加 + 已读回执覆盖）。管理员只依赖当前会话最后一条；普通用户用累计私信列表
     val liveMessagesKey: Any? = if (targetUserId != null) lastPrivate else socketPrivates
-    val all = remember(history, liveMessagesKey, myUserId, targetUserId, cacheRevision) {
+    val pending = pendingByConv[convKey].orEmpty()
+    val all = remember(history, liveMessagesKey, pending, myUserId, targetUserId, cacheRevision) {
         val map = LinkedHashMap<Long, PrivateChatMessage>()
         history.forEach { if (it.id > 0) map[it.id] = it }
         // 已读回执（markOwnSentRead 更新缓存后）：只把缓存里的 isRead 覆盖到已有消息上，
@@ -617,7 +624,7 @@ private fun AdminThreadContent(
         } else {
             socketPrivates.forEach { if (it.id != 0L) map[it.id] = it }
         }
-        map.values.toList()
+        map.values.toList() + pending
     }
 
     // 会话变化：滚动到底 + 节流落盘（5s 一次）。items 已含日期/时间分隔，用 items.size 定位底端
@@ -625,7 +632,7 @@ private fun AdminThreadContent(
         buildChatItems(all.map { m ->
             val mine = m.senderId == myUserId
             ChatMsgLike(
-                key = "p_${m.id}_${m.timestamp}",
+                key = m.clientTempId?.let { "p_$it" } ?: "p_${m.id}_${m.timestamp}",
                 content = m.content,
                 senderId = m.senderId,
                 fromAi = m.fromAi,
@@ -636,7 +643,9 @@ private fun AdminThreadContent(
                 showRead = mine && m.isRead && m.id != 0L && (m.kind ?: "text") != "call",
                 kind = m.kind ?: "text",
                 callMedia = m.meta?.media,
-                fileMeta = if ((m.kind ?: "text") == "file") m.meta else null
+                fileMeta = if ((m.kind ?: "text") == "file") m.meta else null,
+                clientTempId = m.clientTempId,
+                sendState = m.sendState
             )
         })
     }
@@ -654,7 +663,7 @@ private fun AdminThreadContent(
             val now = System.currentTimeMillis()
             if (now - lastPrivatePersist >= 5_000) {
                 lastPrivatePersist = now
-                ContentStore.writePrivateChat(convKey, all.filter { it.id > 0 })
+                ContentStore.writePrivateChat(convKey, all.filter { it.id > 0 && it.sendState == ChatSendState.SENT })
             }
         }
     }
@@ -666,13 +675,14 @@ private fun AdminThreadContent(
             toast("连接已断开，消息未发送")
             return
         }
-        if (targetUserId != null) ChatSocket.sendAdminMessage(targetUserId, content)
+        val sent = if (targetUserId != null) ChatSocket.sendAdminMessage(targetUserId, content)
         else ChatSocket.sendPrivate(content)
-        input = ""
-        hideKeyboard(context, view)
-        // 不本地伪造乐观气泡：服务端广播权威 message 后由实时合并写入，避免 id=0 与真消息重复
-        ChatSocket.markPrivateDirty(convKey)
-        scheduleRefresh()
+        if (sent) {
+            input = ""
+            hideKeyboard(context, view)
+        } else {
+            toast("连接已断开，消息未发送")
+        }
     }
 
     val callPeer = CallPeer(
@@ -688,7 +698,7 @@ private fun AdminThreadContent(
             token == null -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("登录后可给博主发私信", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button(onClick = onLogin, modifier = Modifier.padding(top = 16.dp)) { Text("去登录") }
+                    Button(shape = AppButtonShape, onClick = onLogin, modifier = Modifier.padding(top = 16.dp)) { Text("去登录") }
                 }
             }
 
@@ -708,14 +718,16 @@ private fun AdminThreadContent(
                 }
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     if (all.isEmpty()) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    historyError ?: "还没有留言，打个招呼吧～",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = if (historyError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
-                                )
-                                if (historyError != null) {
+                        if (historyError == null) {
+                            Box(Modifier.fillMaxSize())
+                        } else {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        historyError!!,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
                                     TextButton(onClick = { historyError = null; ChatSocket.markPrivateDirty(convKey); refreshTick++ }, modifier = Modifier.padding(top = 6.dp)) { Text("重试") }
                                 }
                             }
@@ -743,6 +755,10 @@ private fun AdminThreadContent(
                                         callRecord = item.callRecord,
                                         callMedia = item.callMedia,
                                         fileMeta = item.fileMeta,
+                                        sendState = item.sendState,
+                                        onRetry = if (item.sendState == ChatSendState.FAILED && item.clientTempId != null) {
+                                            { ChatSocket.retryPrivate(item.clientTempId) }
+                                        } else null,
                                         modifier = Modifier.padding(top = 1.dp, bottom = if (item.groupEnd) 12.dp else 3.dp)
                                     )
                                 }
@@ -1139,7 +1155,7 @@ private fun ChatInput(
         ) {
             Row(
                 Modifier.weight(1f)
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 verticalAlignment = Alignment.CenterVertically
             ) {

@@ -99,7 +99,7 @@ class _ImageInputFieldState extends State<ImageInputField> {
         const SizedBox(height: 6),
         InkWell(
           onTap: widget.enabled && !widget.uploading ? widget.onPick : null,
-          borderRadius: BorderRadius.circular(widget.round ? 48 : 10),
+          borderRadius: BorderRadius.circular(widget.round ? 48 : 8),
           child: Container(
             width: width,
             height: height,

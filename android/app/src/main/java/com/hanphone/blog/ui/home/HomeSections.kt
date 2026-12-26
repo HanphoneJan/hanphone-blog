@@ -75,7 +75,7 @@ enum class HomeEntry(val label: String, val icon: ImageVector) {
 fun HomeEntryGrid(onOpen: (HomeEntry) -> Unit, modifier: Modifier = Modifier) {
     OutlinedCard(border = cardBorder(),
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(10.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
@@ -130,7 +130,7 @@ fun RecentEssaysSection(
             Spacer(Modifier.weight(1f))
             Row(
                 Modifier
-                    .clip(RoundedCornerShape(50))
+                    .clip(RoundedCornerShape(4.dp))
                     .clickable(onClickLabel = "查看全部随笔") { onOpenAll() }
                     .padding(start = 8.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -167,7 +167,7 @@ private fun EssayPreviewCard(essay: Essay, onClick: () -> Unit) {
     OutlinedCard(border = cardBorder(),
         onClick = onClick,
         modifier = Modifier.width(220.dp).height(208.dp),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(10.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {

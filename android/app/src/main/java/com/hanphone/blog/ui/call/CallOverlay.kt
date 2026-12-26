@@ -105,7 +105,7 @@ private fun IncomingView(
 ) {
     Box(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(16.dp),
             color = Color(0xFF171718),
             contentColor = Color.White,
             tonalElevation = 0.dp
@@ -155,7 +155,7 @@ private fun OutgoingView(
 ) {
     Box(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(16.dp),
             color = Color(0xFF171718),
             contentColor = Color.White,
             tonalElevation = 0.dp
@@ -223,7 +223,7 @@ private fun ActiveView(state: com.hanphone.blog.data.call.CallUiState, peer: Cal
                         .statusBarsPadding()
                         .padding(top = 52.dp, end = 14.dp)
                         .size(width = 104.dp, height = 148.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(8.dp))
                         .background(Color.Black)
                 ) {
                     VideoRenderer(local = true, modifier = Modifier.fillMaxSize())

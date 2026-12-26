@@ -177,7 +177,7 @@ Future<void> showAttachmentSourceSheet(
       Widget item(IconData icon, String label, VoidCallback action) {
         return Expanded(
           child: InkWell(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(10),
             onTap: () {
               Navigator.of(sheetContext).pop();
               action();
@@ -192,7 +192,7 @@ Future<void> showAttachmentSourceSheet(
                     height: 60,
                     decoration: BoxDecoration(
                       color: scheme.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     alignment: Alignment.center,
                     child: Icon(icon, size: 28, color: scheme.onSurface),

@@ -1,12 +1,72 @@
 import React, { createContext, useContext, useEffect, useState, useRef, ReactNode } from 'react';
 import { io, Socket } from 'socket.io-client';
-import { User, Message, ChatContextType, ServerToClientEvents, ClientToServerEvents } from '../types';
+import { User, Message, MessageMeta, UploadedFile, ChatContextType, ServerToClientEvents, ClientToServerEvents } from '../types';
 import { authService } from '../utils/authService';
 import { SOCKET_CONFIG } from '../config/api';
 import { clearPreviewCache } from '../lib/attachment';
 
 // 创建聊天上下文
 const ChatContext = createContext<ChatContextType | undefined>(undefined);
+
+const newClientTempId = () =>
+  `c_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+
+const uploadToMessageMeta = (file: UploadedFile): MessageMeta => ({
+  fileId: file.fileId,
+  name: file.name,
+  size: file.size,
+  mime: file.mime,
+  image: file.image,
+  width: file.width,
+  height: file.height,
+});
+const filePlaceholder = (file: UploadedFile) =>
+  file.image ? '[图片]' : `[文件] ${file.name || '文件'}`;
+
+const scheduleSendTimeout = (
+  clientTempId: string,
+  setMessages: React.Dispatch<React.SetStateAction<Message[]>>,
+) => {
+  window.setTimeout(() => {
+    setMessages(prev =>
+      prev.map(msg =>
+        msg.clientTempId === clientTempId && msg.sendState === 'sending'
+          ? { ...msg, sendState: 'failed' }
+          : msg
+      )
+    );
+  }, 10000);
+};
+
+const applyMessageAck = (
+  prev: Message[],
+  clientTempId: string,
+  confirmed: Message,
+): Message[] => {
+  const existingIdx = confirmed.id !== undefined && confirmed.id !== ''
+    ? prev.findIndex(msg => String(msg.id) === String(confirmed.id))
+    : -1;
+  const pendingIdx = clientTempId
+    ? prev.findIndex(
+        msg => msg.clientTempId === clientTempId && msg.sendState !== 'sent'
+      )
+    : -1;
+  if (pendingIdx >= 0 && existingIdx >= 0) {
+    if (pendingIdx === existingIdx) {
+      return prev.map((msg, idx) => (idx === pendingIdx ? confirmed : msg));
+    }
+    return prev
+      .filter((_, idx) => idx !== pendingIdx)
+      .map(msg => (String(msg.id) === String(confirmed.id) ? confirmed : msg));
+  }
+  if (pendingIdx >= 0) {
+    return prev.map((msg, idx) => (idx === pendingIdx ? confirmed : msg));
+  }
+  if (existingIdx >= 0) {
+    return prev.map((msg, idx) => (idx === existingIdx ? confirmed : msg));
+  }
+  return [...prev, confirmed];
+};
 
 // 提供者组件
 export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
@@ -135,24 +195,11 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           }
         }
 
-        // 检查消息是否已存在
+        // 检查消息是否已存在（只按服务端 id 去重，不再按内容猜临时消息）
         setMessages(prevMessages => {
-          const messageExists = prevMessages.some(msg => msg.id === processedMessage.id);
+          const messageExists = prevMessages.some(msg => String(msg.id) === String(processedMessage.id));
           if (messageExists) {
             return prevMessages;
-          }
-
-          // 检查是否是客户端临时消息的确认（同 senderId + 同 content）
-          const tempIndex = prevMessages.findIndex(
-            msg => typeof msg.id === 'string' && msg.id.startsWith('temp-') &&
-                   msg.senderId === processedMessage.senderId &&
-                   msg.content === processedMessage.content
-          );
-          if (tempIndex !== -1) {
-            // 用服务器确认的消息替换临时消息
-            return prevMessages.map((msg, idx) =>
-              idx === tempIndex ? processedMessage : msg
-            );
           }
 
           // 添加新消息
@@ -169,6 +216,30 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           }
           return prevMessages;
         });
+      });
+
+      // 发送者消息确认：只按 clientTempId 替换乐观消息
+      newSocket.on('messageAck', (data) => {
+        if (!data?.clientTempId || !data.message) return;
+        const confirmed: Message = {
+          ...data.message,
+          timestamp: new Date(data.message.timestamp),
+          clientTempId: data.clientTempId,
+          sendState: 'sent',
+        };
+        setMessages(prev => applyMessageAck(prev, data.clientTempId, confirmed));
+      });
+
+      // 发送失败：把对应乐观消息标为失败（不修改正文）
+      newSocket.on('sendFailed', (data) => {
+        if (!data?.clientTempId || data.scope !== 'private') return;
+        setMessages(prev =>
+          prev.map(msg =>
+            msg.clientTempId === data.clientTempId && msg.sendState === 'sending'
+              ? { ...msg, sendState: 'failed' }
+              : msg
+          )
+        );
       });
 
       // 已读回执：对方读了你发出的消息 → 把自己发出的旧消息标记已读
@@ -293,6 +364,8 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         newSocket.off('connect_error');
         newSocket.off('disconnect');
         newSocket.off('message');
+        newSocket.off('messageAck');
+        newSocket.off('sendFailed');
         newSocket.off('conversationRead');
         newSocket.off('aiStreamStart');
         newSocket.off('aiStreamChunk');
@@ -372,7 +445,10 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             timestamp: new Date(msg.timestamp)
           }));
           
-          setMessages(processedMessages);
+          setMessages(prev => [
+            ...processedMessages,
+            ...prev.filter(msg => msg.sendState && msg.sendState !== 'sent'),
+          ]);
         } else {
           console.error('加载历史消息失败:', response?.message);
         }
@@ -461,41 +537,24 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
     
     try {
-      // 创建唯一的临时ID用于乐观更新
-      const tempId = `temp-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-      
-      // 立即在UI上显示消息（乐观更新）
-      const tempMessage: Message = {
+      const tempId = newClientTempId();
+      const pending: Message = {
         id: tempId,
         senderId: user.id,
         receiverId: 1000, // 管理员ID
         content,
         timestamp: new Date(),
         isRead: false,
-        toAi
+        toAi,
+        clientTempId: tempId,
+        sendState: 'sending',
       };
-      
-      setMessages(prev => [...prev, tempMessage]);
+
+      setMessages(prev => [...prev, pending]);
+      scheduleSendTimeout(tempId, setMessages);
 
       // 发送到服务器
       socket.emit('userMessage', content, tempId, toAi);
-
-      // 10秒后检查临时消息是否被确认，如未被确认则标记为发送失败
-      setTimeout(() => {
-        setMessages(prevMessages => {
-          const stillTemp = prevMessages.some(
-            msg => msg.id === tempId
-          );
-          if (stillTemp) {
-            return prevMessages.map(msg =>
-              msg.id === tempId
-                ? { ...msg, content: msg.content + ' [发送失败]' }
-                : msg
-            );
-          }
-          return prevMessages;
-        });
-      }, 10000);
     } catch (error) {
       console.error('发送消息时出错:', error);
       throw error;
@@ -504,26 +563,66 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   // 发送管理员消息（管理员发送给用户）
   const sendAdminMessage = (userId: number, content: string) => {
-    if (socket && content.trim() && user && user.type === '1') {
-      // 发送到服务器
-      socket.emit('adminMessage', userId, content);
-    }
+    if (!socket || !content.trim() || !user || user.type !== '1') return;
+    const tempId = newClientTempId();
+    const pending: Message = {
+      id: tempId,
+      senderId: user.id,
+      receiverId: userId,
+      content,
+      timestamp: new Date(),
+      isRead: userId === user.id,
+      clientTempId: tempId,
+      sendState: 'sending',
+    };
+    setMessages(prev => [...prev, pending]);
+    scheduleSendTimeout(tempId, setMessages);
+    socket.emit('adminMessage', userId, content, tempId);
   };
 
-  // 发送文件消息（普通用户 → 管理员）：先 REST 上传拿到 fileId，再由服务端拼装占位文本和 meta
-  const sendFileMessage = (fileId: string) => {
+  // 发送文件消息（普通用户 → 管理员）：上传完成后先乐观展示，再由 ack 替换
+  const sendFileMessage = (file: UploadedFile) => {
     if (!socket) throw new Error('网络连接已断开');
     if (!user) throw new Error('用户未登录');
     if (user.type !== '0') throw new Error('只有普通用户可以发送消息');
-    if (!fileId) throw new Error('附件无效');
-    socket.emit('userMessage', '', undefined, false, fileId);
+    if (!file?.fileId) throw new Error('附件无效');
+    const tempId = newClientTempId();
+    const pending: Message = {
+      id: tempId,
+      senderId: user.id,
+      receiverId: 1000,
+      content: filePlaceholder(file),
+      timestamp: new Date(),
+      isRead: false,
+      kind: 'file',
+      meta: uploadToMessageMeta(file),
+      clientTempId: tempId,
+      sendState: 'sending',
+    };
+    setMessages(prev => [...prev, pending]);
+    scheduleSendTimeout(tempId, setMessages);
+    socket.emit('userMessage', '', tempId, false, file.fileId);
   };
 
   // 发送文件消息（管理员 → 用户）
-  const sendAdminFileMessage = (userId: number, fileId: string) => {
-    if (socket && fileId && user && user.type === '1') {
-      socket.emit('adminMessage', userId, '', fileId);
-    }
+  const sendAdminFileMessage = (userId: number, file: UploadedFile) => {
+    if (!socket || !user || user.type !== '1' || !file?.fileId) return;
+    const tempId = newClientTempId();
+    const pending: Message = {
+      id: tempId,
+      senderId: user.id,
+      receiverId: userId,
+      content: filePlaceholder(file),
+      timestamp: new Date(),
+      isRead: userId === user.id,
+      kind: 'file',
+      meta: uploadToMessageMeta(file),
+      clientTempId: tempId,
+      sendState: 'sending',
+    };
+    setMessages(prev => [...prev, pending]);
+    scheduleSendTimeout(tempId, setMessages);
+    socket.emit('adminMessage', userId, '', tempId, file.fileId);
   };
 
   // AI代管理员回复
@@ -596,6 +695,13 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         );
         setMessages(prevMessages => {
           const newer = prevMessages.filter(msg => {
+            if (msg.sendState && msg.sendState !== 'sent') {
+              const sender = Number(msg.senderId);
+              const receiver = Number(msg.receiverId);
+              const myId = Number(user.id);
+              const peerId = Number(userId);
+              return (sender === myId && receiver === peerId) || (sender === peerId && receiver === myId);
+            }
             if (typeof msg.id !== 'number' || historyIds.has(msg.id) || msg.id <= maxHistoryId) return false;
             const sender = Number(msg.senderId);
             const receiver = Number(msg.receiverId);

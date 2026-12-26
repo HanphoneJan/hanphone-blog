@@ -96,6 +96,7 @@ import com.hanphone.blog.util.UrlRules
 import com.hanphone.blog.util.emailError
 import com.hanphone.blog.util.isValidEmail
 import com.hanphone.blog.util.passwordError
+import com.hanphone.blog.ui.theme.AppButtonShape
 
 /** 技术文档站（VuePress 独立站点，带 PWA 离线包）。 */
 private const val DOCS_SITE_URL = "https://docs.hanphone.cn/"
@@ -197,7 +198,7 @@ fun ProfileScreen(
                     contentScale = ContentScale.Crop
                 )
                 Text("云林有风", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp))
-                Button(onClick = onLogin, modifier = Modifier.padding(top = 14.dp)) { Text("登录") }
+                Button(shape = AppButtonShape, onClick = onLogin, modifier = Modifier.padding(top = 14.dp)) { Text("登录") }
             }
         }
 

@@ -269,7 +269,7 @@ private fun TrendLegend(trend: LeaderboardTrend) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         trend.series.forEachIndexed { i, series ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.size(8.dp).background(CHART_PALETTE[i % CHART_PALETTE.size], RoundedCornerShape(2.dp)))
+                Box(Modifier.size(8.dp).background(CHART_PALETTE[i % CHART_PALETTE.size], RoundedCornerShape(4.dp)))
                 Text(series.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
         }
@@ -324,7 +324,7 @@ private fun LeaderboardSkeleton() {
         repeat(5) {
             OutlinedCard(border = cardBorder(),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(10.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {

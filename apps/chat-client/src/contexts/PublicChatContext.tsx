@@ -75,17 +75,76 @@ export const PublicChatProvider: React.FC<{ children: ReactNode }> = ({ children
     });
 
     newSocket.on('publicHistory', (msgs: PublicMessage[]) => {
-      setMessages(msgs.map(m => ({
-        ...m,
-        timestamp: new Date(m.timestamp),
-      })));
+      setMessages(prev => {
+        const confirmed = new Map<number, PublicMessage>();
+        for (const m of msgs) {
+          confirmed.set(Number(m.id), { ...m, timestamp: new Date(m.timestamp) });
+        }
+        for (const m of prev) {
+          if (m.id > 0 && (m.sendState === undefined || m.sendState === 'sent') && !confirmed.has(m.id)) {
+            confirmed.set(m.id, m);
+          }
+        }
+        const localOnly = prev.filter(m => m.id <= 0);
+        return [
+          ...Array.from(confirmed.values()).sort((a, b) => Number(a.id) - Number(b.id)),
+          ...localOnly,
+        ];
+      });
     });
+
+    const markPublicFailed = (clientTempId: string) => {
+      setMessages(prev =>
+        prev.map(m =>
+          m.clientTempId === clientTempId && m.sendState === 'sending'
+            ? { ...m, sendState: 'failed' }
+            : m
+        )
+      );
+    };
 
     newSocket.on('publicMessageBroadcast', (msg: PublicMessage) => {
       setMessages(prev => {
-        if (prev.some(m => m.id === msg.id)) return prev;
+        if (prev.some(m => Number(m.id) === Number(msg.id))) return prev;
         return [...prev, { ...msg, timestamp: new Date(msg.timestamp) }];
       });
+    });
+
+    newSocket.on('publicMessageAck', (data: { clientTempId: string; message: PublicMessage }) => {
+      if (!data?.clientTempId || !data.message) return;
+      const confirmed: PublicMessage = {
+        ...data.message,
+        timestamp: new Date(data.message.timestamp),
+        clientTempId: data.clientTempId,
+        sendState: 'sent',
+      };
+      setMessages(prev => {
+        const existingIdx = prev.findIndex(m => Number(m.id) === Number(confirmed.id) && Number(confirmed.id) > 0);
+        const pendingIdx = prev.findIndex(
+          m => m.clientTempId === data.clientTempId && m.sendState !== 'sent'
+        );
+        if (pendingIdx >= 0 && existingIdx >= 0) {
+          if (pendingIdx === existingIdx) {
+            return prev.map((m, i) => (i === pendingIdx ? confirmed : m));
+          }
+          return prev
+            .filter((_, i) => i !== pendingIdx)
+            .map(m => (Number(m.id) === Number(confirmed.id) ? confirmed : m));
+        }
+        if (pendingIdx >= 0) {
+          return prev.map((m, i) => (i === pendingIdx ? confirmed : m));
+        }
+        if (existingIdx >= 0) {
+          return prev.map((m, i) => (i === existingIdx ? confirmed : m));
+        }
+        return [...prev, confirmed];
+      });
+    });
+
+    newSocket.on('sendFailed', (data: { clientTempId?: string; scope?: string }) => {
+      if (data?.scope === 'public' && data.clientTempId) {
+        markPublicFailed(data.clientTempId);
+      }
     });
 
     newSocket.on('publicOnlineCount', (data: { count: number }) => {
@@ -106,6 +165,8 @@ export const PublicChatProvider: React.FC<{ children: ReactNode }> = ({ children
       newSocket.off('disconnect');
       newSocket.off('publicHistory');
       newSocket.off('publicMessageBroadcast');
+      newSocket.off('publicMessageAck');
+      newSocket.off('sendFailed');
       newSocket.off('publicOnlineCount');
       newSocket.off('messageDeleted');
       newSocket.off('notification');
@@ -119,18 +180,44 @@ export const PublicChatProvider: React.FC<{ children: ReactNode }> = ({ children
       console.warn('[PublicChat] Cannot send message: socket not connected');
       return;
     }
-    if (!userRef.current) {
+    const user = userRef.current;
+    if (!user) {
       console.warn('[PublicChat] Cannot send message: user not logged in');
       return;
     }
-    console.log('[PublicChat] Sending publicMessage:', content);
-    socket.emit('publicMessage', content);
+    const text = content.trim();
+    if (!text) return;
+    const clientTempId = `c_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    const pending: PublicMessage = {
+      id: -Date.now(),
+      user_id: Number(user.id),
+      nickname: user.nickname || user.username || '我',
+      avatar: user.avatar || null,
+      content: text,
+      from_ai: false,
+      timestamp: new Date(),
+      kind: 'text',
+      clientTempId,
+      sendState: 'sending',
+    };
+    setMessages(prev => [...prev, pending]);
+    window.setTimeout(() => {
+      setMessages(prev =>
+        prev.map(m =>
+          m.clientTempId === clientTempId && m.sendState === 'sending'
+            ? { ...m, sendState: 'failed' }
+            : m
+        )
+      );
+    }, 10000);
+    socket.emit('publicMessage', text, clientTempId);
   };
 
   // 公共聊天室文件消息（服务端已支持；当前 Web 客户端暂未开放入口）
   const sendPublicFileMessage = (fileId: string) => {
     if (!socket || !fileId || !userRef.current) return;
-    socket.emit('publicMessage', '', undefined, fileId);
+    const clientTempId = `c_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    socket.emit('publicMessage', '', clientTempId, fileId);
   };
 
   // ===== Load public history via HTTP =====

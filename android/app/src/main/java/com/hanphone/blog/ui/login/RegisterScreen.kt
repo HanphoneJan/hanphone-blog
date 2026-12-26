@@ -180,7 +180,7 @@ fun RegisterScreen(onBack: () -> Unit, onSuccess: () -> Unit) {
                 onClick = { doRegister() },
                 enabled = !sending,
                 modifier = Modifier.fillMaxWidth().height(40.dp),
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(8.dp)
             ) {
                 Text(if (sending) "注册中…" else "注册并登录")
             }

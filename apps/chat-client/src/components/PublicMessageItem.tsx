@@ -62,6 +62,12 @@ const PublicMessageItem: React.FC<PublicMessageItemProps> = ({
           {showTime && (
             <div className="mt-1 px-1">
               <span className="text-3xs text-text-dim">{formatTime(new Date(message.timestamp))}</span>
+              {message.sendState === 'sending' && (
+                <span className="ml-1.5 text-3xs text-text-dim">发送中…</span>
+              )}
+              {message.sendState === 'failed' && (
+                <span className="ml-1.5 text-3xs text-red-500">发送失败</span>
+              )}
             </div>
           )}
         </div>

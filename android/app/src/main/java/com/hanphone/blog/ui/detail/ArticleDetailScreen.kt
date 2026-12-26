@@ -252,16 +252,7 @@ fun ArticleDetailScreen(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                         )
                     }
-                    if (comments.isEmpty()) {
-                        item {
-                            Text(
-                                "还没有评论，来做第一个吧～",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                            )
-                        }
-                    } else {
+                    if (comments.isNotEmpty()) {
                         items(comments, key = { it.id }) { comment ->
                             CommentRow(
                                 comment = comment,
@@ -467,7 +458,7 @@ private fun DetailHeader(blog: Blog) {
         ) {
             blog.type?.let { type ->
                 Surface(
-                    shape = RoundedCornerShape(50),
+                    shape = RoundedCornerShape(4.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 ) {

@@ -460,25 +460,11 @@ class _ArticleScreenState extends ConsumerState<ArticleScreen> {
                     style: theme.textTheme.titleMedium,
                   ),
                 ),
-                if (comments.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    child: Text(
-                      context.tr('还没有评论，来做第一个吧～'),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  )
-                else
-                  for (final comment in comments)
-                    _CommentTile(
-                      comment: comment,
-                      onReply: () => setState(() => _replyTo = comment),
-                    ),
+                for (final comment in comments)
+                  _CommentTile(
+                    comment: comment,
+                    onReply: () => setState(() => _replyTo = comment),
+                  ),
                 if (data.related.isNotEmpty) ...<Widget>[
                   Padding(
                     padding: const EdgeInsets.symmetric(
@@ -636,7 +622,7 @@ class _ArticleMetaRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
               color: scheme.primaryContainer,
-              borderRadius: BorderRadius.circular(50),
+              borderRadius: BorderRadius.circular(4),
             ),
             child: Text(
               blog.type!.name,

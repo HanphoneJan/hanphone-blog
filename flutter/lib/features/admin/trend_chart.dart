@@ -19,7 +19,7 @@ class AdminTrendChart extends StatelessWidget {
       height: height,
       decoration: BoxDecoration(
         color: scheme.surface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
       ),
       padding: const EdgeInsets.fromLTRB(10, 12, 12, 8),
       child: CustomPaint(

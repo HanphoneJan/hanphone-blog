@@ -143,7 +143,7 @@ class _Entry extends StatelessWidget {
             height: 34,
             decoration: BoxDecoration(
               color: scheme.primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(9),
+              borderRadius: BorderRadius.circular(8),
             ),
             alignment: Alignment.center,
             child: Icon(icon, size: 19, color: scheme.primary),

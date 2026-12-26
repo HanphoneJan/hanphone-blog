@@ -169,7 +169,7 @@ private fun LargeProjectCard(project: Project, onClick: () -> Unit) {
     OutlinedCard(border = cardBorder(),
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(10.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
@@ -216,7 +216,7 @@ private fun SmallProjectCard(project: Project, modifier: Modifier = Modifier, on
     OutlinedCard(border = cardBorder(),
         onClick = onClick,
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(10.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
@@ -262,7 +262,7 @@ private fun SmallProjectCard(project: Project, modifier: Modifier = Modifier, on
 private fun RecommendBadge(modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(50),
+        shape = RoundedCornerShape(4.dp),
         color = MaterialTheme.colorScheme.primary,
         contentColor = Color.White
     ) {
@@ -310,12 +310,12 @@ private fun ProjectGridSkeleton(modifier: Modifier = Modifier) {
         repeat(2) {
             OutlinedCard(border = cardBorder(),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(10.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Row {
-                    SkeletonBox(Modifier.width(128.dp).height(132.dp), RoundedCornerShape(0.dp))
+                    SkeletonBox(Modifier.width(128.dp).height(132.dp), RoundedCornerShape(4.dp))
                     Column(Modifier.weight(1f).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SkeletonBox(Modifier.fillMaxWidth(0.8f).height(16.dp), RoundedCornerShape(4.dp))
                         SkeletonBox(Modifier.fillMaxWidth(0.95f).height(11.dp), RoundedCornerShape(4.dp))
@@ -332,7 +332,7 @@ private fun ProjectGridSkeleton(modifier: Modifier = Modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             repeat(2) {
                 Column(Modifier.weight(1f)) {
-                    SkeletonBox(Modifier.fillMaxWidth().height(108.dp), RoundedCornerShape(12.dp))
+                    SkeletonBox(Modifier.fillMaxWidth().height(108.dp), RoundedCornerShape(10.dp))
                     SkeletonBox(Modifier.fillMaxWidth(0.8f).height(14.dp).padding(top = 8.dp), RoundedCornerShape(4.dp))
                     SkeletonBox(Modifier.fillMaxWidth(0.9f).height(10.dp).padding(top = 8.dp), RoundedCornerShape(4.dp))
                 }

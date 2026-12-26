@@ -22,6 +22,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
@@ -75,6 +79,11 @@ object ChatSocket {
     /** 最新一条私信（管理员会话联动用） */
     private val _lastPrivate = MutableStateFlow<PrivateChatMessage?>(null)
     val lastPrivate: StateFlow<PrivateChatMessage?> = _lastPrivate
+
+    /** 私信本地乐观消息（按会话 key 分组：admin / u{userId}），不进磁盘缓存、不计未读 */
+    private val _pendingPrivate = MutableStateFlow<Map<String, List<PrivateChatMessage>>>(emptyMap())
+    val pendingPrivate: StateFlow<Map<String, List<PrivateChatMessage>>> = _pendingPrivate
+    private val pendingTimeouts = ConcurrentHashMap<String, Job>()
 
     /** 在线用户列表（管理员收件箱用，userListUpdated 事件） */
     private val _userList = MutableStateFlow<List<ChatUser>>(emptyList())
@@ -197,7 +206,7 @@ object ChatSocket {
     /** 冷启动恢复：socket 尚未产出数据时，先用本地缓存秒显（已有更新则不覆盖） */
     fun restoreMessages(list: List<PublicChatMessage>) {
         if (!list.isNullOrEmpty() && _messages.value.isEmpty()) {
-            _messages.value = list
+            _messages.value = list.map { it.copy(sendState = ChatSendState.SENT) }
             schedulePublicUnreadSync()
         }
     }
@@ -213,7 +222,9 @@ object ChatSocket {
         publicRoomViewing && appInForeground && chatUiVisible
 
     private fun maxPublicMessageId(): Long =
-        _messages.value.maxOfOrNull { if (it.id > 0 && it.tempId == null) it.id else 0L } ?: 0L
+        _messages.value.maxOfOrNull {
+            if (it.id > 0 && it.tempId == null && it.sendState == ChatSendState.SENT) it.id else 0L
+        } ?: 0L
 
     private fun schedulePublicUnreadSync(initMarkerIfEmpty: Boolean = false) {
         val userId = TokenStore.userId.value ?: return
@@ -231,7 +242,9 @@ object ChatSocket {
     }
 
     private suspend fun syncPublicUnreadLocked(userId: Long, initMarkerIfEmpty: Boolean) {
-        val messages = _messages.value.filter { it.id > 0 && it.tempId == null }
+        val messages = _messages.value.filter {
+            it.id > 0 && it.tempId == null && it.sendState == ChatSendState.SENT
+        }
         val maxId = messages.maxOfOrNull { it.id } ?: 0L
         val active = isPublicRoomActive()
         if (active) {
@@ -266,7 +279,9 @@ object ChatSocket {
         if (!force && now - lastPublicPersistAt < 5_000) return
         lastPublicPersistAt = now
         heartbeatScope.launch {
-            ContentStore.writePublicChat(_messages.value.filter { it.tempId == null })
+            ContentStore.writePublicChat(_messages.value.filter {
+                it.tempId == null && it.sendState == ChatSendState.SENT && it.id > 0
+            })
         }
     }
 
@@ -358,7 +373,18 @@ object ChatSocket {
         }
         s.on("publicHistory") { args ->
             val arr = args.firstOrNull() as? JSONArray ?: return@on
-            _messages.value = (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.let(::parse) }
+            val server = (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.let(::parse) }
+            val existing = _messages.value
+            val merged = LinkedHashMap<Long, PublicChatMessage>()
+            server.forEach { merged[it.id] = it }
+            // 保留请求期间实时到达的新消息（服务端历史可能尚未包含）与本地 pending / AI 临时气泡
+            existing.forEach { item ->
+                if (item.id > 0 && item.sendState == ChatSendState.SENT) {
+                    if (!merged.containsKey(item.id)) merged[item.id] = item
+                }
+            }
+            val localOnly = existing.filter { it.id <= 0 }
+            _messages.value = merged.values.sortedBy { it.id } + localOnly
             persistPublic()
             schedulePublicUnreadSync(initMarkerIfEmpty = _messages.value.isEmpty())
         }
@@ -370,6 +396,20 @@ object ChatSocket {
                 persistPublic()
                 schedulePublicUnreadSync()
             }
+        }
+        s.on("publicMessageAck") { args ->
+            val obj = args.firstOrNull() as? JSONObject ?: return@on
+            val clientTempId = obj.optString("clientTempId")
+            val msgObj = obj.optJSONObject("message") ?: return@on
+            val msg = parse(msgObj)
+            applyPublicAck(clientTempId, msg)
+        }
+        s.on("sendFailed") { args ->
+            val obj = args.firstOrNull() as? JSONObject ?: return@on
+            val clientTempId = obj.optString("clientTempId")
+            if (clientTempId.isBlank()) return@on
+            if (obj.optString("scope") == "public") markPublicFailed(clientTempId)
+            else markPrivateFailed(clientTempId)
         }
         s.on("publicOnlineCount") { args ->
             (args.firstOrNull() as? JSONObject)?.optInt("count")?.let { _onlineCount.value = it }
@@ -425,22 +465,11 @@ object ChatSocket {
             val obj = args.firstOrNull() as? JSONObject ?: return@on
             val m = parsePrivate(obj)
             val myId = TokenStore.userId.value
-            // 管理员只维护当前会话的最后一条（避免其他会话消息触发会话页重算）；
-            // 普通用户把私信累积在 _privateMessages 供与博主会话使用。
-            if (m.id != 0L) {
-                val active = activeConversationUserId
-                val belongsActive = active != null && myId != null &&
-                    ((m.senderId == myId && m.receiverId == active) ||
-                        (m.senderId == active && m.receiverId == myId))
-                if (belongsActive) _lastPrivate.value = m
-                if (TokenStore.userType.value != "1" && _privateMessages.value.none { it.id == m.id }) {
-                    _privateMessages.value = _privateMessages.value + m
-                }
-            }
+            val peerId = if (m.senderId == myId) m.receiverId else m.senderId
+            if (m.id > 0) applyLivePrivate(m, peerId)
             // 已读回执/未读数：非自己发出的消息
             val isMine = m.senderId != 0L && m.senderId == myId
             if (!isMine && m.id != 0L) {
-                val peerId = m.senderId
                 if (activeConversationUserId == peerId) {
                     // 正在查看该会话 → 立即标记已读（对方收到回执），不累计未读
                     runCatching { s.emit("markConversationRead", peerId) }
@@ -454,6 +483,20 @@ object ChatSocket {
             if ((!chatUiVisible || !appInForeground) && !isMine && !m.fromAi && m.content.isNotBlank()) {
                 ChatNotifier.notifyPrivate("收到新私信", m.content)
             }
+        }
+        s.on("messageAck") { args ->
+            val obj = args.firstOrNull() as? JSONObject ?: return@on
+            val clientTempId = obj.optString("clientTempId")
+            val msgObj = obj.optJSONObject("message") ?: return@on
+            val m = parsePrivate(msgObj)
+            val myId = TokenStore.userId.value
+            val peerId = if (m.senderId == myId) m.receiverId else m.senderId
+            val convKey = privateConvKey(peerId)
+            clearPendingPrivate(convKey, clientTempId)
+            val confirmed = if (clientTempId.isNotBlank()) {
+                m.copy(clientTempId = clientTempId, sendState = ChatSendState.SENT)
+            } else m
+            if (confirmed.id > 0) applyLivePrivate(confirmed, peerId)
         }
         // 已读回执：对方读了你发出的消息 → 把自己发出的旧消息标记已读
         s.on("conversationRead") { args ->
@@ -501,6 +544,9 @@ object ChatSocket {
         _messages.value = emptyList()
         _privateMessages.value = emptyList()
         _lastPrivate.value = null
+        _pendingPrivate.value = emptyMap()
+        pendingTimeouts.values.forEach { it.cancel() }
+        pendingTimeouts.clear()
         _userList.value = emptyList()
         _adminUsers.value = emptyList()
         _adminUnread.value = emptyMap()
@@ -520,33 +566,206 @@ object ChatSocket {
         activeConversationUserId = null
     }
 
-    fun send(content: String) {
-        val s = socket ?: return
-        if (_state.value != ChatConnectionState.CONNECTED) return
-        s.emit("publicMessage", content.trim())
+    // ===== 乐观消息与回执 =====
+    private fun newClientTempId(): String = "m_${System.currentTimeMillis()}_${UUID.randomUUID()}"
+    private fun nowIso(): String = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(Date())
+    private fun filePlaceholder(meta: CallMessageMeta): String =
+        if (meta.image) "[图片]" else "[文件] ${meta.name?.takeIf { it.isNotBlank() } ?: "文件"}"
+
+    private fun privateConvKey(peerId: Long): String {
+        val myId = TokenStore.userId.value
+        return if (myId != 1000L && peerId == 1000L) "admin" else "u$peerId"
     }
 
-    /** 发送私信给管理员 */
-    fun sendPrivate(content: String) {
-        val s = socket ?: return
-        if (_state.value != ChatConnectionState.CONNECTED) return
-        s.emit("userMessage", content.trim())
+    private fun addPendingPrivate(convKey: String, message: PrivateChatMessage) {
+        val current = _pendingPrivate.value[convKey].orEmpty()
+        _pendingPrivate.value = _pendingPrivate.value + (convKey to (current + message))
+    }
+
+    private fun updatePendingPrivate(convKey: String, clientTempId: String, transform: (PrivateChatMessage) -> PrivateChatMessage): Boolean {
+        val current = _pendingPrivate.value[convKey] ?: return false
+        var changed = false
+        val updated = current.map {
+            if (it.clientTempId == clientTempId) {
+                changed = true
+                transform(it)
+            } else it
+        }
+        if (changed) _pendingPrivate.value = _pendingPrivate.value + (convKey to updated)
+        return changed
+    }
+
+    private fun clearPendingPrivate(convKey: String, clientTempId: String) {
+        if (clientTempId.isNotBlank()) pendingTimeouts.remove(clientTempId)?.cancel()
+        val current = _pendingPrivate.value[convKey] ?: return
+        val updated = current.filterNot { it.clientTempId == clientTempId }
+        _pendingPrivate.value = if (updated.isEmpty()) _pendingPrivate.value - convKey else _pendingPrivate.value + (convKey to updated)
+    }
+
+    private fun markPrivateFailed(clientTempId: String) {
+        if (clientTempId.isBlank()) return
+        val entry = _pendingPrivate.value.entries.firstOrNull { e -> e.value.any { it.clientTempId == clientTempId } } ?: return
+        updatePendingPrivate(entry.key, clientTempId) {
+            if (it.sendState == ChatSendState.SENDING) it.copy(sendState = ChatSendState.FAILED) else it
+        }
+    }
+
+    private fun scheduleSendTimeout(clientTempId: String) {
+        pendingTimeouts.remove(clientTempId)?.cancel()
+        pendingTimeouts[clientTempId] = heartbeatScope.launch {
+            delay(10_000)
+            pendingTimeouts.remove(clientTempId)
+            markPublicFailed(clientTempId)
+            markPrivateFailed(clientTempId)
+        }
+    }
+
+    private fun markPublicFailed(clientTempId: String) {
+        if (clientTempId.isBlank()) return
+        _messages.value = _messages.value.map {
+            if (it.clientTempId == clientTempId && it.sendState == ChatSendState.SENDING) {
+                it.copy(sendState = ChatSendState.FAILED)
+            } else it
+        }
+    }
+
+    private fun applyPublicAck(clientTempId: String, message: PublicChatMessage) {
+        if (clientTempId.isNotBlank()) pendingTimeouts.remove(clientTempId)?.cancel()
+        val confirmed = message.copy(
+            clientTempId = clientTempId.ifBlank { message.clientTempId },
+            sendState = ChatSendState.SENT
+        )
+        val list = _messages.value
+        val existingIdx = if (confirmed.id > 0) list.indexOfFirst { it.id == confirmed.id } else -1
+        val pendingIdx = if (clientTempId.isNotBlank()) list.indexOfFirst {
+            it.clientTempId == clientTempId && it.sendState != ChatSendState.SENT
+        } else -1
+        _messages.value = when {
+            pendingIdx >= 0 && existingIdx >= 0 -> list.mapIndexedNotNull { index, item ->
+                when {
+                    index == pendingIdx -> null
+                    index == existingIdx -> confirmed
+                    else -> item
+                }
+            }
+            pendingIdx >= 0 -> list.mapIndexed { index, item -> if (index == pendingIdx) confirmed else item }
+            existingIdx >= 0 -> list
+            else -> list + confirmed
+        }
+        persistPublic()
+        schedulePublicUnreadSync()
+    }
+
+    private fun applyLivePrivate(message: PrivateChatMessage, peerId: Long) {
+        val active = activeConversationUserId
+        if (active != null && active == peerId) _lastPrivate.value = message
+        if (TokenStore.userType.value != "1" && _privateMessages.value.none { it.id == message.id }) {
+            _privateMessages.value = _privateMessages.value + message
+        }
+        val convKey = privateConvKey(peerId)
+        val cached = privateHistoryCache[convKey]
+        if (cached != null && cached.none { it.id == message.id }) {
+            privateHistoryCache[convKey] = cached + message
+            _privateCacheRevision.value++
+        }
+    }
+
+    fun send(content: String): Boolean {
+        val s = socket ?: return false
+        if (_state.value != ChatConnectionState.CONNECTED) return false
+        val myId = TokenStore.userId.value ?: return false
+        val text = content.trim()
+        if (text.isEmpty()) return false
+        val clientTempId = newClientTempId()
+        val pending = PublicChatMessage(
+            id = -clientTempId.hashCode().toLong(),
+            userId = myId,
+            nickname = TokenStore.nickname.value?.takeIf { it.isNotBlank() } ?: "我",
+            avatar = TokenStore.avatar.value,
+            content = text,
+            fromAi = false,
+            timestamp = nowIso(),
+            clientTempId = clientTempId,
+            sendState = ChatSendState.SENDING
+        )
+        _messages.value = _messages.value + pending
+        scheduleSendTimeout(clientTempId)
+        s.emit("publicMessage", text, clientTempId)
+        return true
+    }
+
+    fun retryPublic(clientTempId: String): Boolean {
+        val s = socket ?: return false
+        if (_state.value != ChatConnectionState.CONNECTED) return false
+        val target = _messages.value.firstOrNull {
+            it.clientTempId == clientTempId && it.sendState == ChatSendState.FAILED
+        } ?: return false
+        _messages.value = _messages.value.map {
+            if (it.clientTempId == clientTempId) it.copy(sendState = ChatSendState.SENDING) else it
+        }
+        scheduleSendTimeout(clientTempId)
+        val fileId = target.meta?.fileId
+        if (!fileId.isNullOrBlank()) s.emit("publicMessage", "", clientTempId, fileId)
+        else s.emit("publicMessage", target.content, clientTempId)
+        return true
+    }
+
+    /** 发送私信给管理员；返回是否已入队（乐观消息已显示） */
+    fun sendPrivate(content: String): Boolean {
+        val s = socket ?: return false
+        if (_state.value != ChatConnectionState.CONNECTED) return false
+        val myId = TokenStore.userId.value ?: return false
+        val text = content.trim()
+        if (text.isEmpty()) return false
+        val peer = 1000L
+        val clientTempId = newClientTempId()
+        val pending = PrivateChatMessage(
+            id = 0,
+            senderId = myId,
+            receiverId = peer,
+            content = text,
+            timestamp = nowIso(),
+            kind = "text",
+            clientTempId = clientTempId,
+            sendState = ChatSendState.SENDING
+        )
+        addPendingPrivate(privateConvKey(peer), pending)
+        scheduleSendTimeout(clientTempId)
+        s.emit("userMessage", text, clientTempId)
+        return true
     }
 
     /**
-     * 普通用户发送文件私信：附件先经 REST 上传拿到 fileId，
-     * 再按协议发 `userMessage(content="", tempId=null, toAi=false, fileId)`。
-     * 消息正文/meta 由服务端生成并广播 `message`，客户端不伪造本地消息。
-     * @return 是否已投递到已连接的 socket
+     * 普通用户发送文件私信：附件先经 REST 上传拿到 fileId/meta，
+     * 再发 `userMessage(content="", clientTempId, toAi=false, fileId)`。
      */
-    fun sendPrivateFile(fileId: String): Boolean {
-        if (fileId.isBlank()) return false
+    fun sendPrivateFile(meta: CallMessageMeta): Boolean {
+        val fileId = meta.fileId?.takeIf { it.isNotBlank() } ?: return false
         val s = socket ?: return false
         if (_state.value != ChatConnectionState.CONNECTED || !_authenticated.value) return false
+        val myId = TokenStore.userId.value ?: return false
+        val peer = 1000L
+        val clientTempId = newClientTempId()
+        val pending = PrivateChatMessage(
+            id = 0,
+            senderId = myId,
+            receiverId = peer,
+            content = filePlaceholder(meta),
+            timestamp = nowIso(),
+            kind = "file",
+            meta = meta,
+            clientTempId = clientTempId,
+            sendState = ChatSendState.SENDING
+        )
         return runCatching {
-            s.emit("userMessage", "", JSONObject.NULL, false, fileId)
+            addPendingPrivate(privateConvKey(peer), pending)
+            scheduleSendTimeout(clientTempId)
+            s.emit("userMessage", "", clientTempId, false, fileId)
             true
-        }.getOrDefault(false)
+        }.getOrElse {
+            clearPendingPrivate(privateConvKey(peer), clientTempId)
+            false
+        }
     }
 
     fun isConnected(): Boolean = _state.value == ChatConnectionState.CONNECTED
@@ -570,25 +789,88 @@ object ChatSocket {
         runCatching { s.emit(event, payload) }
     }
 
-    /** 管理员：回复指定用户 */
-    fun sendAdminMessage(userId: Long, content: String) {
-        val s = socket ?: return
-        if (_state.value != ChatConnectionState.CONNECTED) return
-        s.emit("adminMessage", userId, content.trim())
+    /** 管理员发送文本私信（乐观消息立即显示） */
+    fun sendAdminMessage(userId: Long, content: String): Boolean {
+        if (userId <= 0) return false
+        val s = socket ?: return false
+        if (_state.value != ChatConnectionState.CONNECTED) return false
+        val myId = TokenStore.userId.value ?: return false
+        val text = content.trim()
+        if (text.isEmpty()) return false
+        val clientTempId = newClientTempId()
+        val pending = PrivateChatMessage(
+            id = 0,
+            senderId = myId,
+            receiverId = userId,
+            content = text,
+            timestamp = nowIso(),
+            isRead = userId == myId,
+            kind = "text",
+            clientTempId = clientTempId,
+            sendState = ChatSendState.SENDING
+        )
+        addPendingPrivate(privateConvKey(userId), pending)
+        scheduleSendTimeout(clientTempId)
+        s.emit("adminMessage", userId, text, clientTempId)
+        return true
     }
 
-    /**
-     * 管理员发送文件私信：`adminMessage(userId, "", fileId)`。
-     * 同样由服务端生成占位 content/meta 并广播回显。
-     */
-    fun sendAdminFile(userId: Long, fileId: String): Boolean {
-        if (userId <= 0 || fileId.isBlank()) return false
+    /** 管理员发送文件私信：`adminMessage(userId, "", clientTempId, fileId)`。 */
+    fun sendAdminFile(userId: Long, meta: CallMessageMeta): Boolean {
+        val fileId = meta.fileId?.takeIf { it.isNotBlank() } ?: return false
+        if (userId <= 0) return false
         val s = socket ?: return false
         if (_state.value != ChatConnectionState.CONNECTED || !_authenticated.value) return false
+        val myId = TokenStore.userId.value ?: return false
+        val clientTempId = newClientTempId()
+        val pending = PrivateChatMessage(
+            id = 0,
+            senderId = myId,
+            receiverId = userId,
+            content = filePlaceholder(meta),
+            timestamp = nowIso(),
+            isRead = userId == myId,
+            kind = "file",
+            meta = meta,
+            clientTempId = clientTempId,
+            sendState = ChatSendState.SENDING
+        )
+        val convKey = privateConvKey(userId)
         return runCatching {
-            s.emit("adminMessage", userId, "", fileId)
+            addPendingPrivate(convKey, pending)
+            scheduleSendTimeout(clientTempId)
+            s.emit("adminMessage", userId, "", clientTempId, fileId)
             true
-        }.getOrDefault(false)
+        }.getOrElse {
+            clearPendingPrivate(convKey, clientTempId)
+            false
+        }
+    }
+
+    /** 重试失败的私信/附件：复用同一个 clientTempId，服务端幂等去重 */
+    fun retryPrivate(clientTempId: String): Boolean {
+        if (clientTempId.isBlank()) return false
+        val s = socket ?: return false
+        if (_state.value != ChatConnectionState.CONNECTED) return false
+        val entry = _pendingPrivate.value.entries.firstOrNull { e ->
+            e.value.any { it.clientTempId == clientTempId && it.sendState == ChatSendState.FAILED }
+        } ?: return false
+        val convKey = entry.key
+        val msg = entry.value.first { it.clientTempId == clientTempId }.copy(sendState = ChatSendState.SENDING)
+        _pendingPrivate.value = _pendingPrivate.value + (convKey to entry.value.map {
+            if (it.clientTempId == clientTempId) msg else it
+        })
+        scheduleSendTimeout(clientTempId)
+        val fileId = msg.meta?.fileId
+        val isAdminSender = TokenStore.userType.value == "1"
+        if (isAdminSender) {
+            if (!fileId.isNullOrBlank()) s.emit("adminMessage", msg.receiverId, "", clientTempId, fileId)
+            else s.emit("adminMessage", msg.receiverId, msg.content, clientTempId)
+        } else {
+            if (!fileId.isNullOrBlank()) s.emit("userMessage", "", clientTempId, false, fileId)
+            else s.emit("userMessage", msg.content, clientTempId)
+        }
+        return true
     }
 
     /**
@@ -656,6 +938,9 @@ object ChatSocket {
         _messages.value = emptyList()
         _privateMessages.value = emptyList()
         _lastPrivate.value = null
+        _pendingPrivate.value = emptyMap()
+        pendingTimeouts.values.forEach { it.cancel() }
+        pendingTimeouts.clear()
         _userList.value = emptyList()
         _adminUsers.value = emptyList()
         _adminUnread.value = emptyMap()
@@ -688,7 +973,8 @@ object ChatSocket {
         avatar = if (obj.isNull("avatar")) null else obj.optString("avatar"),
         content = obj.optString("content"),
         fromAi = obj.optBoolean("from_ai", false),
-        timestamp = obj.optString("timestamp", "")
+        timestamp = obj.optString("timestamp", ""),
+        sendState = ChatSendState.SENT
     )
 
     private fun parsePrivate(obj: JSONObject): PrivateChatMessage {
@@ -703,6 +989,7 @@ object ChatSocket {
             toAi = obj.optBoolean("toAi", false),
             fromAi = obj.optBoolean("fromAi", false),
             kind = obj.optString("kind", "text").ifBlank { "text" },
+            sendState = ChatSendState.SENT,
             meta = metaObj?.let { m ->
                 CallMessageMeta(
                     callId = m.optString("callId").takeIf { it.isNotBlank() },

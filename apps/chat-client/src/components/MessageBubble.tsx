@@ -98,6 +98,12 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
                 <span className="text-3xs text-sent font-medium">已读</span>
               )}
               <span className="text-3xs text-text-dim">{formatTime(new Date(message.timestamp))}</span>
+              {message.sendState === 'sending' && (
+                <span className="text-3xs text-text-dim">发送中…</span>
+              )}
+              {message.sendState === 'failed' && (
+                <span className="text-3xs text-red-500">发送失败</span>
+              )}
             </div>
           )}
         </div>

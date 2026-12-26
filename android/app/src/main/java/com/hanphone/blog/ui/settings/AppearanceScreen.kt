@@ -62,6 +62,7 @@ import okhttp3.Request
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
+import com.hanphone.blog.ui.theme.AppButtonShape
 
 /**
  * 外观设置：主题（跟随系统/白日/黑夜）+ 自定义背景与模糊。独立子页，由设置页入口进入。
@@ -138,7 +139,7 @@ fun AppearanceScreen(onBack: () -> Unit) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        OutlinedButton(onClick = { bgPicker.launch("image/*") }) {
+                        OutlinedButton(shape = AppButtonShape, onClick = { bgPicker.launch("image/*") }) {
                             Text(if (bgPath != null) "更换" else "选择")
                         }
                         TextButton(onClick = {

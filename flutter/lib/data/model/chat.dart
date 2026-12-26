@@ -4,6 +4,9 @@ import 'call.dart';
 
 enum ChatConnectionState { disconnected, connecting, connected, error }
 
+/// 本地乐观消息状态。
+enum ChatSendState { sent, sending, failed }
+
 /// 公共聊天室消息：字段是 **snake_case**（user_id / from_ai）。
 class PublicChatMessage {
   const PublicChatMessage({
@@ -15,6 +18,8 @@ class PublicChatMessage {
     this.fromAi = false,
     this.timestamp = '',
     this.tempId,
+    this.clientTempId,
+    this.sendState = ChatSendState.sent,
   });
 
   final int id;
@@ -24,7 +29,15 @@ class PublicChatMessage {
   final String content;
   final bool fromAi;
   final String timestamp;
+
+  /// 仅用于 AI 流式临时气泡。
   final String? tempId;
+
+  /// 用户乐观消息与服务端回执匹配用；确认后保留以保证列表 key 稳定。
+  final String? clientTempId;
+  final ChatSendState sendState;
+  bool get isPending => sendState == ChatSendState.sending;
+  bool get isFailed => sendState == ChatSendState.failed;
 
   DateTime? get time => DateTime.tryParse(timestamp)?.toLocal();
 
@@ -35,6 +48,7 @@ class PublicChatMessage {
     String? content,
     String? tempId,
     bool clearTempId = false,
+    ChatSendState? sendState,
   }) {
     return PublicChatMessage(
       id: id,
@@ -45,6 +59,8 @@ class PublicChatMessage {
       fromAi: fromAi,
       timestamp: timestamp,
       tempId: clearTempId ? null : (tempId ?? this.tempId),
+      clientTempId: clientTempId,
+      sendState: sendState ?? this.sendState,
     );
   }
 
@@ -134,6 +150,8 @@ class PrivateChatMessage {
     this.kind = 'text',
     this.meta,
     this.fileMeta,
+    this.clientTempId,
+    this.sendState = ChatSendState.sent,
   });
 
   final int id;
@@ -147,6 +165,10 @@ class PrivateChatMessage {
   final String kind;
   final CallMessageMeta? meta;
   final FileMessageMeta? fileMeta;
+  final String? clientTempId;
+  final ChatSendState sendState;
+  bool get isPending => sendState == ChatSendState.sending;
+  bool get isFailed => sendState == ChatSendState.failed;
 
   bool get isCallRecord => kind == 'call';
   bool get isFileRecord => kind == 'file';
@@ -155,12 +177,17 @@ class PrivateChatMessage {
 
   bool isMine(int? myUserId) => myUserId != null && senderId == myUserId;
 
-  PrivateChatMessage copyWith({bool? isRead}) {
+  PrivateChatMessage copyWith({
+    bool? isRead,
+    String? content,
+    String? clientTempId,
+    ChatSendState? sendState,
+  }) {
     return PrivateChatMessage(
       id: id,
       senderId: senderId,
       receiverId: receiverId,
-      content: content,
+      content: content ?? this.content,
       timestamp: timestamp,
       isRead: isRead ?? this.isRead,
       toAi: toAi,
@@ -168,6 +195,8 @@ class PrivateChatMessage {
       kind: kind,
       meta: meta,
       fileMeta: fileMeta,
+      clientTempId: clientTempId ?? this.clientTempId,
+      sendState: sendState ?? this.sendState,
     );
   }
 

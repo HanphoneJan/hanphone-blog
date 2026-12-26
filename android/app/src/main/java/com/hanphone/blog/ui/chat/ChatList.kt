@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -19,8 +20,10 @@ import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.hanphone.blog.data.chat.CallMessageMeta
+import com.hanphone.blog.data.chat.ChatSendState
 import com.hanphone.blog.ui.components.Avatar
 import com.hanphone.blog.util.resolveImageUrl
 import java.text.SimpleDateFormat
@@ -50,7 +53,9 @@ internal sealed interface ChatItem {
         val showRead: Boolean = false,
         val callRecord: Boolean = false,
         val callMedia: String? = null,
-        val fileMeta: CallMessageMeta? = null
+        val fileMeta: CallMessageMeta? = null,
+        val clientTempId: String? = null,
+        val sendState: ChatSendState = ChatSendState.SENT
     ) : ChatItem
 }
 
@@ -68,7 +73,9 @@ internal data class ChatMsgLike(
     val forceGroupStart: Boolean = false,
     val kind: String = "text",
     val callMedia: String? = null,
-    val fileMeta: CallMessageMeta? = null
+    val fileMeta: CallMessageMeta? = null,
+    val clientTempId: String? = null,
+    val sendState: ChatSendState = ChatSendState.SENT
 )
 
 /** 相邻消息间隔超过该时长 → 拆新组并插入时间分隔（与 Web 端一致） */
@@ -116,7 +123,9 @@ internal fun buildChatItems(msgs: List<ChatMsgLike>): List<ChatItem> {
             showRead = m.showRead,
             callRecord = m.kind == "call",
             callMedia = m.callMedia,
-            fileMeta = if (m.kind == "file") m.fileMeta else null
+            fileMeta = if (m.kind == "file") m.fileMeta else null,
+            clientTempId = m.clientTempId,
+            sendState = m.sendState
         ))
         lastMsgIndex = items.size - 1
         prev = m
@@ -133,7 +142,7 @@ internal fun buildChatItems(msgs: List<ChatMsgLike>): List<ChatItem> {
 internal fun ChatDivider(item: ChatItem) {
     when (item) {
         is ChatItem.DateDivider -> Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-            Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Surface(shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Text(
                     item.text,
                     style = MaterialTheme.typography.labelSmall,
@@ -166,11 +175,13 @@ internal fun MessageBubble(
     callRecord: Boolean = false,
     callMedia: String? = null,
     fileMeta: CallMessageMeta? = null,
+    sendState: ChatSendState = ChatSendState.SENT,
+    onRetry: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val bg = if (fromAi) MaterialTheme.colorScheme.tertiaryContainer else if (mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
     val fg = if (fromAi) MaterialTheme.colorScheme.onTertiaryContainer else if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-    val bubbleShape = RoundedCornerShape(16.dp)
+    val bubbleShape = RoundedCornerShape(10.dp)
 
     Row(modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
         if (!mine) {
@@ -212,6 +223,21 @@ internal fun MessageBubble(
                             Text(content, style = MaterialTheme.typography.bodyMedium)
                         } else Text(content, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                     }
+                }
+                // 发送状态：进行中/失败重试（失败仅本人消息可见）
+                if (!callRecord && sendState != ChatSendState.SENT) {
+                    Text(
+                        if (sendState == ChatSendState.SENDING) "发送中…" else "发送失败，点击重试",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (sendState == ChatSendState.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .then(
+                                if (sendState == ChatSendState.FAILED && onRetry != null) {
+                                    Modifier.clip(RoundedCornerShape(4.dp)).clickable { onRetry() }.padding(horizontal = 2.dp, vertical = 1.dp)
+                                } else Modifier
+                            )
+                    )
                 }
                 // 时间/已读：仅组末显示；通话记录不显示已读状态
                 val showReadState = showRead && !callRecord

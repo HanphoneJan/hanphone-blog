@@ -36,6 +36,7 @@ import com.hanphone.blog.data.model.HotSourceStatus
 import com.hanphone.blog.ui.components.ToastMessage
 import com.hanphone.blog.ui.components.SearchField
 import com.hanphone.blog.util.formatDateTime
+import com.hanphone.blog.ui.theme.AppButtonShape
 
 /**
  * 聚合数据：对标网页后台 `/admin/insight`。
@@ -93,6 +94,7 @@ fun AdminInsightScreen(
             AdminGap(10)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
+                    shape = AppButtonShape,
                     onClick = vm::collect,
                     enabled = !vm.collecting && !vm.running
                 ) {
@@ -177,7 +179,7 @@ fun AdminInsightScreen(
             )
             AdminGap(10)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = vm::saveSummary, enabled = !vm.savingSummary) {
+                Button(shape = AppButtonShape, onClick = vm::saveSummary, enabled = !vm.savingSummary) {
                     if (vm.savingSummary) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(15.dp),
@@ -189,7 +191,7 @@ fun AdminInsightScreen(
                         Text("保存")
                     }
                 }
-                OutlinedButton(onClick = vm::testSummary, enabled = !vm.testingSummary) {
+                OutlinedButton(shape = AppButtonShape, onClick = vm::testSummary, enabled = !vm.testingSummary) {
                     Text(if (vm.testingSummary) "测试中…" else "测试")
                 }
             }
@@ -271,10 +273,10 @@ fun AdminInsightScreen(
             )
             AdminGap(10)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { vm.rebuild(true) }, enabled = !vm.rebuildBusy) {
+                OutlinedButton(shape = AppButtonShape, onClick = { vm.rebuild(true) }, enabled = !vm.rebuildBusy) {
                     Text(if (vm.rebuildBusy) "处理中…" else "预演")
                 }
-                Button(onClick = { confirmRebuild = true }, enabled = !vm.rebuildBusy) {
+                Button(shape = AppButtonShape, onClick = { confirmRebuild = true }, enabled = !vm.rebuildBusy) {
                     Text("执行重建")
                 }
             }

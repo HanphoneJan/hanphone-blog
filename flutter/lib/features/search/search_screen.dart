@@ -543,7 +543,7 @@ class _WordChips extends StatelessWidget {
         for (final word in words)
           Material(
             color: scheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(6),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: () => onPick(word),

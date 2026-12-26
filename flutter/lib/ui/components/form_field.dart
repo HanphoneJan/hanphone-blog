@@ -5,7 +5,7 @@ import '../../core/theme/app_theme.dart';
 /// 行式表单：与原生 `FormCard`/`FormField`（android/.../ui/components/FormField.kt）
 /// 同一套口径，值来自腾讯会议「加入会议」页实测（2026-12）：
 ///
-/// - 白卡（圆角 24）+ 52dp 行 + label 左列 84dp（16sp 纯黑）
+/// - 白卡（圆角 16）+ 52dp 行 + label 左列 84dp（16sp 纯黑）
 /// - 值 16sp；空值 `#B0B6C3`(tertiary)；聚焦只有光标，占位隐藏，没有描边框
 /// - 行间 0.5dp `#EBEBEB`(outlineVariant) 发丝线：左端对齐 label 列，右端由卡片内边距内缩 20dp
 /// - 错误文案放在本行下方（保留原 supportingText 的位置）
@@ -23,7 +23,7 @@ class FormCard extends StatelessWidget {
       width: double.infinity,
       decoration: BoxDecoration(
         color: scheme.surface,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(16),
         border: scheme.brightness == Brightness.dark
             ? null
             : Border.all(color: scheme.outlineVariant),

@@ -689,7 +689,7 @@ class _ThemePreview extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: scheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         children: <Widget>[
@@ -717,7 +717,7 @@ class _ThemePreview extends StatelessWidget {
           const SizedBox(width: 16),
           LiquidGlassSurface(
             fallbackColor: scheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(10),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Icon(
               Icons.auto_awesome_outlined,
@@ -959,7 +959,7 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
               height: 72,
               decoration: BoxDecoration(
                 color: color,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
               ),
             ),
             _HsvSlider(

@@ -80,11 +80,7 @@ const PublicMessageList: React.FC<PublicMessageListProps> = ({ messages, current
   }, [messages, currentUserId]);
 
   if (messages.length === 0) {
-    return (
-      <div className="flex-1 flex items-center justify-center">
-        <p className="text-text-dim text-sm">暂无消息，来打个招呼吧~</p>
-      </div>
-    );
+    return <div className="flex-1" />;
   }
 
   return (

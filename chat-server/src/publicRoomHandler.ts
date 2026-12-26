@@ -6,6 +6,7 @@ import {
   deleteFileByMessage,
   resolveBindableFile,
 } from './chatFiles.js';
+import { normalizeClientTempId, recallMessage, rememberMessage } from './clientAck.js';
 
 const AGENT_SERVICE_URL = process.env.AGENT_SERVICE_URL || 'http://localhost:8001';
 const INTERNAL_API_KEY = process.env.INTERNAL_API_KEY || '';
@@ -213,21 +214,35 @@ export function registerPublicRoomHandler(
     });
 
     // ===== 发送公共消息 =====
-    socket.on('publicMessage', async (content: string, tempId?: string, fileId?: string) => {
-      console.log(`[PublicRoom] 收到publicMessage: socket=${socket.id}, content="${content?.substring(0, 50)}", tempId=${tempId}, fileId=${fileId || '无'}`);
+    socket.on('publicMessage', async (content: string, rawClientTempId?: string, fileId?: string) => {
+      const clientTempId = normalizeClientTempId(rawClientTempId);
+      const fail = (message: string) => {
+        socket.emit('sendFailed', { clientTempId: clientTempId ?? undefined, scope: 'public', message });
+        socket.emit('notification', message);
+      };
+      console.log(`[PublicRoom] 收到publicMessage: socket=${socket.id}, content="${content?.substring(0, 50)}", clientTempId=${clientTempId}, fileId=${fileId || '无'}`);
 
       const user = socket.data.user;
       if (!user) {
         console.log(`[PublicRoom] publicMessage被拒绝: socket=${socket.id} 未认证`);
-        socket.emit('notification', '请先登录后再发言');
+        fail('请先登录后再发言');
         return;
       }
 
       // 禁言检查
       if (isUserMuted(user.id)) {
         console.log(`[PublicRoom] publicMessage被拒绝: user=${user.id} 已被禁言`);
-        socket.emit('notification', '您已被禁言，暂时无法发言');
+        fail('您已被禁言，暂时无法发言');
         return;
+      }
+
+      const ownerKey = `public:${user.id}`;
+      if (clientTempId) {
+        const existing = recallMessage(ownerKey, clientTempId) as Awaited<ReturnType<typeof PostgresService.savePublicMessage>> | null;
+        if (existing) {
+          socket.emit('publicMessageAck', { clientTempId, message: existing });
+          return;
+        }
       }
 
       const normalizedFileId = typeof fileId === 'string' && fileId.trim() ? fileId.trim() : null;
@@ -238,7 +253,7 @@ export function registerPublicRoomHandler(
         if (normalizedFileId) {
           const resolved = await resolveBindableFile(normalizedFileId, user.id, 'public');
           if ('error' in resolved) {
-            socket.emit('notification', resolved.error);
+            fail(resolved.error);
             return;
           }
           attachment = resolved;
@@ -246,11 +261,11 @@ export function registerPublicRoomHandler(
         } else {
           // 消息校验
           if (!textContent || typeof textContent !== 'string' || textContent.trim().length === 0) {
-            socket.emit('notification', '消息内容不能为空');
+            fail('消息内容不能为空');
             return;
           }
           if (textContent.length > 10000) {
-            socket.emit('notification', '消息长度超过限制（最大10000字符）');
+            fail('消息长度超过限制（最大10000字符）');
             return;
           }
           textContent = textContent.trim();
@@ -277,14 +292,19 @@ export function registerPublicRoomHandler(
           });
           if (!bound) {
             await PostgresService.deletePublicMessage(msg.id);
-            socket.emit('notification', '附件已被使用，请重新发送');
+            fail('附件已被使用，请重新发送');
             return;
           }
         }
 
         console.log(`[PublicRoom] 广播消息: msg.id=${msg.id}, msg.avatar="${msg.avatar}"`);
-
-        io.to(PUBLIC_ROOM).emit('publicMessageBroadcast', msg);
+        if (clientTempId) {
+          rememberMessage(ownerKey, clientTempId, msg);
+          socket.emit('publicMessageAck', { clientTempId, message: msg });
+          socket.to(PUBLIC_ROOM).emit('publicMessageBroadcast', msg);
+        } else {
+          io.to(PUBLIC_ROOM).emit('publicMessageBroadcast', msg);
+        }
 
         // 2. 检测 @寒枫 或 @AI/@ai 提及，触发AI回复（文件消息的占位文本不会触发）
         const aiMentionRegex = /@(寒枫|AI|ai)/i;
@@ -324,7 +344,7 @@ export function registerPublicRoomHandler(
         }
       } catch (error) {
         console.error('[PublicRoom] 发送消息失败:', error);
-        socket.emit('notification', '消息发送失败');
+        fail('消息发送失败');
       }
     });
 

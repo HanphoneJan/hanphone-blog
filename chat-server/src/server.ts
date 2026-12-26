@@ -12,6 +12,7 @@ import { registerCallHandler } from './callHandler.js';
 import { buildIceConfig } from './rtcCredentials.js';
 import { authenticateUser } from './authMiddleware.js';
 import { registerFileRoutes } from './fileRoutes.js';
+import { normalizeClientTempId, recallMessage, rememberMessage } from './clientAck.js';
 import {
   bindFileToMessage,
   resolveBindableFile,
@@ -633,17 +634,32 @@ io.on('connection', (socket) => {
   });
 
   // 处理用户消息
-  socket.on('userMessage', async (messageContent: string, tempId?: string, toAi: boolean = false, fileId?: string) => {
+  socket.on('userMessage', async (messageContent: string, rawClientTempId?: string, toAi: boolean = false, fileId?: string) => {
     // 强制转换为布尔值，防止客户端传入非布尔值
     toAi = toAi === true;
+    const clientTempId = normalizeClientTempId(rawClientTempId);
+    const fail = (message: string) => {
+      socket.emit('sendFailed', { clientTempId: clientTempId ?? undefined, scope: 'private', message });
+      socket.emit('notification', message);
+    };
     const user = socket.data.user;
     const normalizedFileId = typeof fileId === 'string' && fileId.trim() ? fileId.trim() : null;
-    console.log(`[Socket.IO:userMessage] 收到来自 ${user?.username || '未知用户'} (ID: ${user?.id || 'N/A'}) 的消息: "${messageContent}" (AI模式: ${toAi}, 附件: ${normalizedFileId || '无'})`);
+    console.log(`[Socket.IO:userMessage] 收到来自 ${user?.username || '未知用户'} (ID: ${user?.id || 'N/A'}) 的消息: "${messageContent}" (AI模式: ${toAi}, 附件: ${normalizedFileId || '无'}, clientTempId: ${clientTempId || '无'})`);
 
     if (!user || user.type !== '0') {
       console.log(`[Socket.IO:userMessage] 消息被拒绝: 发送者不是普通用户`);
-      socket.emit('notification', '只有普通用户可以发送此类型的消息');
+      fail('只有普通用户可以发送此类型的消息');
       return;
+    }
+
+    // 非 AI 消息的幂等去重：同一 clientTempId 重试直接重发回执
+    const ownerKey = `private:${user.id}`;
+    if (!toAi && clientTempId) {
+      const existing = recallMessage(ownerKey, clientTempId) as Awaited<ReturnType<typeof PostgresService.saveMessage>> | null;
+      if (existing) {
+        socket.emit('messageAck', { clientTempId, message: existing });
+        return;
+      }
     }
 
     let content = typeof messageContent === 'string' ? messageContent : '';
@@ -652,12 +668,12 @@ io.on('connection', (socket) => {
     try {
       if (normalizedFileId) {
         if (toAi) {
-          socket.emit('notification', 'AI 模式暂不支持发送文件');
+          fail('AI 模式暂不支持发送文件');
           return;
         }
         const resolved = await resolveBindableFile(normalizedFileId, user.id, 'private');
         if ('error' in resolved) {
-          socket.emit('notification', resolved.error);
+          fail(resolved.error);
           return;
         }
         attachment = resolved;
@@ -665,11 +681,11 @@ io.on('connection', (socket) => {
       } else {
         // 消息基础校验
         if (!content || typeof content !== 'string' || content.trim().length === 0) {
-          socket.emit('notification', '消息内容不能为空');
+          fail('消息内容不能为空');
           return;
         }
         if (content.length > 10000) {
-          socket.emit('notification', '消息长度超过限制（最大10000字符）');
+          fail('消息长度超过限制（最大10000字符）');
           return;
         }
       }
@@ -690,9 +706,9 @@ io.on('connection', (socket) => {
         // AI模式：由Agent Service负责消息持久化，server只负责实时分发
         console.log(`[Socket.IO] AI模式消息，持久化由Agent Service处理`);
 
-        // 发送消息给所有在线管理员和用户自己
+        // 发送消息给所有在线管理员；发送者收确认回执
         io.to(ADMIN_ROOM.toString()).emit('message', userMessage);
-        socket.emit('message', userMessage);
+        socket.emit('messageAck', { clientTempId: clientTempId ?? '', message: userMessage });
 
         try {
           // 调用AI流式生成回复函数
@@ -744,15 +760,16 @@ io.on('connection', (socket) => {
           });
           if (!bound) {
             await PostgresService.deleteMessageById(message.id);
-            socket.emit('notification', '附件已被使用，请重新发送');
+            fail('附件已被使用，请重新发送');
             return;
           }
         }
 
         console.log(`[DB] 消息已保存到数据库，ID: ${message.id}`);
 
+        if (clientTempId) rememberMessage(ownerKey, clientTempId, message);
         io.to(ADMIN_ROOM.toString()).emit('message', message);
-        socket.emit('message', message);
+        socket.emit('messageAck', { clientTempId: clientTempId ?? '', message });
 
         // 管理员离线才推 FCM（在线由 socket 通知；App 内已按在线态去重）
         if (!isUserOnline(ADMIN_ROOM)) {
@@ -765,27 +782,41 @@ io.on('connection', (socket) => {
       }
     } catch (error) {
       console.error('[Socket.IO:userMessage] 保存消息失败:', error);
-      socket.emit('notification', '消息发送失败');
+      fail('消息发送失败');
     }
   });
   
   // 处理管理员消息
-  socket.on('adminMessage', async (userId: number, messageContent: string, fileId?: string) => {
+  socket.on('adminMessage', async (userId: number, messageContent: string, rawClientTempId?: string, fileId?: string) => {
     const admin = socket.data.user;
+    const clientTempId = normalizeClientTempId(rawClientTempId);
+    const fail = (message: string) => {
+      socket.emit('sendFailed', { clientTempId: clientTempId ?? undefined, scope: 'private', message });
+      socket.emit('notification', message);
+    };
     const normalizedFileId = typeof fileId === 'string' && fileId.trim() ? fileId.trim() : null;
-    console.log(`[Socket.IO:adminMessage] 收到来自管理员 ${admin?.username || '未知用户'} (ID: ${admin?.id || 'N/A'}) 发送给用户 ${userId} 的消息: "${messageContent}" (附件: ${normalizedFileId || '无'})`);
+    console.log(`[Socket.IO:adminMessage] 收到来自管理员 ${admin?.username || '未知用户'} (ID: ${admin?.id || 'N/A'}) 发送给用户 ${userId} 的消息: "${messageContent}" (附件: ${normalizedFileId || '无'}, clientTempId: ${clientTempId || '无'})`);
 
     if (!admin || admin.type !== '1') {
       console.log(`[Socket.IO:adminMessage] 消息被拒绝: 发送者不是管理员`);
-      socket.emit('notification', '只有管理员可以发送此类型的消息');
+      fail('只有管理员可以发送此类型的消息');
       return;
     }
 
     // userId 校验
     if (!Number.isInteger(userId) || userId <= 0) {
       console.log(`[Socket.IO:adminMessage] 消息被拒绝: 无效的目标用户ID ${userId}`);
-      socket.emit('notification', '无效的目标用户ID');
+      fail('无效的目标用户ID');
       return;
+    }
+
+    const ownerKey = `admin:${admin.id}:${userId}`;
+    if (clientTempId) {
+      const existing = recallMessage(ownerKey, clientTempId) as Awaited<ReturnType<typeof PostgresService.saveMessage>> | null;
+      if (existing) {
+        socket.emit('messageAck', { clientTempId, message: existing });
+        return;
+      }
     }
 
     let content = typeof messageContent === 'string' ? messageContent : '';
@@ -795,7 +826,7 @@ io.on('connection', (socket) => {
       if (normalizedFileId) {
         const resolved = await resolveBindableFile(normalizedFileId, admin.id, 'private');
         if ('error' in resolved) {
-          socket.emit('notification', resolved.error);
+          fail(resolved.error);
           return;
         }
         attachment = resolved;
@@ -803,11 +834,11 @@ io.on('connection', (socket) => {
       } else {
         // 消息基础校验
         if (!content || typeof content !== 'string' || content.trim().length === 0) {
-          socket.emit('notification', '消息内容不能为空');
+          fail('消息内容不能为空');
           return;
         }
         if (content.length > 10000) {
-          socket.emit('notification', '消息长度超过限制（最大10000字符）');
+          fail('消息长度超过限制（最大10000字符）');
           return;
         }
       }
@@ -815,7 +846,7 @@ io.on('connection', (socket) => {
       // 检查目标用户是否存在
       const targetUser = await PostgresService.getUserById(userId);
       if (!targetUser) {
-        socket.emit('notification', '目标用户不存在');
+        fail('目标用户不存在');
         return;
       }
 
@@ -839,19 +870,18 @@ io.on('connection', (socket) => {
         });
         if (!bound) {
           await PostgresService.deleteMessageById(message.id);
-          socket.emit('notification', '附件已被使用，请重新发送');
+          fail('附件已被使用，请重新发送');
           return;
         }
       }
 
       console.log(`[DB] 管理员消息已保存到数据库，ID: ${message.id}`);
 
-      // 发送消息给指定用户
-      io.to(userId.toString()).emit('message', message);
-      // 也发送给发送消息的管理员自己；自聊时管理员就在 target room 里，避免同一 socket 收到两份
-      if (admin.id !== userId) {
-        socket.emit('message', message);
-      }
+      if (clientTempId) rememberMessage(ownerKey, clientTempId, message);
+      // 发送给目标用户的其他设备（自聊时 sender 自身也在该房间，排除发送 socket）
+      io.to(userId.toString()).except(socket.id).emit('message', message);
+      // 发送者只收回执，不再收到重复消息
+      socket.emit('messageAck', { clientTempId: clientTempId ?? '', message });
 
       // 目标用户离线才推 FCM（在线由 socket 通知）
       if (!isUserOnline(userId)) {
@@ -865,7 +895,7 @@ io.on('connection', (socket) => {
       console.log(`[Socket.IO:adminMessage] 管理员消息已发送给用户 ${userId}`);
     } catch (error) {
       console.error('[Socket.IO:adminMessage] 保存消息失败:', error);
-      socket.emit('notification', '消息发送失败');
+      fail('消息发送失败');
     }
   });
 

@@ -276,7 +276,7 @@ private fun SearchDiscovery(
                 listOf(52.dp, 64.dp, 78.dp, 56.dp).forEach { w ->
                     SkeletonBox(
                         modifier = Modifier.width(w).height(32.dp),
-                        shape = RoundedCornerShape(16.dp)
+                        shape = RoundedCornerShape(6.dp)
                     )
                 }
             }
@@ -303,7 +303,7 @@ private fun WordChips(words: List<String>, onPick: (String) -> Unit, onRemove: (
     ) {
         words.forEach { word ->
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(6.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier.height(32.dp)
             ) {

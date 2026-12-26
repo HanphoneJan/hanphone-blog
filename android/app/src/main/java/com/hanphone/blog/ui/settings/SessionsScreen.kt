@@ -216,7 +216,7 @@ private fun SessionBadge(text: String, primary: Boolean = false, danger: Boolean
         danger -> colors.error
         else -> colors.onSurfaceVariant
     }
-    Surface(shape = RoundedCornerShape(50), color = bg) {
+    Surface(shape = RoundedCornerShape(4.dp), color = bg) {
         Text(
             text,
             style = MaterialTheme.typography.labelSmall,

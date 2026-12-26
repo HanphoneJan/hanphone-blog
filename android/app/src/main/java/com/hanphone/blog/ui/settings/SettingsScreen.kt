@@ -63,6 +63,7 @@ import com.hanphone.blog.ui.components.AppBackBar
 import com.hanphone.blog.ui.components.SectionTitle
 import androidx.hilt.navigation.compose.hiltViewModel
 import kotlinx.coroutines.launch
+import com.hanphone.blog.ui.theme.AppButtonShape
 
 /**
  * 设置页：入口列表（外观 / 数据管理 / 检查更新 + 启动检查开关）+ App 关于。
@@ -223,7 +224,7 @@ fun SettingsScreen(
                 OutlinedButton(
                     onClick = { showLogoutConfirm = true },
                     modifier = Modifier.align(Alignment.CenterHorizontally),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = AppButtonShape,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant

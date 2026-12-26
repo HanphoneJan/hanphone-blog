@@ -410,7 +410,7 @@ class _DocReaderScreenState extends ConsumerState<DocReaderScreen> {
                   return Container(
                     decoration: BoxDecoration(
                       color: palette.background,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
@@ -598,7 +598,7 @@ class _DocReaderScreenState extends ConsumerState<DocReaderScreen> {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainerHighest.withValues(alpha: 0.92),
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(8),
                   boxShadow: <BoxShadow>[
                     BoxShadow(
                       color: scheme.shadow.withValues(alpha: 0.12),

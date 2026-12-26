@@ -298,14 +298,14 @@ class _StatCard extends StatelessWidget {
     return Expanded(
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             color: selected
                 ? scheme.primary.withValues(alpha: 0.08)
                 : scheme.surface,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(10),
             border: selected
                 ? Border.all(color: scheme.primary, width: 1.5)
                 : null,

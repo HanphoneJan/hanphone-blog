@@ -978,7 +978,7 @@ class _TrendSection extends StatelessWidget {
                               decoration: BoxDecoration(
                                 color:
                                     _chartPalette[index % _chartPalette.length],
-                                borderRadius: BorderRadius.circular(2),
+                                borderRadius: BorderRadius.circular(4),
                               ),
                             ),
                             const SizedBox(width: 4),
@@ -1340,7 +1340,7 @@ class _SelectedChips extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(9, 3, 3, 3),
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(7),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -1506,7 +1506,7 @@ class _CompareTable extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: scheme.surface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
       ),
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: SingleChildScrollView(

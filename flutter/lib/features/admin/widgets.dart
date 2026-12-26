@@ -39,7 +39,7 @@ class AdminStarMark extends StatelessWidget {
       height: 18,
       decoration: BoxDecoration(
         color: gold.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(5),
+        borderRadius: BorderRadius.circular(6),
       ),
       alignment: Alignment.center,
       child: const Icon(Icons.star, size: 12, color: gold),
@@ -269,12 +269,12 @@ class AdminChip extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(10),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: selected ? scheme.primary : scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(10),
         ),
         child: Text(
           text,

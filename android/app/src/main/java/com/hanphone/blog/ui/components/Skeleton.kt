@@ -89,20 +89,20 @@ private fun rememberShimmerProgress(): State<Float> {
 fun ArticleCardSkeleton(showPicture: Boolean = true, modifier: Modifier = Modifier) {
     OutlinedCard(border = cardBorder(),
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(10.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column {
             if (showPicture) {
-                SkeletonBox(Modifier.fillMaxWidth().aspectRatio(16f / 9f), RoundedCornerShape(0.dp))
+                SkeletonBox(Modifier.fillMaxWidth().aspectRatio(16f / 9f), RoundedCornerShape(4.dp))
             }
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SkeletonBox(Modifier.fillMaxWidth(0.85f).height(17.dp), RoundedCornerShape(4.dp))
                 SkeletonBox(Modifier.fillMaxWidth(0.55f).height(17.dp), RoundedCornerShape(4.dp))
                 SkeletonBox(Modifier.fillMaxWidth(0.92f).height(12.dp), RoundedCornerShape(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    SkeletonBox(Modifier.size(52.dp, 18.dp), RoundedCornerShape(50))
+                    SkeletonBox(Modifier.size(52.dp, 18.dp), RoundedCornerShape(4.dp))
                     Spacer(Modifier.weight(1f))
                     SkeletonBox(Modifier.size(76.dp, 11.dp), RoundedCornerShape(4.dp))
                 }
@@ -210,7 +210,7 @@ fun ArticleDetailSkeleton(modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            SkeletonBox(Modifier.size(44.dp, 20.dp), RoundedCornerShape(50))
+            SkeletonBox(Modifier.size(44.dp, 20.dp), RoundedCornerShape(4.dp))
             SkeletonBox(Modifier.size(18.dp), CircleShape)
             SkeletonBox(Modifier.size(56.dp, 11.dp), RoundedCornerShape(4.dp))
             SkeletonBox(Modifier.size(64.dp, 11.dp), RoundedCornerShape(4.dp))
@@ -300,7 +300,7 @@ fun RecentEssaysSkeleton(modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SkeletonBox(Modifier.size(96.dp, 18.dp), RoundedCornerShape(4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            repeat(2) { SkeletonBox(Modifier.size(220.dp, 208.dp), RoundedCornerShape(12.dp)) }
+            repeat(2) { SkeletonBox(Modifier.size(220.dp, 208.dp), RoundedCornerShape(10.dp)) }
         }
     }
 }

@@ -198,7 +198,7 @@ private fun HotItemCard(item: HotFeedItem, onClick: () -> Unit) {
     OutlinedCard(border = cardBorder(),
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(10.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
@@ -293,7 +293,7 @@ private fun HotFeedSkeleton(modifier: Modifier = Modifier) {
         repeat(4) {
             OutlinedCard(border = cardBorder(),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(10.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {

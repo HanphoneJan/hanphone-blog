@@ -72,6 +72,7 @@ import com.hanphone.blog.data.cache.ImageCaches
 import com.hanphone.blog.ui.theme.RecommendGold
 import com.hanphone.blog.util.resolveImageUrl
 import kotlinx.coroutines.delay
+import com.hanphone.blog.ui.theme.AppButtonShape
 
 /** 居中加载 */
 @Composable
@@ -96,7 +97,7 @@ fun ErrorBox(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 12.dp)
         )
-        Button(onClick = onRetry, modifier = Modifier.padding(top = 16.dp)) { Text("重试") }
+        Button(shape = AppButtonShape, onClick = onRetry, modifier = Modifier.padding(top = 16.dp)) { Text("重试") }
     }
 }
 
@@ -263,10 +264,11 @@ fun AppBackBar(
 }
 
 /**
- * 搜索胶囊：腾讯会议「搜索/历史会议」同款（2026-12 实测 com.tencent.wemeet.app）。
+ * 搜索框：腾讯会议「搜索/历史会议」同款（2026-12 实测 com.tencent.wemeet.app）。
  *
- * 实测口径：44dp 高、全圆角 22、左右内边距 16dp、无聚焦框；图标 20dp（墨迹 16.4dp，
+ * 实测口径：44dp 高、左右内边距 16dp、无聚焦框；图标 20dp（墨迹 16.4dp，
  * 描边 1.5dp）、颜色 #4E5461；占位 15sp #7B818F 全不透明。
+ * 圆角按全 App 小圆角尺度收为 10dp（不再做成全圆角胶囊）。
  * 底色取白、与页面用 1px #EBEBEB 发丝线分界（腾讯用「填充低一档 + 柔和阴影」，
  * 我们是 0 投影体系，改用发丝线，两者在纯白页上观感一致）。
  *
@@ -293,7 +295,7 @@ fun SearchField(
 
     Surface(
         modifier = modifier.fillMaxWidth().height(44.dp),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(10.dp),
         color = if (dark) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         border = if (dark) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -437,7 +439,7 @@ fun CommentInputBar(
                 leading()
                 Surface(
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(10.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                 ) {

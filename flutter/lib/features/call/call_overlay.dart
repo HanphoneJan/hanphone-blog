@@ -133,7 +133,7 @@ class _CallOverlayState extends ConsumerState<CallOverlay> {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: const Color(0xE6222224),
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -338,7 +338,7 @@ class _CallOverlayState extends ConsumerState<CallOverlay> {
                   top: 56,
                   right: 14,
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(8),
                     child: SizedBox(
                       width: 104,
                       height: 148,
@@ -512,7 +512,7 @@ class _DarkCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
       decoration: BoxDecoration(
         color: const Color(0xFF171718),
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: child,
     );

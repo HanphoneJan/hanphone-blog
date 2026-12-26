@@ -446,7 +446,7 @@ private fun PdfReader(
                 if (pageSizes.isNotEmpty()) {
                     Surface(
                         modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RoundedCornerShape(8.dp),
                         tonalElevation = 3.dp,
                         shadowElevation = 4.dp
                     ) {
@@ -460,7 +460,7 @@ private fun PdfReader(
                 // 缩放按钮
                 Surface(
                     modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(8.dp),
                     tonalElevation = 3.dp,
                     shadowElevation = 4.dp
                 ) {

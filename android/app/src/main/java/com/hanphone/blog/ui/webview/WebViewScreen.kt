@@ -73,6 +73,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.URL
 import java.nio.charset.Charset
+import com.hanphone.blog.ui.theme.AppButtonShape
 
 /**
  * 通用 WebView 页：App 内打开链接。
@@ -359,7 +360,7 @@ fun WebViewScreen(
                             Modifier.padding(top = 20.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Button(onClick = { loadFailed = false; webView?.reload() }) { Text("重试") }
+                            Button(shape = AppButtonShape, onClick = { loadFailed = false; webView?.reload() }) { Text("重试") }
                             TextButton(onClick = { uriHandler.openUri(url) }) { Text("在浏览器打开") }
                         }
                     }

@@ -66,7 +66,7 @@ class ArticleCard extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: scheme.primaryContainer,
-                            borderRadius: BorderRadius.circular(50),
+                            borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
                             typeName,

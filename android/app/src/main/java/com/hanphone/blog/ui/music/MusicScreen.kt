@@ -203,7 +203,7 @@ private fun MusicContent(
                     imageLoader = ImageCaches.loader(ImageCaches.Feature.MUSIC),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp))
+                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
                 )
             }
             if (vm.preparing) {

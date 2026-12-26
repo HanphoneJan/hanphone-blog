@@ -19,26 +19,36 @@
 
 ### 聊天室（公共房间）
 - `requestPublicHistory` `{limit: 100}` → `publicHistory`（数组，snake_case 字段：`user_id`/`from_ai`/`kind`/`meta`...）
-- `publicMessage`（发消息，`content, tempId?, fileId?`）→ `publicMessageBroadcast`
+- `publicMessage`（发消息，`content, clientTempId, fileId?`）：
+  - 发送者收 `publicMessageAck` `{clientTempId, message}`；
+  - 房间内其他人收 `publicMessageBroadcast`（普通 PublicMessage，不含 clientTempId）；
+  - 旧客户端不再收到自己的广播回显（协议不向后兼容）。
 - `@AI` 流式：`publicAiStreamStart` / `publicAiStreamChunk` / `publicAiStreamEnd` / `publicAiStreamError`
 - `publicOnlineCount` `{count}`
 - `messageDeleted` `{messageId}`
+- `sendFailed` `{clientTempId?, scope: 'public'|'private', message}`（客户端把对应乐观消息标失败）
 - `notification`（服务端提示，App 以 toast 展示）
 
 ### 私信
-- 普通用户发：`userMessage`（`content, tempId?, toAi?, fileId?`）→ 服务端向 `ADMIN_ROOM` 与本人 emit `message`
-- 管理员发：`adminMessage`（`userId, content, fileId?`）
-- 管理员可与自己对话：`adminMessage(1000, ...)` 合法，会话写入 `conv_1000_1000`，历史走 `GET /messages/1000`；`/users/all`、`/users/sorted` 均包含管理员自身。自聊消息保存时直接 `is_read = true`（发送者即接收者），广播只向 `ADMIN_ROOM` 发一次，避免同一 socket 收到两份。客户端不能只用 `peer == 1000` 判断是否普通用户会话，必须按当前用户身份分支：管理员自聊仍走 `adminMessage`；会话消息归属要按 `(myId, peerId)` 双向配对过滤（否则其他用户发给管理员的 `receiverId=1000` 消息会串进自聊）；自聊不显示语音/视频通话按钮。
+- 普通用户发：`userMessage`（`content, clientTempId, toAi?, fileId?`）：
+  - 发送者收 `messageAck` `{clientTempId, message}`；
+  - `ADMIN_ROOM` 收普通 `message`。
+- 管理员发：`adminMessage`（`userId, content, clientTempId, fileId?`）：
+  - 发送者收 `messageAck` `{clientTempId, message}`；
+  - 接收方（`io.to(userId).except(socket.id)`）收普通 `message`；自聊同样只给发送 socket 回 ack，其他设备收 message。
+- 乐观消息去重规则：客户端只能按 `clientTempId`（pending）与服务端 `id`（confirmed）匹配，**严禁按 senderId + content 等内容匹配**；收到 ack 按 `clientTempId` 原位替换 pending，收到普通消息按 id 去重；pending/failed 消息不落缓存、不计未读。
+- 幂等：服务端按用户/会话 + `clientTempId` 缓存最近 10 分钟的成功消息，重试复用同一 `clientTempId` 时直接重发 ack，不重复落库。
+- 管理员可与自己对话：`adminMessage(1000, ...)` 合法，会话写入 `conv_1000_1000`，历史走 `GET /messages/1000`；`/users/all`、`/users/sorted` 均包含管理员自身。自聊消息保存时直接 `is_read = true`（发送者即接收者），发送者只收 ack，其他设备收 message。客户端不能只用 `peer == 1000` 判断是否普通用户会话，必须按当前用户身份分支：管理员自聊仍走 `adminMessage`；会话消息归属要按 `(myId, peerId)` 双向配对过滤（否则其他用户发给管理员的 `receiverId=1000` 消息会串进自聊）；自聊不显示语音/视频通话按钮。
 - 接收：`message`（PrivateMessage，camelCase：`senderId`/`receiverId`/`fromAi`/`isRead`...）
+- 失败：`sendFailed` `{clientTempId?, scope:'private', message}`；客户端失败停 10 秒超时兜底。
 
 ### 附件消息（`kind = 'file'`）
 - 上传与消息发送分离：先用 `POST /chat-api/api/files` 上传，拿到 `fileId`，再在发送事件里带 `fileId`（`content` 传空即可，服务端会写入可读占位文本并生成 `meta`）。
-- 消息字段：`kind: 'file'`，`meta: { fileId, name, size, mime, image, width?, height? }`；`content` 为占位文本：位图 `[图片]`，其他 `[文件] 原文件名`。
-- 旧客户端忽略未知字段并按 `content` 文本展示，不会崩溃；新客户端应按 `kind='file'` 渲染图片/文件卡片。
+- 消息字段：`kind: 'file'`，`meta: { fileId, name, size, mime, image, width?, height? }`；`content` 为占位文本：位图 `[图片]`，其他 `[文件] 原文件名`。客户端按 `kind='file'` 渲染图片/文件卡片，并在上传拿到 meta 后先插入带 `clientTempId` 的乐观消息，再从 ack 拿权威消息替换。
 - 私信附件需要会话双方（上传者或 `peer_id`）带 Bearer 访问；公共聊天室附件为公开资源。
 - `toAi=true` 的私信暂不支持附件（服务端拒绝并回 `notification`）；当前每用户上传配额 30 次/小时、200MB/24h。
 - 同一条消息只绑定一个附件；未绑定消息的上传文件 24 小时后由定时任务清理。位图生成最长边 1600 的 webp 预览（`/preview`，已去 EXIF），原图保留用于下载；非位图（含 SVG/HTML）一律 `Content-Disposition: attachment`，绝不 inline 返回。
-- 当前客户端进度：Web、Android、Flutter 均已支持**私信**（含管理员与用户会话）发送文件——Web 支持粘贴截图/拖拽与加号附件菜单（图片/文件）；Android/Flutter 点击输入栏发送按钮右侧的圆边加号弹出应用内底部面板（相册 / 拍摄 / 文件），相册走 MediaStore 缩略图网格、文件走 MediaStore 最近文件分类页（Android 11+ 需在系统设置里开启「所有文件访问」才能看到其他应用写入的文档，页面内提供引导；保留弱化的「浏览全部文件…」SAF 兜底）；上传有进度/加载态，图片带 Bearer 加载 `/preview` 并可点开大图（图片消息与文件卡片不使用消息气泡，文件卡片为独立中性卡片），其余文件显示下载卡片（Android 保存到系统 Downloads，Flutter 用 `saveDocFile`：Android MediaStore / 桌面保存对话框 / iOS 文档目录）。**上传完成后发送 `userMessage`/`adminMessage` 前必须等 socket 认证成功（`notification: 认证成功…`），transport CONNECTED 早于 `authenticate` 完成，提前发送会被服务端以未认证/不是管理员拒绝。** 公共聊天室发送入口三端暂未开放；旧客户端继续按 `content` 占位文本降级。
+- 当前客户端进度：Web、Android、Flutter 均已支持**私信**（含管理员与用户会话）发送文件——Web 支持粘贴截图/拖拽与加号附件菜单（图片/文件）；Android/Flutter 点击输入栏发送按钮右侧的圆边加号弹出应用内底部面板（相册 / 拍摄 / 文件），相册走 MediaStore 缩略图网格、文件走 MediaStore 最近文件分类页（Android 11+ 需在系统设置里开启「所有文件访问」才能看到其他应用写入的文档，页面内提供引导；保留弱化的「浏览全部文件…」SAF 兜底）；上传有进度/加载态，图片带 Bearer 加载 `/preview` 并可点开大图（图片消息与文件卡片不使用消息气泡，文件卡片为独立中性卡片），其余文件显示下载卡片（Android 保存到系统 Downloads，Flutter 用 `saveDocFile`：Android MediaStore / 桌面保存对话框 / iOS 文档目录）。**上传完成后发送 `userMessage`/`adminMessage` 前必须等 socket 认证成功（`notification: 认证成功…`），transport CONNECTED 早于 `authenticate` 完成，提前发送会被服务端以未认证/不是管理员拒绝。** 公共聊天室附件发送入口三端暂未开放。
 
 ### 已读回执
 - 客户端「进入会话即标记已读」：emit `markConversationRead(peerUserId)`（`peerUserId` = 对方用户 ID。

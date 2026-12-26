@@ -59,6 +59,8 @@ export interface Message {
   fromAi?: boolean; // 是否来自AI
   userNickname?: string; // 可选字段，用于管理员界面显示消息来源用户昵称
   tempId?: string; // 临时ID，用于乐观更新
+  clientTempId?: string; // 乐观消息与服务端回执匹配用
+  sendState?: 'sending' | 'sent' | 'failed';
   kind?: 'text' | 'call' | 'file'; // 通话记录 / 文件消息
   meta?: MessageMeta;
 }
@@ -106,12 +108,16 @@ export interface PublicMessage {
   timestamp: Date;
   kind?: 'text' | 'file';
   meta?: MessageMeta;
+  clientTempId?: string;
+  sendState?: 'sending' | 'sent' | 'failed';
 }
 
 // Socket.IO事件类型定义
 export interface ServerToClientEvents {
   // 服务器向客户端发送的事件
   message: (message: Message) => void;
+  messageAck: (data: { clientTempId: string; message: Message }) => void;
+  sendFailed: (data: { clientTempId?: string; scope: 'private' | 'public'; message: string }) => void;
   notification: (message: string) => void;
   userConnected: (user: User) => void;
   userDisconnected: (userId: number) => void;
@@ -143,9 +149,9 @@ export interface ServerToClientEvents {
 export interface ClientToServerEvents {
   // 客户端向服务器发送的事件
   authenticate: (token: string) => void;
-  userMessage: (message: string, tempId?: string, toAi?: boolean, fileId?: string) => void;
-  adminMessage: (userId: number, message: string, fileId?: string) => void;
-  publicMessage: (content: string, tempId?: string, fileId?: string) => void;
+  userMessage: (message: string, clientTempId?: string, toAi?: boolean, fileId?: string) => void;
+  adminMessage: (userId: number, message: string, clientTempId?: string, fileId?: string) => void;
+  publicMessage: (content: string, clientTempId?: string, fileId?: string) => void;
   aiAdminReply: (userId: number) => void;
   heartbeat: () => void;
   markConversationRead: (peerUserId: number) => void; // 进入会话标记已读
@@ -185,8 +191,8 @@ export interface ChatContextType {
   logout: () => void;
   sendMessage: (content: string, toAi?: boolean) => void;
   sendAdminMessage: (userId: number, content: string) => void;
-  sendFileMessage: (fileId: string) => void;
-  sendAdminFileMessage: (userId: number, fileId: string) => void;
+  sendFileMessage: (file: UploadedFile) => void;
+  sendAdminFileMessage: (userId: number, file: UploadedFile) => void;
   aiAdminReply: (userId: number) => void;
   selectUser: (user: User) => void;
   selectUserById: (userId: number) => Promise<User | null>; // 通过ID选择用户

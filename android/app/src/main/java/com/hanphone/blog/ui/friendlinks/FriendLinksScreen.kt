@@ -160,7 +160,7 @@ private fun FriendLinkRow(link: FriendLink, onClick: () -> Unit) {
                 )
                 if (link.recommend) {
                     Surface(
-                        shape = RoundedCornerShape(50),
+                        shape = RoundedCornerShape(4.dp),
                         color = MaterialTheme.colorScheme.primary,
                         contentColor = Color.White
                     ) {

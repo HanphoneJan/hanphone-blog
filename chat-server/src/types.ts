@@ -103,6 +103,10 @@ export interface JWTPayload {
 export interface ServerToClientEvents {
   // 服务器向客户端发送的事件
   message: (message: PrivateMessage) => void;
+  /** 发送者消息确认：按 clientTempId 替换本地乐观消息 */
+  messageAck: (data: { clientTempId: string; message: PrivateMessage }) => void;
+  /** 发送失败（校验、禁言、附件绑定、保存失败等） */
+  sendFailed: (data: { clientTempId?: string; scope: 'private' | 'public'; message: string }) => void;
   notification: (message: string) => void;
   userConnected: (user: User) => void;
   userDisconnected: (userId: number) => void;
@@ -119,6 +123,8 @@ export interface ServerToClientEvents {
   // 公共聊天室事件
   publicHistory: (messages: PublicMessage[]) => void;
   publicMessageBroadcast: (message: PublicMessage) => void;
+  /** 公共聊天室发送者消息确认 */
+  publicMessageAck: (data: { clientTempId: string; message: PublicMessage }) => void;
   publicAiStreamStart: (data: { tempId: string; nickname: string; avatar: string | null }) => void;
   publicAiStreamChunk: (data: { tempId: string; content: string }) => void;
   publicAiStreamEnd: (data: { tempId: string; content: string }) => void;
@@ -152,8 +158,8 @@ export interface ServerToClientEvents {
 export interface ClientToServerEvents {
   // 客户端向服务器发送的事件
   authenticate: (token: string) => void;
-  userMessage: (message: string, tempId?: string, toAi?: boolean, fileId?: string) => void;
-  adminMessage: (userId: number, message: string, fileId?: string) => void;
+  userMessage: (message: string, clientTempId?: string, toAi?: boolean, fileId?: string) => void;
+  adminMessage: (userId: number, message: string, clientTempId?: string, fileId?: string) => void;
   aiAdminReply: (userId: number) => void; // 管理员请求AI代回复
   heartbeat: () => void; // 客户端心跳
   requestUserMessages: (userId: number) => void; // 管理员请求用户历史消息
@@ -168,7 +174,7 @@ export interface ClientToServerEvents {
   'call:ice': (data: { callId: string; candidate: any }) => void;
   'call:hangup': (data: { callId: string }) => void;
   // 公共聊天室事件
-  publicMessage: (content: string, tempId?: string, fileId?: string) => void;
+  publicMessage: (content: string, clientTempId?: string, fileId?: string) => void;
   requestPublicHistory: (data?: { limit?: number }) => void;
   adminDeletePublicMessage: (data: { messageId: number }) => void;
   adminMuteUser: (data: { userId: number; durationMinutes: number }) => void;

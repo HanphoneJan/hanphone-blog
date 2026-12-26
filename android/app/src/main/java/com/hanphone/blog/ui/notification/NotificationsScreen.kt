@@ -47,6 +47,7 @@ import com.hanphone.blog.ui.components.ListFooter
 import com.hanphone.blog.ui.components.PullRefresh
 import com.hanphone.blog.ui.components.RowListSkeleton
 import com.hanphone.blog.util.formatDateTime
+import com.hanphone.blog.ui.theme.AppButtonShape
 
 /**
  * 站内通知：评论/回复提醒列表。
@@ -143,7 +144,7 @@ private fun LoginGuide(onLogin: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 6.dp)
         )
-        Button(onClick = onLogin, modifier = Modifier.padding(top = 16.dp)) { Text("去登录") }
+        Button(shape = AppButtonShape, onClick = onLogin, modifier = Modifier.padding(top = 16.dp)) { Text("去登录") }
     }
 }
 

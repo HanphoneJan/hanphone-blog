@@ -245,7 +245,6 @@ MsgTextarea.displayName = 'MsgTextarea'
 const EmptyState = () => (
   <div className="msg-empty">
     <div className="msg-empty-icon">📝</div>
-    <p className="msg-empty-text">还没有留言，快来抢沙发吧～</p>
   </div>
 )
 
