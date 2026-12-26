@@ -1,6 +1,11 @@
 import { Server as SocketIOServer, Socket } from 'socket.io';
 import { ServerToClientEvents, ClientToServerEvents, PublicMessage } from './types.js';
 import { PostgresService } from './postgresService.js';
+import {
+  bindFileToMessage,
+  deleteFileByMessage,
+  resolveBindableFile,
+} from './chatFiles.js';
 
 const AGENT_SERVICE_URL = process.env.AGENT_SERVICE_URL || 'http://localhost:8001';
 const INTERNAL_API_KEY = process.env.INTERNAL_API_KEY || '';
@@ -208,8 +213,8 @@ export function registerPublicRoomHandler(
     });
 
     // ===== 发送公共消息 =====
-    socket.on('publicMessage', async (content: string, tempId?: string) => {
-      console.log(`[PublicRoom] 收到publicMessage: socket=${socket.id}, content="${content?.substring(0, 50)}", tempId=${tempId}`);
+    socket.on('publicMessage', async (content: string, tempId?: string, fileId?: string) => {
+      console.log(`[PublicRoom] 收到publicMessage: socket=${socket.id}, content="${content?.substring(0, 50)}", tempId=${tempId}, fileId=${fileId || '无'}`);
 
       const user = socket.data.user;
       if (!user) {
@@ -225,41 +230,73 @@ export function registerPublicRoomHandler(
         return;
       }
 
-      // 消息校验
-      if (!content || typeof content !== 'string' || content.trim().length === 0) {
-        socket.emit('notification', '消息内容不能为空');
-        return;
-      }
-      if (content.length > 10000) {
-        socket.emit('notification', '消息长度超过限制（最大10000字符）');
-        return;
-      }
+      const normalizedFileId = typeof fileId === 'string' && fileId.trim() ? fileId.trim() : null;
+      let textContent = typeof content === 'string' ? content : '';
+      let attachment: Awaited<ReturnType<typeof resolveBindableFile>> | null = null;
 
       try {
+        if (normalizedFileId) {
+          const resolved = await resolveBindableFile(normalizedFileId, user.id, 'public');
+          if ('error' in resolved) {
+            socket.emit('notification', resolved.error);
+            return;
+          }
+          attachment = resolved;
+          textContent = resolved.placeholder;
+        } else {
+          // 消息校验
+          if (!textContent || typeof textContent !== 'string' || textContent.trim().length === 0) {
+            socket.emit('notification', '消息内容不能为空');
+            return;
+          }
+          if (textContent.length > 10000) {
+            socket.emit('notification', '消息长度超过限制（最大10000字符）');
+            return;
+          }
+          textContent = textContent.trim();
+        }
+
         // 1. 存储并广播用户消息
         console.log(`[PublicRoom] 保存消息: user.id=${user.id}, user.avatar="${user.avatar}", user.nickname="${user.nickname}"`);
         const msg = await PostgresService.savePublicMessage({
           user_id: user.id,
           nickname: user.nickname || user.username,
           avatar: user.avatar || null,
-          content: content.trim(),
+          content: textContent,
           from_ai: false,
+          kind: attachment ? 'file' : 'text',
+          meta: attachment ? attachment.meta : undefined,
         });
+
+        if (attachment) {
+          const bound = await bindFileToMessage({
+            attachment,
+            messageScope: 'public',
+            messageId: msg.id,
+            peerId: null,
+          });
+          if (!bound) {
+            await PostgresService.deletePublicMessage(msg.id);
+            socket.emit('notification', '附件已被使用，请重新发送');
+            return;
+          }
+        }
+
         console.log(`[PublicRoom] 广播消息: msg.id=${msg.id}, msg.avatar="${msg.avatar}"`);
 
         io.to(PUBLIC_ROOM).emit('publicMessageBroadcast', msg);
 
-        // 2. 检测 @寒枫 或 @AI/@ai 提及，触发AI回复
+        // 2. 检测 @寒枫 或 @AI/@ai 提及，触发AI回复（文件消息的占位文本不会触发）
         const aiMentionRegex = /@(寒枫|AI|ai)/i;
-        if (aiMentionRegex.test(content)) {
+        if (aiMentionRegex.test(textContent)) {
           // 频率限制检查
           const rateLimitMsg = canCallAi(user.id);
           if (rateLimitMsg) {
             console.log(`[PublicRoom] AI调用被限流: user=${user.id}, reason="${rateLimitMsg}"`);
             socket.emit('notification', rateLimitMsg);
           } else {
-            const cleanedMessage = content.replace(aiMentionRegex, '').trim();
-            const aiContent = cleanedMessage || content.trim();
+            const cleanedMessage = textContent.replace(aiMentionRegex, '').trim();
+            const aiContent = cleanedMessage || textContent.trim();
 
             // 标记 AI 开始生成，记录调用
             isAiGenerating = true;
@@ -302,6 +339,7 @@ export function registerPublicRoomHandler(
       try {
         const deleted = await PostgresService.deletePublicMessage(data.messageId);
         if (deleted) {
+          await deleteFileByMessage('public', data.messageId);
           io.to(PUBLIC_ROOM).emit('messageDeleted', { messageId: data.messageId });
         }
       } catch (error) {

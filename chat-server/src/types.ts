@@ -26,6 +26,16 @@ export interface CallMessageMeta {
   durationSec: number;
 }
 
+export interface FileMessageMeta {
+  fileId: string;
+  name: string;
+  size: number;
+  mime: string;
+  image: boolean;
+  width?: number;
+  height?: number;
+}
+
 // 私信消息类型定义
 export interface PrivateMessage {
   id: number;
@@ -36,8 +46,8 @@ export interface PrivateMessage {
   isRead: boolean;
   toAi?: boolean; // 是否发送给AI
   fromAi?: boolean; // 是否来自AI
-  kind?: 'text' | 'call';
-  meta?: CallMessageMeta | Record<string, unknown> | null;
+  kind?: 'text' | 'call' | 'file';
+  meta?: CallMessageMeta | FileMessageMeta | Record<string, unknown> | null;
 }
 
 export type CallMedia = 'audio' | 'video';
@@ -59,6 +69,27 @@ export interface PublicMessage {
   content: string;
   from_ai: boolean;
   timestamp: Date;
+  kind?: 'text' | 'file';
+  meta?: FileMessageMeta | Record<string, unknown> | null;
+}
+
+// 聊天附件元数据（chat_files）
+export interface ChatFileRecord {
+  id: string;
+  ownerId: number;
+  scope: 'private' | 'public';
+  peerId: number | null;
+  storageName: string;
+  previewName: string | null;
+  originalName: string;
+  mime: string;
+  size: number;
+  width: number | null;
+  height: number | null;
+  isImage: boolean;
+  messageScope: 'private' | 'public' | null;
+  messageId: number | null;
+  createdAt: Date;
 }
 
 // JWT载荷定义
@@ -121,8 +152,8 @@ export interface ServerToClientEvents {
 export interface ClientToServerEvents {
   // 客户端向服务器发送的事件
   authenticate: (token: string) => void;
-  userMessage: (message: string, tempId?: string, toAi?: boolean) => void;
-  adminMessage: (userId: number, message: string, tempId?: string) => void;
+  userMessage: (message: string, tempId?: string, toAi?: boolean, fileId?: string) => void;
+  adminMessage: (userId: number, message: string, fileId?: string) => void;
   aiAdminReply: (userId: number) => void; // 管理员请求AI代回复
   heartbeat: () => void; // 客户端心跳
   requestUserMessages: (userId: number) => void; // 管理员请求用户历史消息
@@ -137,7 +168,7 @@ export interface ClientToServerEvents {
   'call:ice': (data: { callId: string; candidate: any }) => void;
   'call:hangup': (data: { callId: string }) => void;
   // 公共聊天室事件
-  publicMessage: (content: string, tempId?: string) => void;
+  publicMessage: (content: string, tempId?: string, fileId?: string) => void;
   requestPublicHistory: (data?: { limit?: number }) => void;
   adminDeletePublicMessage: (data: { messageId: number }) => void;
   adminMuteUser: (data: { userId: number; durationMinutes: number }) => void;

@@ -12,6 +12,41 @@ export interface User {
   lastSeenAt?: number; // 最后活跃时间（epoch ms），管理员收件箱展示「最后在线」
 }
 
+// 附件元数据（私信/公共聊天室消息 kind='file' 时 meta）
+export interface FileMessageMeta {
+  fileId: string;
+  name: string;
+  size: number;
+  mime: string;
+  image: boolean;
+  width?: number;
+  height?: number;
+}
+
+export interface UploadedFile {
+  fileId: string;
+  name: string;
+  size: number;
+  mime: string;
+  image: boolean;
+  width?: number;
+  height?: number;
+}
+
+export interface MessageMeta {
+  callId?: string;
+  media?: 'audio' | 'video';
+  status?: string;
+  durationSec?: number;
+  fileId?: string;
+  name?: string;
+  size?: number;
+  mime?: string;
+  image?: boolean;
+  width?: number;
+  height?: number;
+}
+
 // 消息类型定义
 export interface Message {
   id: string;
@@ -24,12 +59,20 @@ export interface Message {
   fromAi?: boolean; // 是否来自AI
   userNickname?: string; // 可选字段，用于管理员界面显示消息来源用户昵称
   tempId?: string; // 临时ID，用于乐观更新
-  kind?: 'text' | 'call'; // 通话记录消息
-  meta?: {
-    callId?: string;
-    media?: 'audio' | 'video';
-    status?: string;
-    durationSec?: number;
+  kind?: 'text' | 'call' | 'file'; // 通话记录 / 文件消息
+  meta?: MessageMeta;
+}
+
+export function getFileMessageMeta(msg: Pick<Message, 'kind' | 'meta'>): FileMessageMeta | null {
+  if (msg.kind !== 'file' || !msg.meta?.fileId) return null;
+  return {
+    fileId: msg.meta.fileId,
+    name: msg.meta.name || '文件',
+    size: msg.meta.size || 0,
+    mime: msg.meta.mime || '',
+    image: !!msg.meta.image,
+    width: msg.meta.width,
+    height: msg.meta.height,
   };
 }
 
@@ -61,6 +104,8 @@ export interface PublicMessage {
   content: string;
   from_ai: boolean;
   timestamp: Date;
+  kind?: 'text' | 'file';
+  meta?: MessageMeta;
 }
 
 // Socket.IO事件类型定义
@@ -98,8 +143,9 @@ export interface ServerToClientEvents {
 export interface ClientToServerEvents {
   // 客户端向服务器发送的事件
   authenticate: (token: string) => void;
-  userMessage: (message: string, tempId?: string, toAi?: boolean) => void;
-  adminMessage: (userId: number, message: string, tempId?: string) => void;
+  userMessage: (message: string, tempId?: string, toAi?: boolean, fileId?: string) => void;
+  adminMessage: (userId: number, message: string, fileId?: string) => void;
+  publicMessage: (content: string, tempId?: string, fileId?: string) => void;
   aiAdminReply: (userId: number) => void;
   heartbeat: () => void;
   markConversationRead: (peerUserId: number) => void; // 进入会话标记已读
@@ -139,6 +185,8 @@ export interface ChatContextType {
   logout: () => void;
   sendMessage: (content: string, toAi?: boolean) => void;
   sendAdminMessage: (userId: number, content: string) => void;
+  sendFileMessage: (fileId: string) => void;
+  sendAdminFileMessage: (userId: number, fileId: string) => void;
   aiAdminReply: (userId: number) => void;
   selectUser: (user: User) => void;
   selectUserById: (userId: number) => Promise<User | null>; // 通过ID选择用户
@@ -155,5 +203,6 @@ export interface PublicChatContextType {
   messages: PublicMessage[];
   onlineCount: number;
   sendPublicMessage: (content: string) => void;
+  sendPublicFileMessage: (fileId: string) => void;
   loadPublicHistory: () => void;
 }

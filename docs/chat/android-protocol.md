@@ -18,17 +18,26 @@
 ## 使用的事件（App 端已实现）
 
 ### 聊天室（公共房间）
-- `requestPublicHistory` `{limit: 100}` → `publicHistory`（数组，snake_case 字段：`user_id`/`from_ai`...）
-- `publicMessage`（发消息）→ `publicMessageBroadcast`
+- `requestPublicHistory` `{limit: 100}` → `publicHistory`（数组，snake_case 字段：`user_id`/`from_ai`/`kind`/`meta`...）
+- `publicMessage`（发消息，`content, tempId?, fileId?`）→ `publicMessageBroadcast`
 - `@AI` 流式：`publicAiStreamStart` / `publicAiStreamChunk` / `publicAiStreamEnd` / `publicAiStreamError`
 - `publicOnlineCount` `{count}`
 - `messageDeleted` `{messageId}`
 - `notification`（服务端提示，App 以 toast 展示）
 
 ### 私信
-- 普通用户发：`userMessage`（content）→ 服务端向 `ADMIN_ROOM` 与本人 emit `message`
-- 管理员发：`adminMessage`(userId, content)
+- 普通用户发：`userMessage`（`content, tempId?, toAi?, fileId?`）→ 服务端向 `ADMIN_ROOM` 与本人 emit `message`
+- 管理员发：`adminMessage`（`userId, content, fileId?`）
 - 接收：`message`（PrivateMessage，camelCase：`senderId`/`receiverId`/`fromAi`/`isRead`...）
+
+### 附件消息（`kind = 'file'`）
+- 上传与消息发送分离：先用 `POST /chat-api/api/files` 上传，拿到 `fileId`，再在发送事件里带 `fileId`（`content` 传空即可，服务端会写入可读占位文本并生成 `meta`）。
+- 消息字段：`kind: 'file'`，`meta: { fileId, name, size, mime, image, width?, height? }`；`content` 为占位文本：位图 `[图片]`，其他 `[文件] 原文件名`。
+- 旧客户端忽略未知字段并按 `content` 文本展示，不会崩溃；新客户端应按 `kind='file'` 渲染图片/文件卡片。
+- 私信附件需要会话双方（上传者或 `peer_id`）带 Bearer 访问；公共聊天室附件为公开资源。
+- `toAi=true` 的私信暂不支持附件（服务端拒绝并回 `notification`）；当前每用户上传配额 30 次/小时、200MB/24h。
+- 同一条消息只绑定一个附件；未绑定消息的上传文件 24 小时后由定时任务清理。位图生成最长边 1600 的 webp 预览（`/preview`，已去 EXIF），原图保留用于下载；非位图（含 SVG/HTML）一律 `Content-Disposition: attachment`，绝不 inline 返回。
+- 当前客户端进度：Web 已支持私信（含管理员端）发送文件/粘贴截图/拖拽，图片可点开看大图，其余为下载卡片；Android / Flutter 与公共聊天室 Web 入口后续接入。
 
 ### 已读回执
 - 客户端「进入会话即标记已读」：emit `markConversationRead(peerUserId)`（`peerUserId` = 对方用户 ID。
@@ -48,6 +57,9 @@
 | `POST /chat-api/api/devices/remove` | 可选 Bearer | 删除 FCM 设备令牌（关闭通知 / 清除数据；body `{ token }`） |
 | `GET /chat-api/api/public/history?limit=` | 无 | 公共聊天室历史（1~500，默认 100；nginx 经 `/chat-api` 反代到 chat-server） |
 | `GET /chat-api/api/rtc/ice` | Bearer | 1:1 通话 ICE 配置：`{ iceServers: [{ urls, username?, credential? }], ttl }`；TURN 凭证按当前用户短时效签发（HMAC-SHA1），静态密钥不出服务端 |
+| `POST /chat-api/api/files` | Bearer | 上传聊天附件（`multipart/form-data`，字段 `file`，可选 `scope=private\|public`，默认 `private`）；单文件 ≤20MB；返回 `{ success, file: { fileId, name, size, mime, image, width?, height? } }` |
+| `GET /chat-api/api/files/{fileId}/preview` | 私信需 Bearer；公共可匿名 | 位图预览（最长边 ≤1600 的 webp）；私信仅上传者/会话对方可访问 |
+| `GET /chat-api/api/files/{fileId}` | 私信需 Bearer；公共可匿名 | 原文件；位图默认 inline，`?download=1` 强制下载；非位图恒为 `application/octet-stream` + `attachment` |
 
 ## 1:1 语音/视频通话（call:* 信令）
 
@@ -127,6 +139,8 @@ App 杀进程后 socket 断开，靠 FCM 兜底推送：
 - PostgreSQL 位于 **blog 服务器本机**（`DB_HOST=127.0.0.1`，库/角色同名 `chat_db`）。
 - **schema 唯一事实来源 = 仓库根 `init.sql`**：改表结构必须同步更新它；新库执行 `psql -U chat_db -d chat_db -f init.sql`（幂等）。
 - 消息表 `messages`：`conversation_id` = `conv_{sender}_{receiver}`，`role` user/assistant 决定方向；
-  **`is_read`（boolean NOT NULL DEFAULT false）** 表示接收方已读，供已读回执/收件箱未读使用。
+  **`is_read`（boolean NOT NULL DEFAULT false）** 表示接收方已读，供已读回执/收件箱未读使用；`kind`（`text`/`call`/`file`）与 `meta`（jsonb）承载通话记录和附件元数据。
+- 公共聊天室消息表 `public_room_messages` 同样有 `kind` / `meta`（默认 `text`）。
+- 附件表 `chat_files` 记录 `owner_id`、`scope`（`private`/`public`）、`peer_id`、存储名、原文件名、mime、大小、图片宽高、`message_scope`/`message_id`；文件本体在 chat-server 的 `CHAT_UPLOAD_DIR`（`originals/` 与 `previews/`），不在公开静态目录。
 - `postgresService` 的关键读查询走 `queryWithRetry`（连接类错误自动重试最多 3 次），池开启 `keepAlive`。
 - 若再出现 `Connection terminated unexpectedly` / `connection timeout` 刷屏，先确认 `DB_HOST` 是否被改回外部地址。

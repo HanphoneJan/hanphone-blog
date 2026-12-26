@@ -53,6 +53,7 @@ tmp/
 # Server specific
 server/logs/
 server/*.jar
+chat-server/uploads/
 
 # Web specific
 web/.vercel

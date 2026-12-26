@@ -10,10 +10,14 @@ import { useCall } from '../contexts/CallContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useToast } from '@/components/ui/toast';
 import MessageBubble from '../components/MessageBubble';
+import FileAttachButton from '../components/FileAttachButton';
+import UploadProgressBar from '../components/UploadProgressBar';
 import { authService } from '../utils/authService';
 import { Message } from '../types';
 import { buildChatDisplay, ChatSeparator } from '../lib/chatMsgDisplay';
 import { isImeComposing } from '../lib/keyboard';
+import { usePrivateFileUpload } from '../hooks/usePrivateFileUpload';
+import { useFilePasteDrop } from '../hooks/useFilePasteDrop';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -38,9 +42,30 @@ const ChatPage: React.FC = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { startCall } = useCall();
-  const { user, logout, sendMessage, messages, loadHistoryMessages, token, socket, markConversationRead, setChatPageActive } = useChat();
+  const { user, logout, sendMessage, sendFileMessage, messages, loadHistoryMessages, token, socket, markConversationRead, setChatPageActive } = useChat();
   const { theme, toggleTheme } = useTheme();
   const recognitionRef = useRef<any>(null);
+  const { uploadState, uploadFile } = usePrivateFileUpload();
+
+  const handlePickedFile = (file: File) => {
+    if (isAiMode) {
+      showToast('AI 模式暂不支持发送文件', 'warning');
+      return;
+    }
+    if (!socket) {
+      showToast('网络连接已断开，请稍后再试', 'error');
+      return;
+    }
+    void uploadFile(file, (uploaded) => {
+      try {
+        sendFileMessage(uploaded.fileId);
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : '文件发送失败', 'error');
+      }
+    });
+  };
+
+  const { onPaste, onDrop, onDragOver } = useFilePasteDrop(handlePickedFile, true);
 
   // 已读回执：进入聊天页即标记与会话已读；离开页面时注销 active 标记
   useEffect(() => {
@@ -56,6 +81,19 @@ const ChatPage: React.FC = () => {
   useEffect(() => {
     scrollToBottom();
   }, [messages, loadingAiMessageId]);
+
+  useEffect(() => {
+    if (!socket) return;
+    const handleNotification = (message: string) => {
+      if (typeof message !== 'string' || !message) return;
+      if (message.includes('认证成功')) return;
+      showToast(message, 'info');
+    };
+    socket.on('notification', handleNotification);
+    return () => {
+      socket.off('notification', handleNotification);
+    };
+  }, [socket, showToast]);
 
   useEffect(() => {
     if (!socket) return;
@@ -214,7 +252,12 @@ const ChatPage: React.FC = () => {
   if (!user) return null;
 
   return (
-    <div className="flex h-screen flex-col bg-bg overflow-hidden text-text-p">
+    <div
+      className="flex h-screen flex-col bg-bg overflow-hidden text-text-p"
+      onPaste={onPaste}
+      onDrop={onDrop}
+      onDragOver={onDragOver}
+    >
 
       {/* Header */}
       <header className="flex items-center justify-between px-3 md:px-5 py-2.5 border-b border-border/60 bg-bg/70 backdrop-blur-xl shrink-0 z-10">
@@ -328,6 +371,7 @@ const ChatPage: React.FC = () => {
 
       {/* 输入区域 */}
       <div className="px-4 py-4 md:px-8 md:pb-6 border-t border-border bg-bg/95 backdrop-blur-xl shrink-0">
+        <UploadProgressBar state={uploadState} />
         <div className="max-w-4xl mx-auto flex items-end gap-3">
           <Button
             variant="ghost"
@@ -337,6 +381,12 @@ const ChatPage: React.FC = () => {
           >
             {isListening ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
           </Button>
+
+          <FileAttachButton
+            disabled={isAiMode || uploadState.uploading}
+            onFile={handlePickedFile}
+            title={isAiMode ? 'AI 模式暂不支持发送文件' : '发送文件（也可粘贴或拖拽）'}
+          />
 
           <div className="flex-1 relative group">
             <Textarea

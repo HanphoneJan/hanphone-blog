@@ -10,6 +10,13 @@ import { ServerToClientEvents, ClientToServerEvents } from './types.js';
 import publicRoomRoutes from './publicRoomRoutes.js';
 import { registerCallHandler } from './callHandler.js';
 import { buildIceConfig } from './rtcCredentials.js';
+import { authenticateUser } from './authMiddleware.js';
+import { registerFileRoutes } from './fileRoutes.js';
+import {
+  bindFileToMessage,
+  resolveBindableFile,
+  startFileCleanupScheduler,
+} from './chatFiles.js';
 
 // Agent Service 配置
 const AGENT_SERVICE_URL = process.env.AGENT_SERVICE_URL || 'http://localhost:8001';
@@ -250,6 +257,7 @@ app.use(cors(corsOptions));
 app.use(express.json());
 
 app.use(publicRoomRoutes);
+registerFileRoutes(app);
 
 // 健康检查端点（用于 Docker 健康检查）
 app.get('/health', (req: Request, res: Response) => {
@@ -285,38 +293,6 @@ console.log('[Socket.IO] Socket.IO server configured with path:', io.path());
 
 // 1:1 语音/视频通话信令
 registerCallHandler(io);
-
-// 中间件：验证token并获取用户信息
-async function authenticateUser(req: Request, res: Response, next: Function) {
-  try {
-    const token = req.headers.authorization?.replace('Bearer ', '');
-    if (!token) {
-      return res.status(401).json({ success: false, message: '缺少认证令牌' });
-    }
-    
-    const payload = await AuthService.verifyTokenStrict(token);
-    if (!payload) {
-      return res.status(401).json({ success: false, message: '无效的认证令牌' });
-    }
-
-    const userId = parseInt(payload.userId, 10);
-    if (isNaN(userId)) {
-      return res.status(400).json({ success: false, message: '无效的用户ID' });
-    }
-
-    const user = await PostgresService.getUserById(userId);
-    if (!user) {
-      return res.status(401).json({ success: false, message: '用户不存在' });
-    }
-    
-    // 将用户信息附加到请求对象
-    (req as any).user = user;
-    next();
-  } catch (error) {
-    console.error('认证错误:', error);
-    res.status(500).json({ success: false, message: '服务器内部错误' });
-  }
-}
 
 // 中间件：验证管理员权限
 function requireAdmin(req: Request, res: Response, next: Function) {
@@ -657,11 +633,12 @@ io.on('connection', (socket) => {
   });
 
   // 处理用户消息
-  socket.on('userMessage', async (messageContent: string, tempId?: string, toAi: boolean = false) => {
+  socket.on('userMessage', async (messageContent: string, tempId?: string, toAi: boolean = false, fileId?: string) => {
     // 强制转换为布尔值，防止客户端传入非布尔值
     toAi = toAi === true;
     const user = socket.data.user;
-    console.log(`[Socket.IO:userMessage] 收到来自 ${user?.username || '未知用户'} (ID: ${user?.id || 'N/A'}) 的消息: "${messageContent}" (AI模式: ${toAi})`);
+    const normalizedFileId = typeof fileId === 'string' && fileId.trim() ? fileId.trim() : null;
+    console.log(`[Socket.IO:userMessage] 收到来自 ${user?.username || '未知用户'} (ID: ${user?.id || 'N/A'}) 的消息: "${messageContent}" (AI模式: ${toAi}, 附件: ${normalizedFileId || '无'})`);
 
     if (!user || user.type !== '0') {
       console.log(`[Socket.IO:userMessage] 消息被拒绝: 发送者不是普通用户`);
@@ -669,24 +646,41 @@ io.on('connection', (socket) => {
       return;
     }
 
-    // 消息基础校验
-    if (!messageContent || typeof messageContent !== 'string' || messageContent.trim().length === 0) {
-      socket.emit('notification', '消息内容不能为空');
-      return;
-    }
-    if (messageContent.length > 10000) {
-      socket.emit('notification', '消息长度超过限制（最大10000字符）');
-      return;
-    }
+    let content = typeof messageContent === 'string' ? messageContent : '';
+    let attachment: Awaited<ReturnType<typeof resolveBindableFile>> | null = null;
 
     try {
+      if (normalizedFileId) {
+        if (toAi) {
+          socket.emit('notification', 'AI 模式暂不支持发送文件');
+          return;
+        }
+        const resolved = await resolveBindableFile(normalizedFileId, user.id, 'private');
+        if ('error' in resolved) {
+          socket.emit('notification', resolved.error);
+          return;
+        }
+        attachment = resolved;
+        content = resolved.placeholder;
+      } else {
+        // 消息基础校验
+        if (!content || typeof content !== 'string' || content.trim().length === 0) {
+          socket.emit('notification', '消息内容不能为空');
+          return;
+        }
+        if (content.length > 10000) {
+          socket.emit('notification', '消息长度超过限制（最大10000字符）');
+          return;
+        }
+      }
+
       // 构建消息对象
       const now = new Date();
       const userMessage = {
         id: 0,
         senderId: user.id,
         receiverId: ADMIN_ROOM,
-        content: messageContent,
+        content,
         isRead: false,
         toAi,
         timestamp: now
@@ -702,7 +696,7 @@ io.on('connection', (socket) => {
 
         try {
           // 调用AI流式生成回复函数
-          const aiReply = await generateAiReplyStream(messageContent, user.id, socket.id, io);
+          const aiReply = await generateAiReplyStream(content, user.id, socket.id, io);
 
           if (aiReply) {
             // AI回复已由Agent Service持久化，server只负责分发
@@ -734,10 +728,26 @@ io.on('connection', (socket) => {
         const message = await PostgresService.saveMessage({
           senderId: user.id,
           receiverId: ADMIN_ROOM,
-          content: messageContent,
+          content,
           isRead: false,
-          toAi
+          toAi,
+          kind: attachment ? 'file' : 'text',
+          meta: attachment ? attachment.meta : undefined,
         });
+
+        if (attachment) {
+          const bound = await bindFileToMessage({
+            attachment,
+            messageScope: 'private',
+            messageId: message.id,
+            peerId: ADMIN_ROOM,
+          });
+          if (!bound) {
+            await PostgresService.deleteMessageById(message.id);
+            socket.emit('notification', '附件已被使用，请重新发送');
+            return;
+          }
+        }
 
         console.log(`[DB] 消息已保存到数据库，ID: ${message.id}`);
 
@@ -748,7 +758,7 @@ io.on('connection', (socket) => {
         if (!isUserOnline(ADMIN_ROOM)) {
           pushToUser(ADMIN_ROOM, {
             title: user.nickname || user.username || '新私信',
-            body: messageContent,
+            body: content,
             data: { type: 'private', peerUserId: String(user.id) },
           }).catch((e) => console.error('[FCM] 私信推送失败:', e));
         }
@@ -760,9 +770,10 @@ io.on('connection', (socket) => {
   });
   
   // 处理管理员消息
-  socket.on('adminMessage', async (userId: number, messageContent: string) => {
+  socket.on('adminMessage', async (userId: number, messageContent: string, fileId?: string) => {
     const admin = socket.data.user;
-    console.log(`[Socket.IO:adminMessage] 收到来自管理员 ${admin?.username || '未知用户'} (ID: ${admin?.id || 'N/A'}) 发送给用户 ${userId} 的消息: "${messageContent}"`);
+    const normalizedFileId = typeof fileId === 'string' && fileId.trim() ? fileId.trim() : null;
+    console.log(`[Socket.IO:adminMessage] 收到来自管理员 ${admin?.username || '未知用户'} (ID: ${admin?.id || 'N/A'}) 发送给用户 ${userId} 的消息: "${messageContent}" (附件: ${normalizedFileId || '无'})`);
 
     if (!admin || admin.type !== '1') {
       console.log(`[Socket.IO:adminMessage] 消息被拒绝: 发送者不是管理员`);
@@ -777,17 +788,30 @@ io.on('connection', (socket) => {
       return;
     }
 
-    // 消息基础校验
-    if (!messageContent || typeof messageContent !== 'string' || messageContent.trim().length === 0) {
-      socket.emit('notification', '消息内容不能为空');
-      return;
-    }
-    if (messageContent.length > 10000) {
-      socket.emit('notification', '消息长度超过限制（最大10000字符）');
-      return;
-    }
+    let content = typeof messageContent === 'string' ? messageContent : '';
+    let attachment: Awaited<ReturnType<typeof resolveBindableFile>> | null = null;
 
     try {
+      if (normalizedFileId) {
+        const resolved = await resolveBindableFile(normalizedFileId, admin.id, 'private');
+        if ('error' in resolved) {
+          socket.emit('notification', resolved.error);
+          return;
+        }
+        attachment = resolved;
+        content = resolved.placeholder;
+      } else {
+        // 消息基础校验
+        if (!content || typeof content !== 'string' || content.trim().length === 0) {
+          socket.emit('notification', '消息内容不能为空');
+          return;
+        }
+        if (content.length > 10000) {
+          socket.emit('notification', '消息长度超过限制（最大10000字符）');
+          return;
+        }
+      }
+
       // 检查目标用户是否存在
       const targetUser = await PostgresService.getUserById(userId);
       if (!targetUser) {
@@ -799,9 +823,25 @@ io.on('connection', (socket) => {
       const message = await PostgresService.saveMessage({
         senderId: admin.id,
         receiverId: userId,
-        content: messageContent,
-        isRead: false
+        content,
+        isRead: false,
+        kind: attachment ? 'file' : 'text',
+        meta: attachment ? attachment.meta : undefined,
       });
+
+      if (attachment) {
+        const bound = await bindFileToMessage({
+          attachment,
+          messageScope: 'private',
+          messageId: message.id,
+          peerId: userId,
+        });
+        if (!bound) {
+          await PostgresService.deleteMessageById(message.id);
+          socket.emit('notification', '附件已被使用，请重新发送');
+          return;
+        }
+      }
 
       console.log(`[DB] 管理员消息已保存到数据库，ID: ${message.id}`);
 
@@ -814,7 +854,7 @@ io.on('connection', (socket) => {
       if (!isUserOnline(userId)) {
         pushToUser(userId, {
           title: admin.nickname || admin.username || '博主',
-          body: messageContent,
+          body: content,
           data: { type: 'private', peerUserId: String(admin.id) },
         }).catch((e) => console.error('[FCM] 私信推送失败:', e));
       }
@@ -1044,6 +1084,7 @@ setInterval(async () => {
 
 // 启动服务器
 const PORT = process.env.PORT || 4010;
+startFileCleanupScheduler();
 // 启动时建连检查（失败不阻塞启动，见 postgresService.initializeDatabase）
 initializeDatabase().then(() => {
   server.listen(PORT, () => {

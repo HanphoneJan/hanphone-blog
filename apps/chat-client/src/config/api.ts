@@ -30,6 +30,12 @@ export const API_ENDPOINTS = {
   PUBLIC_HISTORY: `${API_BASE}/api/public/history`,
   USERS_UNREAD: `${API_BASE}/api/users/unread`, // 管理员收件箱未读数
   RTC_ICE: `${API_BASE}/api/rtc/ice`, // 通话 ICE / TURN 临时凭证
+  FILES: `${API_BASE}/api/files`, // 聊天附件上传（multipart）
+};
+
+export const FILE_ENDPOINTS = {
+  file: (fileId: string) => `${API_BASE}/api/files/${encodeURIComponent(fileId)}`,
+  preview: (fileId: string) => `${API_BASE}/api/files/${encodeURIComponent(fileId)}/preview`,
 };
 
 // 获取带有ID的端点

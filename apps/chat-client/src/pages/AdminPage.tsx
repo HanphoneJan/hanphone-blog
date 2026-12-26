@@ -9,6 +9,11 @@ import { useChat } from '../contexts/ChatContext';
 import { useCall } from '../contexts/CallContext';
 import { useTheme } from '../contexts/ThemeContext';
 import MessageBubble from '../components/MessageBubble';
+import FileAttachButton from '../components/FileAttachButton';
+import UploadProgressBar from '../components/UploadProgressBar';
+import { useToast } from '@/components/ui/toast';
+import { usePrivateFileUpload } from '../hooks/usePrivateFileUpload';
+import { useFilePasteDrop } from '../hooks/useFilePasteDrop';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -39,12 +44,29 @@ const AdminPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const {
-    user, logout, sendAdminMessage, aiAdminReply, messages, allUsers,
+    user, logout, sendAdminMessage, sendAdminFileMessage, aiAdminReply, messages, allUsers,
     selectedUser, selectUser, selectUserById, socket,
     unreadCounts, setActivePeer
   } = useChat();
   const { startCall } = useCall();
   const { theme, toggleTheme } = useTheme();
+  const { showToast } = useToast();
+  const { uploadState, uploadFile } = usePrivateFileUpload();
+
+  const handlePickedFile = (file: File) => {
+    if (isPublicRoomSelected || !selectedUser) return;
+    const targetUserId = selectedUser.id;
+    void uploadFile(file, (uploaded) => {
+      try {
+        sendAdminFileMessage(targetUserId, uploaded.fileId);
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : '文件发送失败', 'error');
+      }
+    });
+  };
+
+  const pasteDropEnabled = !isPublicRoomSelected && !!selectedUser && !uploadState.uploading;
+  const { onPaste, onDrop, onDragOver } = useFilePasteDrop(handlePickedFile, pasteDropEnabled);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
@@ -122,6 +144,20 @@ const AdminPage: React.FC = () => {
     socket.on('aiStatus', handleAiStatus);
     return () => { socket.off('aiStatus', handleAiStatus); };
   }, [socket]);
+
+  useEffect(() => {
+    const sockets = [socket, publicSocket].filter(Boolean) as Socket[];
+    if (sockets.length === 0) return;
+    const handleNotification = (message: string) => {
+      if (typeof message !== 'string' || !message) return;
+      if (message.includes('认证成功')) return;
+      showToast(message, 'info');
+    };
+    sockets.forEach((s) => s.on('notification', handleNotification));
+    return () => {
+      sockets.forEach((s) => s.off('notification', handleNotification));
+    };
+  }, [socket, publicSocket, showToast]);
 
   useEffect(() => {
     const userIdParam = searchParams.get('userId');
@@ -265,7 +301,12 @@ const AdminPage: React.FC = () => {
   if (!user) return null;
 
   return (
-    <div className="flex h-screen bg-bg text-text-p overflow-hidden font-body">
+    <div
+      className="flex h-screen bg-bg text-text-p overflow-hidden font-body"
+      onPaste={onPaste}
+      onDrop={onDrop}
+      onDragOver={onDragOver}
+    >
       {/* 侧边栏 */}
       <aside className={`
         ${isSmallScreen && !showUsersList ? 'hidden' : 'flex'}
@@ -623,7 +664,13 @@ const AdminPage: React.FC = () => {
 
             {/* 输入区域 */}
             <div className="px-2 py-4 md:px-10 md:pb-8 bg-bg/95 backdrop-blur-xl border-t border-border">
+              <UploadProgressBar state={uploadState} />
               <div className="max-w-4xl mx-auto flex items-end gap-3">
+                <FileAttachButton
+                  disabled={uploadState.uploading}
+                  onFile={handlePickedFile}
+                  title="发送文件（也可粘贴或拖拽）"
+                />
                 <Textarea
                   value={inputValue}
                   onChange={(e) => setInputValue(e.target.value)}

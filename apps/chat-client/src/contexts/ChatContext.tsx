@@ -3,6 +3,7 @@ import { io, Socket } from 'socket.io-client';
 import { User, Message, ChatContextType, ServerToClientEvents, ClientToServerEvents } from '../types';
 import { authService } from '../utils/authService';
 import { SOCKET_CONFIG } from '../config/api';
+import { clearPreviewCache } from '../lib/attachment';
 
 // 创建聊天上下文
 const ChatContext = createContext<ChatContextType | undefined>(undefined);
@@ -350,6 +351,7 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     activePeerIdRef.current = null;
     chatPageActiveRef.current = false;
     handledMessageIdsRef.current.clear();
+    clearPreviewCache();
     localStorage.removeItem('token');
     localStorage.removeItem('userInfo');
   };
@@ -508,6 +510,22 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
+  // 发送文件消息（普通用户 → 管理员）：先 REST 上传拿到 fileId，再由服务端拼装占位文本和 meta
+  const sendFileMessage = (fileId: string) => {
+    if (!socket) throw new Error('网络连接已断开');
+    if (!user) throw new Error('用户未登录');
+    if (user.type !== '0') throw new Error('只有普通用户可以发送消息');
+    if (!fileId) throw new Error('附件无效');
+    socket.emit('userMessage', '', undefined, false, fileId);
+  };
+
+  // 发送文件消息（管理员 → 用户）
+  const sendAdminFileMessage = (userId: number, fileId: string) => {
+    if (socket && fileId && user && user.type === '1') {
+      socket.emit('adminMessage', userId, '', fileId);
+    }
+  };
+
   // AI代管理员回复
   const aiAdminReply = (userId: number) => {
     if (socket && user && user.type === '1') {
@@ -593,6 +611,8 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     logout,
     sendMessage,
     sendAdminMessage,
+    sendFileMessage,
+    sendAdminFileMessage,
     aiAdminReply,
     selectUser,
     selectUserById,

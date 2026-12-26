@@ -2,7 +2,8 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { User, Bot, Phone, Video } from 'lucide-react';
 import { Avatar, AvatarImage,AvatarFallback } from '@/components/ui/avatar';
-import { Message } from '../types';
+import { Message, getFileMessageMeta } from '../types';
+import FileAttachmentView from './FileAttachmentView';
 
 interface MessageBubbleProps {
   message: Message;
@@ -29,6 +30,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
 }) => {
   const isAiMessage = message.fromAi || false;
   const isCallRecord = message.kind === 'call';
+  const fileMeta = getFileMessageMeta(message);
 
   const bubbleRadius = 'rounded-[12px]';
 
@@ -80,6 +82,8 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
                 {message.meta?.media === 'video' ? <Video className="h-3.5 w-3.5 shrink-0" /> : <Phone className="h-3.5 w-3.5 shrink-0" />}
                 <span>{message.content}</span>
               </span>
+            ) : fileMeta ? (
+              <FileAttachmentView meta={fileMeta} />
             ) : (
               <p className="whitespace-pre-wrap break-words">{message.content}</p>
             )}

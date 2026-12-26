@@ -167,6 +167,9 @@ FCM_PROXY=http://127.0.0.1:7890
 
 # CORS 白名单
 ALLOWED_ORIGINS=http://localhost:4010,http://localhost:4011
+
+# 聊天附件存储目录（originals/ previews/ tmp/）
+CHAT_UPLOAD_DIR=/home/hanphone/server_file/chat-uploads
 ```
 
 ### 4.2 Agent Service — `agent-service/.env`
@@ -475,6 +478,9 @@ server {
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
         proxy_read_timeout 300s;
+        # 聊天附件上传：单文件 ≤20MB（multipart 留余量），流式转发
+        client_max_body_size 25m;
+        proxy_request_buffering off;
     }
 
     # 健康检查端点放行
@@ -576,12 +582,15 @@ pm2 startup                 # 开机自启
 # 1. 拉取最新代码
 git pull
 
-# 2. 更新依赖并重新构建 Server
+# 2. （有表结构变更时）执行幂等建表/迁移脚本
+psql -h 127.0.0.1 -U chat_db -d chat_db -f init.sql
+
+# 3. 更新依赖并重新构建 Server
 cd server
 pnpm install --frozen-lockfile
 pnpm build
 
-# 3. 滚动重启
+# 4. 滚动重启
 pm2 restart hanphone-chat-server
 
 # 4. 若前端有改动，重新构建并部署 dist
@@ -609,6 +618,9 @@ pm2 restart hanphone-chat-server
 ```bash
 # chat_db 每日备份
 pg_dump -h localhost -U postgres chat_db | gzip > chat_db_$(date +%F).sql.gz
+
+# 聊天附件（CHAT_UPLOAD_DIR，默认 chat-server/uploads）与数据库一并备份
+tar czf chat-uploads_$(date +%F).tar.gz -C /home/hanphone/server_file chat-uploads
 
 # Qdrant 数据目录备份（数据卷）
 docker run --rm -v qdrant_data:/data -v $PWD:/backup alpine tar czf /backup/qdrant_$(date +%F).tar.gz -C /data .

@@ -440,7 +440,7 @@ export default function FloatingChat({ src = CHAT_PUBLIC_URL }: FloatingChatProp
           src={src}
           className="flex-1 w-full border-0 rounded-2xl"
           title="公共聊天室"
-          sandbox="allow-same-origin allow-scripts allow-forms allow-popups"
+          sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-downloads"
           allow="clipboard-write"
         />
       </div>

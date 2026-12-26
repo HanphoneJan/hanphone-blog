@@ -127,6 +127,12 @@ export const PublicChatProvider: React.FC<{ children: ReactNode }> = ({ children
     socket.emit('publicMessage', content);
   };
 
+  // 公共聊天室文件消息（服务端已支持；当前 Web 客户端暂未开放入口）
+  const sendPublicFileMessage = (fileId: string) => {
+    if (!socket || !fileId || !userRef.current) return;
+    socket.emit('publicMessage', '', undefined, fileId);
+  };
+
   // ===== Load public history via HTTP =====
   const loadPublicHistory = async () => {
     try {
@@ -147,6 +153,7 @@ export const PublicChatProvider: React.FC<{ children: ReactNode }> = ({ children
     messages,
     onlineCount,
     sendPublicMessage,
+    sendPublicFileMessage,
     loadPublicHistory,
   };
 

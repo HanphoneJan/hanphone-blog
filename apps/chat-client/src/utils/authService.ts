@@ -1,11 +1,21 @@
 import axios from 'axios';
-import { LoginResponse } from '../types';
+import { LoginResponse, UploadedFile } from '../types';
 import {
   API_ENDPOINTS,
+  FILE_ENDPOINTS,
   getIdEndpoint,
   getAuthHeaders,
   ERROR_MESSAGES
 } from '../config/api';
+
+function uploadErrorMessage(error: unknown): string {
+  const err = error as any;
+  const serverMessage = err?.response?.data?.message;
+  if (typeof serverMessage === 'string' && serverMessage) return serverMessage;
+  if (err?.code === 'ECONNABORTED') return '上传超时，请重试';
+  if (err?.response) return '文件上传失败';
+  return '网络异常，上传失败';
+}
 
 // 认证服务
 export const authService = {
@@ -142,6 +152,65 @@ export const authService = {
       return { success: false, message: '获取公共聊天历史失败' };
     }
   },
+
+  // 上传聊天附件（单文件 ≤20MB）
+  async uploadChatFile(
+    token: string,
+    file: File,
+    onProgress?: (percent: number) => void,
+    scope: 'private' | 'public' = 'private'
+  ): Promise<{ success: boolean; file?: UploadedFile; message?: string }> {
+    const form = new FormData();
+    form.append('scope', scope);
+    form.append('file', file);
+    try {
+      // 仓库根 node_modules 存在历史 @types/axios@0.9，会遮住 axios 1.x 的新配置项，这里显式放宽 options 类型
+      const requestConfig: any = {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 120000,
+        onUploadProgress: (event: any) => {
+          if (onProgress && event.total) {
+            onProgress(Math.min(99, Math.round((event.loaded * 100) / event.total)));
+          }
+        },
+      };
+      const response = await axios.post<any>(API_ENDPOINTS.FILES, form, requestConfig);
+      if (response.data?.success && response.data?.file) {
+        return { success: true, file: response.data.file as UploadedFile };
+      }
+      return { success: false, message: response.data?.message || '文件上传失败' };
+    } catch (error) {
+      console.error('上传聊天附件失败:', error);
+      return { success: false, message: uploadErrorMessage(error) };
+    }
+  },
 };
+
+/** 获取附件二进制内容：私信必须带 Authorization；图片预览走规范化 webp */
+export async function fetchChatFileBlob(
+  fileId: string,
+  token: string | null,
+  variant: 'preview' | 'original' = 'original',
+  download = false
+): Promise<Blob> {
+  const url =
+    variant === 'preview'
+      ? FILE_ENDPOINTS.preview(fileId)
+      : `${FILE_ENDPOINTS.file(fileId)}${download ? '?download=1' : ''}`;
+  const headers: Record<string, string> = {};
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const response = await fetch(url, { headers });
+  if (!response.ok) {
+    let message = variant === 'preview' ? '图片加载失败' : '文件加载失败';
+    try {
+      const data = await response.json();
+      if (data?.message) message = data.message;
+    } catch {
+      // ignore
+    }
+    throw new Error(message);
+  }
+  return response.blob();
+}
 
 export default authService;

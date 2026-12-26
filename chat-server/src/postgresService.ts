@@ -1,5 +1,5 @@
 import pg, { Pool, PoolConfig } from 'pg';
-import { User, PrivateMessage } from './types.js';
+import { User, PrivateMessage, ChatFileRecord, FileMessageMeta, PublicMessage } from './types.js';
 import {
   getUserByUsername as blogGetUserByUsername,
   getUserById as blogGetUserById,
@@ -55,10 +55,33 @@ async function queryWithRetry(sql: string, params: unknown[]): Promise<pg.QueryR
   throw lastError;
 }
 
-// 初始化数据库（启动时建连检查；schema 结构以仓库根 init.sql 为准）
+// 初始化数据库（启动时建连检查 + 幂等补齐附件相关表/列；完整 schema 仍以仓库根 init.sql 为准）
 export const initializeDatabase = async () => {
   try {
     await pool.query('SELECT 1');
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS chat_files (
+        id character varying(36) NOT NULL PRIMARY KEY,
+        owner_id integer NOT NULL,
+        scope character varying(16) NOT NULL DEFAULT 'private',
+        peer_id integer,
+        storage_name character varying(128) NOT NULL,
+        preview_name character varying(128),
+        original_name character varying(255) NOT NULL,
+        mime character varying(128) NOT NULL,
+        size integer NOT NULL,
+        width integer,
+        height integer,
+        is_image boolean NOT NULL DEFAULT false,
+        message_scope character varying(16),
+        message_id integer,
+        created_at timestamp with time zone NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS idx_chat_files_owner ON chat_files (owner_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_chat_files_message ON chat_files (message_scope, message_id);
+      ALTER TABLE public_room_messages ADD COLUMN IF NOT EXISTS kind character varying(16) NOT NULL DEFAULT 'text';
+      ALTER TABLE public_room_messages ADD COLUMN IF NOT EXISTS meta jsonb;
+    `);
     console.log('已连接到消息数据库 (chat_db)');
   } catch (error) {
     console.error('数据库初始化失败（服务继续启动，后续查询将重试）:', error);
@@ -66,6 +89,32 @@ export const initializeDatabase = async () => {
 };
 
 export const ADMIN_ROOM = 1000;
+
+function messageKind(raw: unknown): 'text' | 'call' | 'file' {
+  if (raw === 'call') return 'call';
+  if (raw === 'file') return 'file';
+  return 'text';
+}
+
+function mapFileRow(row: any): ChatFileRecord {
+  return {
+    id: row.id,
+    ownerId: Number(row.owner_id),
+    scope: row.scope === 'public' ? 'public' : 'private',
+    peerId: row.peer_id === null || row.peer_id === undefined ? null : Number(row.peer_id),
+    storageName: row.storage_name,
+    previewName: row.preview_name ?? null,
+    originalName: row.original_name,
+    mime: row.mime,
+    size: Number(row.size),
+    width: row.width === null || row.width === undefined ? null : Number(row.width),
+    height: row.height === null || row.height === undefined ? null : Number(row.height),
+    isImage: row.is_image === true,
+    messageScope: row.message_scope === 'private' || row.message_scope === 'public' ? row.message_scope : null,
+    messageId: row.message_id === null || row.message_id === undefined ? null : Number(row.message_id),
+    createdAt: row.created_at instanceof Date ? row.created_at : new Date(row.created_at),
+  };
+}
 
 // PostgreSQL服务类
 export class PostgresService {
@@ -195,7 +244,7 @@ export class PostgresService {
           return null;
         }
         const isAssistant = row.role === 'assistant';
-        const isCall = row.kind === 'call';
+        const kind = messageKind(row.kind);
         return {
           id: row.id,
           senderId: isAssistant ? convReceiver : convSender,
@@ -203,9 +252,9 @@ export class PostgresService {
           content: row.content,
           timestamp: row.timestamp,
           isRead: row.is_read === true,
-          toAi: !isCall && row.role === 'user' && convReceiver === 1000,
+          toAi: kind === 'text' && row.role === 'user' && convReceiver === 1000,
           fromAi: isAssistant,
-          kind: isCall ? 'call' : 'text',
+          kind,
           meta: row.meta ?? undefined,
         };
       }).filter(msg => msg !== null) as PrivateMessage[];
@@ -240,7 +289,7 @@ export class PostgresService {
           return null;
         }
         const isAssistant = row.role === 'assistant';
-        const isCall = row.kind === 'call';
+        const kind = messageKind(row.kind);
         return {
           id: row.id,
           senderId: isAssistant ? receiver : sender,
@@ -248,9 +297,9 @@ export class PostgresService {
           content: row.content,
           timestamp: row.timestamp,
           isRead: row.is_read === true,
-          toAi: !isCall && row.role === 'user',
+          toAi: kind === 'text' && row.role === 'user',
           fromAi: isAssistant,
-          kind: isCall ? 'call' : 'text',
+          kind,
           meta: row.meta ?? undefined,
         };
       }).filter(msg => msg !== null) as PrivateMessage[];
@@ -285,7 +334,7 @@ export class PostgresService {
           return null;
         }
         const isAssistant = row.role === 'assistant';
-        const isCall = row.kind === 'call';
+        const kind = messageKind(row.kind);
         return {
           id: row.id,
           senderId: isAssistant ? receiver : sender,
@@ -293,9 +342,9 @@ export class PostgresService {
           content: row.content,
           timestamp: row.timestamp,
           isRead: row.is_read === true,
-          toAi: !isCall && row.role === 'user',
+          toAi: kind === 'text' && row.role === 'user',
           fromAi: isAssistant,
-          kind: isCall ? 'call' : 'text',
+          kind,
           meta: row.meta ?? undefined,
         };
       }).filter(msg => msg !== null) as PrivateMessage[];
@@ -384,14 +433,18 @@ export class PostgresService {
     avatar: string | null;
     content: string;
     from_ai?: boolean;
-  }): Promise<{ id: number; user_id: number | null; nickname: string; avatar: string | null; content: string; from_ai: boolean; timestamp: Date }> {
+    kind?: 'text' | 'file';
+    meta?: FileMessageMeta | Record<string, unknown> | null;
+  }): Promise<PublicMessage> {
     try {
       const now = new Date();
+      const kind = msg.kind === 'file' ? 'file' : 'text';
+      const metaJson = msg.meta ? JSON.stringify(msg.meta) : null;
       const result = await pool.query(`
-        INSERT INTO public_room_messages (user_id, nickname, avatar, content, from_ai, timestamp)
-        VALUES ($1, $2, $3, $4, $5, $6)
+        INSERT INTO public_room_messages (user_id, nickname, avatar, content, from_ai, timestamp, kind, meta)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)
         RETURNING id
-      `, [msg.user_id, msg.nickname, msg.avatar, msg.content, msg.from_ai ?? false, now]);
+      `, [msg.user_id, msg.nickname, msg.avatar, msg.content, msg.from_ai ?? false, now, kind, metaJson]);
 
       return {
         id: result.rows[0].id,
@@ -401,6 +454,8 @@ export class PostgresService {
         content: msg.content,
         from_ai: msg.from_ai ?? false,
         timestamp: now,
+        kind,
+        meta: msg.meta ?? undefined,
       };
     } catch (error) {
       console.error('保存公共聊天消息失败:', error);
@@ -408,20 +463,25 @@ export class PostgresService {
     }
   }
 
-  static async getPublicHistory(limit: number = 100): Promise<Array<{
-    id: number; user_id: number | null; nickname: string; avatar: string | null; content: string; from_ai: boolean; timestamp: Date;
-  }>> {
+  static async getPublicHistory(limit: number = 100): Promise<PublicMessage[]> {
     try {
       const result = await queryWithRetry(`
-        SELECT id, user_id, nickname, avatar, content, from_ai, timestamp
+        SELECT id, user_id, nickname, avatar, content, from_ai, timestamp, kind, meta
         FROM public_room_messages
         ORDER BY timestamp DESC
         LIMIT $1
       `, [limit]);
 
       return result.rows.reverse().map(row => ({
-        ...row,
+        id: row.id,
+        user_id: row.user_id,
+        nickname: row.nickname,
+        avatar: row.avatar,
+        content: row.content,
         from_ai: row.from_ai ?? false,
+        timestamp: row.timestamp,
+        kind: row.kind === 'file' ? 'file' : 'text',
+        meta: row.meta ?? undefined,
       }));
     } catch (error) {
       console.error('获取公共聊天历史失败:', error);
@@ -439,6 +499,107 @@ export class PostgresService {
       console.error('删除公共聊天消息失败:', error);
       throw error;
     }
+  }
+
+  /** 私信消息落库冲突时兜底删除（附件绑定失败时回滚刚插入的消息） */
+  static async deleteMessageById(messageId: number): Promise<void> {
+    try {
+      await pool.query(`DELETE FROM messages WHERE id = $1`, [messageId]);
+    } catch (error) {
+      console.error('删除消息失败:', error);
+    }
+  }
+
+  // ========== 聊天附件（chat_files）==========
+
+  static async createFile(input: {
+    id: string;
+    ownerId: number;
+    scope: 'private' | 'public';
+    storageName: string;
+    previewName?: string | null;
+    originalName: string;
+    mime: string;
+    size: number;
+    width?: number | null;
+    height?: number | null;
+    isImage: boolean;
+  }): Promise<ChatFileRecord> {
+    const result = await pool.query(`
+      INSERT INTO chat_files (
+        id, owner_id, scope, storage_name, preview_name, original_name,
+        mime, size, width, height, is_image
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+      RETURNING *
+    `, [
+      input.id,
+      input.ownerId,
+      input.scope,
+      input.storageName,
+      input.previewName ?? null,
+      input.originalName,
+      input.mime,
+      input.size,
+      input.width ?? null,
+      input.height ?? null,
+      input.isImage,
+    ]);
+    return mapFileRow(result.rows[0]);
+  }
+
+  static async getFileById(id: string): Promise<ChatFileRecord | null> {
+    const result = await queryWithRetry(`SELECT * FROM chat_files WHERE id = $1`, [id]);
+    return result.rows[0] ? mapFileRow(result.rows[0]) : null;
+  }
+
+  static async getFileByMessage(messageScope: 'private' | 'public', messageId: number): Promise<ChatFileRecord | null> {
+    const result = await queryWithRetry(
+      `SELECT * FROM chat_files WHERE message_scope = $1 AND message_id = $2 LIMIT 1`,
+      [messageScope, messageId]
+    );
+    return result.rows[0] ? mapFileRow(result.rows[0]) : null;
+  }
+
+  /** 把未绑定的文件原子地绑定到一条消息；返回 false 表示已被占用或不属于该用户/范围 */
+  static async bindFileToMessage(input: {
+    fileId: string;
+    ownerId: number;
+    scope: 'private' | 'public';
+    messageScope: 'private' | 'public';
+    messageId: number;
+    peerId?: number | null;
+  }): Promise<boolean> {
+    const result = await pool.query(`
+      UPDATE chat_files
+      SET message_scope = $1, message_id = $2, peer_id = $3
+      WHERE id = $4 AND owner_id = $5 AND scope = $6 AND message_id IS NULL
+      RETURNING id
+    `, [
+      input.messageScope,
+      input.messageId,
+      input.peerId ?? null,
+      input.fileId,
+      input.ownerId,
+      input.scope,
+    ]);
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  static async deleteFileRecord(id: string): Promise<ChatFileRecord | null> {
+    const result = await pool.query(`DELETE FROM chat_files WHERE id = $1 RETURNING *`, [id]);
+    return result.rows[0] ? mapFileRow(result.rows[0]) : null;
+  }
+
+  static async getExpiredUnboundFiles(ttlHours: number, limit: number = 100): Promise<ChatFileRecord[]> {
+    const result = await queryWithRetry(`
+      SELECT * FROM chat_files
+      WHERE message_id IS NULL
+        AND created_at < now() - ($1::int * interval '1 hour')
+      ORDER BY created_at ASC
+      LIMIT $2
+    `, [ttlHours, limit]);
+    return result.rows.map(mapFileRow);
   }
 
   // ===== 通话会话与通话记录 =====

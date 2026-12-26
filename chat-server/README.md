@@ -38,12 +38,14 @@ pnpm dev                      # http://localhost:4010
 | `AGENT_SERVICE_URL` / `INTERNAL_API_KEY` | agent-service 地址与共享密钥（不配则关闭内部认证） |
 | `FCM_SERVICE_ACCOUNT` / `FCM_PROXY` | 可选；不配推送整体关闭，国内服务器需代理访问 Google |
 | `ALLOWED_ORIGINS` | CORS 白名单，逗号分隔 |
+| `CHAT_UPLOAD_DIR` | 聊天附件存储目录（`originals/` / `previews/` / `tmp/`）；不配置默认 `chat-server/uploads`，生产建议独立持久化目录并纳入备份 |
 
 ## 鉴权与数据
 
 - Socket 连接后 10 秒内发 `authenticate(blogJWT)`，否则断开；HTTP 接口用 `Authorization: Bearer <token>`。
 - access JWT 只有 30 分钟；客户端**每次连接/重连前**应先 `/auth/refresh` 换新 token，否则服务端会按 `jwt expired` 拒绝并在 socket 上回 `notification: 认证失败，无效的令牌`。
 - 公共聊天室历史 REST：`GET /chat-api/api/public/history?limit=`（无需鉴权，1~500，默认 100）。
+- 聊天附件：`POST /chat-api/api/files` 上传（Bearer，单文件 ≤20MB，单消息一个文件），消息里存 `kind='file'` + `meta.fileId`；`GET /chat-api/api/files/:id` 与 `/preview` 读取（私信校验会话双方，公共房间匿名可读）。未绑定消息的附件 24 小时清理。
 - 消息/会话存 `chat_db`；用户资料经博客 API 获取，不在聊天库冗余。
 - 详细事件与字段见 `docs/chat/android-protocol.md`。
 

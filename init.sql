@@ -78,6 +78,30 @@ CREATE SEQUENCE IF NOT EXISTS public_room_messages_id_seq AS integer START WITH 
 ALTER SEQUENCE public_room_messages_id_seq OWNED BY public_room_messages.id;
 ALTER TABLE ONLY public_room_messages ALTER COLUMN id SET DEFAULT nextval('public_room_messages_id_seq'::regclass);
 CREATE INDEX IF NOT EXISTS idx_public_messages_timestamp ON public_room_messages ("timestamp" DESC);
+ALTER TABLE public_room_messages ADD COLUMN IF NOT EXISTS kind character varying(16) NOT NULL DEFAULT 'text';
+ALTER TABLE public_room_messages ADD COLUMN IF NOT EXISTS meta jsonb;
+
+-- ---------- chat_files（聊天附件：私信/公共聊天室共用） ----------
+-- 元数据在 chat_db；文件本体在 chat-server 的 CHAT_UPLOAD_DIR（originals/ 与 previews/）
+CREATE TABLE IF NOT EXISTS chat_files (
+    id character varying(36) NOT NULL PRIMARY KEY,
+    owner_id integer NOT NULL,
+    scope character varying(16) NOT NULL DEFAULT 'private',      -- private | public
+    peer_id integer,                                               -- 私信接收方（绑定消息时写入）
+    storage_name character varying(128) NOT NULL,                  -- originals/ 下的文件名（服务端生成）
+    preview_name character varying(128),                           -- previews/ 下的 webp 预览名（位图）
+    original_name character varying(255) NOT NULL,
+    mime character varying(128) NOT NULL,
+    size integer NOT NULL,
+    width integer,
+    height integer,
+    is_image boolean NOT NULL DEFAULT false,
+    message_scope character varying(16),                           -- private | public（绑定后）
+    message_id integer,
+    created_at timestamp with time zone NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_chat_files_owner ON chat_files (owner_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_chat_files_message ON chat_files (message_scope, message_id);
 
 -- ---------- core_memories（agent L4 核心记忆） ----------
 CREATE TABLE IF NOT EXISTS core_memories (
