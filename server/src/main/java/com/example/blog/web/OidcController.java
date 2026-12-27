@@ -460,7 +460,7 @@ public class OidcController {
         StringBuilder sb = new StringBuilder();
         sb.append("<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">")
                 .append("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">")
-                .append("<title>登录 · 韩枫博客</title>")
+                .append("<title>登录 · 寒枫博客</title>")
                 .append("<style>body{margin:0;background:#f6f6f6;color:#1f2328;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif}")
                 .append(".wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}")
                 .append(".card{width:100%;max-width:380px;background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:28px;box-shadow:0 8px 30px rgba(0,0,0,.05)}")
@@ -473,7 +473,7 @@ public class OidcController {
                 .append(".foot{margin-top:16px;color:#9ca3af;font-size:12px;line-height:1.6}</style></head><body>")
                 .append("<div class=\"wrap\"><div class=\"card\"><h1>使用博客账号登录</h1>")
                 .append("<p class=\"sub\">授权 <strong>").append(escapeHtml(clientDisplayName(p.clientId)))
-                .append("</strong> 使用你的韩枫博客身份</p>");
+                .append("</strong> 使用你的寒枫博客身份</p>");
         if (error != null && !error.isEmpty()) {
             sb.append("<p class=\"err\">").append(escapeHtml(error)).append("</p>");
         }
