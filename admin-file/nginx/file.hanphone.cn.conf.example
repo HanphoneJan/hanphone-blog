@@ -112,9 +112,11 @@ server {
     }
     
     # 文档配图仓库本地镜像：避免每次回源 raw.githubusercontent.com（国内链路不稳定）
+    # 文档站 PWA 用 fetch(mode:'cors') 缓存这些图片，必须显式带 ACAO: *
     location ^~ /gh/HanphoneJan/public-pictures/ {
         root /home/hanphone/server_file;
         try_files $uri @gh_raw;
+        add_header Access-Control-Allow-Origin "*" always;
         add_header Cache-Control "public, max-age=14400";
         add_header X-Content-Type-Options nosniff always;
     }
