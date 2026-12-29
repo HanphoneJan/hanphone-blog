@@ -60,6 +60,11 @@ cd server && python3 test.py       # 39 security test cases；注册/找回密�
 # === 音乐归档（只存本机，不参与播放链路）===
 node web/scripts/music-archive.mjs --dry-run            # 只打印本轮计划，不写盘
 node web/scripts/music-archive.mjs --max-tracks 250     # 手动跑一轮（cron 配置见 web/CRON_SETUP.md）
+
+# === 域名配置唯一事实源（config/domains.json）===
+node scripts/sync-config.mjs                           # 生成 web/android/flutter/admin-file/server 域名常量
+node scripts/sync-config.mjs --check                   # CI 校验生成文件是否同步
+node scripts/check-hardcoded-domains.mjs               # 禁止业务源码再散落写死域名
 ```
 
 ## Architecture
