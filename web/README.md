@@ -32,8 +32,7 @@ pnpm dev
 | 变量 | 说明 | 示例 |
 |------|------|------|
 | `NEXT_PUBLIC_API_BASE_URL` | 后端 API 地址（构建期内联） | `https://hanphone.cn/api`（本地 `http://localhost:8090/api`） |
-| `NEXT_PUBLIC_FILE_BASE_URL` | 文件服务域（唯一配置入口） | `https://file.hanphone.cn` |
-| `NEXT_PUBLIC_LEGACY_FILE_ORIGINS` | 迁移期兼容旧文件域（逗号分隔，过渡后清空） | `https://hanphone.top,https://www.hanphone.top` |
+| `config/domains.json` | 站点/API/文件域唯一事实源（生成到 `web/src/lib/domains.generated.ts`，由 `pnpm sync:config` 同步） | `https://api.hanphone.cn`、`https://file.hanphone.cn` |
 | `NEXT_PUBLIC_SITE_URL` | 站点主域名 | `https://hanphone.cn` |
 
 ---

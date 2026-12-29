@@ -1,5 +1,7 @@
 package com.hanphone.blog.ui.search
 
+import com.hanphone.blog.AppDomains
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -102,7 +104,7 @@ fun SearchScreen(
             "ESSAY" -> onOpenEssay(item.id)
             else -> {
                 val url = item.url?.let {
-                    if (it.startsWith("http")) it else "https://hanphone.cn$it"
+                    if (it.startsWith("http")) it else "${AppDomains.SITE}$it"
                 }
                 url?.let { uriHandler.openUri(it) }
             }

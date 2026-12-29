@@ -1,5 +1,7 @@
 package com.hanphone.blog.ui.docs
 
+import com.hanphone.blog.AppDomains
+
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -72,7 +74,7 @@ private fun rememberDocFileActionState(docId: String, fileName: String, mimeType
     val safeName = remember(fileName) { sanitizeDocFileName(fileName) }
 
     suspend fun fetchBytes(): ByteArray = withContext(Dispatchers.IO) {
-        val url = "${BuildConfig.API_BASE_URL}docs/${Uri.encode(docId)}/file?download=1"
+        val url = "${AppDomains.API}/docs/${Uri.encode(docId)}/file?download=1"
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", "hanphone-blog-android/${BuildConfig.VERSION_NAME}")

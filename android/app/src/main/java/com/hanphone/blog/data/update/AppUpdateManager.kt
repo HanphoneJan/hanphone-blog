@@ -1,5 +1,7 @@
 package com.hanphone.blog.data.update
 
+import com.hanphone.blog.AppDomains
+
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -534,7 +536,7 @@ private const val RELEASE_API = "https://api.github.com/repos/$REPO/releases/lat
 private const val LATEST_PAGE = "https://github.com/$REPO/releases/latest"
 
 /** 站点下发的最低可用版本（强制更新开关） */
-private const val UPDATE_POLICY = "https://hanphone.cn/update-policy.json"
+private const val UPDATE_POLICY = AppDomains.UPDATE_POLICY
 
 private class UpdateFailure(
     message: String,

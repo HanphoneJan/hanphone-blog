@@ -1,5 +1,6 @@
 package com.example.blog.interceptor;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.concurrent.ConcurrentTaskExecutor;
 import org.springframework.web.servlet.config.annotation.*;
@@ -19,6 +20,9 @@ public class WebConfiguration implements WebMvcConfigurer {
 
     private final TokenInterceptor tokenInterceptor;
     private final UserAuthInterceptor userAuthInterceptor;
+
+    @Value("${CORS_ALLOWED_ORIGINS:http://localhost:8080,http://localhost:3000}")
+    private String allowedOriginsConfig;
 
     //构造方法
     public WebConfiguration(TokenInterceptor tokenInterceptor, UserAuthInterceptor userAuthInterceptor){
@@ -65,12 +69,13 @@ public class WebConfiguration implements WebMvcConfigurer {
         // CORS 白名单：通过环境变量 CORS_ALLOWED_ORIGINS 配置，多个域名用逗号分隔
         // 例如: CORS_ALLOWED_ORIGINS=https://hanphone.cn,https://www.hanphone.cn,http://localhost:3000
         // http://localhost:* 供本地 Web 开发（Next.js dev 端口可能变化）
-        String allowedOrigins = System.getProperty("CORS_ALLOWED_ORIGINS");
+        String allowedOrigins = allowedOriginsConfig;
         if (allowedOrigins == null || allowedOrigins.trim().isEmpty()) {
             allowedOrigins = "http://localhost:8080,http://localhost:3000";
         }
         String[] origins = Arrays.stream(allowedOrigins.split(","))
                 .map(String::trim)
+                .filter(origin -> !origin.isEmpty())
                 .toArray(String[]::new);
         registry.addMapping("/**")
                 .allowedOriginPatterns(origins)

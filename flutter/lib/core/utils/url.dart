@@ -1,3 +1,5 @@
+import '../generated/app_domains.dart';
+
 /// 把后端返回的相对路径 / 无 scheme 地址补全为可打开的 http(s) URL。
 ///
 /// 原生 `SearchScreen.kt` / `ProjectsScreen.kt` 的兜底逻辑：
@@ -17,7 +19,7 @@ bool isHttpUrl(String raw) {
       uri.host.isNotEmpty;
 }
 
-String normalizeHttpUrl(String raw, {String siteBase = 'https://hanphone.cn'}) {
+String normalizeHttpUrl(String raw, {String siteBase = AppDomains.site}) {
   final input = raw.trim();
   if (input.isEmpty) return input;
   final lower = input.toLowerCase();

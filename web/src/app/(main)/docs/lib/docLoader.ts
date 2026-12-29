@@ -1,6 +1,7 @@
 import { cache } from 'react'
 import { marked } from 'marked'
-import { FILE_BASE_URL } from '@/lib/fileUrl'
+import { FILE_BASE } from '@/lib/fileUrl'
+import { SERVER_API_BASE } from '@/lib/config'
 
 // 动态导入可能有问题的库，避免 SSR 问题
 const loadMammoth = async () => {
@@ -13,7 +14,7 @@ const loadDOMPurify = async () => {
   return mod.default || mod
 }
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8090/api'
+const API_BASE_URL = SERVER_API_BASE
 
 const SUPPORTED_EXTENSIONS = new Set(['.docx', '.pdf', '.md', '.html'])
 
@@ -202,7 +203,7 @@ export function buildDocFileUrl(docNamespace: string | undefined, filename: stri
   const ns = docNamespace || 'blog/docs'
   // filename 可能包含子目录路径，取最后一节作为实际文件名
   const actualFilename = filename.split('/').pop() || filename
-  return `${FILE_BASE_URL}/${ns}/${actualFilename}`
+  return `${FILE_BASE}/${ns}/${actualFilename}`
 }
 
 /**

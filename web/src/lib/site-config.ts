@@ -3,6 +3,7 @@
  * 这里只保留读取失败时的兜底默认值，线上以数据库配置为准，后台 `/admin/site` 可编辑。
  */
 import { PICTURE_BASE_URL } from './api'
+import { DOMAIN_CONFIG } from './config'
 
 export interface SiteProfile {
   name: string
@@ -84,7 +85,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     { platform: 'bilibili', url: 'https://space.bilibili.com/649062555/', label: 'Bilibili' },
   ],
   externalLinks: {
-    docs: { href: 'https://docs.hanphone.cn/', text: '技术文档站' },
+    docs: { href: `${DOMAIN_CONFIG.docs}/`, text: '技术文档站' },
     releases: { href: 'https://github.com/HanphoneJan/hanphone-blog/releases', text: '客户端下载' },
   },
   internalLinks: {

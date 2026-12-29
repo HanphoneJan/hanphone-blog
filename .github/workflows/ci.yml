@@ -53,6 +53,11 @@ jobs:
           cache: 'pnpm'
           cache-dependency-path: './pnpm-lock.yaml'
 
+      - name: Verify generated domain config and hardcoded domains
+        run: |
+          node scripts/sync-config.mjs --check
+          node scripts/check-hardcoded-domains.mjs
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 

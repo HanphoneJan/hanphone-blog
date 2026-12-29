@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_controller.dart';
 import '../../core/config.dart';
+import '../../core/generated/app_domains.dart';
 import '../../core/i18n/l10n.dart';
 import '../../core/platform/link_opener.dart';
 import '../../core/settings/app_settings.dart';
@@ -305,7 +306,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       _CardDivider(),
                       _AboutLinkRow(
                         title: context.tr('访问博客网站'),
-                        subtitle: 'hanphone.cn',
+                        subtitle: AppDomains.siteHost,
                         onTap: () => _openLink(AppConfig.siteBase),
                       ),
                       _CardDivider(),

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { API_BASE_URL } from '@/lib/api'
 
 export const PDF_MIN_ZOOM = 0.6
 export const PDF_MAX_ZOOM = 2.5
@@ -36,7 +37,7 @@ export default function PdfReader({
   onPageCountChange,
 }: PdfReaderProps) {
   const fileUrl = useMemo(
-    () => `/api/docs/${encodeURIComponent(docId)}/file`,
+    () => `${API_BASE_URL}/docs/${encodeURIComponent(docId)}/file`,
     [docId]
   )
   const [attempt, setAttempt] = useState(0)

@@ -15,6 +15,7 @@ import {
   resolveLoadingState,
 } from '@/components/shared/SkeletonMode'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
+import { SITE_URL } from '@/lib/config'
 
 interface McpKeysTabProps {
   keys: McpKeySummary[]
@@ -28,7 +29,7 @@ interface McpKeysTabProps {
   regenerateKey: (id: number) => Promise<McpKeyDetail | null>
 }
 
-const MCP_ENDPOINT = 'https://hanphone.cn/mcp'
+const MCP_ENDPOINT = `${SITE_URL}/mcp`
 
 // 通用 MCP 配置（标准 mcpServers 格式，适用于 OpenCode、CodeX 等支持 MCP 的客户端）
 const mcpConfigSnippet = `{
@@ -373,7 +374,7 @@ export function McpKeysTab(props: McpKeysTabProps) {
                 <div className="p-4 space-y-4 text-sm">
                   <p className="text-[rgb(var(--text-muted))]">
                     创建密钥后，将其作为 Bearer 令牌配置到支持 MCP 的 Agent 中，即可远程操作博客。端点统一为
-                    <code className="mx-1 px-1.5 py-0.5 rounded bg-[rgb(var(--hover))] font-mono text-xs">https://hanphone.cn/mcp</code>。
+                    <code className="mx-1 px-1.5 py-0.5 rounded bg-[rgb(var(--hover))] font-mono text-xs">{MCP_ENDPOINT}</code>。
                   </p>
 
                   <div className="space-y-3">

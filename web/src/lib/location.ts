@@ -1,5 +1,7 @@
 'use server'
 
+import { SITE_URL } from '@/lib/config'
+
 // 位置信息类型
 interface LocationInfo {
   loginProvince: string
@@ -16,7 +18,7 @@ export async function getLocationInfo(): Promise<LocationInfo> {
 
     // 腾讯位置服务的 WebService key 按域名白名单授权，服务端请求默认不带 Referer，
     // 不带会被判为「来源域名未被授权」(status 110)，所以显式带上本站来源。
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://hanphone.cn'
+    const siteUrl = SITE_URL
     const response = await fetch(url, {
       headers: { Referer: siteUrl.endsWith('/') ? siteUrl : `${siteUrl}/` }
     })

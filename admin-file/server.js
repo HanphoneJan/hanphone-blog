@@ -20,6 +20,7 @@ const {
 } = require('./lib/thumbnail');
 const { encodeUrlPath, toPosixRelative, resolveInside } = require('./lib/paths');
 const { getPublicFileBaseUrl, publicFileUrl } = require('./lib/public-url');
+const { site: SITE_URL, www: WWW_URL, docs: DOCS_URL, legacyFile: LEGACY_FILE_URLS } = require('./lib/domains.generated');
 const { renderDocument } = require('./lib/doc-render');
 const {
   initVideo,
@@ -112,11 +113,12 @@ const swaggerOptions = {
 const swaggerDocs = swaggerJsdoc(swaggerOptions);
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocs));
 
-// 配置CORS（仅允许白名单域名）；文件域由 PUBLIC_FILE_BASE_URL 推导
+// 配置CORS（仅允许白名单域名）；站点域来自 config/domains.json，文件域由 PUBLIC_FILE_BASE_URL 推导
 const allowedOrigins = new Set([
-  "https://hanphone.cn",
-  "https://docs.hanphone.cn",
-  "https://www.hanphone.cn",
+  SITE_URL,
+  DOCS_URL,
+  WWW_URL,
+  ...LEGACY_FILE_URLS,
   new URL(getPublicFileBaseUrl()).origin,
   ...(process.env.CORS_ALLOWED_ORIGINS || "")
     .split(",")

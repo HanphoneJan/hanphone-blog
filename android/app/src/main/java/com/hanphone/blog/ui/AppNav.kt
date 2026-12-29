@@ -1,5 +1,7 @@
 package com.hanphone.blog.ui
 
+import com.hanphone.blog.AppDomains
+
 import android.app.Activity
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -281,7 +283,7 @@ internal fun MainScaffold() {
                     onOpenMusic = { navController.navigate("music") },
                     onOpenPhotoWall = {
                         navController.navigate(
-                            "webview?url=${Uri.encode("https://hanphone.cn/atlas/")}&title=${Uri.encode("照片墙")}"
+                            "webview?url=${Uri.encode("${AppDomains.SITE}/atlas/")}&title=${Uri.encode("照片墙")}"
                         )
                     },
                     onOpenMessage = { navController.navigate("messages") }

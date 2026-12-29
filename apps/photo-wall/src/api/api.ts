@@ -1,9 +1,9 @@
-// API接口地址配置
-// 文件服务域由 VITE_FILE_BASE_URL 注入（唯一配置入口，见 .env.example）
-const FILE_BASE_URL = (import.meta.env.VITE_FILE_BASE_URL || 'http://localhost:4000').replace(/\/+$/, '')
-export const PICTURE_BASE_URL = FILE_BASE_URL
-export const API_BASE_URL = 'https://hanphone.cn/nodejs/atlas';
-export const BLOG_BASE_URL = 'https://hanphone.cn/api';
+// API接口地址配置（域名来自 config/domains.json 生成的 domains.generated.ts）
+import { DOMAINS } from '../domains.generated';
+const isDev = import.meta.env.DEV;
+export const PICTURE_BASE_URL = (isDev ? 'http://localhost:4000' : DOMAINS.file).replace(/\/+$/, '');
+export const API_BASE_URL = isDev ? '/nodejs/atlas' : DOMAINS.atlasApi;
+export const BLOG_BASE_URL = isDev ? 'http://localhost:8090/api' : DOMAINS.api;
 // 通过修改ENDPOINTS可以修改API接口路径
 export const ENDPOINTS = {
   LOGIN: `${BLOG_BASE_URL}/login`,

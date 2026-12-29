@@ -40,6 +40,9 @@ public class SiteConfigService {
     @Value("${file.public-base-url:}")
     private String filePublicBaseUrl;
 
+    @Value("${app.docs-url:}")
+    private String docsUrl;
+
     public SiteConfigService(SiteConfigRepository repository, ObjectMapper objectMapper) {
         this.repository = repository;
         this.objectMapper = objectMapper;
@@ -113,7 +116,7 @@ public class SiteConfigService {
     }
 
     private SiteConfigVO defaults() {
-        return SiteConfigDefaults.create(filePublicBaseUrl);
+        return SiteConfigDefaults.create(filePublicBaseUrl, docsUrl);
     }
 
     /** 老数据缺字段时用默认值补齐 / 列表字段保证非 null */

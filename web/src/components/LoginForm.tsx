@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { X, Eye, EyeOff } from 'lucide-react'
 import { ENDPOINTS } from '@/lib/api'
+import { PUBLIC_API_BASE } from '@/lib/config'
 import { authLogin } from '@/lib/authApi'
 import { useUser } from '@/contexts/UserContext'
 import { useTheme } from '@/contexts/ThemeProvider'
@@ -121,7 +122,7 @@ const AuthForm: React.FC<AuthFormProps> = ({
   const handleGoogleCredential = async (credential: string) => {
     try {
       setLoading(true)
-      const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8090/api'
+      const apiUrl = PUBLIC_API_BASE
       const res = await fetch(`${apiUrl}/oauth/google/verify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -655,7 +656,7 @@ const AuthForm: React.FC<AuthFormProps> = ({
             <button
               type="button"
               onClick={() => {
-                const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8090/api'
+                const apiUrl = PUBLIC_API_BASE
                 window.location.href = `${apiUrl}/oauth/github/authorize`
               }}
               className="flex-1 py-2 rounded-md flex items-center justify-center gap-2 border border-[rgb(var(--border))] bg-[rgb(var(--card))] text-[rgb(var(--text))] hover:bg-[rgb(var(--hover))] transition-colors"

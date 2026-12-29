@@ -1,13 +1,12 @@
 import type { Metadata } from 'next'
 import { getSiteConfig } from '@/lib/site-config-server'
+import { SITE_URL as CONFIG_SITE_URL } from '@/lib/config'
 
 /**
- * 站点 URL 属于部署基础设施（构建期环境变量），其余站点身份 / SEO 信息
+ * 站点 URL 来自 config/domains.json 生成的 lib/config.ts，其余站点身份 / SEO 信息
  * 均来自后端 `/site-config`（管理端 `/admin/site` 可编辑）。
  */
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
-
-export const SITE_URL = siteUrl
+export const SITE_URL = CONFIG_SITE_URL
 
 const IMAGE = {
   OG_IMAGE_WIDTH: 1200,

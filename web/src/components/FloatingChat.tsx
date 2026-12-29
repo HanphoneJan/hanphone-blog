@@ -76,7 +76,7 @@ const THEME_BUTTON_STYLES: Record<string, React.CSSProperties> = {
 }
 
 const CHAT_PUBLIC_PATH = '/chat/public'
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || ''
+import { SITE_URL } from '@/lib/config'
 const CHAT_PUBLIC_URL = `${SITE_URL}${CHAT_PUBLIC_PATH}`
 
 /** 不显示聊天室悬浮按钮的页面路径 */

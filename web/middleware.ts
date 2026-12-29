@@ -13,8 +13,7 @@ import type { NextRequest } from 'next/server'
  * - 重定向仅在生产环境生效，且排除 localhost 和 127.0.0.1
  */
 
-// 规范化域名配置
-const PRIMARY_DOMAIN = process.env.PRIMARY_DOMAIN || 'hanphone.cn'
+import { DOMAIN_CONFIG, PRIMARY_DOMAIN } from '@/lib/config'
 
 export function middleware(request: NextRequest) {
   const url = request.nextUrl
@@ -86,9 +85,9 @@ export function middleware(request: NextRequest) {
         "default-src 'self'",
         `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
         "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data: blob: https://file.hanphone.cn https://hanphone.cn",
+        `img-src 'self' data: blob: ${DOMAIN_CONFIG.file} ${DOMAIN_CONFIG.api} ${DOMAIN_CONFIG.site}`,
         "font-src 'self' data:",
-        "connect-src 'self' https://hanphone.cn https://file.hanphone.cn wss://hanphone.cn",
+        `connect-src 'self' ${DOMAIN_CONFIG.site} ${DOMAIN_CONFIG.api} ${DOMAIN_CONFIG.file} wss://${new URL(DOMAIN_CONFIG.site).host}`,
         "frame-ancestors 'none'",
         "base-uri 'self'",
         "form-action 'self'",

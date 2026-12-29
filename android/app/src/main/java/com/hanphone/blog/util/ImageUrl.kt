@@ -1,10 +1,12 @@
 package com.hanphone.blog.util
 
+import com.hanphone.blog.AppDomains
+
 import android.net.Uri
 import com.hanphone.blog.BuildConfig
 
 /** 文件服务域（admin-file，统一来自 BuildConfig.FILE_BASE_URL） */
-val PICTURE_BASE_URL: String = BuildConfig.FILE_BASE_URL.trimEnd('/')
+val PICTURE_BASE_URL: String = AppDomains.FILE.trimEnd('/')
 
 /**
  * 图片 URL 兼容处理：

@@ -62,12 +62,12 @@ pnpm install
 
 ```env
 VITE_API_BASE_URL=/chat-api
-VITE_AUTH_BASE_URL=https://hanphone.cn   # 浏览器可达的博客根地址，不要带 /api
+# 认证 API 默认来自 config/domains.json（api.hanphone.cn），本机联调可覆写 VITE_AUTH_BASE_URL=http://localhost:8090
 VITE_SOCKET_URL=                          # 留空 = 同源
 ```
 
 这些值在**构建期内联**进产物，改完必须重新 build。漏配时产物里会留下
-`{}.VITE_AUTH_BASE_URL`，登录地址变成 `undefined/api/login`，表现为「登录请求失败」
+登录地址配置缺失或错误，表现为「登录请求失败」
 （Nginx 的 SPA 兜底会返回 200 HTML，所以不会出现 404）。
 
 本机开发（后端跑在 4010 / 8090）可临时覆盖：

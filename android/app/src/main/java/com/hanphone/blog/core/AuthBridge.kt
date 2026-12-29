@@ -1,5 +1,7 @@
 package com.hanphone.blog.core
 
+import com.hanphone.blog.AppDomains
+
 import android.webkit.WebStorage
 import android.webkit.WebView
 import androidx.webkit.WebViewCompat
@@ -37,7 +39,7 @@ import org.json.JSONObject
 object AuthBridge {
 
     /** 允许接收登录态的第一方 origin。改动前想清楚：这里加进来的域名会拿到用户 token。 */
-    val FIRST_PARTY_ORIGINS = setOf("https://hanphone.cn", "https://www.hanphone.cn")
+    val FIRST_PARTY_ORIGINS = setOf(AppDomains.SITE, AppDomains.WWW)
 
     /** 照片墙 localStorage 里用到的键 */
     private val LS_TOKEN = "token"

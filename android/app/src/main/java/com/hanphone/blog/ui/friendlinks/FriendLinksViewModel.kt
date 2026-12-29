@@ -1,5 +1,7 @@
 package com.hanphone.blog.ui.friendlinks
 
+import com.hanphone.blog.AppDomains
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -163,7 +165,7 @@ class FriendLinksViewModel @Inject constructor(
             val rawUrl = if (link.url.startsWith("http")) link.url else "https://${link.url}"
             val urlObj = URL(rawUrl)
             val domain = urlObj.host.removePrefix("www.").lowercase()
-            val api = "https://hanphone.cn/next-api/metadata?url=${
+            val api = "${AppDomains.NEXT_API}/metadata?url=${
                 URLEncoder.encode(rawUrl, "UTF-8")
             }&validDomain=${URLEncoder.encode(domain, "UTF-8")}"
             val req = Request.Builder().url(api).header(

@@ -12,14 +12,21 @@ public final class SiteConfigDefaults {
     }
 
     public static SiteConfigVO create() {
-        return create("");
+        return create("", "");
+    }
+
+    public static SiteConfigVO create(String fileBaseUrl) {
+        return create(fileBaseUrl, "");
     }
 
     /**
      * @param fileBaseUrl 对外文件域（如 https://file.hanphone.cn），空则使用站内相对路径
+     * @param docsUrl 技术文档站地址，空则使用站内 /docs
      */
-    public static SiteConfigVO create(String fileBaseUrl) {
+    public static SiteConfigVO create(String fileBaseUrl, String docsUrl) {
         String base = fileBaseUrl == null ? "" : fileBaseUrl.trim().replaceAll("/+$", "");
+        String docs = (docsUrl == null || docsUrl.isBlank()) ? "http://localhost:3000/docs" : docsUrl.trim();
+        if (!docs.endsWith("/")) docs = docs + "/";
 
         SiteConfigVO.Profile profile = new SiteConfigVO.Profile();
         profile.setName("寒枫");
@@ -34,7 +41,7 @@ public final class SiteConfigDefaults {
         cfg.getSocialLinks().add(link("github", "https://github.com/HanphoneJan/", "GitHub"));
         cfg.getSocialLinks().add(link("bilibili", "https://space.bilibili.com/649062555/", "Bilibili"));
 
-        cfg.getExternalLinks().put("docs", item("https://docs.hanphone.cn/", "技术文档站"));
+        cfg.getExternalLinks().put("docs", item(docs, "技术文档站"));
         cfg.getExternalLinks().put("releases", item("https://github.com/HanphoneJan/hanphone-blog/releases", "客户端下载"));
 
         cfg.getInternalLinks().put("atlas", item("/atlas", "照片墙"));

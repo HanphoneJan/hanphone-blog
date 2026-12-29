@@ -1,5 +1,7 @@
 package com.hanphone.blog.util
 
+import com.hanphone.blog.AppDomains
+
 import java.net.URI
 
 /**
@@ -36,7 +38,7 @@ sealed interface DeepLinkTarget {
  */
 object DeepLink {
 
-    private const val HOST = "hanphone.cn"
+    private val HOST = URI.create(AppDomains.SITE).host
 
     fun parse(raw: String?): DeepLinkTarget? {
         if (raw.isNullOrBlank()) return null

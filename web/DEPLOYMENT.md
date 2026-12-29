@@ -28,17 +28,13 @@ scp <部署主机>:<部署目录>/.env web/.env
 校验关键变量：
 
 ```bash
-grep -E "NEXT_PUBLIC_API_BASE_URL|NEXT_PUBLIC_NEXT_API_BASE_URL|NEXT_PUBLIC_FILE_BASE_URL" web/.env
+node scripts/sync-config.mjs --check   # 域名来自 config/domains.json，不再用 env 配置
 ```
 
 必含（以实际生产域名为准）：
 
 ```
-NEXT_PUBLIC_API_BASE_URL=https://<站点>/api
-NEXT_PUBLIC_NEXT_API_BASE_URL=https://<站点>/next-api
-NEXT_PUBLIC_FILE_BASE_URL=https://<文件服务域>
-# 迁移期兼容旧文件域，过渡完成后删除
-NEXT_PUBLIC_LEGACY_FILE_ORIGINS=https://<旧文件域>,https://www.<旧文件域>
+# 站点 / API / 文件域 / 旧文件域兼容：统一修改 config/domains.json 后 pnpm sync:config
 ```
 
 ### 2.1 构建
@@ -186,6 +182,6 @@ ssh <部署主机> "tail -20 ~/.pm2/logs/<前端进程名>-error.log"
 | 前端端口 | `<next-port>`（内部监听） |
 | 后端 | Spring Boot，监听本机端口，API 为根路径（无 `/api` 前缀） |
 | 反向代理 | 对外暴露 `/api/...`，转发到后端时剥离 `/api` 前缀 |
-| 构建注入变量 | `NEXT_PUBLIC_API_BASE_URL`、`NEXT_PUBLIC_NEXT_API_BASE_URL`、`NEXT_PUBLIC_FILE_BASE_URL`、`NEXT_PUBLIC_SITE_URL` 等（文件域只配这一个） |
+| 域名配置 | `config/domains.json` 唯一事实源，生成 `web/src/lib/domains.generated.ts`；仅 `API_INTERNAL_BASE_URL` 为部署环境相关的内部地址 |
 | 访客地图 | `LOCATION_KEY` 为腾讯位置域名白名单 key；服务端请求须带 `Referer`（`web/src/lib/location.ts` 已处理），否则 status 110 并回退默认坐标 |
 | 代码默认值 | `web/src/lib/api.ts`：`http://localhost:8090/api`（仅本地开发） |

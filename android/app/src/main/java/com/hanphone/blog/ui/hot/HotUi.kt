@@ -2,6 +2,8 @@
 
 package com.hanphone.blog.ui.hot
 
+import com.hanphone.blog.AppDomains
+
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
@@ -146,7 +148,7 @@ internal fun formatRelative(date: java.util.Date?): String {
 internal fun shareCompareUrl(context: Context, keys: List<String>) {
     if (keys.isEmpty()) return
     val encoded = keys.joinToString(",") { URLEncoder.encode(it, "UTF-8") }
-    val url = "https://hanphone.cn/insight/?view=compare&models=$encoded"
+    val url = "${AppDomains.SITE}/insight/?view=compare&models=$encoded"
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_SUBJECT, "模型对比 · 云林有风")

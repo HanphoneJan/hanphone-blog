@@ -1,5 +1,7 @@
 package com.hanphone.blog.data.api
 
+import com.hanphone.blog.AppDomains
+
 import com.hanphone.blog.data.chat.ChatMessagesResponse
 import com.hanphone.blog.data.chat.ChatUnreadResponse
 import com.hanphone.blog.data.chat.ChatUsersResponse
@@ -238,24 +240,24 @@ interface BlogApi {
 
     // ===== 聊天（hanphone-chat，绝对路径 + Bearer 鉴权）=====
     // limit：最近 N 条历史（服务端 1~500，默认 200），见 hanphone-chat docs/android-protocol.md
-    @GET("https://hanphone.cn/chat-api/api/messages/admin")
+    @GET(AppDomains.CHAT_API + "/api/messages/admin")
     suspend fun adminMessages(
         @Header("Authorization") auth: String?,
         @Query("limit") limit: Int = 200
     ): ChatMessagesResponse
 
-    @GET("https://hanphone.cn/chat-api/api/users/all")
+    @GET(AppDomains.CHAT_API + "/api/users/all")
     suspend fun chatUsers(@Header("Authorization") auth: String?): ChatUsersResponse
 
     // 管理员收件箱未读数
-    @GET("https://hanphone.cn/chat-api/api/users/unread")
+    @GET(AppDomains.CHAT_API + "/api/users/unread")
     suspend fun chatUnread(@Header("Authorization") auth: String?): ChatUnreadResponse
 
     // 博主（管理员）资料：普通用户私信页展示昵称/头像
-    @GET("https://hanphone.cn/chat-api/api/user/admin")
+    @GET(AppDomains.CHAT_API + "/api/user/admin")
     suspend fun chatAdmin(@Header("Authorization") auth: String?): ChatAdminResponse
 
-    @GET("https://hanphone.cn/chat-api/api/messages/{userId}")
+    @GET(AppDomains.CHAT_API + "/api/messages/{userId}")
     suspend fun chatMessagesWithUser(
         @Path("userId") userId: Long,
         @Header("Authorization") auth: String?,
@@ -263,17 +265,17 @@ interface BlogApi {
     ): ChatMessagesResponse
 
     // 1:1 通话：ICE / TURN 临时凭证
-    @GET("https://hanphone.cn/chat-api/api/rtc/ice")
+    @GET(AppDomains.CHAT_API + "/api/rtc/ice")
     suspend fun rtcIce(@Header("Authorization") auth: String?): CallIceConfigResponse
 
     // ===== FCM 设备令牌（hanphone-chat，带 Bearer 时关联用户 = 收私信推送；匿名 = 仅收热点推送）=====
-    @POST("https://hanphone.cn/chat-api/api/devices")
+    @POST(AppDomains.CHAT_API + "/api/devices")
     suspend fun registerDevice(
         @Header("Authorization") auth: String?,
         @Body body: DeviceTokenBody
     ): DeviceAck
 
-    @POST("https://hanphone.cn/chat-api/api/devices/remove")
+    @POST(AppDomains.CHAT_API + "/api/devices/remove")
     suspend fun removeDevice(
         @Header("Authorization") auth: String?,
         @Body body: DeviceTokenBody
@@ -345,7 +347,7 @@ interface BlogApi {
 
     // ===== 音乐库（Next BFF，公开只读；绝对路径不带 /api 前缀）=====
     /** 歌单：返回曲目数组（url 为空，需要再按 id 取） */
-    @GET("https://hanphone.cn/next-api/music")
+    @GET(AppDomains.NEXT_API + "/music")
     suspend fun musicPlaylist(
         @Query("server") server: String = "netease",
         @Query("type") type: String = "playlist",
@@ -353,7 +355,7 @@ interface BlogApi {
     ): List<MusicTrack>
 
     /** 单曲播放地址 */
-    @GET("https://hanphone.cn/next-api/music")
+    @GET(AppDomains.NEXT_API + "/music")
     suspend fun musicSongUrl(
         @Query("server") server: String = "netease",
         @Query("type") type: String = "song",
@@ -361,7 +363,7 @@ interface BlogApi {
     ): MusicSongUrl
 
     /** 歌词（含翻译） */
-    @GET("https://hanphone.cn/next-api/music")
+    @GET(AppDomains.NEXT_API + "/music")
     suspend fun musicLyric(
         @Query("server") server: String = "netease",
         @Query("type") type: String = "lrc",

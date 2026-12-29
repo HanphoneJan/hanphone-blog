@@ -10,11 +10,11 @@ import { NextRequest, NextResponse } from 'next/server'
 export const RT_COOKIE = 'hp_rt'
 export const RT_MAX_AGE = 90 * 24 * 3600
 
-/** 后端地址：优先内网直连 8090（无 /api 前缀），否则走公网 /api */
+import { SERVER_API_BASE } from '@/lib/config'
+
+/** 后端地址：优先内网直连 8090，否则走公网 API 域（均无 /api 前缀） */
 export function apiBase(): string {
-  const internal = process.env.API_INTERNAL_BASE_URL?.trim()
-  if (internal) return internal.replace(/\/$/, '')
-  return (process.env.NEXT_PUBLIC_API_BASE_URL || 'https://hanphone.cn/api').replace(/\/$/, '')
+  return SERVER_API_BASE
 }
 
 /** 把真实客户端 IP / UA 透传给后端（会话列表要显示 IP 和浏览器） */

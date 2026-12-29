@@ -1,5 +1,6 @@
 import { createMetadata } from '@/lib/seo-config'
 import { API_CODE } from '@/lib/constants'
+import { SERVER_API_BASE } from '@/lib/config'
 import InsightClient from './InsightClient'
 import type {
   BenchmarkMeta,
@@ -18,12 +19,7 @@ const FEED_LIMIT = 30
 
 const MODALITIES = ['text', 'coding', 'agent', 'embedding', 'image', 'video', 'speech'] as const
 
-// 服务端渲染优先走内网后端（直连 8090，注意无 /api 前缀，nginx 才加 /api）；否则回落到公网
-const RAW_INTERNAL = process.env.API_INTERNAL_BASE_URL
-const API =
-  RAW_INTERNAL && RAW_INTERNAL.trim()
-    ? RAW_INTERNAL.trim().replace(/\/api\/?$/, '')
-    : process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8090/api'
+const API = SERVER_API_BASE
 const HOT = {
   OVERVIEW: `${API}/hot/overview`,
   FEED: (category: string, limit = 30) =>

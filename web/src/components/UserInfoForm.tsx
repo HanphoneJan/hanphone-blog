@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { X, Loader2, Eye, EyeOff, Link, Unlink } from 'lucide-react'
 import md5 from 'md5'
 import { ENDPOINTS } from '@/lib/api'
+import { PUBLIC_API_BASE } from '@/lib/config'
 import { useUser } from '@/contexts/UserContext'
 import { alertSuccess, alertError } from '@/lib/Alert'
 import ModalOverlay from '@/components/shared/ModalOverlay'
@@ -253,7 +254,7 @@ const UserInfoForm: React.FC<UserInfoFormProps> = ({ visible, onClose }) => {
       promptGoogle(onGoogleBindCredential)
       return
     }
-    const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8090/api'
+    const apiUrl = PUBLIC_API_BASE
     window.location.href = `${apiUrl}/oauth/${provider}/authorize`
   }
 

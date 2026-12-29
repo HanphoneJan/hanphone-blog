@@ -1,5 +1,7 @@
 package com.hanphone.blog.data.chat
 
+import com.hanphone.blog.AppDomains
+
 import io.socket.client.IO
 import io.socket.client.Socket
 import com.hanphone.blog.data.auth.TokenRefresher
@@ -320,7 +322,7 @@ object ChatSocket {
             reconnectionDelayMax = 5000
             timeout = 20000
         }
-        val s = IO.socket("https://hanphone.cn", options)
+        val s = IO.socket(AppDomains.SITE, options)
         socket = s
 
         s.on(Socket.EVENT_CONNECT) {

@@ -1,5 +1,7 @@
 package com.hanphone.blog.data.auth
 
+import com.hanphone.blog.AppDomains
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -52,7 +54,7 @@ object OAuthLogin {
 
     /** 授权入口地址；`API_BASE_URL` 已带 `/api/` 与结尾斜杠 */
     fun authorizeUrl(provider: String): String =
-        "${BuildConfig.API_BASE_URL}oauth/$provider/authorize?state=$STATE_APP"
+        "${AppDomains.API}/oauth/$provider/authorize?state=$STATE_APP"
 
     /** 打开系统浏览器完成授权（部分设备没有浏览器时由调用方兜底提示） */
     fun start(context: Context, provider: String) {
@@ -66,7 +68,7 @@ object OAuthLogin {
         // App Links：https://hanphone.cn/api/oauth/app/return?code=…（assetlinks.json 校验通过时系统直接交给 App）
         val path = uri.path.orEmpty()
         return uri.scheme == "https" &&
-            (uri.host == "hanphone.cn" || uri.host == "www.hanphone.cn") &&
+            (uri.host == Uri.parse(AppDomains.SITE).host || uri.host == Uri.parse(AppDomains.WWW).host) &&
             (path.startsWith("/api/oauth/app/") || path.startsWith("/oauth/app/"))
     }
 

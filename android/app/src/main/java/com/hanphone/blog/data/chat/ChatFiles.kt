@@ -1,5 +1,7 @@
 package com.hanphone.blog.data.chat
 
+import com.hanphone.blog.AppDomains
+
 import android.content.Context
 import android.net.Uri
 import com.hanphone.blog.BuildConfig
@@ -32,7 +34,7 @@ import java.util.concurrent.TimeUnit
 object ChatFiles {
 
     const val MAX_UPLOAD_BYTES = 20L * 1024 * 1024
-    private const val BASE = "https://hanphone.cn/chat-api/api/files"
+    private const val BASE = AppDomains.CHAT_API + "/api/files"
 
     private val http: OkHttpClient by lazy {
         OkHttpClient.Builder()

@@ -1,8 +1,9 @@
 // API配置文件
 
-// 基础 URL 定义
-const AUTH_BASE = import.meta.env.VITE_AUTH_BASE_URL;
-const API_BASE = import.meta.env.VITE_API_BASE_URL;
+// 基础 URL 定义：站点/API 域来自 config/domains.json 生成文件；同源 /chat-api 与本地覆盖仍可用 Vite env
+import { DOMAINS } from '../domains.generated';
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '/chat-api';
+const AUTH_API_BASE = (import.meta.env.VITE_AUTH_BASE_URL || (import.meta.env.DEV ? 'http://localhost:8090' : DOMAINS.api)).replace(/\/+$/, '');
 
 // Socket.IO配置
 export const SOCKET_CONFIG = {
@@ -17,8 +18,8 @@ export const SOCKET_CONFIG = {
 
 // API端点 (统一暴露完整 URL)
 export const API_ENDPOINTS = {
-  // 认证相关 (登录去博客后端)
-  LOGIN: `${AUTH_BASE}/api/login`,
+  // 认证相关 (登录去博客后端 API 域)
+  LOGIN: `${AUTH_API_BASE}/login`,
 
   // 业务相关 (去聊天后端)
   USERS: `${API_BASE}/api/users`,

@@ -6,6 +6,7 @@ import { ArrowLeft, Filter, ArrowRight } from 'lucide-react'
 import Link from 'next/link'
 import Footer from '@/components/Footer'
 import { PAGINATION, HOME_CONFIG, TIME, ROUTES } from '@/lib/constants'
+import { API_BASE_URL } from '@/lib/api'
 import { HOME_LABELS } from '@/lib/labels'
 
 import { useHomeCache } from './hooks/useHomeCache'
@@ -264,14 +265,14 @@ export default function HomeClient({
       if (!filteredBlogs) {
         // 获取分类下的博客
         try {
-          const typeRes = await fetch(`/api/types/${id}`)
+          const typeRes = await fetch(`${API_BASE_URL}/types/${id}`)
           const typeData = await typeRes.json()
           filteredBlogs = typeData.data?.content || []
 
           // 如果有选中的标签，进一步筛选
           if (selectedTagIds.length > 0) {
             const tagPromises = selectedTagIds.map(tagId =>
-              fetch(`/api/tags/${tagId}`).then(res => res.json())
+              fetch(`${API_BASE_URL}/tags/${tagId}`).then(res => res.json())
             )
 
             const tagResponses = await Promise.all(tagPromises)
@@ -317,13 +318,13 @@ export default function HomeClient({
         try {
           // 如果有选中的分类，先获取分类下的博客
           if (selectedTypeId !== null) {
-            const typeRes = await fetch(`/api/types/${selectedTypeId}`)
+            const typeRes = await fetch(`${API_BASE_URL}/types/${selectedTypeId}`)
             const typeData = await typeRes.json()
             filteredBlogs = typeData.data?.content || []
           } else {
             // 否则分页获取博客
             const allBlogsRes = await fetch(
-              `/api/blogs?pagenum=${queryInfo.pagenum}&pagesize=${queryInfo.pagesize}`
+              `${API_BASE_URL}/blogs?pagenum=${queryInfo.pagenum}&pagesize=${queryInfo.pagesize}`
             )
             const allBlogsData = await allBlogsRes.json()
             filteredBlogs = allBlogsData.data?.content || []
@@ -332,7 +333,7 @@ export default function HomeClient({
           // 如果有选中的标签，进一步筛选
           if (newSelectedTagIds.length > 0) {
             const tagPromises = newSelectedTagIds.map(tagId =>
-              fetch(`/api/tags/${tagId}`).then(res => res.json())
+              fetch(`${API_BASE_URL}/tags/${tagId}`).then(res => res.json())
             )
 
             const tagResponses = await Promise.all(tagPromises)

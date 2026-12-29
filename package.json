@@ -10,6 +10,9 @@
     }
   },
   "scripts": {
+    "sync:config": "node scripts/sync-config.mjs",
+    "check:config": "node scripts/sync-config.mjs --check",
+    "check:domains": "node scripts/check-hardcoded-domains.mjs",
     "install:all": "pnpm install",
     "build:web": "pnpm --filter web build",
     "build:gomoku": "pnpm --filter uni-preset-vue build:h5",

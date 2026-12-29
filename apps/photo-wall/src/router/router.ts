@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { useUserStore } from '../store/store';
+import { DOMAINS } from '../domains.generated';
 
 // 使用动态导入组件实现路由懒加载，仅在访问时才加载
 const Login = () => import('@/components/login/Login.vue');
@@ -52,7 +53,7 @@ const routes = [
     component: Atlas,  //  满足语法规则，但不会被渲染
     // 外部重定向，直接跳转到指定 URL
     beforeEnter: () => {
-      window.location.href = 'https://hanphone.cn';
+      window.location.href = DOMAINS.site;
     },
   },
   {

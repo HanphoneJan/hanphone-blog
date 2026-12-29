@@ -1,3 +1,5 @@
+import 'generated/app_domains.dart';
+
 /// 深链解析（纯函数，便于单测）。
 ///
 /// 覆盖与 Android 原生一致的入口：
@@ -59,7 +61,9 @@ AppLink? parseAppLink(String? raw) {
   }
 
   if (uri.scheme != 'https' && uri.scheme != 'http') return null;
-  if (uri.host != 'hanphone.cn' && uri.host != 'www.hanphone.cn') return null;
+  if (uri.host != AppDomains.siteHost && uri.host != 'www.${AppDomains.siteHost}') {
+    return null;
+  }
 
   final segments = uri.pathSegments;
   if (segments.length >= 2 && segments[0] == 'blog') {

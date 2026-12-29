@@ -24,6 +24,7 @@ import { SkeletonScope, SkeletonSlot } from '@/components/shared/SkeletonMode'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
 
 import { Z_INDEX } from '@/lib/constants'
+import { API_BASE_URL } from '@/lib/api'
 // 动画变体定义
 const pageVariants: Variants = {
   hidden: { opacity: 0 },
@@ -375,8 +376,8 @@ export default function DocDetailClient({ docId, docList, initialDoc }: DocDetai
   const isPdf = currentType === 'pdf'
   const isHtmlDoc = currentType === 'html' || currentType === 'htm'
   const fileDocId = currentMeta?.docId || doc?.meta.docId || currentMeta?.id || doc?.meta.id || docId
-  const apiFileUrl = `/api/docs/${encodeURIComponent(fileDocId)}/file`
-  const apiHtmlUrl = `/api/docs/${encodeURIComponent(fileDocId)}/html`
+  const apiFileUrl = `${API_BASE_URL}/docs/${encodeURIComponent(fileDocId)}/file`
+  const apiHtmlUrl = `${API_BASE_URL}/docs/${encodeURIComponent(fileDocId)}/html`
 
   useEffect(() => {
     fileDocIdRef.current = fileDocId
@@ -406,7 +407,7 @@ export default function DocDetailClient({ docId, docList, initialDoc }: DocDetai
   // 通过 API 获取文件内容（仅当 SSR 未提供时作为回退）
   useEffect(() => {
     if (initialDoc) return
-    fetch(`/api/docs/${encodeURIComponent(docId)}`)
+    fetch(`${API_BASE_URL}/docs/${encodeURIComponent(docId)}`)
       .then(res => {
         if (!res.ok) throw new Error('Not found')
         return res.json()

@@ -1,5 +1,7 @@
 package com.hanphone.blog.ui.settings
 
+import com.hanphone.blog.AppDomains
+
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -205,7 +207,7 @@ fun SettingsScreen(
                         }
                     }
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
-                    AboutLinkRow("访问博客网站", "hanphone.cn") { uriHandler.openUri("https://hanphone.cn") }
+                    AboutLinkRow("访问博客网站", "主站") { uriHandler.openUri(AppDomains.SITE) }
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
                     AboutLinkRow("作者 GitHub", "HanphoneJan") { uriHandler.openUri("https://github.com/HanphoneJan") }
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
@@ -213,7 +215,7 @@ fun SettingsScreen(
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
                     AboutLinkRow("服务条款") { onOpenTerms() }
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
-                    AboutLinkRow("关于我") { onOpenWeb("https://hanphone.cn/about/", "关于我") }
+                    AboutLinkRow("关于我") { onOpenWeb("${AppDomains.SITE}/about/", "关于我") }
                 }
             }
 

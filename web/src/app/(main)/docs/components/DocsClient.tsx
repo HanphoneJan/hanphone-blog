@@ -22,6 +22,7 @@ import {
   Star,
 } from 'lucide-react'
 import { buildDocPrettyPath, type DocMeta } from '../lib/docLoader'
+import { API_BASE_URL } from '@/lib/api'
 
 import DocsFilter from './DocsFilter'
 import ModalOverlay from '@/components/shared/ModalOverlay'
@@ -1126,10 +1127,10 @@ function DocAction({ doc }: { doc: DocMeta }) {
         e.preventDefault()
         e.stopPropagation()
         if (isHtml) {
-          window.open(`/api/docs/${docKey}/html`, '_blank', 'noopener,noreferrer')
+          window.open(`${API_BASE_URL}/docs/${docKey}/html`, '_blank', 'noopener,noreferrer')
         } else {
           const a = document.createElement('a')
-          a.href = `/api/docs/${docKey}/file?download=1`
+          a.href = `${API_BASE_URL}/docs/${docKey}/file?download=1`
           a.click()
         }
       }}

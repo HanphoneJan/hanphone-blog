@@ -1,5 +1,7 @@
 package com.hanphone.blog.ui.detail
 
+import com.hanphone.blog.AppDomains
+
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -163,7 +165,7 @@ fun ArticleDetailScreen(
     }
 
     fun share() {
-        val url = "https://hanphone.cn/blog/$blogId"
+        val url = "${AppDomains.SITE}/blog/$blogId"
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, url)

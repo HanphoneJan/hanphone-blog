@@ -90,7 +90,7 @@ function convertBlogUser(blogUser: any): User | null {
  * 根据用户名查询用户
  */
 export async function getUserByUsername(username: string): Promise<User | null> {
-  const data = await blogApiFetch<any>(`/api/user/username/${encodeURIComponent(username)}`);
+  const data = await blogApiFetch<any>(`/user/username/${encodeURIComponent(username)}`);
   return convertBlogUser(data);
 }
 
@@ -123,7 +123,7 @@ export async function getUserById(userId: number): Promise<User | null> {
     return pending;
   }
   const task = (async () => {
-    const data = await blogApiFetch<any>(`/api/user/${userId}`);
+    const data = await blogApiFetch<any>(`/user/${userId}`);
     const user = convertBlogUser(data);
     userCache.set(userId, { user, cachedAt: Date.now() });
     // 简易防膨胀：超限时淘汰最早写入的条目
@@ -150,7 +150,7 @@ export async function getUserById(userId: number): Promise<User | null> {
  */
 export async function getPasswordVersion(userId: number): Promise<number | null> {
   const data = await blogApiFetch<{ passwordVersion: number }>(
-    `/api/user/${userId}/password-version`,
+    `/user/${userId}/password-version`,
   );
   if (!data || typeof data.passwordVersion !== 'number') return null;
   return data.passwordVersion;
@@ -160,7 +160,7 @@ export async function getPasswordVersion(userId: number): Promise<number | null>
  * 获取所有用户列表
  */
 export async function getAllUsers(): Promise<User[]> {
-  const data = await blogApiFetch<any[]>('/api/users');
+  const data = await blogApiFetch<any[]>('/users');
   if (!data) return [];
   return data.map(convertBlogUser).filter((u): u is User => u !== null);
 }
@@ -169,7 +169,7 @@ export async function getAllUsers(): Promise<User[]> {
  * 获取在线用户列表
  */
 export async function getOnlineUsers(): Promise<User[]> {
-  const data = await blogApiFetch<any[]>('/api/users/online');
+  const data = await blogApiFetch<any[]>('/users/online');
   if (!data) return [];
   return data.map(convertBlogUser).filter((u): u is User => u !== null);
 }
@@ -178,7 +178,7 @@ export async function getOnlineUsers(): Promise<User[]> {
  * 设置用户在线状态
  */
 export async function setUserOnlineStatus(userId: number, isOnline: boolean): Promise<boolean> {
-  const data = await blogApiFetch<void>(`/api/users/${userId}/online?online=${isOnline}`, {
+  const data = await blogApiFetch<void>(`/users/${userId}/online?online=${isOnline}`, {
     method: 'POST',
   });
   return data !== null;
@@ -200,7 +200,7 @@ export async function getAllUsersWithLatestMessage(): Promise<(User & { latestMe
  */
 export async function healthCheck(): Promise<boolean> {
   try {
-    const response = await fetch(`${BLOG_API_URL}/api/actuator/health`, { method: 'GET' });
+    const response = await fetch(`${BLOG_API_URL}/actuator/health`, { method: 'GET' });
     return response.ok;
   } catch {
     return false;

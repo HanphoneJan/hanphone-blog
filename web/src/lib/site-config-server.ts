@@ -1,13 +1,13 @@
 import { normalizeSiteConfig, DEFAULT_SITE_CONFIG, type SiteConfig } from '@/lib/site-config'
 
+import { SERVER_API_BASE } from '@/lib/config'
+
 /**
  * 服务端读取站点配置（SSR / generateMetadata / RSS）。
- * 优先走内网后端（直连 8090，无 /api 前缀），否则回落到公网 API。
+ * 优先走内网后端（直连 8090），否则回落到公网 API 域。
  */
 function apiBase(): string {
-  const internal = process.env.API_INTERNAL_BASE_URL?.trim()
-  if (internal) return internal.replace(/\/api\/?$/, '').replace(/\/$/, '')
-  return (process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8090/api').replace(/\/$/, '')
+  return SERVER_API_BASE
 }
 
 export async function getSiteConfig(): Promise<SiteConfig> {

@@ -48,8 +48,11 @@ public class OAuthController {
 
     private static final Logger logger = LoggerFactory.getLogger(OAuthController.class);
 
-    @Value("${FRONTEND_URL:https://hanphone.cn}")
+    @Value("${FRONTEND_URL:${app.site-url:http://localhost:3000}}")
     private String frontendUrl;
+
+    @Value("${app.api-legacy-url:http://localhost:8090/api}")
+    private String apiLegacyUrl;
 
     /** 客户端登录完成后的深链（Android Manifest 里注册的 intent-filter） */
     @Value("${APP_OAUTH_REDIRECT:hanphone://oauth/callback}")
@@ -285,7 +288,7 @@ public class OAuthController {
                 + "</style></head><body><div class=\"card\">"
                 + "<h1>" + title + "</h1><p>" + hint + "</p>"
                 + "<a class=\"btn\" id=\"open\" href=\"" + htmlEscape(target) + "\">打开「云林有风」</a>"
-                + "<div class=\"tip\">未安装 App？请到 hanphone.cn 下载。</div>"
+                + "<div class=\"tip\">未安装 App？请到主站下载。</div>"
                 + "</div>"
                 + (failed ? "" : "<script>setTimeout(function(){try{location.replace("
                         + "document.getElementById('open').href)}catch(e){}},200);</script>")
@@ -302,9 +305,13 @@ public class OAuthController {
     }
 
     private String appReturnPageUrl() {
-        return (appReturnUrl == null || appReturnUrl.isBlank())
-                ? frontendUrl + "/api/oauth/app/return"
-                : appReturnUrl;
+        if (appReturnUrl != null && !appReturnUrl.isBlank()) {
+            return appReturnUrl;
+        }
+        String legacyBase = (apiLegacyUrl == null || apiLegacyUrl.isBlank())
+                ? frontendUrl + "/api"
+                : apiLegacyUrl;
+        return legacyBase.replaceAll("/+$", "") + "/oauth/app/return";
     }
 
     private static String urlEncode(String value) {

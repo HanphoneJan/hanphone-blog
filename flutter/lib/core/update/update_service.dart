@@ -3,6 +3,7 @@ import 'dart:ffi';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../config.dart';
 import '../platform/platform_capabilities.dart';
 import '../utils/json.dart';
 import '../utils/log.dart';
@@ -272,7 +273,7 @@ class UpdateService {
   Future<bool> _forceRequired(Dio dio, String currentVersion) async {
     try {
       final response = await dio.get<dynamic>(
-        'https://hanphone.cn/update-policy.json',
+        AppConfig.updatePolicyUrl,
         options: Options(responseType: ResponseType.json),
       );
       final policy = asMap(response.data);

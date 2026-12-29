@@ -44,11 +44,8 @@ android {
         applicationId = "com.hanphone.blog"
         minSdk = 26
         targetSdk = 37
-        versionCode = 51
-        versionName = "1.5.6"
-        // 对外文件域唯一配置入口，可用 -PFILE_BASE_URL=... 覆盖
-        val fileBaseUrl = (project.findProperty("FILE_BASE_URL") as String?) ?: "https://file.hanphone.cn"
-        buildConfigField("String", "FILE_BASE_URL", "\"${fileBaseUrl.trimEnd('/')}\"")
+        versionCode = 52
+        versionName = "1.5.7"
     }
 
     buildFeatures {
@@ -74,15 +71,12 @@ android {
             versionNameSuffix = "-debug"
             // debug 变体不写入 google-services.json 所属的正式包名，FCM 自动禁用
             buildConfigField("boolean", "FCM_CONFIGURED", "false")
-            buildConfigField("String", "API_BASE_URL", "\"https://hanphone.cn/api/\"")
-            // 局域网真机联调可改成： http://<电脑IP>:8090/api/ （需在 debug manifest 开明文流量）
         }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // 是否放置了 Firebase 配置（android/app/google-services.json）；缺失时 FCM 自动禁用
             buildConfigField("boolean", "FCM_CONFIGURED", file("google-services.json").exists().toString())
-            buildConfigField("String", "API_BASE_URL", "\"https://hanphone.cn/api/\"")
             signingConfig = releaseKeystore?.let { signingConfigs.getByName("release") }
         }
     }

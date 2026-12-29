@@ -1,5 +1,7 @@
 package com.hanphone.blog.ui.essay
 
+import com.hanphone.blog.AppDomains
+
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -490,7 +492,7 @@ fun EssayDetailScreen(essayId: Long, onBack: () -> Unit, onLogin: () -> Unit) {
     val toast = rememberToast()
 
     fun share() {
-        val url = "https://hanphone.cn/essays/$essayId"
+        val url = "${AppDomains.SITE}/essays/$essayId"
         val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(android.content.Intent.EXTRA_TEXT, url)

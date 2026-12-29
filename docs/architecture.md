@@ -25,8 +25,8 @@
 ```
 
 - **Web 主站**：Next.js 15 App Router，公开页面 + `/admin` 后台 + 同源 BFF `/next-api/*`。
-- **主后端**：Spring Boot 3.2（端口 8090），所有业务 REST 在 `/api/**`，管理接口 `/admin/**` 由 JWT 拦截器保护。
-- **客户端**：`android/` 原生与 `flutter/` 多端并存，独立包名与版本线；均直连 `https://hanphone.cn/api`、`/chat-api` 与 `https://file.hanphone.cn`。
+- **主后端**：Spring Boot 3.2（端口 8090），对外 API 域 `https://api.hanphone.cn`（`/api/**` 仅作旧客户端兼容反代）；管理接口 `/admin/**` 由 JWT 拦截器保护。
+- **客户端**：`android/` 原生与 `flutter/` 多端并存，独立包名与版本线；均直连 `https://api.hanphone.cn`、`/chat-api` 与 `https://file.hanphone.cn`。
 - **独立服务**：`chat-server`（聊天/私信/通话信令/推送）、`admin-file`（文件/媒体/文档渲染）、`judge-server`（代码评测）、`mcp-server`（外部 Agent 接口）、`photo-wall-server`（照片墙）。
 - **基础设施**：PostgreSQL（业务主库，另有 judge/photo-wall 独立库）、Redis（限流/验证码/会话辅助）、Caffeine（热点公开读本地缓存）、coturn（WebRTC TURN 中继）。
 

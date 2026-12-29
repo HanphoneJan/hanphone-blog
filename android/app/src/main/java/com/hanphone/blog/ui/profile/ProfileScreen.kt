@@ -1,5 +1,7 @@
 package com.hanphone.blog.ui.profile
 
+import com.hanphone.blog.AppDomains
+
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -99,7 +101,7 @@ import com.hanphone.blog.util.passwordError
 import com.hanphone.blog.ui.theme.AppButtonShape
 
 /** 技术文档站（VuePress 独立站点，带 PWA 离线包）。 */
-private const val DOCS_SITE_URL = "https://docs.hanphone.cn/"
+private val DOCS_SITE_URL = AppDomains.DOCS + "/"
 
 /** 我的：身份区 + 站点统计 + 账号 / 站点入口（通知/收藏/友链/技术文档/设置/管理）。
  *  热点、项目、文库、音乐库、照片墙、留言板等内容型入口已迁到首页宫格，

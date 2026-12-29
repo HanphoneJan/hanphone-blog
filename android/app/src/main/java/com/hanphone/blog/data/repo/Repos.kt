@@ -1,5 +1,7 @@
 package com.hanphone.blog.data.repo
 
+import com.hanphone.blog.AppDomains
+
 import com.hanphone.blog.data.api.ApiClient
 import com.hanphone.blog.data.api.BlogApi
 import com.hanphone.blog.data.api.FileApi
@@ -571,7 +573,7 @@ class MusicRepository(private val api: BlogApi = ApiClient.api) {
     /** 歌单 id 与网页版保持一致（网易云歌单 2093306814） */
     companion object {
         const val PLAYLIST_ID = "2093306814"
-        const val COVER_BASE = "https://hanphone.cn/next-api/music"
+        const val COVER_BASE = AppDomains.NEXT_API + "/music"
     }
 
     suspend fun playlist(id: String = PLAYLIST_ID): List<MusicTrack> =

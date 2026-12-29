@@ -1,5 +1,7 @@
 package com.hanphone.blog.data.api
 
+import com.hanphone.blog.AppDomains
+
 import com.hanphone.blog.BuildConfig
 import com.hanphone.blog.data.auth.TokenRefresher
 import com.hanphone.blog.data.auth.TokenStore
@@ -148,7 +150,7 @@ private fun OkHttpClient.Builder.withAppHeaders(): OkHttpClient.Builder = addInt
             .build()
 
         Retrofit.Builder()
-            .baseUrl(BuildConfig.API_BASE_URL)
+            .baseUrl("${AppDomains.API}/")
             .client(client)
             .addConverterFactory(MoshiConverterFactory.create(moshi))
             .build()
@@ -170,7 +172,7 @@ private fun OkHttpClient.Builder.withAppHeaders(): OkHttpClient.Builder = addInt
             .build()
 
         Retrofit.Builder()
-            .baseUrl("https://hanphone.cn/")
+            .baseUrl("${AppDomains.NEXT_API}/")
             .client(client)
             .addConverterFactory(MoshiConverterFactory.create(moshi))
             .build()
@@ -186,7 +188,7 @@ private fun OkHttpClient.Builder.withAppHeaders(): OkHttpClient.Builder = addInt
             .build()
 
         Retrofit.Builder()
-            .baseUrl("${BuildConfig.FILE_BASE_URL}/")
+            .baseUrl("${AppDomains.FILE}/")
             .client(client)
             .addConverterFactory(MoshiConverterFactory.create(moshi))
             .build()
@@ -215,7 +217,7 @@ private fun OkHttpClient.Builder.withAppHeaders(): OkHttpClient.Builder = addInt
             .build()
 
         Retrofit.Builder()
-            .baseUrl("${BuildConfig.FILE_BASE_URL}/")
+            .baseUrl("${AppDomains.FILE}/")
             .client(client)
             .addConverterFactory(MoshiConverterFactory.create(moshi))
             .build()

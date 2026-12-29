@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
+import { SERVER_API_BASE } from '@/lib/config'
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8090/api'
+const API_BASE_URL = SERVER_API_BASE
 
 export const dynamic = 'force-dynamic'
 

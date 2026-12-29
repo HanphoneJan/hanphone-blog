@@ -54,7 +54,7 @@ curl http://127.0.0.1:4002/health
 |---|---|---|---|
 | `INTERNAL_API_KEY` | **是** | — | 内部接口密钥，与 `server/.env` 的 `INTERNAL_API_KEY` 一致 |
 | `MCP_PORT` | 否 | `4002` | 本服务监听端口 |
-| `BLOG_API_BASE_URL` | 否 | `https://hanphone.cn/api` | 博客 API 地址；本地联调后端时用 `http://localhost:8090` |
+| `BLOG_API_BASE_URL` | 否 | `https://api.hanphone.cn` | 博客 API 地址；本地联调后端时用 `http://localhost:8090` |
 | `MCP_AUTHOR_ID` | 随笔必填 | — | 创建内容时的作者用户 ID（管理员）。可先用 `list_users` 工具查询 |
 | `MCP_AUTHOR_NICKNAME` | 否 | `博主` | 管理员回复留言时显示的昵称 |
 | `MCP_VERIFY_CACHE_TTL_MS` | 否 | `60000` | 密钥校验结果的内存缓存 TTL（ms），60s 内重复请求同一 bearer 不会再打后端 |

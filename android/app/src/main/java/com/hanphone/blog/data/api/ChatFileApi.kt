@@ -1,5 +1,7 @@
 package com.hanphone.blog.data.api
 
+import com.hanphone.blog.AppDomains
+
 import com.hanphone.blog.data.chat.ChatFileUploadResponse
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
@@ -18,7 +20,7 @@ import retrofit2.http.Part
 interface ChatFileApi {
 
     @Multipart
-    @POST("https://hanphone.cn/chat-api/api/files")
+    @POST(AppDomains.CHAT_API + "/api/files")
     suspend fun uploadChatFile(
         @Header("Authorization") auth: String,
         @Part("scope") scope: RequestBody,

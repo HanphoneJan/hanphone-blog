@@ -1,9 +1,11 @@
 package com.hanphone.blog.util
 
+import com.hanphone.blog.AppDomains
+
 import com.hanphone.blog.data.model.FriendLink
 
 /** 博客站域名（默认头像、站内相对路径都挂在博客站，而不是文件服务） */
-const val BLOG_SITE_URL = "https://hanphone.cn"
+const val BLOG_SITE_URL = AppDomains.SITE
 
 /**
  * 解码 HTML 实体。
