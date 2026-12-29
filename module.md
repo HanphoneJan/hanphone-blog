@@ -7,7 +7,7 @@
 | 模块 | 本地端口 | 生产入口 |
 | --- | --- | --- |
 | `web/` Next.js | 3000 | `https://hanphone.cn/`、`/admin`、`/next-api/*`、`/chat/`、`/atlas/`、`/games/*`（由 nginx/rewrites 分发） |
-| `server/` Spring Boot | 8090 | `https://hanphone.cn/api/*`（nginx 剥掉 `/api`）、`/next-api/*` 反代到后端 |
+| `server/` Spring Boot | 8090 | `https://api.hanphone.cn/*`（`hanphone.cn/api/*` 保留兼容反代）、`/next-api/*` 反代到后端 |
 | `admin-file/` | 4000 | `https://file.hanphone.cn/*`（上传、文件与文档读取） |
 | `photo-wall-server/` | 4001 | 照片墙后端 API（配合 `/atlas/` 与 `photo-wall-server` nginx 配置） |
 | `mcp-server/` | 4002 | `https://hanphone.cn/mcp` |

@@ -82,7 +82,7 @@ node web/scripts/music-archive.mjs --max-tracks 250     # 手动跑一轮（cron
 
 ### Data Flow
 
-- Next.js frontend calls Spring Boot REST API at `NEXT_PUBLIC_API_BASE_URL` (default `https://hanphone.cn/api`)
+- Next.js frontend calls Spring Boot REST API at `https://api.hanphone.cn`（`hanphone.cn/api` 保留兼容反代）
 - **改数据库 → 页面多久生效**：列表页/首页等 11 个页面本来就有 `export const revalidate = 300`（ISR）；**博客详情页 `app/(main)/blog/[id]/page.tsx` 与文库详情 `docs/[id]/page.tsx` 曾漏掉这条**，于是被 Next 当成构建期快照（响应头实测 `cache-control: s-maxage=31536000`、`x-nextjs-prerender: 1`），改完数据库一年都不会变，只能重新构建部署。2026-11 已给两页补 `revalidate = 300`：改完内容最多 5 分钟自动更新。
   - 排查口诀：`curl -sI https://hanphone.cn/blog/1/ | grep -i cache-control` —— `s-maxage=300, stale-while-revalidate=…` 是 ISR 正常；`s-maxage=31536000` 说明 ISR 没生效（检查该路由有没有 `revalidate`）。
   - `revalidate` 必须是**字面量**：写成三元/环境变量表达式会被 Next 判定为「invalid segment configuration export」直接让构建失败。
