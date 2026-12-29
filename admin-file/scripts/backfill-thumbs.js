@@ -23,6 +23,7 @@ const path = require("path");
 const fs = require("fs/promises");
 const fsSync = require("fs");
 const { generateThumbnails } = require("../lib/thumbnail");
+const { publicFileUrl } = require("../lib/public-url");
 
 const baseUploadDir = path.join(__dirname, "..", "uploads");
 
@@ -96,8 +97,8 @@ function readDbConfig(env) {
 // URL → 磁盘相对路径
 //
 // 现网 DB 里存在两种 URL 形态（都能正常访问）：
-//   https://hanphone.top/blog/atlas/xxx.jpg          （旧数据，按 / 分段）
-//   https://hanphone.top/blog%2Fatlas/%E9%81%90...png （新数据，整串编码过 /）
+//   https://<文件域>/blog/atlas/xxx.jpg          （旧数据，按 / 分段）
+//   https://<文件域>/blog%2Fatlas/%E9%81%90...png （新数据，整串编码过 /）
 // 统一走 decodeURIComponent 后归一化成 blog/atlas/xxx.png
 // ---------------------------------------------------------------------------
 function urlToRelPath(rawUrl) {
@@ -240,9 +241,7 @@ async function main() {
 
     // 列表页默认缩略图：800w，回退 320w
     const thumbRel = thumbs["800"] || thumbs["320"] || null;
-    const thumbPath = thumbRel
-      ? `https://hanphone.top/${encode(thumbRel)}`
-      : null;
+    const thumbPath = thumbRel ? publicFileUrl(encode(thumbRel)) : null;
     const widths = Object.keys(thumbs)
       .filter((k) => thumbs[k])
       .join(",");

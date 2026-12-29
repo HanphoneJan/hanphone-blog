@@ -281,7 +281,7 @@ proxy_set_header X-Forwarded-For $remote_addr;
 
 ### 3. 安全响应头
 
-主站 `hanphone.cn`、文件域 `hanphone.top`、子应用 `/atlas/`、`/chat/` 统一：
+主站 `hanphone.cn`、文件域 `file.hanphone.cn`、子应用 `/atlas/`、`/chat/` 统一：
 
 ```nginx
 add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;

@@ -1,0 +1,151 @@
+server {
+    server_name file.hanphone.cn;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy no-referrer-when-downgrade always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
+    client_body_buffer_size 10M;  
+    client_max_body_size 1000M;
+    sendfile on;
+    tcp_nopush on;
+    # 保留 .well-known 用于证书验证
+    location /.well-known/ {
+        root /home/hanphone/client_blog;
+    }
+
+        # ---- 动态接口 → Node ----
+    location ^~ /upload      { proxy_pass http://127.0.0.1:4000; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; }
+    location ^~ /delete      { proxy_pass http://127.0.0.1:4000; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; }
+    location ^~ /files       { proxy_pass http://127.0.0.1:4000; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; }
+    location ^~ /file        { proxy_pass http://127.0.0.1:4000; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; }
+    location ^~ /directory   { proxy_pass http://127.0.0.1:4000; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; }
+    location ^~ /api-docs    { proxy_pass http://127.0.0.1:4000; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; }
+
+    # 视频 HLS 的元信息 / 封面 / 按需缩略图 → Node
+    location ^~ /media/ {
+        proxy_pass http://127.0.0.1:4000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # ---- 带版本号的图片缩略图：长期缓存 ----
+    location ~* "-(320|800|1600)w\.[0-9a-f]{8}\.webp$" {
+        root /home/hanphone/server_file/uploads;
+        try_files $uri @backend;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        add_header X-Content-Type-Options "nosniff";
+        if ($arg_download = 1) {
+            error_page 418 = @backend;
+            return 418;
+        }
+    }
+
+    # ---- 静态文件：不可预览类型强制下载 ----
+    location ~* \.(js|mjs|py|php|java|c|cpp|cc|h|hpp|rb|go|ts|tsx|html|htm|css|scss|less|json|xml|yaml|yml|toml|ini|conf|sql|sh|bash|zsh|swift|kt|rs|dart|vue|svelte|txt|md|doc|docx|ppt|pptx|xls|xlsx|rtf|odt|ods|odp|zip|rar|7z|tar|gz|tgz|ttf|otf|woff|woff2|eot)$ {
+        root /home/hanphone/server_file/uploads;
+        try_files $uri @backend;
+        add_header Content-Disposition 'attachment';
+        add_header Cache-Control "public, max-age=604800, stale-while-revalidate=86400";
+        add_header X-Content-Type-Options "nosniff";
+    }
+
+    # ---- HLS 分片 / playlists：直接读盘，走 CDN 缓存 ----
+    location ^~ /hls/ {
+        alias /home/hanphone/server_file/uploads/.video/;
+        autoindex off;
+
+        add_header Access-Control-Allow-Origin "*" always;
+        add_header Access-Control-Allow-Methods "GET, HEAD, OPTIONS" always;
+        add_header Access-Control-Allow-Headers "Range, Content-Type" always;
+        add_header Access-Control-Expose-Headers "Content-Range, Accept-Ranges, Content-Length" always;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header X-Content-Type-Options nosniff always;
+
+        types {
+            application/vnd.apple.mpegurl m3u8;
+            video/mp2t ts;
+            video/iso.segment m4s;
+            video/mp4 mp4;
+            image/jpeg jpg;
+        }
+        default_type application/octet-stream;
+
+        if ($request_method = OPTIONS) {
+            return 204;
+        }
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Frame-Options DENY always;
+        add_header Referrer-Policy no-referrer-when-downgrade always;
+    }
+
+    # ---- 其余（图片/音视频/pdf）内联预览；?download=1 → Node 出 attachment ----
+    location / {
+        root /home/hanphone/server_file/uploads;
+        try_files $uri @backend;
+        add_header Cache-Control "public, max-age=604800, stale-while-revalidate=86400";
+        add_header X-Content-Type-Options "nosniff";
+        if ($arg_download = 1) {
+            error_page 418 = @backend;
+            return 418;
+        }
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Frame-Options DENY always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy no-referrer-when-downgrade always;
+    }
+    # ---- 兜底：文件不存在等场景回落 Node ----
+    location @backend {
+        proxy_pass http://127.0.0.1:4000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        # 覆盖而不是追加：admin-file 的 trust proxy=1 只信最近一跳
+        proxy_set_header X-Forwarded-For $remote_addr;
+        # 文件域兜底也要有安全头（location / 的 add_header 不继承到 named location）
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Frame-Options DENY always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy no-referrer-when-downgrade always;
+    }
+    
+    location ^~ /gh/ {
+    
+      # 捕获 用户名 仓库 剩余路径
+      rewrite ^/gh/([^/]+)/([^/]+)/(.*)$ /$1/$2/main/$3 break;
+      proxy_pass https://raw.githubusercontent.com;
+      proxy_ssl_server_name on;
+      proxy_set_header Host raw.githubusercontent.com;
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header User-Agent $http_user_agent;
+      proxy_set_header Accept-Encoding "";
+      
+      proxy_connect_timeout 10s;
+      proxy_read_timeout 30s;
+    }
+
+
+    listen 443 ssl; # managed by Certbot
+    ssl_certificate /etc/letsencrypt/live/file.hanphone.cn/fullchain.pem; # managed by Certbot
+    ssl_certificate_key /etc/letsencrypt/live/file.hanphone.cn/privkey.pem; # managed by Certbot
+    include /etc/letsencrypt/options-ssl-nginx.conf; # managed by Certbot
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem; # managed by Certbot
+
+
+}
+server {
+    listen 80;
+    listen [::]:80;
+    server_name file.hanphone.cn;
+
+    # 证书续期走 webroot（Certbot 定时任务会写这里）
+    location /.well-known/acme-challenge/ {
+        root /home/hanphone/client_blog;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}

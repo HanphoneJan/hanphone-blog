@@ -30,8 +30,8 @@ public class DocReaderServiceImpl implements DocReaderService {
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
 
-    @Value("${file.service.base-url:https://hanphone.top}")
-    private String fileServiceBaseUrl;
+    @Value("${file.public-base-url:http://localhost:4000}")
+    private String filePublicBaseUrl;
 
     @Value("${file.service.internal-url:http://127.0.0.1:4000}")
     private String fileServiceInternalUrl;
@@ -138,9 +138,9 @@ public class DocReaderServiceImpl implements DocReaderService {
     }
 
     private String baseUrl() {
-        String base = fileServiceBaseUrl == null || fileServiceBaseUrl.isBlank()
-                ? "https://hanphone.top"
-                : fileServiceBaseUrl.trim();
+        String base = filePublicBaseUrl == null || filePublicBaseUrl.isBlank()
+                ? "http://localhost:4000"
+                : filePublicBaseUrl.trim();
         return base.replaceAll("/+$", "");
     }
 

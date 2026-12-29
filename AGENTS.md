@@ -88,7 +88,7 @@ node web/scripts/music-archive.mjs --max-tracks 250     # 手动跑一轮（cron
   - `revalidate` 必须是**字面量**：写成三元/环境变量表达式会被 Next 判定为「invalid segment configuration export」直接让构建失败。
   - 详情页正文在**构建期**也会被 `fetch` 写进预渲染产物，所以仍然受下面那条 fetch 缓存影响。
 - **重建前必须删 `web/.next/cache`**：Next 的 `fetch` 默认 `force-cache`，响应存在 `.next/cache/fetch-cache` 里跨构建复用。只跑 `next build` 会把上一次构建拿到的旧正文再塞进产物（这次实测：正文更新后重建，56 个文件里一个 `持续更新版` 都没有，删掉缓存重建才出现）。部署只上传 `.next` 是对的，但**构建前**要清。
-- File uploads go to `admin-file` Express service on separate domain (`hanphone.top`)
+- File uploads go to `admin-file` Express service on separate domain (`file.hanphone.cn`)
 - Photo wall has its own Express backend (`photo-wall-server`) on port 4001
   - **PM2 fork 模式下 `require.main === module` 恒为 false**（pm2 通过 `ProcessContainerFork.js` 加载脚本），用它包住 `app.listen` 会让进程「在线但不监听端口」，整站表现为 502。要按 `NODE_ENV !== 'test'` 判断，测试自己 `app.listen(0)`。2026-12 已踩过。
   - 管理员鉴权挂在 router 上（`app.use('/admin', requireAdmin, adminRoutes)`），且 `req.path` 判断要小写归一 —— Express 路由匹配大小写不敏感，`/Admin/` 会绕过 `startsWith('/admin/')`。
@@ -175,7 +175,7 @@ node web/scripts/music-archive.mjs --max-tracks 250     # 手动跑一轮（cron
   - 友链同时回传 `url` / `linkUrl`，更新省略 `applyText`；PersonInfo 的可选字段传空串（库是 NOT NULL）；重置密码按新口令协议发（明文 + `passwordMd5`，见「口令哈希」）。
   - admin-file 使用独立 Dio（Token + 180s），**过期 Token 返回 403**（不是 401），上传/删除/目录接口必须同时按 401/403 续期一次。
   - 图片命名空间沿用生产目录：`blog/blogs`、`blog/docs`、`blog/essay/<标题>`、`blog/friendlink`、`blog/project`、`blog/type`、`blog/personal`；头像走公共 `upload/avatar`。
-  - `AppConfig.fileBase` 本身没有结尾斜杠；`ApiClient._build` 统一补 `/`。Dio 是直接拼接 baseUrl+path，漏掉会得到 `https://hanphone.topfiles`，真机表现为「无法连接服务器」，上传/目录全部失败。
+  - `AppConfig.fileBase` 本身没有结尾斜杠；`ApiClient._build` 统一补 `/`。Dio 是直接拼接 baseUrl+path，漏掉会得到 `https://file.hanphone.cnfiles`，真机表现为「无法连接服务器」，上传/目录全部失败。
   - 博客详情页已有 `revalidate = 300`，保存后最多 5 分钟更新；不要再写「需要重新构建部署」。
 
 ### Backend Architecture (server/src/main/java/com/example/blog/)
@@ -213,9 +213,9 @@ node web/scripts/music-archive.mjs --max-tracks 250     # 手动跑一轮（cron
   - `GET /api/docs/{docId}/file?download=1` → 原文件流；PDF 默认 `inline` 并透传 `Range`，供 Web iframe / App 内嵌阅读。
   - `GET /api/docs/{docId}/html` → 原始 HTML 文档，响应带 `Content-Security-Policy: sandbox allow-scripts ...`（不含 `allow-same-origin`）；Web 阅读页用 `sandbox="allow-scripts ..."` 的 iframe 加载，保留完整样式/交互但脚本无法读取本站登录态。
 - 渲染在 `admin-file/lib/doc-render.js`（`GET /internal/docs/render`，仅 `x-internal-key` 可调，只读 `blog/docs/`），**必须在 admin-file 执行 `pnpm install`**（新增 mammoth / marked / sanitize-html）。
-- `hanphone.top` 对 `.svg/.html/.xml` 仍强制 `Content-Disposition: attachment`（安全基线 M-05），阅读路径不要再直连 `hanphone.top` 原始 HTML；`XssFilter` 的 `X-Frame-Options: SAMEORIGIN` 已能允许 Web 同源 iframe 加载 `/api/docs/{id}/file` 与 `/api/docs/{id}/html`，无需放宽 `hanphone.top` 的 `X-Frame-Options: DENY`。
+- `file.hanphone.cn` 对 `.svg/.html/.xml` 仍强制 `Content-Disposition: attachment`（安全基线 M-05），阅读路径不要再直连 `file.hanphone.cn` 原始 HTML；`XssFilter` 的 `X-Frame-Options: SAMEORIGIN` 已能允许 Web 同源 iframe 加载 `/api/docs/{id}/file` 与 `/api/docs/{id}/html`，无需放宽 `file.hanphone.cn` 的 `X-Frame-Options: DENY`。
 - 三端阅读页：Web `/docs/[...slug]/`（可读路径如 `/docs/寒枫的作品集/《风》/`，由 `docPrettySegments`/`buildDocPrettyPath` 生成；旧 docId / 编码文件名链接在页面内跳转到可读路径；HTML 用 sandboxed iframe，文本用 `doc-read-prose`，PDF 用 `PdfReader.tsx` 的 PDF.js + canvas 连续滚动阅读器——**不要回退到浏览器原生 PDF iframe**，深色工具条不可控且内嵌滚动会卡住；worker 由 `web/scripts/copy-pdf-worker.mjs` 在 predev/prebuild 复制到 `public/pdf.worker.min.mjs`；`docLoader` 的 fetch 必须用 `revalidate: 300`，写成 `0` 会让 `[...slug]` 无法静态预渲染、页面每次动态 SSR 很慢）；HTML 头部提供「新标签页打开」直链 `/api/docs/{docId}/html`；Android `DocReaderScreen`（文本 WebView 关闭 JS、PDF 用 `PdfRenderer` 带缩放；HTML 走 `WebViewScreen(loadAsHtml=true, injectAuth=false)`）；Flutter `DocReaderScreen`（`flutter_widget_from_html_core` 渲染文本，`pdfrx` 渲染 PDF）。原文件下载统一由各端显式「下载」按钮触发。
-- 后端 `DocReaderServiceImpl` 调 admin-file 走 `file.service.internal-url`（默认 `http://127.0.0.1:4000`），不要再绕公网 `hanphone.top`（会多 5-10 秒）；原始 HTML 响应会把外链 CSS 改成非阻塞、Tailwind CDN 加 `defer` 并注入 `window.tailwind.config` 占位（`DocShowController.optimizeRawHtml`）。
+- 后端 `DocReaderServiceImpl` 调 admin-file 走 `file.service.internal-url`（默认 `http://127.0.0.1:4000`），不要再绕公网 `file.hanphone.cn`（会多 5-10 秒）；原始 HTML 响应会把外链 CSS 改成非阻塞、Tailwind CDN 加 `defer` 并注入 `window.tailwind.config` 占位（`DocShowController.optimizeRawHtml`）。
 - 移动端/桌面阅读器顶栏统一两个操作：**下载到本机**（Android 原生走 OkHttp + MediaStore `Downloads/`；Flutter Android 走 `hanphone/docs` MethodChannel 的 `saveToDownloads`，桌面走 `file_selector` 保存对话框）与**用其他应用打开**（下载到缓存 `cacheDir/docs/` 后经 FileProvider + `Intent.createChooser(ACTION_VIEW)`；Flutter 桌面用 `xdg-open`/`open`/`cmd start`）。Android 的 `file_paths.xml` 与 Flutter 的 `update_paths.xml` 都必须保留 `<cache-path name="docs" path="docs/" />`。Flutter 移动端（Android/iOS）的 HTML 用 `webview_flutter` 渲染原始页面（`loadHtmlString` + 同页锚点用 JS `scrollIntoView`），桌面回退纯 Dart 渲染。
 - 阅读器第一期（2026-12）：三端都有字号/行距/背景主题（跟随、白、护眼、夜间）与按文档的阅读进度记忆；Web 偏好存 `localStorage['doc-reader-prefs.v1']`、进度 `doc-reader-progress.v1:{docId}`，PDF 头部有页码输入跳转；Android 存 SharedPreferences `doc_reader_prefs`（`progress_{docId}`），Flutter 存 `settings/reader_prefs.json` 与 `settings/doc_progress.json`（`DocProgressStore`）。旧独立小说页 `/play/read/replicant` 已删除并 308 到文库《复制人》。
 

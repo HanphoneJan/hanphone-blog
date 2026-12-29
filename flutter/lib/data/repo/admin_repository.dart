@@ -357,9 +357,8 @@ class AdminRepository {
   }
 
   static (String, String)? parseFileUrl(String url) {
-    final index = url.indexOf('hanphone.top/');
-    if (index < 0) return null;
-    final path = url.substring(index + 'hanphone.top/'.length).split('?').first;
+    final uri = Uri.tryParse(url);
+    final path = (uri?.path.isNotEmpty == true ? uri!.path : url).trim();
     final segments = path.split('/').where((part) => part.isNotEmpty).toList();
     if (segments.length < 2) return null;
     final name = Uri.decodeComponent(segments.removeLast());

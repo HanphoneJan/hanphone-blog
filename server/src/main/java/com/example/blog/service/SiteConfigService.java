@@ -6,6 +6,7 @@ import com.example.blog.vo.SiteConfigVO;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
@@ -36,6 +37,9 @@ public class SiteConfigService {
     private final SiteConfigRepository repository;
     private final ObjectMapper objectMapper;
 
+    @Value("${file.public-base-url:}")
+    private String filePublicBaseUrl;
+
     public SiteConfigService(SiteConfigRepository repository, ObjectMapper objectMapper) {
         this.repository = repository;
         this.objectMapper = objectMapper;
@@ -48,7 +52,7 @@ public class SiteConfigService {
             if (repository.existsById(CONFIG_ID)) {
                 return;
             }
-            saveRow(SiteConfigDefaults.create());
+            saveRow(defaults());
             log.info("站点配置首次初始化完成（t_site_config）");
         } catch (Exception e) {
             log.warn("站点配置初始化失败，继续使用内置默认值: {}", e.getMessage());
@@ -60,10 +64,10 @@ public class SiteConfigService {
         try {
             return repository.findById(CONFIG_ID)
                     .map(entity -> parse(entity.getConfigJson()))
-                    .orElseGet(SiteConfigDefaults::create);
+                    .orElseGet(this::defaults);
         } catch (Exception e) {
             log.warn("读取站点配置失败，回退默认值: {}", e.getMessage());
-            return SiteConfigDefaults.create();
+            return defaults();
         }
     }
 
@@ -101,16 +105,20 @@ public class SiteConfigService {
     private SiteConfigVO parse(String json) {
         try {
             SiteConfigVO vo = objectMapper.readValue(json, SiteConfigVO.class);
-            return vo == null ? SiteConfigDefaults.create() : mergeDefaults(vo);
+            return vo == null ? defaults() : mergeDefaults(vo);
         } catch (Exception e) {
             log.warn("解析站点配置失败，回退默认值: {}", e.getMessage());
-            return SiteConfigDefaults.create();
+            return defaults();
         }
+    }
+
+    private SiteConfigVO defaults() {
+        return SiteConfigDefaults.create(filePublicBaseUrl);
     }
 
     /** 老数据缺字段时用默认值补齐 / 列表字段保证非 null */
     private SiteConfigVO mergeDefaults(SiteConfigVO vo) {
-        SiteConfigVO defaults = SiteConfigDefaults.create();
+        SiteConfigVO defaults = defaults();
         if (vo.getProfile() == null) vo.setProfile(defaults.getProfile());
         if (vo.getSocialLinks() == null) vo.setSocialLinks(new ArrayList<>());
         if (vo.getExternalLinks() == null) vo.setExternalLinks(new LinkedHashMap<>());

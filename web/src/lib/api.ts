@@ -2,10 +2,12 @@
 // 通过环境变量读取，需在 .env 文件中配置
 // NEXT_PUBLIC_API_BASE_URL: API 基础地址
 // NEXT_PUBLIC_NEXT_API_BASE_URL: Next.js API 地址
-// NEXT_PUBLIC_PICTURE_BASE_URL: 图片服务基础地址
+// NEXT_PUBLIC_FILE_BASE_URL: 文件服务基础地址（唯一配置入口，见 lib/fileUrl.ts）
+import { FILE_BASE_URL } from './fileUrl'
+
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8090/api'
 export const NEXT_API_BASE_URL = process.env.NEXT_PUBLIC_NEXT_API_BASE_URL || 'http://localhost:8090/next-api'
-export const PICTURE_BASE_URL = process.env.NEXT_PUBLIC_PICTURE_BASE_URL || 'https://hanphone.top'
+export const PICTURE_BASE_URL = FILE_BASE_URL
 
 // 通过修改ENDPOINTS可以修改API接口路径
 export const ENDPOINTS = {

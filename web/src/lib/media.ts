@@ -2,26 +2,16 @@
  * 媒体地址工具
  *
  * admin-file 的原片 URL 有两种历史形态：
- *   https://hanphone.top/blog/essay/foo.png
- *   https://hanphone.top/blog%2Fessay/foo.png   （旧数据，整段斜杠编码）
+ *   https://<文件域>/blog/essay/foo.png
+ *   https://<文件域>/blog%2Fessay/foo.png   （旧数据，整段斜杠编码）
  *
  * 派生资源统一走 /media/*（状态/封面/缩略图）与 /hls/*（视频分片），并且只对本站文件生效；外链原样返回。
  */
 
 import { PICTURE_BASE_URL } from './api'
+import { isManagedFileOrigin } from './fileUrl'
 
 const BASE = PICTURE_BASE_URL.replace(/\/+$/, '')
-
-const FILE_ORIGINS = new Set<string>()
-function addOrigin(url: string) {
-  try {
-    FILE_ORIGINS.add(new URL(url).origin)
-  } catch {
-    // 忽略非法配置
-  }
-}
-addOrigin(BASE)
-addOrigin(BASE.replace('://', '://www.'))
 
 const THUMB_WIDTHS = [320, 800, 1600] as const
 
@@ -63,7 +53,7 @@ export function toMediaPath(url?: string | null): string | null {
     return null
   }
 
-  if (!FILE_ORIGINS.has(parsed.origin)) return null
+  if (!isManagedFileOrigin(parsed.origin)) return null
 
   let pathname = parsed.pathname.replace(/^\/+/, '')
   try {

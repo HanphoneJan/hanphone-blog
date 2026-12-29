@@ -13,7 +13,7 @@ import retrofit2.http.Query
 import java.util.Date
 
 /**
- * 后台文件服务（admin-file，独立域名 https://hanphone.top/）。
+ * 后台文件服务（admin-file，独立文件域，由 BuildConfig.FILE_BASE_URL 配置）。
  *
  * 与 [FileApi]（公共头像上传）分开：**这里的接口必须带博客 JWT**。
  * admin-file 用同一套 SECRET_KEY 校验 token（payload 里也有 userId/userType），

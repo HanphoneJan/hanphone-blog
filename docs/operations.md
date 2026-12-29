@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | Spring Boot | `cd server && mvn spring-boot:run` | 8090 | systemd/Docker；nginx `/api` |
 | Next.js | `pnpm --filter web dev` / `build` | 3000 | pm2/systemd；nginx `/` + `/next-api` |
-| 文件服务 | `pnpm --filter admin-file start` | 4000 | `hanphone.top` |
+| 文件服务 | `pnpm --filter admin-file start` | 4000 | `file.hanphone.cn` |
 | 聊天服务 | `pnpm --filter chat-server dev` / `build` | 4010 | pm2 `hanphone-chat-server`（跑 `dist`，改完需重新 build + restart） |
 | 照片墙后端 | `cd photo-wall-server && node app.js` | 4001 | 配合 nginx `/atlas/` |
 | MCP Server | `pnpm --filter hanphone-blog-mcp build && start` | 4002 | nginx `/mcp` |
@@ -68,8 +68,8 @@ flutter build apk --debug
 | 改数据库后页面不变 | 确认路由有 `revalidate = 300`（字面量）且响应头为 `s-maxage=300`；重建前清 `web/.next/cache` |
 | 全站/子系统 502 | 进程是否在监听（pm2 状态），特别是 photo-wall-server 的 `NODE_ENV !== 'test'` 启动判断与 chat-server 是否重新 build |
 | 登录后很快失效/私信报令牌过期 | access 仅 30 分钟；检查客户端是否在首次连接/重连前 refresh；检查 JWT 密钥是否四处一致 |
-| 文件管理/上传报无法连接服务器 | `AppConfig.fileBase` 无尾斜杠需客户端补 `/`；检查 `INTERNAL_API_KEY`、admin-file 进程与 `hanphone.top` 域名 |
-| WebView 打开文库/HTML 白屏 | `hanphone.top` 对所有文件带 `Content-Disposition: attachment`，必须走服务端渲染/拉文本 `loadDataWithBaseURL` |
+| 文件管理/上传报无法连接服务器 | `AppConfig.fileBase` 无尾斜杠需客户端补 `/`；检查 `INTERNAL_API_KEY`、admin-file 进程与 `file.hanphone.cn` 域名 |
+| WebView 打开文库/HTML 白屏 | `file.hanphone.cn` 对所有文件带 `Content-Disposition: attachment`，必须走服务端渲染/拉文本 `loadDataWithBaseURL` |
 | App 更新提示异常 | 检查 Release 资产命名/校验和清单、`releases/latest` 是否被 Flutter Release 抢占、版本号与 `AppConfig.version` 是否同步 |
 | 图片加载慢/发糊/列表卡 | 列表是否只加载缩略图；Flutter 图片是否走 `CachedNetworkImage` 且按显示宽度×DPR 解码；Android 是否走 Coil `ImageCaches` |
 | 首页动画/转场卡顿 | Flutter 页面转场应为 200/150ms、Tab 默认交叉淡化；不要启用每图转圈/全尺寸解码；液态玻璃仅用于导航栏/侧栏 |

@@ -2,7 +2,7 @@
   <!-- 欢迎页面内容 -->
   <transition name="slide-left" mode="out-in">
     <div v-if="showWelcome" key="welcome-page" class="welcome-container">
-      <el-row style="height: var(--app-vh, 100vh)" class="welcome-row">
+      <el-row :style="{ height: 'var(--app-vh, 100vh)', backgroundImage: `url('${backgroundImageUrl}')` }" class="welcome-row">
         <el-col :span="24" style="height: 100%">
           <el-card shadow="hover" class="welcome">
             <h1 class="tit">
@@ -286,7 +286,7 @@ import { ref, onMounted, onUnmounted, computed, watchEffect, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import api from '@/api/interceptor';
-import { ENDPOINTS } from '@/api/api';
+import { ENDPOINTS, PICTURE_BASE_URL } from '@/api/api';
 import { useUserStore } from '@/store/store';
 import { useImageSrc } from '@/composables/useImageSrc';
 import { ArrowRightBold, Star, StarFilled, ZoomIn, Download, Loading, Picture } from '@element-plus/icons-vue';
@@ -348,6 +348,7 @@ const viewMode = ref<'masonry' | 'brutalist' | 'timeline'>('brutalist');
 
 // 排序模式：hot(综合热度) | likes | upload_desc | upload_asc | taken_desc
 const sortMode = ref<SortMode>('hot');
+const backgroundImageUrl = `${PICTURE_BASE_URL}/blog/atlas/background.jpeg`;
 
 // 综合热度算法常量（调参只改这里）
 const HOT_POW = 1.5;      // 时间衰减指数，越大旧照片掉得越快
@@ -367,7 +368,7 @@ const noteColors = [
 
 onMounted(async () => {
   const bgImage = new Image();
-  bgImage.src = 'https://hanphone.top/blog/atlas/background.jpeg';
+  bgImage.src = backgroundImageUrl;
   
   getTag();
   atlasShow();
@@ -740,7 +741,6 @@ watchEffect(() => {
 
 .welcome-row {
   background-color: #f8fafc;
-  background-image: url('https://hanphone.top/blog/atlas/background.jpeg');
   background-size: cover;
   background-position: center;
   height: 100%;
@@ -1587,7 +1587,7 @@ watchEffect(() => {
 
 /* ========== 响应式设计 ========== */
 @media screen and (max-width: 768px) {
-  .welcome-row { background-image: url('https://hanphone.top/blog/atlas/background.jpeg'); }
+  .welcome-row { background-size: cover; }
   .welcome { width: 100%; }
   .border { display: none; }
   .tit { font-size: 2rem; width: 100%; line-height: 50px; letter-spacing: 2px; height: auto; }

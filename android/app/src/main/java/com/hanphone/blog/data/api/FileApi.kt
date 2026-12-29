@@ -7,7 +7,7 @@ import retrofit2.http.POST
 import retrofit2.http.Part
 
 /**
- * 文件服务（admin-file，独立域名 https://hanphone.top/，无 /api 前缀）。
+ * 文件服务（admin-file，独立文件域，由 BuildConfig.FILE_BASE_URL 配置，无 /api 前缀）。
  */
 interface FileApi {
 

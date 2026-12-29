@@ -12,18 +12,18 @@ public final class SiteConfigDefaults {
     }
 
     public static SiteConfigVO create() {
-        return create(null);
+        return create("");
     }
 
     /**
-     * @param fileDomain 可选，仅用于兜底头像地址拼接
+     * @param fileBaseUrl 对外文件域（如 https://file.hanphone.cn），空则使用站内相对路径
      */
-    public static SiteConfigVO create(String fileDomain) {
-        String domain = fileDomain == null || fileDomain.isBlank() ? "hanphone.top" : fileDomain.trim();
+    public static SiteConfigVO create(String fileBaseUrl) {
+        String base = fileBaseUrl == null ? "" : fileBaseUrl.trim().replaceAll("/+$", "");
 
         SiteConfigVO.Profile profile = new SiteConfigVO.Profile();
         profile.setName("寒枫");
-        profile.setAvatar("https://" + domain + "/images/zhuxun.jpg");
+        profile.setAvatar(fileUrl(base, "/images/zhuxun.jpg"));
         profile.setDescription("一个焦虑于找工作的大学生");
         profile.setTechDirection("Agent应用、全栈开发");
         profile.setSignature("不鹜于虚声");
@@ -41,7 +41,7 @@ public final class SiteConfigDefaults {
         cfg.getInternalLinks().put("privateChat", item("/chat", "私信"));
 
         SiteConfigVO.Footer footer = cfg.getFooter();
-        footer.setQrImage("https://hanphone.top/images/云林有风公众号.jpg");
+        footer.setQrImage(fileUrl(base, "/images/云林有风公众号.jpg"));
         footer.setEmail("Janhizian@163.com");
         footer.setGithub("https://github.com/HanphoneJan/");
         footer.setBilibili("https://space.bilibili.com/649062555/");
@@ -74,6 +74,10 @@ public final class SiteConfigDefaults {
         seo.setCategory("technology");
 
         return cfg;
+    }
+
+    private static String fileUrl(String base, String path) {
+        return base == null || base.isEmpty() ? path : base + path;
     }
 
     private static SiteConfigVO.SocialLink link(String platform, String url, String label) {

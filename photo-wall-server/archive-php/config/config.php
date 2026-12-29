@@ -10,7 +10,7 @@ if (!defined('INTERNAL_PATH')) {
 }
 
 if (!defined('EXTERN_PATH')) {
-    define('EXTERN_PATH', envValue('EXTERN_PATH', 'https://hanphone.top/storage/atlas'));
+    define('EXTERN_PATH', envValue('EXTERN_PATH', 'https://file.hanphone.cn/storage/atlas'));
 }
 
 if (!defined('JWT_ISSUER')) {

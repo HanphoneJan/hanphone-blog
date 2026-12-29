@@ -4,7 +4,7 @@
 import '../admin-animations.css'
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { ENDPOINTS } from '@/lib/api'
+import { ENDPOINTS, PICTURE_BASE_URL } from '@/lib/api'
 import apiClient from '@/lib/utils'
 import { showAlert } from '@/lib/Alert'
 import ModalOverlay from '@/components/shared/ModalOverlay'
@@ -36,8 +36,7 @@ import {
   resolveLoadingState,
 } from '@/components/shared/SkeletonMode'
 import { useSkeletonPreview } from '@/lib/skeletonPreview'
-// 文件服务域名
-const fileDomain = process.env.NEXT_PUBLIC_FILE_DOMAIN || 'hanphone.top'
+const fileBaseUrl = PICTURE_BASE_URL.replace(/\/+$/, '')
 
 // 定义文件和目录的类型
 interface FileItem {
@@ -341,7 +340,7 @@ export default function FileManagementPage() {
     try {
       // 创建下载链接，强制下载而不是预览
       const fullPath = currentDir ? `${currentDir}/${fileName}` : fileName
-      const downloadUrl = `https://${fileDomain}/${encodePathSegments(fullPath)}?download=1`
+      const downloadUrl = `${fileBaseUrl}/${encodePathSegments(fullPath)}?download=1`
 
       // 在新窗口中打开下载链接
       window.open(downloadUrl, '_blank')
@@ -357,7 +356,7 @@ export default function FileManagementPage() {
   const handleViewFile = (fileName: string) => {
     try {
       const fullPath = currentDir ? `${currentDir}/${fileName}` : fileName
-      const url = `https://${fileDomain}/${encodePathSegments(fullPath)}`
+      const url = `${fileBaseUrl}/${encodePathSegments(fullPath)}`
 
       // 如果是可以在浏览器中预览的文件，打开预览模态框
       if (canPreviewInBrowser(fileName)) {

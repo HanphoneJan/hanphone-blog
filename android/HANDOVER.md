@@ -25,7 +25,7 @@ data/
   AppGraph.kt           ServiceLocator：进程级 Repository 单例（VM 层使用）
   auth/TokenStore.kt    进程内登录态：token/userId/nickname/avatar/userType
   auth/OAuthLogin.kt    第三方登录：授权 URL / hanphone:// 回跳解析 / 一次性 code 换会话
-  api/ApiClient.kt      Retrofit×2：api(hanphone.cn/api, 注入 Token 头) + fileApi(hanphone.top)
+  api/ApiClient.kt      Retrofit×2：api(hanphone.cn/api, 注入 Token 头) + fileApi(file.hanphone.cn)
   api/BlogApi.kt        全部 REST（含聊天 REST 绝对路径 + Bearer + limit 参数）
   api/AdminApi.kt       后台管理接口（/admin/**，Token 拦截器自动注入，后端校验 userType=1）
   api/AdminFileApi.kt   admin-file 带 Token 的上传/删除（**不要**给公共 FileApi 加 Token）
@@ -124,7 +124,7 @@ ui/
 - 随笔评论 POST `/essays/{id}/comments` 也需要 `X-Request-Id`。
 
 ### 3.4 上传（admin-file）
-- `POST https://hanphone.top/upload/avatar`（免鉴权，multipart 字段 `avatar`，≤5MB，IP 限频）→ `{ code, message, url }`。`FileApi` 独立 Retrofit（域名不同、无 /api 前缀）。
+- `POST https://file.hanphone.cn/upload/avatar`（免鉴权，multipart 字段 `avatar`，≤5MB，IP 限频）→ `{ code, message, url }`。`FileApi` 独立 Retrofit（域名不同、无 /api 前缀）。
 
 ### 3.5 聊天（hanphone-chat）— 协议
 - Socket：`https://hanphone.cn` + path `/chat-api/socket.io`（socket.io v4 / EIO=4）。
@@ -164,10 +164,10 @@ ui/
 | 友链/项目/文库 | `/admin/friendLink(s)`、`/admin/project(s)`、`/admin/doc(s)` | 文库新增 = 先传文件再登记 Doc（docId 前端生成） |
 | 用户 | `/admin/users` · `/admin/user` · `/admin/user/resetPassword` | **完整管理**：改资料（昵称/邮箱/头像）、设/取消管理员、重置密码、删除；id=1 与自己不可降级/删除（对齐网页后台） |
 | 聚合数据 | `/admin/hot/{status,collect,sources,runs/page,models/rebuild-normalization,settings/summary}` | 对标网页 `/admin/insight`：采集状态 + 信源健康度、采集记录（方式/结果/近 7·30 天/关键词 + 分页）、AI 摘要（启用/保存/测试）、模型归一重建（预演/执行）；采集为异步任务，触发后每 3 秒轮询直到结束 |
-| 文件管理 | admin-file `GET /files`、`POST /directory`、`POST /upload/batch`、`DELETE /delete`（base `hanphone.top`，手带 Token） | **原生**（不用 WebView）：根命名空间列表 → 逐级浏览、面包屑、系统返回逐级回退；上传走系统文件选择器（原片不压缩）、新建文件夹、删除（目录 recursive + 二次确认）；文件预览复用通用 WebView（文本类自动 `html=1` 规避 attachment 白屏） |
+| 文件管理 | admin-file `GET /files`、`POST /directory`、`POST /upload/batch`、`DELETE /delete`（base `file.hanphone.cn`，手带 Token） | **原生**（不用 WebView）：根命名空间列表 → 逐级浏览、面包屑、系统返回逐级回退；上传走系统文件选择器（原片不压缩）、新建文件夹、删除（目录 recursive + 二次确认）；文件预览复用通用 WebView（文本类自动 `html=1` 规避 attachment 白屏） |
 | 个人中心 | `/admin/personInfos`、`/admin/personInfo`、`DELETE /admin/personInfo/{id}`、`/admin/mcp-keys`（列表/创建/删除/启停/轮转）、`/admin/user`、`/admin/setAvatar` | **原生**（从 WebView 改回）：信息（昵称/邮箱/头像/改密）+ 技能/爱好/作品/评价（同一张 `personal_info` 表按 category 分）+ MCP 密钥（创建/轮转后明文只弹一次，可复制）。原先的 WebView 版与坑 39/40 仅作为「以后要再嵌后台页」的备查 |
 
-附件上传（随笔/封面/文库）：`AdminFileApi`（base `https://hanphone.top/`，**手动带 Token**）→
+附件上传（随笔/封面/文库）：`AdminFileApi`（base `https://file.hanphone.cn/`，**手动带 Token**）→
 `POST /upload` 或 `/upload/batch`，`namespace=blog/essay/{标题}` / `blog/blogs` / `blog/docs`。
 上传前统一走 `MediaPicker`：图片按 EXIF 转正 + 长边 1600 + JPEG 0.85 压缩（原图 10MB+ 会打爆 2C2G 服务器）；
 视频不压缩，服务端异步转 HLS。返回的 `width/height/thumbPath` 要写回随笔附件，否则九宫格回退原图。
@@ -265,7 +265,7 @@ ui/
 - **为什么 App 里没有开场动画**：照片墙的欢迎页由 `sessionStorage.atlasWelcomeShown` 控制，`domStorageEnabled = true` 让它在 WebView 里**跨会话持久化**，所以第二次起直接跳过欢迎页（用户希望保持这个行为）。首次安装/清数据后仍会看到 3s 欢迎页。
 - **照片墙已移除 PWA / Service Worker**：旧的 `vite-plugin-pwa` 会缓存旧入口、把超时或异常 200 响应的 `/show` 缓存下来，导致 App 里偶发显示「没有符合筛选条件的照片」、过一会儿又恢复。现已删掉插件和全部 Workbox 缓存，接口始终走网络；`public/index.html` 的内联脚本会注销 `/atlas/` 旧 SW 并删除 `atlas-*` Cache Storage（不动站点其他 SW）。**不要再给照片墙加回 PWA**。
 - 「项目」= 独立页：类型筛选 chips（全部/完整项目/工具箱/小游戏/小练习）+ 分组卡片（完整项目=大卡片、其余=双列网格；推荐角标、技术栈标签），数据来自 `GET /projects`（推荐在前、type 分组，与 web ProjectClient 一致）；点击卡片用 **WebView** 内开项目链接（`ui/webview/WebViewScreen.kt`：JS 开启、加载进度条、系统返回先回退 WebView 历史、右上角菜单可在浏览器打开）。
-- 「文库」= 独立页：数据来自 `GET /docs`，按 `docNamespace` 构建文件夹树（`blog/docs/子目录` → 顶层文件夹，对齐 web DocLoader）；文件夹浏览 + 面包屑、名称/路径搜索、类型筛选 pills（Word/PDF/MD/HTML 带计数，对齐 web DocsFilter）；文件行 = 彩色类型徽标 + 名称 + 推荐星 + 日期；打开文件：**HTML → WebView**、**MD → 应用内 Markdown 预览**（`DocMarkdownScreen`，文件服务原文去 frontmatter 后渲染）、**PDF/DOCX → 系统打开/下载**；文件 URL = `https://hanphone.top/{docNamespace}/{文件名}` 逐段 URI 编码（`util/buildDocFileUrl`），打开即上报浏览量 `POST /docs/{docId}/view`。
+- 「文库」= 独立页：数据来自 `GET /docs`，按 `docNamespace` 构建文件夹树（`blog/docs/子目录` → 顶层文件夹，对齐 web DocLoader）；文件夹浏览 + 面包屑、名称/路径搜索、类型筛选 pills（Word/PDF/MD/HTML 带计数，对齐 web DocsFilter）；文件行 = 彩色类型徽标 + 名称 + 推荐星 + 日期；打开文件：**HTML → WebView**、**MD → 应用内 Markdown 预览**（`DocMarkdownScreen`，文件服务原文去 frontmatter 后渲染）、**PDF/DOCX → 系统打开/下载**；文件 URL = `https://file.hanphone.cn/{docNamespace}/{文件名}` 逐段 URI 编码（`util/buildDocFileUrl`），打开即上报浏览量 `POST /docs/{docId}/view`。
 - **音乐库（原生播放器 + 后台播放，2026-11）**：`ui/music/MusicScreen.kt` + `MusicViewModel`（页面控制器），
   播放器在 `playback/MusicPlaybackService`（前台服务 + Media3 ExoPlayer + MediaSession）。
   歌单来自站点 BFF `/next-api/music?server=netease&type=playlist&id=2093306814`，歌词按 id 单独拉；
@@ -624,7 +624,7 @@ adb logcat -d | grep -i "FATAL EXCEPTION"                                   # �
 8. **UI 组件尺寸**：M3 `OutlinedTextField` 最小 56dp、`Button` 最小 40dp，不要强制更小（label 会被挤压）；小字标签用 `labelSmall`（自带 16sp 行高），只改 `fontSize` 会继承 bodyLarge 的 26sp 行高导致间距过大。聊天输入栏用 `BasicTextField` 胶囊（44dp）。
 9. **加载体验**：新页面首载用骨架屏（`ui/components/Skeleton.kt`，勿用全屏转圈）；列表/详情返回秒显靠 `MemoryCache` + 静默刷新；"我的"页支持下拉刷新。
 9a. **长按选择文字**：正文/评论/留言等可读文本统一包 `SelectionContainer`（博客正文按块、随笔正文、评论/留言内容）；「点内容=回复」的评论/留言内容用 `Modifier.pointerInput { detectTapGestures { ... } }` 与 `SelectionContainer` 共存（点=动作、长按=复制）。
-13. **网页版文库能看、App WebView 白屏**：文件服务（admin-file，hanphone.top）对所有文件响应带 `Content-Disposition: attachment`——WebView 直接 `loadUrl` 会把页面当**下载**，主框架 200 后立刻跳 `about:blank` 白屏（`onPageStarted` 不触发、子资源不加载、无 onReceivedError）。**修复：先 fetch 文件文本再用 `loadDataWithBaseURL(baseUrl=文件目录, html, "text/html","utf-8",null)` 渲染**（网页版 docLoader 也是 fetch 字节渲染，不是直接导航）。文库 .md 预览同理会 fetch 文本。判断「附件下载 vs 页面」看响应头 `content-disposition`。
+13. **网页版文库能看、App WebView 白屏**：文件服务（admin-file，file.hanphone.cn）对所有文件响应带 `Content-Disposition: attachment`——WebView 直接 `loadUrl` 会把页面当**下载**，主框架 200 后立刻跳 `about:blank` 白屏（`onPageStarted` 不触发、子资源不加载、无 onReceivedError）。**修复：先 fetch 文件文本再用 `loadDataWithBaseURL(baseUrl=文件目录, html, "text/html","utf-8",null)` 渲染**（网页版 docLoader 也是 fetch 字节渲染，不是直接导航）。文库 .md 预览同理会 fetch 文本。判断「附件下载 vs 页面」看响应头 `content-disposition`。
 14. **Toast 原则**：非必要不弹。成功且 UI 已有可见反馈（列表插入新条目、点赞数字变化、头像预览更新）一律不弹；失败、表单校验、登录态提示才弹。聊天 socket 的连接失败走 ReconnectBanner，不发 toast。
 15. **软键盘适配（重要，勿用裸 imePadding）**：Manifest 里 MainActivity `android:windowSoftInputMode="adjustResize"`。Scaffold 已按系统 insets 预留底部导航栏空间，若对底部输入再直接 `imePadding()` 会「双抬升」——键盘上方出现整段导航栏高的空白（曾出现 ~1200px 缝隙）。统一改为 `imeLiftAboveKeyboard()`（`ui/components/Common.kt`，= `(IME − 导航栏) 内边距` 差值，键盘弹出时恰好贴齐键盘顶），覆盖场景：
    - 文章评论 / 留言板底部输入条（`CommentInputBar`）

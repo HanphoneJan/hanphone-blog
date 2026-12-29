@@ -44,8 +44,11 @@ android {
         applicationId = "com.hanphone.blog"
         minSdk = 26
         targetSdk = 37
-        versionCode = 50
-        versionName = "1.5.5"
+        versionCode = 51
+        versionName = "1.5.6"
+        // 对外文件域唯一配置入口，可用 -PFILE_BASE_URL=... 覆盖
+        val fileBaseUrl = (project.findProperty("FILE_BASE_URL") as String?) ?: "https://file.hanphone.cn"
+        buildConfigField("String", "FILE_BASE_URL", "\"${fileBaseUrl.trimEnd('/')}\"")
     }
 
     buildFeatures {

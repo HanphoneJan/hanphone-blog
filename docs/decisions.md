@@ -9,10 +9,10 @@
 | 跨端视觉 | Android 与 Flutter **共用同一套 token 与组件口径**（白画布 + 发丝边卡片、行式表单、搜索胶囊、线性图标等），不做两套视觉 | 两端长期维护，样式必须逐项对齐；以 `AGENTS.md`「客户端视觉口径」为唯一口径 |
 | 调试/正式包隔离（2026-12） | 两端 debug 变体加 `applicationIdSuffix=".debug"` + `versionNameSuffix="-debug"`，应用名「云林有风 Debug」；release 保持原包名与正式签名 | 调试包与正式包可同机并存，避免签名冲突；禁止用 9999/10000 build-number 抬版本覆盖正式包（会让后续官方更新被判降级）；原生 debug 跳过 google-services、无推送；debug 不参与 App Links 校验 |
 | Web 渲染 | 列表/详情页 `revalidate = 300`（ISR，必须字面量）；发布后约 5 分钟内生效；重建前删 `.next/cache` | 早期详情页漏 `revalidate` 被当构建期快照（一年不更新）；Next 的 fetch 默认 `force-cache` 会跨构建复用旧正文 |
-| 文库统一阅读 | 服务端渲染 docx/md/html（`admin-file/lib/doc-render.js`），客户端不各自解析；Web 用 sandbox iframe，移动端用原生/受控 WebView；PDF 用 PDF.js / PdfRenderer / pdfrx，不回退浏览器原生 iframe | 统一阅读样式与安全边界；避免各端解析差异；`hanphone.top` 强制附件下载导致直接 WebView 白屏 |
+| 文库统一阅读 | 服务端渲染 docx/md/html（`admin-file/lib/doc-render.js`），客户端不各自解析；Web 用 sandbox iframe，移动端用原生/受控 WebView；PDF 用 PDF.js / PdfRenderer / pdfrx，不回退浏览器原生 iframe | 统一阅读样式与安全边界；避免各端解析差异；`file.hanphone.cn` 强制附件下载导致直接 WebView 白屏 |
 | 口令哈希 | 新口令 **Argon2id**；客户端发明文 `password` + `passwordMd5` 标记；老账号 `bcrypt(md5)` 兼容并双写 `password_legacy`，命中明文时就地升级 | 纯 md5 方案安全强度不足；需要老客户端兼容窗口；收口时同时拒绝 32 位 hex password 并删除 legacy |
 | 长期登录 | access 30 分钟 + refresh 90 天（哈希入库、每次轮换、重放吊销整会话）；Web refresh 放 HttpOnly Cookie BFF，App 本地安全存储 | 兼顾安全与长期登录；改密提升 `password_version` 并吊销其他会话 |
-| 文件域与上传 | 文件服务独立域 `hanphone.top`（`admin-file`）；服务间 `x-internal-key`；公开链接只接受 http/https；列表只加载缩略图 | 历史存储与 nginx 配置已分离；外链不作为托管文件删除；避免大图拖垮带宽与客户端缓存 |
+| 文件域与上传 | 文件服务独立域 `file.hanphone.cn`（`admin-file`）；服务间 `x-internal-key`；公开链接只接受 http/https；列表只加载缩略图 | 历史存储与 nginx 配置已分离；外链不作为托管文件删除；避免大图拖垮带宽与客户端缓存 |
 | 即时通信 | Socket.IO 走 `/chat-api`；access 30 分钟，重连前过期先 refresh；Flutter 强制 websocket transport | 轮询 transport 在 native 端会挂起握手；服务端 60s 无心跳强制断连 |
 | 聊天附件（2026-12） | 由 `chat-server` 自己存储与鉴权（`chat_files` + `CHAT_UPLOAD_DIR`），不复用 `admin-file` 公开静态目录；消息 `kind='file'` + 占位 `content`，单文件 ≤20MB | 私信附件需要会话级 ACL 与删消息回收，公开静态 URL 无法撤销；旧客户端至少能显示占位文本；同一服务内绑定/清理/备份最简单 |
 | 1:1 语音/视频通话 | 复用现有「用户 ↔ 管理员」私信关系，WebRTC P2P + 自建 coturn TURN 中继；信令复用 Socket.IO `call:*`；通话结束写一条 `kind=call` 消息；首版被叫需在线，离线推送后续做 | 不引入新关系模型与媒体服务器；TURN 凭证短时效签发，静态密钥不下发客户端；Flutter 桌面不提供通话入口 |

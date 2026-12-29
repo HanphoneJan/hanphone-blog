@@ -6,20 +6,20 @@ void main() {
     final url = buildDocFileUrl('blog/docs/寒枫的作品集', '《风》.pdf');
     expect(
       url,
-      'https://hanphone.top/blog/docs/%E5%AF%92%E6%9E%AB%E7%9A%84%E4%BD%9C%E5%93%81%E9%9B%86/'
+      'https://file.hanphone.cn/blog/docs/%E5%AF%92%E6%9E%AB%E7%9A%84%E4%BD%9C%E5%93%81%E9%9B%86/'
       '%E3%80%8A%E9%A3%8E%E3%80%8B.pdf',
     );
   });
 
   test('filename 带子目录时只取最后一段', () {
     final url = buildDocFileUrl('blog/docs', 'sub/notes.md');
-    expect(url, 'https://hanphone.top/blog/docs/notes.md');
+    expect(url, 'https://file.hanphone.cn/blog/docs/notes.md');
   });
 
   test('namespace 为空时回退 blog/docs', () {
     expect(
       buildDocFileUrl('', 'a.md'),
-      'https://hanphone.top/blog/docs/a.md',
+      'https://file.hanphone.cn/blog/docs/a.md',
     );
   });
 

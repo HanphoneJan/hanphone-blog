@@ -17,6 +17,10 @@ export default defineConfig({
     }
   },
   test: {
+    env: {
+      NEXT_PUBLIC_FILE_BASE_URL: 'https://file.hanphone.cn',
+      NEXT_PUBLIC_LEGACY_FILE_ORIGINS: 'https://hanphone.top,https://www.hanphone.top',
+    },
     environment: 'jsdom',
     globals: true,
     // tests/** 是 Playwright 结构回归用例，不能被 Vitest 收集

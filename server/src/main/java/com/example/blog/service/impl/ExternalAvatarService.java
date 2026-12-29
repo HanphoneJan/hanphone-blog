@@ -29,7 +29,7 @@ import java.util.Locale;
  *
  * 登录时把这类头像下载下来（走 GOOGLE_OAUTH_PROXY_*，缺省回退 HOT_PROXY），
  * 再经 `x-internal-key` 上传到本站文件服务（admin-file，namespace=blog/user/avatars），
- * 库里只保存 `hanphone.top` 的地址。
+ * 库里保存文件服务返回的对外地址（由 file.public-base-url 决定）。
  *
  * 失败时返回 null，调用方应保留原头像或走默认头像，**不要**再写入被墙的外链。
  */
@@ -52,8 +52,11 @@ public class ExternalAvatarService {
     private final RestTemplate uploader;
     private final ObjectMapper objectMapper;
 
-    @Value("${file.service.base-url:https://hanphone.top}")
-    private String fileServiceBaseUrl;
+    @Value("${file.public-base-url:http://localhost:4000}")
+    private String filePublicBaseUrl;
+
+    @Value("${file.service.internal-url:http://127.0.0.1:4000}")
+    private String fileServiceInternalUrl;
 
     @Value("${internal.api.key:}")
     private String internalApiKey;
@@ -183,7 +186,9 @@ public class ExternalAvatarService {
             headers.setContentType(MediaType.MULTIPART_FORM_DATA);
             headers.set("x-internal-key", internalApiKey);
 
-            String base = fileServiceBaseUrl.replaceAll("/+$", "");
+            String base = (fileServiceInternalUrl == null || fileServiceInternalUrl.isBlank()
+                    ? filePublicBaseUrl
+                    : fileServiceInternalUrl).replaceAll("/+$", "");
             String response = uploader.postForObject(
                     base + UPLOAD_PATH + "?namespace=" + NAMESPACE,
                     new HttpEntity<>(body, headers),

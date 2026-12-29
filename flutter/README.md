@@ -312,11 +312,11 @@ linux/ windows/ macos/ android/ ios/
 - access 30 分钟、refresh 90 天；刷新必须单飞，`/login`、`/auth/*`、`/oauth/*`、`/chat-api/**` 不触发刷新。
 - 日期字段可能是毫秒数、数字字符串、ISO 字符串或 `null`，一律走 `parseApiDate`；可空字段不要写死非空。
 - 图片列表只用缩略图（`thumbPath` / 服务端 WebP），原图单张可达十几 MB。
-- 文库文件 URL = `https://hanphone.top/{docNamespace}/{filename 最后一段}`，逐段 URI 编码；目录层级来自 `docNamespace`。
+- 文库文件 URL = `https://file.hanphone.cn/{docNamespace}/{filename 最后一段}`，逐段 URI 编码；目录层级来自 `docNamespace`。
 - 收藏的 key：BLOG/ESSAY 是数值 id 字符串，DOC 是 docId。
 - 多语言用 `lib/core/i18n/l10n.dart` 的 `context.tr('中文')` / `L10n.tr('中文')`；英文词表按模块放在 `translations_en_*.dart`，缺失自动回退中文。新增 UI 不要再直接写裸中文。
 - 主题默认值必须保持 `AppTheme` 原品牌色板；只有非默认主题色/风格/纯黑才走 `ColorScheme.fromSeed`。字体选择不打包 CJK 字体，未安装时回退 `AppTones.fontFallback`。
-- 管理中心：`AppConfig.fileBase` 没有结尾斜杠，`ApiClient` 统一补 `/`；否则 Dio 拼出 `https://hanphone.topfiles`，真机文件管理/上传报「无法连接服务器」。
+- 管理中心：`AppConfig.fileBase` 没有结尾斜杠，`ApiClient` 统一补 `/`；否则 Dio 拼出 `https://file.hanphone.cnfiles`，真机文件管理/上传报「无法连接服务器」。
 - 管理中心：博客更新必须回传全部 boolean 与完整 tags；新建不带 id；清空封面/简介传空字符串。随笔保存不读 `published/recommend`，新建后要单独调发布接口；修改不改发布状态。友链同时回传 `url` / `linkUrl`，更新省略 `applyText`。PersonInfo 可选字段传空串。重置密码按新口令协议发（明文 + `passwordMd5`）。admin-file 过期 Token 返回 403，上传 Dio 必须同时处理 401/403。
 
 ## 平台差异

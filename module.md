@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | `web/` Next.js | 3000 | `https://hanphone.cn/`、`/admin`、`/next-api/*`、`/chat/`、`/atlas/`、`/games/*`（由 nginx/rewrites 分发） |
 | `server/` Spring Boot | 8090 | `https://hanphone.cn/api/*`（nginx 剥掉 `/api`）、`/next-api/*` 反代到后端 |
-| `admin-file/` | 4000 | `https://hanphone.top/*`（上传、文件与文档读取） |
+| `admin-file/` | 4000 | `https://file.hanphone.cn/*`（上传、文件与文档读取） |
 | `photo-wall-server/` | 4001 | 照片墙后端 API（配合 `/atlas/` 与 `photo-wall-server` nginx 配置） |
 | `mcp-server/` | 4002 | `https://hanphone.cn/mcp` |
 | `chat-server/` | 4010 | `https://hanphone.cn/chat-api/*`（REST + Socket.IO） |
@@ -80,9 +80,9 @@
 - 关键约束：socket 鉴权只验 access 30 分钟；客户端重连/首次连接前过期先 refresh 再 `authenticate`；`socket.data.user` 是唯一身份来源；对博主/用户的 1:1 关系限制、忙线/超时/多设备状态清理见 `docs/chat/android-protocol.md`。
 
 ### `admin-file/` — 文件服务
-- Express 5 + Multer，端口 4000，生产域名 `hanphone.top`；入口 `admin-file/server.js`，`lib/thumbnail.js` / `lib/doc-render.js` 等。
+- Express 5 + Multer，端口 4000，生产域名 `file.hanphone.cn`；入口 `admin-file/server.js`，`lib/thumbnail.js` / `lib/doc-render.js` 等。
 - 职责：上传/删除/目录管理、图片缩略图（320/800/1600w WebP）、视频转码/HLS、文库原始文件与内部渲染（`GET /internal/docs/render`）、公开图片上传 `/upload/public-image`。
-- 关键约束：内部接口带 `INTERNAL_API_KEY`；过期 Token 返回 403（不是 401）；`hanphone.top` 对 `.svg/.html/.xml` 强制 `Content-Disposition: attachment`；文档渲染只读 `blog/docs/`。
+- 关键约束：内部接口带 `INTERNAL_API_KEY`；过期 Token 返回 403（不是 401）；`file.hanphone.cn` 对 `.svg/.html/.xml` 强制 `Content-Disposition: attachment`；文档渲染只读 `blog/docs/`。
 
 ### `judge-server/` — 代码评测
 - Express 5 + PostgreSQL + go-judge（Docker 沙箱，端口 5051 / 内部 5050），导入题目包、提交队列、结果比较；接口 `/judge-api/v1/*`。
@@ -96,7 +96,7 @@
 ## 共享基础设施与约定
 
 - **数据库**：主业务 PostgreSQL（多数 JPA，复杂查询 MyBatis-Plus）；judge 使用独立 `judge-pg`；照片墙使用自己的 PostgreSQL。
-- **媒体与文件**：原片保留 + HLS/缩略图策略见 `docs/media-delivery.md`；图片上传/读取域名 `hanphone.top`；Flutter/Android 列表均只加载缩略图。
+- **媒体与文件**：原片保留 + HLS/缩略图策略见 `docs/media-delivery.md`；图片上传/读取域名 `file.hanphone.cn`；Flutter/Android 列表均只加载缩略图。
 - **导航与发布**：`.github/workflows/` 分 `ci.yml`（server/web/Android）、`android.yml`（原生 `v*` Release）、`flutter.yml`（Flutter CI 与 `app-v*` Release）；Flutter Release 不设 Latest、不标 pre-release；原生 `v*` Release 必须带 `SHA256SUMS-<版本>.txt`。
 - **部署**：`server/DEPLOYMENT.md`、`web/DEPLOYMENT.md`、`docs/chat/DEPLOYMENT.md`、`judge-server/DEPLOYMENT.md`、`deploy/coturn/`。
 - **文档单一事实来源**：接口以 `server/` 实现与 `android/.../data/api/` 为准；交互以 `web/` 为准；通用开发规则与踩坑以 `AGENTS.md` 为主。

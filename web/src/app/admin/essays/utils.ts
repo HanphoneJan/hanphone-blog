@@ -1,5 +1,5 @@
 import { FileImage, FileVideo, FileText, FileCode } from 'lucide-react'
-import { PICTURE_BASE_URL } from '@/lib/api'
+import { isManagedFileUrl } from '@/lib/fileUrl'
 import type { FileType, EssayFile, FileCounts } from './types'
 
 // 内容最大字数限制
@@ -157,15 +157,15 @@ export const getUrlFileName = (url: string): string => {
 
 // 判断URL是否为本站文件服务托管的文件（外链文件删除时无需调用文件服务）
 export const isInternalFileUrl = (url: string): boolean => {
-  return url.startsWith(PICTURE_BASE_URL)
+  return isManagedFileUrl(url)
 }
 
 // 从文件URL解析出删除所需的 namespace 与实际文件名
 // 兼容整段编码（blog%2Fessay）与按段编码（blog/essay/标题）两种格式
 export const parseFileUrl = (url: string): { namespace: string; name: string } | null => {
   try {
+    if (!isManagedFileUrl(url)) return null
     const parsed = new URL(url)
-    if (!url.startsWith(PICTURE_BASE_URL)) return null
     const segments = parsed.pathname
       .split('/')
       .filter(Boolean)

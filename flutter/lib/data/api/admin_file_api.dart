@@ -4,7 +4,7 @@ import 'package:file_selector/file_selector.dart';
 import '../../core/net/api_client.dart';
 import '../model/file_entry.dart';
 
-/// admin-file（https://hanphone.top）带 Token 的接口。
+/// admin-file（AppConfig.fileBase）带 Token 的接口。
 class AdminFileApi {
   const AdminFileApi(this._client);
 

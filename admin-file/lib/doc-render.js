@@ -11,6 +11,7 @@ const sanitizeHtml = require("sanitize-html");
 const mammoth = require("mammoth");
 const { marked } = require("marked");
 const { encodeUrlPath } = require("./paths");
+const { getPublicFileBaseUrl } = require("./public-url");
 
 const RENDERABLE_EXTENSIONS = new Set([".docx", ".md", ".markdown", ".html", ".htm"]);
 
@@ -175,8 +176,7 @@ async function renderDocument({ relPath, absPath, publicBaseUrl }) {
     return cached.result;
   }
 
-  const base = (publicBaseUrl || process.env.FILE_PUBLIC_BASE_URL || "https://hanphone.top")
-    .replace(/\/+$/, "");
+  const base = (publicBaseUrl || getPublicFileBaseUrl()).replace(/\/+$/, "");
   const dir = path.posix.dirname(String(relPath).replace(/\\/g, "/"));
   const encodedDir = encodeUrlPath(dir === "." ? "" : dir);
   const baseDirUrl = encodedDir ? `${base}/${encodedDir}/` : `${base}/`;

@@ -1,7 +1,7 @@
 // API接口地址配置
-// 通过修改API_BASE_URL来切换不同的环境
-// export const API_BASE_URL = 'http://localhost:4000';
-export const PICTURE_BASE_URL = 'https://hanphone.top'
+// 文件服务域由 VITE_FILE_BASE_URL 注入（唯一配置入口，见 .env.example）
+const FILE_BASE_URL = (import.meta.env.VITE_FILE_BASE_URL || 'http://localhost:4000').replace(/\/+$/, '')
+export const PICTURE_BASE_URL = FILE_BASE_URL
 export const API_BASE_URL = 'https://hanphone.cn/nodejs/atlas';
 export const BLOG_BASE_URL = 'https://hanphone.cn/api';
 // 通过修改ENDPOINTS可以修改API接口路径

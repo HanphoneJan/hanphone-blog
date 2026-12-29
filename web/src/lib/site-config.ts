@@ -2,6 +2,7 @@
  * 站点展示配置（后端 GET /site-config）。
  * 这里只保留读取失败时的兜底默认值，线上以数据库配置为准，后台 `/admin/site` 可编辑。
  */
+import { PICTURE_BASE_URL } from './api'
 
 export interface SiteProfile {
   name: string
@@ -72,7 +73,7 @@ export interface SiteConfig {
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
   profile: {
     name: '寒枫',
-    avatar: 'https://hanphone.top/images/zhuxun.jpg',
+    avatar: `${PICTURE_BASE_URL}/images/zhuxun.jpg`,
     description: '一个焦虑于找工作的大学生',
     techDirection: 'Agent应用、全栈开发',
     signature: '不鹜于虚声',
@@ -91,7 +92,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     privateChat: { href: '/chat', text: '私信' },
   },
   footer: {
-    qrImage: 'https://hanphone.top/images/云林有风公众号.jpg',
+    qrImage: `${PICTURE_BASE_URL}/images/云林有风公众号.jpg`,
     email: 'Janhizian@163.com',
     github: 'https://github.com/HanphoneJan/',
     bilibili: 'https://space.bilibili.com/649062555/',

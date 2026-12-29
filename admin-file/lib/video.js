@@ -29,6 +29,7 @@ const os = require("os");
 const { spawn, spawnSync } = require("child_process");
 const { sourceVersion } = require("./thumbnail");
 const { encodeUrlPath, resolveInside, toPosixRelative } = require("./paths");
+const { getPublicFileBaseUrl } = require("./public-url");
 const { logger } = require("../logger");
 
 const baseUploadDir = path.join(__dirname, "..", "uploads");
@@ -72,7 +73,7 @@ const CONFIG = {
   audioBitrate: process.env.VIDEO_HLS_AUDIO_BITRATE || "128k",
 };
 
-const PUBLIC_BASE = (process.env.PUBLIC_FILE_BASE_URL || "https://hanphone.top").replace(/\/+$/, "");
+const PUBLIC_BASE = getPublicFileBaseUrl();
 
 let ffmpegOk = false;
 let ffprobeOk = false;

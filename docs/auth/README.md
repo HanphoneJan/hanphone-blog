@@ -140,7 +140,7 @@ Google 的两个额外约束：
 - **头像不能直接存 Google / GitHub 的 CDN 地址**：`lh3.googleusercontent.com`、
   `avatars.githubusercontent.com` 国内直连超时（curl 000），客户端只会显示占位图。
   `ExternalAvatarService` 在登录时把这类头像下载（走同一套代理）再经 `x-internal-key`
-  转存到文件服务（`blog/user/avatars`），库里只存 `hanphone.top` 地址；
+  转存到文件服务（`blog/user/avatars`），库里只存 `file.hanphone.cn` 地址；
   转存失败时保留旧头像/默认头像，不再写入打不开的外链。已有本站头像的用户直接跳过，不重复上传。
   依赖 admin-file 的 `INTERNAL_API_KEY`。
 

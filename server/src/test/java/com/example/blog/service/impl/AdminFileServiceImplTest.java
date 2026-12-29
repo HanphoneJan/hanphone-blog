@@ -26,7 +26,7 @@ import static org.mockito.Mockito.when;
 
 class AdminFileServiceImplTest {
 
-    private static final String BASE_URL = "https://hanphone.top";
+    private static final String BASE_URL = "https://file.hanphone.cn";
 
     private RestTemplate restTemplate;
     private AdminFileService service;
@@ -36,7 +36,9 @@ class AdminFileServiceImplTest {
         service = new AdminFileServiceImpl(new RestTemplateBuilder());
         restTemplate = mock(RestTemplate.class);
         ReflectionTestUtils.setField(service, "restTemplate", restTemplate);
-        ReflectionTestUtils.setField(service, "fileServiceBaseUrl", BASE_URL);
+        ReflectionTestUtils.setField(service, "filePublicBaseUrl", BASE_URL);
+        ReflectionTestUtils.setField(service, "fileLegacyOrigins", "https://hanphone.top,https://www.hanphone.top");
+        ReflectionTestUtils.setField(service, "fileServiceInternalUrl", "http://127.0.0.1:4000");
         ReflectionTestUtils.setField(service, "internalApiKey", "test-key");
     }
 
@@ -89,6 +91,11 @@ class AdminFileServiceImplTest {
     void isManagedEssayFileUrl_onlyAcceptsEssayNamespace() {
         assertTrue(service.isManagedEssayFileUrl(BASE_URL + "/blog%2Fessay%2Fa.png"));
         assertFalse(service.isManagedEssayFileUrl(BASE_URL + "/blog%2Fproject%2Fdemo.jpeg"));
+    }
+
+    @Test
+    void isManagedFileUrl_acceptsLegacyDomainDuringTransition() {
+        assertTrue(service.isManagedFileUrl("https://hanphone.top/blog%2Fessay%2Fa.png"));
     }
 
     /** 编译期确认接口契约：调用方按接口类型使用 */

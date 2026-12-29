@@ -39,8 +39,14 @@ public class AdminFileServiceImpl implements AdminFileService {
 
     private final RestTemplate restTemplate;
 
-    @Value("${file.service.base-url:https://hanphone.top}")
-    private String fileServiceBaseUrl;
+    @Value("${file.public-base-url:http://localhost:4000}")
+    private String filePublicBaseUrl;
+
+    @Value("${file.legacy-origins:}")
+    private String fileLegacyOrigins;
+
+    @Value("${file.service.internal-url:http://127.0.0.1:4000}")
+    private String fileServiceInternalUrl;
 
     @Value("${internal.api.key:}")
     private String internalApiKey;
@@ -140,12 +146,8 @@ public class AdminFileServiceImpl implements AdminFileService {
             if (rawPath == null || rawPath.isEmpty()) {
                 return null;
             }
-            if (host != null) {
-                URI baseUri = new URI(fileServiceBaseUrl.trim());
-                String baseHost = baseUri.getHost();
-                if (baseHost == null || !host.equalsIgnoreCase(baseHost)) {
-                    return null;
-                }
+            if (host != null && !isKnownFileHost(host)) {
+                return null;
             }
             if (rawPath.startsWith("/")) {
                 rawPath = rawPath.substring(1);
@@ -160,6 +162,42 @@ public class AdminFileServiceImpl implements AdminFileService {
             logger.warn("解析文件URL失败，跳过删除: {}", url);
             return null;
         }
+    }
+
+    /** 当前对外文件域 + 迁移期兼容旧域（支持逗号分隔的完整 Origin 或主机名） */
+    private boolean isKnownFileHost(String host) {
+        if (matchesHost(filePublicBaseUrl, host)) {
+            return true;
+        }
+        if (fileLegacyOrigins == null || fileLegacyOrigins.isBlank()) {
+            return false;
+        }
+        for (String origin : fileLegacyOrigins.split(",")) {
+            if (matchesHost(origin, host)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean matchesHost(String configured, String host) {
+        if (configured == null || configured.isBlank()) {
+            return false;
+        }
+        String value = configured.trim();
+        try {
+            String candidate = value.contains("://") ? new URI(value).getHost() : value;
+            return candidate != null && host.equalsIgnoreCase(candidate);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private String internalBaseUrl() {
+        String internal = fileServiceInternalUrl == null || fileServiceInternalUrl.isBlank()
+                ? filePublicBaseUrl
+                : fileServiceInternalUrl;
+        return internal.replaceAll("/+$", "");
     }
 
     /**
@@ -203,7 +241,7 @@ public class AdminFileServiceImpl implements AdminFileService {
                 body.put("recursive", true);
             }
 
-            String url = fileServiceBaseUrl.replaceAll("/+$", "") + DELETE_ENDPOINT;
+            String url = internalBaseUrl() + DELETE_ENDPOINT;
             ResponseEntity<String> response = restTemplate.exchange(
                     URI.create(url),
                     HttpMethod.DELETE,

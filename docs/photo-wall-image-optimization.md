@@ -75,7 +75,7 @@ node scripts/backfill-thumbs.js --env /home/hanphone/server_atlas/.env
 `admin-file` 已对 `-(320|800|1600)w.<hash>.webp` 直接返回
 `Cache-Control: public, max-age=31536000, immutable`，不改 nginx 也生效。
 
-需要 nginx 直出时（示例见 `admin-file/nginx/hanphone.top.conf.example`）：
+需要 nginx 直出时（示例见 `admin-file/nginx/file.hanphone.cn.conf.example`）：
 
 ```nginx
 location ^~ /blog/atlas/ {

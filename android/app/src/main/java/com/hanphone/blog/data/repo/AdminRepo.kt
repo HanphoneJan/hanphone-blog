@@ -555,9 +555,13 @@ class AdminRepository(
             fileApi.createDirectory(TokenStore.token.value, body)
         }
 
-    /** `https://hanphone.top/blog/essay/xx/a.jpg` → ("blog/essay/xx", "a.jpg") */
+    /** `{文件域}/blog/essay/xx/a.jpg` 或 `/blog/essay/xx/a.jpg` → ("blog/essay/xx", "a.jpg") */
     private fun parseFileUrl(url: String): Pair<String, String>? {
-        val path = url.substringAfter("hanphone.top/", "").trim('/')
+        val rawPath = runCatching {
+            val uri = android.net.Uri.parse(url)
+            uri.path ?: url.substringAfter("://", url)
+        }.getOrDefault(url)
+        val path = rawPath.trim('/')
         if (path.isEmpty()) return null
         val idx = path.lastIndexOf('/')
         if (idx <= 0) return null

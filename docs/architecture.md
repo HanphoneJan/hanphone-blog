@@ -21,12 +21,12 @@
        │
        └── rewrites: /games/*, /atlas/* (nginx alias), /chat/* (nginx), /mcp → mcp-server :4002
 
-  文件与媒体：admin-file :4000 → https://hanphone.top（上传 / 缩略图 / 视频转码 / 文库渲染）
+  文件与媒体：admin-file :4000 → https://file.hanphone.cn（上传 / 缩略图 / 视频转码 / 文库渲染）
 ```
 
 - **Web 主站**：Next.js 15 App Router，公开页面 + `/admin` 后台 + 同源 BFF `/next-api/*`。
 - **主后端**：Spring Boot 3.2（端口 8090），所有业务 REST 在 `/api/**`，管理接口 `/admin/**` 由 JWT 拦截器保护。
-- **客户端**：`android/` 原生与 `flutter/` 多端并存，独立包名与版本线；均直连 `https://hanphone.cn/api`、`/chat-api` 与 `https://hanphone.top`。
+- **客户端**：`android/` 原生与 `flutter/` 多端并存，独立包名与版本线；均直连 `https://hanphone.cn/api`、`/chat-api` 与 `https://file.hanphone.cn`。
 - **独立服务**：`chat-server`（聊天/私信/通话信令/推送）、`admin-file`（文件/媒体/文档渲染）、`judge-server`（代码评测）、`mcp-server`（外部 Agent 接口）、`photo-wall-server`（照片墙）。
 - **基础设施**：PostgreSQL（业务主库，另有 judge/photo-wall 独立库）、Redis（限流/验证码/会话辅助）、Caffeine（热点公开读本地缓存）、coturn（WebRTC TURN 中继）。
 
@@ -44,9 +44,9 @@
 - 第三方登录：Web 走 GitHub 授权跳转 / Google GSI；App 走系统浏览器 + https 中转页 + `hanphone://oauth/callback` 一次性 code；桌面 SSO 复用网页登录态签发一次性 code。
 
 ### 文件与媒体
-- 上传/读取走 `admin-file`（`hanphone.top`）；图片上传生成 320/800/1600w WebP 缩略图，列表只加载缩略图；视频转码 + HLS（原片保留），详见 `docs/media-delivery.md`。
+- 上传/读取走 `admin-file`（`file.hanphone.cn`）；图片上传生成 320/800/1600w WebP 缩略图，列表只加载缩略图；视频转码 + HLS（原片保留），详见 `docs/media-delivery.md`。
 - 后台上传/删除由客户端带 Token 调 `admin-file`；过期 Token 返回 403，客户端 401/403 都续期；服务间调用用 `x-internal-key`。
-- 文库统一阅读：服务端 `GET /api/docs/{id}/render` 输出渲染 HTML，PDF 走原文件流；Web 用 sandbox iframe，Android/Flutter 用原生阅读器或受控 WebView（不直连 `hanphone.top` 原始 HTML）。
+- 文库统一阅读：服务端 `GET /api/docs/{id}/render` 输出渲染 HTML，PDF 走原文件流；Web 用 sandbox iframe，Android/Flutter 用原生阅读器或受控 WebView（不直连 `file.hanphone.cn` 原始 HTML）。
 - 缓存：Android Coil `ImageCaches` 按功能分磁盘缓存 + 内存缓存 + `crossfade(180)`；Flutter 统一 `CachedNetworkImage`（内存+磁盘，按显示宽度×DPR 解码，180ms 淡入）；两端骨架屏分别走 `Skeleton.kt` 扫光与 `SkeletonPulseScope` 共享呼吸。
 
 ### 实时聊天与通话
@@ -78,9 +78,9 @@
 
 ## 4. 部署拓扑
 
-- **nginx**：`hanphone.cn` 主域名，`/api` 转 Spring Boot、`/next-api` 转 Next.js/后端、`/chat-api` 转 chat-server、`/chat/` 托管聊天 Web、`/atlas/` alias 照片墙、`/games/` 转 Next.js rewrites、`/judge-api` 转 judge-server、`/mcp` 转 mcp-server；`hanphone.top` 托管 admin-file；TURN 域名 `turn.hanphone.cn` 直连不走 Cloudflare 代理。
+- **nginx**：`hanphone.cn` 主域名，`/api` 转 Spring Boot、`/next-api` 转 Next.js/后端、`/chat-api` 转 chat-server、`/chat/` 托管聊天 Web、`/atlas/` alias 照片墙、`/games/` 转 Next.js rewrites、`/judge-api` 转 judge-server、`/mcp` 转 mcp-server；`file.hanphone.cn` 托管 admin-file；TURN 域名 `turn.hanphone.cn` 直连不走 Cloudflare 代理。
 - **真实 IP**：Cloudflare 回源时 nginx 用 `CF-Connecting-IP` 覆盖 `X-Forwarded-For`，否则按 IP 限流会退化成全站共享额度。
-- **安全头**：nginx `location` 内 `add_header` 不会继承到 `try_files` 回落的 named location，兜底位置需单独配置；`hanphone.top` 对 `.svg/.html/.xml` 强制附件下载。
+- **安全头**：nginx `location` 内 `add_header` 不会继承到 `try_files` 回落的 named location，兜底位置需单独配置；`file.hanphone.cn` 对 `.svg/.html/.xml` 强制附件下载。
 - **进程形态**：Spring Boot（systemd/Docker）、Next.js（pm2/systemd）、`chat-server`（pm2 `hanphone-chat-server`，跑 `dist`，构建后需重启）、`judge-server` + go-judge、`mcp-server`、`admin-file`、`photo-wall-server`；各服务部署细节见对应 `DEPLOYMENT.md`。
 
 ## 5. 安全边界

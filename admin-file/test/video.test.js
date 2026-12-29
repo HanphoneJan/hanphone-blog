@@ -106,7 +106,7 @@ test("完整转码：原片保留，生成 master/分片/海报/meta，删除时
 
   const before = await getVideoMedia(sampleRel, sampleAbs);
   assert.equal(before.status, "none");
-  assert.equal(before.original.startsWith("https://"), true);
+  assert.match(before.original, /^https?:\/\//);
   assert.equal(before.download.includes("download=1"), true);
 
   const meta = await transcodeVideo(sampleAbs, sampleRel, { force: true });

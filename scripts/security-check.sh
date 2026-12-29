@@ -12,7 +12,7 @@
 set -uo pipefail
 
 BASE="${BASE:-https://hanphone.cn}"
-FILE_BASE="${FILE_BASE:-https://hanphone.top}"
+FILE_BASE="${FILE_BASE:-https://file.hanphone.cn}"
 UA="hanphone-security-check/$(date +%Y%m%d)"
 ACTIVE=0
 [ "${1:-}" = "--active" ] && ACTIVE=1

@@ -24,9 +24,9 @@ test("stripFrontmatter 去掉顶部 --- 块", () => {
 });
 
 test("rewriteUrl 处理相对地址并拒绝危险协议", () => {
-  const base = "https://hanphone.top/blog/docs/sub/";
-  assert.equal(rewriteUrl("img/a.png", base), "https://hanphone.top/blog/docs/sub/img/a.png");
-  assert.equal(rewriteUrl("/x.png", base), "https://hanphone.top/x.png");
+  const base = "https://file.hanphone.cn/blog/docs/sub/";
+  assert.equal(rewriteUrl("img/a.png", base), "https://file.hanphone.cn/blog/docs/sub/img/a.png");
+  assert.equal(rewriteUrl("/x.png", base), "https://file.hanphone.cn/x.png");
   assert.equal(rewriteUrl("https://example.com/a", base), "https://example.com/a");
   assert.equal(rewriteUrl("#anchor", base), "#anchor");
   assert.equal(rewriteUrl("javascript:alert(1)", base), null);
@@ -46,7 +46,7 @@ test("sanitizeRenderedHtml 清洗脚本/事件/外链并补全相对地址", () 
     <img src="images/a.png" onerror="alert(1)" />
     <iframe src="https://evil.example"></iframe>
   `;
-  const clean = sanitizeRenderedHtml(dirty, "https://hanphone.top/blog/docs/子目录/");
+  const clean = sanitizeRenderedHtml(dirty, "https://file.hanphone.cn/blog/docs/子目录/");
   assert.ok(!clean.includes("<script"));
   assert.ok(!clean.includes("onclick"));
   assert.ok(!clean.includes("onerror"));
@@ -57,7 +57,7 @@ test("sanitizeRenderedHtml 清洗脚本/事件/外链并补全相对地址", () 
   assert.ok(clean.includes('rel="noopener noreferrer nofollow"'));
   assert.ok(
     clean.includes(
-      'src="https://hanphone.top/blog/docs/%E5%AD%90%E7%9B%AE%E5%BD%95/images/a.png"'
+      'src="https://file.hanphone.cn/blog/docs/%E5%AD%90%E7%9B%AE%E5%BD%95/images/a.png"'
     )
   );
   assert.ok(clean.includes("color:#333") || clean.includes("color: #333"));
@@ -75,17 +75,17 @@ test("renderDocument 渲染 md/html 并缓存，文件变更后失效", async (t
   const first = await renderDocument({
     relPath: "blog/docs/demo/a.md",
     absPath: mdPath,
-    publicBaseUrl: "https://hanphone.top",
+    publicBaseUrl: "https://file.hanphone.cn",
   });
   assert.equal(first.type, "md");
   assert.ok(first.html.includes("<h1"));
-  assert.ok(first.html.includes('src="https://hanphone.top/blog/docs/demo/pic.png"'));
+  assert.ok(first.html.includes('src="https://file.hanphone.cn/blog/docs/demo/pic.png"'));
   assert.match(first.version, /^\d+-\d+$/);
 
   const cached = await renderDocument({
     relPath: "blog/docs/demo/a.md",
     absPath: mdPath,
-    publicBaseUrl: "https://hanphone.top",
+    publicBaseUrl: "https://file.hanphone.cn",
   });
   assert.equal(cached.html, first.html);
 
@@ -95,7 +95,7 @@ test("renderDocument 渲染 md/html 并缓存，文件变更后失效", async (t
   const second = await renderDocument({
     relPath: "blog/docs/demo/a.md",
     absPath: mdPath,
-    publicBaseUrl: "https://hanphone.top",
+    publicBaseUrl: "https://file.hanphone.cn",
   });
   assert.notEqual(second.version, first.version);
   assert.ok(second.html.includes("新标题"));
@@ -105,7 +105,7 @@ test("renderDocument 渲染 md/html 并缓存，文件变更后失效", async (t
   const html = await renderDocument({
     relPath: "blog/docs/demo/b.html",
     absPath: htmlPath,
-    publicBaseUrl: "https://hanphone.top",
+    publicBaseUrl: "https://file.hanphone.cn",
   });
   assert.equal(html.type, "html");
   assert.ok(!html.html.includes("script"));

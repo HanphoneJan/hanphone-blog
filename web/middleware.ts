@@ -30,7 +30,7 @@ export function middleware(request: NextRequest) {
 
   // 1. 301重定向：非www域名重定向到www域名
   // 只在生产环境且不是localhost时执行
-  // 注意：hanphone.top 的请求不会到达此 middleware，因为由独立 Nginx 配置处理
+  // 注意：file.hanphone.cn 的请求不会到达此 middleware，因为由独立 Nginx 配置处理
   if (
     process.env.NODE_ENV === 'production' &&
     hostname !== PRIMARY_DOMAIN &&
@@ -86,9 +86,9 @@ export function middleware(request: NextRequest) {
         "default-src 'self'",
         `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
         "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data: blob: https://hanphone.top https://hanphone.cn",
+        "img-src 'self' data: blob: https://file.hanphone.cn https://hanphone.cn",
         "font-src 'self' data:",
-        "connect-src 'self' https://hanphone.cn https://hanphone.top wss://hanphone.cn",
+        "connect-src 'self' https://hanphone.cn https://file.hanphone.cn wss://hanphone.cn",
         "frame-ancestors 'none'",
         "base-uri 'self'",
         "form-action 'self'",

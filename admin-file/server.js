@@ -19,6 +19,7 @@ const {
   sourceVersion,
 } = require('./lib/thumbnail');
 const { encodeUrlPath, toPosixRelative, resolveInside } = require('./lib/paths');
+const { getPublicFileBaseUrl, publicFileUrl } = require('./lib/public-url');
 const { renderDocument } = require('./lib/doc-render');
 const {
   initVideo,
@@ -100,7 +101,7 @@ const swaggerOptions = {
         description: '本地服务器',
       },
       {
-        url: 'https://hanphone.top',
+        url: getPublicFileBaseUrl(),
         description: '生产服务器',
       },
     ],
@@ -111,18 +112,21 @@ const swaggerOptions = {
 const swaggerDocs = swaggerJsdoc(swaggerOptions);
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocs));
 
-// 配置CORS（仅允许白名单域名）
-const allowedOrigins = [
+// 配置CORS（仅允许白名单域名）；文件域由 PUBLIC_FILE_BASE_URL 推导
+const allowedOrigins = new Set([
   "https://hanphone.cn",
   "https://docs.hanphone.cn",
   "https://www.hanphone.cn",
-  "https://hanphone.top",
-  "https://www.hanphone.top",
-];
+  new URL(getPublicFileBaseUrl()).origin,
+  ...(process.env.CORS_ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+]);
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin || allowedOrigins.has(origin)) {
         return callback(null, true);
       }
       const err = new Error("不允许的跨域来源");
@@ -476,13 +480,13 @@ async function buildImageMeta(absPath, relPath) {
 
     const encodedThumbs = {};
     for (const key of THUMB_WIDTHS.map(String)) {
-      encodedThumbs[key] = thumbs[key] ? `https://hanphone.top/${encodeUrlPath(thumbs[key])}` : null;
+      encodedThumbs[key] = thumbs[key] ? publicFileUrl(encodeUrlPath(thumbs[key])) : null;
     }
 
     return {
       width,
       height,
-      thumbPath: thumbRel ? `https://hanphone.top/${encodeUrlPath(thumbRel)}` : null,
+      thumbPath: thumbRel ? publicFileUrl(encodeUrlPath(thumbRel)) : null,
       thumbs: encodedThumbs,
     };
   } catch (err) {
@@ -580,7 +584,7 @@ const avatarStorage = multer.diskStorage({
 // 头像 / 公开图片上传过滤器（仅限位图）
 //
 // 不再接受 SVG（2026-12 安全评估 M-05）：SVG 是 XML，可以内嵌 <script>/onload，
-// 而文件域对它按 image/svg+xml inline 返回，等于允许匿名往 hanphone.top 同源投放
+// 而文件域对它按 image/svg+xml inline 返回，等于允许匿名往文件域同源投放
 // 可执行脚本的“图片”。需要矢量图请在前端转成 PNG 再传。
 const avatarFileFilter = (req, file, cb) => {
   const allowedMimetypes = [
@@ -1045,7 +1049,7 @@ app.use(
  *         description: 上传成功
  *         content:
  *           application/json:
- *             example: { "code": 200, "message": "头像上传成功", "url": "https://hanphone.top/blog/avatars/avatar-xxx.jpg" }
+ *             example: { "code": 200, "message": "头像上传成功", "url": "https://file.hanphone.cn/blog/avatars/avatar-xxx.jpg" }
  *       400:
  *         description: 未上传文件或文件类型不支持
  *       413:
@@ -1101,7 +1105,7 @@ app.post("/upload/avatar", avatarUploadLimiter, uploadAvatar.single("avatar"), a
     res.json({
       code: 200,
       message: "头像上传成功",
-      url: `https://hanphone.top/${urlPath}`,
+      url: publicFileUrl(urlPath),
       filename: finalFilename,
       originalName: fixedName,
       mimetype: req.file.mimetype,
@@ -1139,7 +1143,7 @@ app.post(
       res.json({
         code: 200,
         message: "上传成功",
-        url: `https://hanphone.top/blog/public/${encodedFilename}`,
+        url: publicFileUrl(`blog/public/${encodedFilename}`),
         filename: finalFilename,
         originalName: fixedName,
         mimetype: req.file.mimetype,
@@ -1195,7 +1199,7 @@ app.post(
  *         description: 文件上传成功
  *         content:
  *           application/json:
- *             example: { "code": 200, "message": "文件上传成功", "url": "https://hanphone.top/images/example.jpg", "filename": "xxx.jpg" }
+ *             example: { "code": 200, "message": "文件上传成功", "url": "https://file.hanphone.cn/images/example.jpg", "filename": "xxx.jpg" }
  *       400:
  *         description: 没有文件被上传
  *       401:
@@ -1270,7 +1274,7 @@ app.post("/upload", authenticateToken, upload.single("file"), async (req, res) =
     res.json({
       code: 200,
       message: "文件上传成功",
-      url: `https://hanphone.top/${urlPath}`,
+      url: publicFileUrl(urlPath),
       filename: req.file.filename,
       category: finalCategoryForResponse,
       namespace: namespace || null,
@@ -1330,7 +1334,7 @@ app.post("/upload", authenticateToken, upload.single("file"), async (req, res) =
  *         description: 批量上传完成
  *         content:
  *           application/json:
- *             example: { "code": 200, "message": "批量上传完成", "total": 3, "success": 2, "failed": 1, "results": [{ "success": true, "filename": "xxx.jpg", "url": "https://hanphone.top/..." }, { "success": false, "filename": "yyy.zip", "error": "文件处理失败" }] }
+ *             example: { "code": 200, "message": "批量上传完成", "total": 3, "success": 2, "failed": 1, "results": [{ "success": true, "filename": "xxx.jpg", "url": "https://file.hanphone.cn/..." }, { "success": false, "filename": "yyy.zip", "error": "文件处理失败" }] }
  *       400:
  *         description: 没有文件被上传
  *       401:
@@ -1409,7 +1413,7 @@ app.post("/upload/batch", authenticateToken, upload.array("files", 20), async (r
         success: true,
         filename: file.filename,
         originalName: fixedName,
-        url: `https://hanphone.top/${urlPath}`,
+        url: publicFileUrl(urlPath),
         category: finalCategoryForResponse,
         namespace: namespace || null,
         mimetype: file.mimetype,
@@ -1766,7 +1770,7 @@ app.get("/files", authenticateToken, async (req, res) => {
  *         description: 获取文件详情成功
  *         content:
  *           application/json:
- *             example: { "code": 200, "message": "获取文件详情成功", "file": { "name": "xxx.jpg", "size": 1024, "url": "https://hanphone.top/images/xxx.jpg" } }
+ *             example: { "code": 200, "message": "获取文件详情成功", "file": { "name": "xxx.jpg", "size": 1024, "url": "https://file.hanphone.cn/images/xxx.jpg" } }
  *       400:
  *         description: 参数错误（缺少文件名或命名空间/分类）
  *       401:
@@ -1821,7 +1825,7 @@ app.get("/file", authenticateToken, async (req, res) => {
         extension: ext,
         category: fileCategory,
         namespace: namespace || null,
-        url: `https://hanphone.top/${urlPath}`,
+        url: publicFileUrl(urlPath),
         mimetype: extensionToCategory[ext]
           ? `${extensionToCategory[ext]}/${ext.substring(1)}`
           : "application/octet-stream",

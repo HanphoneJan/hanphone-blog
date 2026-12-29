@@ -1,5 +1,6 @@
 import { cache } from 'react'
 import { marked } from 'marked'
+import { FILE_BASE_URL } from '@/lib/fileUrl'
 
 // 动态导入可能有问题的库，避免 SSR 问题
 const loadMammoth = async () => {
@@ -13,7 +14,6 @@ const loadDOMPurify = async () => {
 }
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8090/api'
-const FILE_BASE_URL = process.env.NEXT_PUBLIC_PICTURE_BASE_URL || 'https://hanphone.top'
 
 const SUPPORTED_EXTENSIONS = new Set(['.docx', '.pdf', '.md', '.html'])
 

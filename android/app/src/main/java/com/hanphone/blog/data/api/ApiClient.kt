@@ -186,7 +186,7 @@ private fun OkHttpClient.Builder.withAppHeaders(): OkHttpClient.Builder = addInt
             .build()
 
         Retrofit.Builder()
-            .baseUrl("https://hanphone.top/")
+            .baseUrl("${BuildConfig.FILE_BASE_URL}/")
             .client(client)
             .addConverterFactory(MoshiConverterFactory.create(moshi))
             .build()
@@ -215,7 +215,7 @@ private fun OkHttpClient.Builder.withAppHeaders(): OkHttpClient.Builder = addInt
             .build()
 
         Retrofit.Builder()
-            .baseUrl("https://hanphone.top/")
+            .baseUrl("${BuildConfig.FILE_BASE_URL}/")
             .client(client)
             .addConverterFactory(MoshiConverterFactory.create(moshi))
             .build()

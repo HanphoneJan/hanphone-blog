@@ -56,11 +56,11 @@ void main() {
       userId: 7,
       files: const <EssayFileUrl>[
         EssayFileUrl(
-          url: 'https://hanphone.top/a.jpg',
+          url: 'https://file.hanphone.cn/a.jpg',
           urlType: 'IMAGE',
           width: 800,
           height: 600,
-          thumbPath: 'https://hanphone.top/a.thumb.webp',
+          thumbPath: 'https://file.hanphone.cn/a.thumb.webp',
         ),
       ],
     );
@@ -68,11 +68,11 @@ void main() {
     expect(payload.containsKey('recommend'), isFalse);
     expect(payload['user_id'], 7);
     expect((payload['essayFileUrls'] as List).first, <String, Object?>{
-      'url': 'https://hanphone.top/a.jpg',
+      'url': 'https://file.hanphone.cn/a.jpg',
       'urlType': 'IMAGE',
       'width': 800,
       'height': 600,
-      'thumbPath': 'https://hanphone.top/a.thumb.webp',
+      'thumbPath': 'https://file.hanphone.cn/a.thumb.webp',
     });
   });
 

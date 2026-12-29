@@ -59,7 +59,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## 对接说明
 
 - 接口前缀 `/api` 由 nginx 剥离，App 直接请求 `https://hanphone.cn/api/...`，与 web 一致；Token 由 OkHttp 拦截器注入。
-- 文件服务（上传/视频）在 `https://hanphone.top/`，后台上传单独走 `AdminFileApi`（手动带 Token）。
+- 文件服务（上传/视频）在 `https://file.hanphone.cn/`，后台上传单独走 `AdminFileApi`（手动带 Token）。
 - 正文为 Markdown，渲染基于 `multiplatform-markdown-renderer`（`ui/Markdown.kt` 薄封装）。
 - API 基地址在 `app/build.gradle.kts` 的 `buildConfigField("API_BASE_URL")`，局域网联调可改成本机地址。
 

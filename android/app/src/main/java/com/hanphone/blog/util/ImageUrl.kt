@@ -1,9 +1,10 @@
 package com.hanphone.blog.util
 
 import android.net.Uri
+import com.hanphone.blog.BuildConfig
 
-/** 文件服务域名（admin-file，与 web 端 PICTURE_BASE_URL 对应） */
-const val PICTURE_BASE_URL = "https://hanphone.top"
+/** 文件服务域（admin-file，统一来自 BuildConfig.FILE_BASE_URL） */
+val PICTURE_BASE_URL: String = BuildConfig.FILE_BASE_URL.trimEnd('/')
 
 /**
  * 图片 URL 兼容处理：
@@ -20,7 +21,7 @@ fun resolveImageUrl(url: String?): String? {
 
 /**
  * 文库文件服务 URL（与 web docLoader.buildDocFileUrl 一致）：
- * https://hanphone.top/{docNamespace}/{实际文件名}，逐段 URI 编码兼容中文文件名。
+ * {文件域}/{docNamespace}/{实际文件名}，逐段 URI 编码兼容中文文件名。
  * docNamespace 形如 "blog/docs" 或 "blog/docs/寒枫的作品集"。
  */
 fun buildDocFileUrl(docNamespace: String, filename: String): String {
@@ -31,7 +32,7 @@ fun buildDocFileUrl(docNamespace: String, filename: String): String {
 }
 
 /**
- * 文件服务里任意路径的访问 URL：`https://hanphone.top/{namespace}/{name}`。
+ * 文件服务里任意路径的访问 URL：`{文件域}/{namespace}/{name}`。
  *
  * 与 [buildDocFileUrl] 的区别：namespace 为空时落在**根目录**（不补 blog/docs 默认值），
  * 供后台「文件管理」按当前目录拼链接用；逐段编码、保留 `/`。

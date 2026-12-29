@@ -1,6 +1,6 @@
 # 云林有风（Hanphone's Blog）
 
-个人博客系统，线上站点 `https://hanphone.cn`，文件服务 `https://hanphone.top`，技术文档站 `https://docs.hanphone.cn`。前后端分离、pnpm workspace 多包仓库；Web、Android 原生客户端、Flutter 多端客户端并存，共享同一套后端、聊天与文件服务。
+个人博客系统，线上站点 `https://hanphone.cn`，文件服务 `https://file.hanphone.cn`，技术文档站 `https://docs.hanphone.cn`。前后端分离、pnpm workspace 多包仓库；Web、Android 原生客户端、Flutter 多端客户端并存，共享同一套后端、聊天与文件服务。
 
 ## 是什么
 
@@ -36,7 +36,7 @@ Flutter 端代码覆盖 Linux / Windows / macOS / Android / iOS；macOS / iOS �
 │   ├── gomoku/           五子棋小游戏
 │   ├── photo-wall/       照片墙前端
 │   └── chat-client/      聊天 Web 前端
-├── admin-file/           文件服务（hanphone.top，:4000）
+├── admin-file/           文件服务（file.hanphone.cn，:4000）
 ├── photo-wall-server/    照片墙后端（:4001）
 ├── chat-server/          聊天 / 私信 / 通话信令服务（/chat-api，:4010）
 ├── judge-server/         代码评测服务（/judge-api，:5051 + go-judge :5050）
@@ -61,7 +61,7 @@ Flutter 端代码覆盖 Linux / Windows / macOS / Android / iOS；macOS / iOS �
 
 - **统一认证**：密码新协议为明文 + `passwordMd5` 标记（后端 Argon2id，兼容老账号 bcrypt(md5) 并就地升级）；access JWT 30 分钟，refresh 90 天仅存哈希并轮换；Web 登录态在 HttpOnly Cookie BFF，Android/Flutter 本地存 refresh。
 - **数据存储**：主业务在 PostgreSQL；Redis 做限流/会话/验证码；热点公开读走 Caffeine；客户端各自有内存 + 磁盘 + 图片缓存。
-- **文件链路**：上传与文件读取走独立文件服务 `hanphone.top`（`admin-file/`）；博客/Flutter 的后台文件管理经 `admin-file` 独立鉴权。
+- **文件链路**：上传与文件读取走独立文件服务 `file.hanphone.cn`（`admin-file/`）；博客/Flutter 的后台文件管理经 `admin-file` 独立鉴权。
 - **网页渲染**：列表与详情页 ISR `revalidate = 300`，数据库更新后通常 5 分钟内生效。
 - **客户端并存**：原生包名 `com.hanphone.blog` 与 Flutter 包名 `cn.hanphone.blog.app`、版本线 `v*` / `app-v*` 相互独立；两端视觉 token、表单、卡片与交互口径持续对齐（见 AGENTS.md「客户端视觉口径」）。
 - **安全基线**：JWT 密钥四处共用且须与全部会话一起轮换；公开写接口默认按真实 IP 限流；XSS 输入不改写、渲染层转义；生产关闭 Swagger；服务间调用带 `INTERNAL_API_KEY`。
